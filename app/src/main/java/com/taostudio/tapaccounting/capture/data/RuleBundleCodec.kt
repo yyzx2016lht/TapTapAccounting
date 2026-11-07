@@ -177,15 +177,44 @@ object RuleBundleCodec {
         date: Long = System.currentTimeMillis(),
     ): Bundle {
         val userRules = existing.rules.filter { it.isUser }
+        val localEnabled = existing.rules
+            .filterNot { it.isUser }
+            .associate { "${it.app.lowercase()}|${it.type.uppercase()}|${it.systemRuleName}" to it.enabled }
+        val mergedSystem = syncedRules.map { rule ->
+            if (rule.isUser) {
+                rule
+            } else {
+                val key = "${rule.app.lowercase()}|${rule.type.uppercase()}|${rule.systemRuleName}"
+                rule.copy(enabled = localEnabled[key] ?: rule.enabled)
+            }
+        }
         return Bundle(
             common = common.ifBlank { existing.common },
             category = category.ifBlank { existing.category },
-            rules = userRules + syncedRules,
+            rules = userRules + mergedSystem,
             version = VERSION,
             date = date,
             source = SOURCE_LOCAL,
         )
     }
+
+    /** 从插件/内置资产回拉时：系统规则整体更新，保留用户规则和本地启停状态。 */
+    fun mergeImported(existing: Bundle, imported: Bundle): Bundle {
+        val userRules = existing.rules.filter { it.isUser }
+        val localEnabled = existing.rules
+            .filterNot { it.isUser }
+            .associate { ruleKey(it) to it.enabled }
+        val systemRules = imported.rules
+            .filterNot { it.isUser }
+            .map { rule -> rule.copy(enabled = localEnabled[ruleKey(rule)] ?: rule.enabled) }
+        return imported.copy(
+            rules = userRules + systemRules,
+            source = SOURCE_LOCAL,
+        )
+    }
+
+    private fun ruleKey(rule: Rule): String =
+        "${rule.app.lowercase()}|${rule.type.uppercase()}|${rule.systemRuleName}"
 
     /** 引擎执行顺序：用户规则永远排在系统/导入规则前。 */
     fun orderedForEngine(rules: List<Rule>): List<Rule> =
@@ -205,7 +234,6 @@ object RuleBundleCodec {
             throw IllegalArgumentException("不是合法的 JSON：${t.message ?: t.javaClass.simpleName}")
         }
         val common = root.optString("common")
-        require(common.isNotBlank()) { "缺少 common 规则脚本" }
         val array = root.optJSONArray("rules")
             ?: throw IllegalArgumentException("缺少 rules 数组")
         val rules = ArrayList<Rule>(array.length())

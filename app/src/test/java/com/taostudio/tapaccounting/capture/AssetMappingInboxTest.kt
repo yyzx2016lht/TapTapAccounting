@@ -66,6 +66,27 @@ class AssetMappingInboxTest {
             return 1
         }
 
+        override suspend fun updateToAssetName(id: String, toAssetName: String?, updatedAt: Long): Int {
+            val cur = items[id] ?: return 0
+            items[id] = cur.copy(toAssetName = toAssetName, updatedAt = updatedAt)
+            return 1
+        }
+
+        override suspend fun updateRefundSourceBillId(
+            id: String,
+            billId: Long?,
+            needsLink: Boolean,
+            updatedAt: Long,
+        ): Int {
+            val cur = items[id] ?: return 0
+            items[id] = cur.copy(
+                refundSourceBillId = billId,
+                needsRefundLink = needsLink,
+                updatedAt = updatedAt,
+            )
+            return 1
+        }
+
         override suspend fun updateCategoryName(id: String, categoryName: String?, updatedAt: Long): Int {
             val cur = items[id] ?: return 0
             items[id] = cur.copy(categoryName = categoryName, updatedAt = updatedAt)

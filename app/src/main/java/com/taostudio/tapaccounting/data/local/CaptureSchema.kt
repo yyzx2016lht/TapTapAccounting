@@ -173,3 +173,10 @@ internal val CAPTURE_MIGRATION_42_43_SQL: List<String> = listOf(
 internal val CAPTURE_MIGRATION_43_44_SQL: List<String> = listOf(
     "ALTER TABLE `payment_captures` ADD COLUMN `ruleName` TEXT",
 )
+
+/**
+ * v44 -> v45：退款匹配原支出账单落库。
+ */
+internal val CAPTURE_MIGRATION_44_45_SQL: List<String> = listOf(
+    "ALTER TABLE `payment_captures` ADD COLUMN `refundSourceBillId` INTEGER",
+)

@@ -6,6 +6,7 @@ import com.taostudio.tapaccounting.capture.contract.CaptureContract
 import com.taostudio.tapaccounting.capture.contract.CaptureSource
 import com.taostudio.tapaccounting.capture.contract.CaptureSources
 import com.taostudio.tapaccounting.capture.contract.CaptureStatus
+import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.data.CapturePrefs
 import com.taostudio.tapaccounting.capture.data.CaptureRepository
 import com.taostudio.tapaccounting.capture.notify.CaptureNotifier
@@ -45,6 +46,7 @@ object CapturePluginClient {
         val billType: Int?,
         val subType: Int?,
         val needsRefundLink: Boolean,
+        val refundSourceBillId: Long? = null,
         val status: String,
     ) {
         fun sourceLabel(): String = CaptureSources.displayName(source)
@@ -111,6 +113,7 @@ object CapturePluginClient {
                     billType = item.billType,
                     subType = item.subType ?: 0,
                     needsRefundLink = item.needsRefundLink,
+                    refundSourceBillId = item.refundSourceBillId,
                     status = item.status,
                 )
             }
@@ -174,6 +177,15 @@ object CapturePluginClient {
             ok
         }
 
+    suspend fun updateCaptureToAsset(
+        context: Context,
+        captureId: String,
+        toAssetName: String?,
+    ): Boolean = withContext(Dispatchers.IO) {
+        CaptureRepository(AppDatabase.getDatabase(context).paymentCaptureDao())
+            .updateToAssetName(captureId, toAssetName)
+    }
+
     suspend fun markCapturesRecorded(context: Context, captureIds: List<String>): Boolean =
         withContext(Dispatchers.IO) {
             if (captureIds.isEmpty()) return@withContext false
@@ -202,6 +214,13 @@ object CapturePluginClient {
             val remark = item.note?.takeIf { it.isNotBlank() } ?: ""
             put("remarks", remark)
             item.bookName?.let { put("book_name", it) }
+            if (item.subType == LocalBillType.SUBTYPE_REFUND || item.needsRefundLink) {
+                put("refund_mode", true)
+            }
+            item.refundSourceBillId?.takeIf { it > 0L }?.let {
+                put("refund_source_bill_id", it)
+                put("relatedBillId", it)
+            }
         }
     }
 }

@@ -82,13 +82,12 @@ class RuleBundleCodecTest {
     }
 
     @Test
-    fun `decode rejects missing common`() {
+    fun `decode allows missing common for self-contained user rules`() {
         val text = JSONObject().apply {
             put("rules", JSONArray())
         }.toString()
-        val error = runCatching { RuleBundleCodec.decode(text) }.exceptionOrNull()
-        assertNotNull(error)
-        assertTrue(error!!.message.orEmpty().contains("common"))
+        val decoded = RuleBundleCodec.decode(text)
+        assertTrue(decoded.common.isBlank())
     }
 
     @Test
@@ -168,5 +167,60 @@ class RuleBundleCodecTest {
         assertEquals("new category", merged.category)
         assertEquals(listOf("rule_user_1", "rule_2"), merged.rules.map { it.systemRuleName })
         assertEquals(RuleBundleCodec.SOURCE_LOCAL, merged.source)
+    }
+
+    @Test
+    fun `sync merge preserves local enabled state for matching system rule`() {
+        val oldSystem = RuleBundleCodec.Rule(
+            app = "com.tencent.mm",
+            type = "DATA",
+            name = "系统",
+            enabled = false,
+            js = "var rule_1={};",
+            systemRuleName = "rule_1",
+            source = RuleBundleCodec.SOURCE_BUILTIN,
+            creator = RuleBundleCodec.CREATOR_SYSTEM,
+        )
+        val incoming = oldSystem.copy(name = "新系统", enabled = true, source = RuleBundleCodec.SOURCE_IMPORT)
+        val merged = RuleBundleCodec.mergeForSync(
+            existing = RuleBundleCodec.Bundle(common = "old", rules = listOf(oldSystem)),
+            syncedRules = listOf(incoming),
+            common = "new",
+            category = "",
+        )
+        assertEquals(false, merged.rules.single().enabled)
+    }
+
+    @Test
+    fun `plugin import keeps user rules and local enabled state`() {
+        val user = RuleBundleCodec.Rule(
+            app = "com.tencent.mm",
+            type = "DATA",
+            name = "我的",
+            enabled = true,
+            js = "var rule_user_1={};",
+            systemRuleName = "rule_user_1",
+            source = RuleBundleCodec.SOURCE_USER,
+            creator = RuleBundleCodec.CREATOR_USER,
+        )
+        val oldSystem = user.copy(
+            name = "旧系统",
+            systemRuleName = "rule_1",
+            source = RuleBundleCodec.SOURCE_BUILTIN,
+            creator = RuleBundleCodec.CREATOR_SYSTEM,
+            enabled = false,
+        )
+        val incomingSystem = oldSystem.copy(
+            name = "新系统",
+            source = RuleBundleCodec.SOURCE_IMPORT,
+            enabled = true,
+        )
+        val merged = RuleBundleCodec.mergeImported(
+            existing = RuleBundleCodec.Bundle(common = "old", rules = listOf(user, oldSystem)),
+            imported = RuleBundleCodec.Bundle(common = "new", rules = listOf(incomingSystem)),
+        )
+        assertEquals(listOf("rule_user_1", "rule_1"), merged.rules.map { it.systemRuleName })
+        assertEquals(false, merged.rules.last().enabled)
+        assertEquals("new", merged.common)
     }
 }

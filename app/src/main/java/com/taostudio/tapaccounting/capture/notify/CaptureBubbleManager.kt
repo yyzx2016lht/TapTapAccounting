@@ -48,6 +48,8 @@ import com.taostudio.tapaccounting.capture.contract.ImportItemStatus
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.data.CategorySource
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
+import com.taostudio.tapaccounting.capture.ui.TransferConfirmSheet
+import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.capture.ui.SplitConfirmSheet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -128,6 +130,7 @@ object CaptureBubbleManager {
         val resultAdjustButton: TextView,
         var capture: PaymentCapture,
         var pendingCount: Int,
+        var refundSource: com.taostudio.tapaccounting.data.local.entity.Bill? = null,
         var busy: Boolean = false,
         var state: BubbleState = BubbleState.SUMMARY,
     ) {
@@ -150,11 +153,33 @@ object CaptureBubbleManager {
                 item.assetName ?: item.paymentMethodRaw
             }
             val assetLimit = if (transfer) 18 else 8
-            summaryText.text = buildString {
-                append(amountStr)
-                item.merchant?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it.take(10)) }
-                assetStr?.let { append(" (").append(it.take(assetLimit)).append(")") }
-                append(" · 待记 ").append(pendingCount).append(" 笔")
+            summaryText.maxLines = if (refund) 3 else 2
+            summaryText.text = if (refund) {
+                buildString {
+                    append(amountStr)
+                    val source = refundSource
+                    if (source != null) {
+                        val sourceTime = if (source.time in 1..9_999_999_999L) source.time * 1000L else source.time
+                        val date = SimpleDateFormat("MM-dd", Locale.getDefault()).format(Date(sourceTime))
+                        append(" · 已匹配原账单：")
+                        append(source.categoryName.takeIf { it.isNotBlank() } ?: "支出")
+                        append(" ")
+                        val sourceAmount = source.originalAmount.takeIf { it > 0.0 } ?: source.amount
+                        append(String.format(Locale.CHINA, "¥%.2f", sourceAmount))
+                        append(" ")
+                        append(date)
+                    } else {
+                        append(" · 未匹配原账单，点开去关联")
+                    }
+                    append(" · 待记 ").append(pendingCount).append(" 笔")
+                }
+            } else {
+                buildString {
+                    append(amountStr)
+                    item.merchant?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it.take(10)) }
+                    assetStr?.let { append(" (").append(it.take(assetLimit)).append(")") }
+                    append(" · 待记 ").append(pendingCount).append(" 笔")
+                }
             }
         }
     }
@@ -204,6 +229,34 @@ object CaptureBubbleManager {
 
     /** OverlayService 判断自己是否还被气泡占用。 */
     fun isShowing(): Boolean = currentView != null || peekView != null
+
+    /** 当前是否只剩右侧小圈（胶囊）；完整摘要卡不算。 */
+    fun isPeeking(): Boolean = isPeeking && peekView != null
+
+    /**
+     * 新事件到达时让胶囊先 pulse 一下，再弹最新摘要：
+     * 用户能感知「有新增」，而不是胶囊无声被替换。
+     */
+    fun pulsePeek(context: Context) {
+        val app = context.applicationContext
+        mainHandler.post {
+            val view = peekView ?: return@post
+            view.animate().cancel()
+            view.animate()
+                .scaleX(1.18f)
+                .scaleY(1.18f)
+                .setDuration(140L)
+                .setInterpolator(DecelerateInterpolator())
+                .withEndAction {
+                    view.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(180L)
+                        .start()
+                }
+                .start()
+        }
+    }
 
     /**
      * 气泡已经在屏幕上时，后续同一笔支付的其它事件只更新“待记 N 笔”，
@@ -445,10 +498,13 @@ object CaptureBubbleManager {
         val summaryActions = actionRow()
         // 转账/还款不需要分类：气泡只给「直接计入 / 不计」，不引导补备注、智能归类或拆分。
         val summaryTransfer = BubbleRecordPolicy.isTransfer(capture)
+        val summaryRefund = BubbleRecordPolicy.isRefund(capture)
         val btnDirect = actionButton("直接计入", "#FFFFFF", "#3B82F6")
-        val btnSmart = actionButton("智能记账", "#FFFFFF", "#3B82F6")
+        val btnRefundList = actionButton("退款清单", "#FFFFFF", "#3B82F6")
+        val btnSmartIncome = actionButton("智能记账", "#FFFFFF", "#3B82F6")
         val btnAdjust = actionButton("细改", "#93C5FD", "#1E3A8A")
         val btnIgnore = actionButton("不计", "#CBD5E1", "#334155")
+        val btnRefundAsIncome = actionButton("按普通收入记", "#FDE68A", "#78350F")
         if (summaryTransfer) {
             summaryActions.addView(
                 btnDirect,
@@ -458,9 +514,23 @@ object CaptureBubbleManager {
                 btnIgnore,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.7f),
             )
+        } else if (summaryRefund) {
+            // 退款：退款清单（悬浮窗退款模式）/ 智能记账（普通收入态，可再切退款）/ 不计
+            summaryActions.addView(
+                btnRefundList,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f).apply { marginEnd = dp(6) },
+            )
+            summaryActions.addView(
+                btnSmartIncome,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.15f).apply { marginEnd = dp(6) },
+            )
+            summaryActions.addView(
+                btnIgnore,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.7f),
+            )
         } else {
             summaryActions.addView(
-                btnSmart,
+                btnSmartIncome,
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.25f).apply { marginEnd = dp(6) },
             )
             summaryActions.addView(
@@ -766,6 +836,35 @@ object CaptureBubbleManager {
                 dismissImmediate(app)
             } else {
                 toast("${reason ?: "无法直接入账"}；敲敲记账悬浮窗不可用，已保留待记")
+                if (isActive()) showSummary()
+            }
+        }
+
+        /** 退款分支的智能记账：去掉退款标记，按普通收入态打开悬浮窗。 */
+        suspend fun fineTuneAsNormalIncome(noteText: String?) {
+            if (!isActive()) return
+            val latest = persistNote(noteText) ?: s.capture
+            s.capture = latest
+            CaptureNotifier.refreshAll(app)
+            val prefill = buildPrefill(latest).apply {
+                put("type", LocalBillType.TYPE_INCOME)
+                put("subType", LocalBillType.SUBTYPE_NORMAL)
+                remove("refund_mode")
+                remove("refund_source_bill_id")
+                remove("relatedBillId")
+            }
+            val accepted = runCatching {
+                CaptureBridgeClient(app).openQuickRecord(
+                    prefill,
+                    latest.id,
+                    UUID.randomUUID().toString(),
+                )
+            }.getOrDefault(false)
+            if (accepted) {
+                toast("已交给悬浮窗")
+                dismissImmediate(app)
+            } else {
+                toast("敲敲记账悬浮窗不可用，已保留待记")
                 if (isActive()) showSummary()
             }
         }
@@ -1081,6 +1180,52 @@ object CaptureBubbleManager {
             dismissImmediate(app)
         }
 
+        suspend fun importAsNormalIncome() {
+            val repository = CaptureApp.from(app).repository
+            val latest = withContext(Dispatchers.IO) { repository.findById(s.capture.id) } ?: s.capture
+            val now = System.currentTimeMillis()
+            val normalized = latest.copy(
+                billType = LocalBillType.TYPE_INCOME,
+                subType = LocalBillType.SUBTYPE_NORMAL,
+                needsRefundLink = false,
+                refundSourceBillId = null,
+                updatedAt = now,
+            )
+            withContext(Dispatchers.IO) {
+                repository.markAsNormalIncome(latest.id)
+            }
+            val result = CaptureBridgeClient(app).importBills(
+                listOf(
+                    normalized.toImportBill().copy(asNormalIncome = true)
+                ),
+                UUID.randomUUID().toString(),
+            )
+            if (result == null) {
+                if (isActive()) {
+                    setStatus("入账失败：敲敲记账桥接不可用\n已保留在待记", "#FCA5A5")
+                    applyState(BubbleState.RESULT)
+                }
+                return
+            }
+            val first = result.optJSONArray("results")?.optJSONObject(0)
+            val status = first?.optString("status").orEmpty()
+            if (status == ImportItemStatus.CREATED || status == ImportItemStatus.DUPLICATE) {
+                withContext(Dispatchers.IO) { repository.updateStatus(latest.id, CaptureStatus.RECORDED) }
+                CaptureNotifier.refreshAll(app)
+                if (isActive()) {
+                    setStatus("✓ 已按普通收入记", "#6EE7B7")
+                    applyState(BubbleState.RECORDED)
+                }
+            } else {
+                val error = first?.optString("error").orEmpty()
+                    .ifBlank { result.optString("error", "未知错误") }
+                if (isActive()) {
+                    setStatus("入账未完成：${humanizeImportError(error)}", "#FCA5A5")
+                    applyState(BubbleState.RESULT)
+                }
+            }
+        }
+
         fun runBusy(state: BubbleState? = null, block: suspend () -> Unit) {
             if (s.busy) return
             s.busy = true
@@ -1113,13 +1258,34 @@ object CaptureBubbleManager {
         }
 
         btnClose.setOnClickListener { dismissImmediate(app) }
-        btnSmart.setOnClickListener {
+        btnRefundList.setOnClickListener {
             if (s.busy) return@setOnClickListener
-            openInput()
+            // 退款清单：打开悬浮窗并自动进入退款模式，显示/更换原账单。
+            runBusy { fineTune(etNote.text?.toString()?.trim(), "退款需确认原账单") }
+        }
+        btnSmartIncome.setOnClickListener {
+            if (s.busy) return@setOnClickListener
+            if (BubbleRecordPolicy.isRefund(s.capture)) {
+                // 退款分支的智能记账：按普通收入态打开悬浮窗（可备注/分类，右下仍可切退款）。
+                runBusy { fineTuneAsNormalIncome(etNote.text?.toString()?.trim()) }
+            } else {
+                openInput()
+            }
         }
         btnDirect.setOnClickListener {
             if (s.busy) return@setOnClickListener
-            runBusy { importFromResult() }
+            if (BubbleRecordPolicy.isTransfer(s.capture)) {
+                TransferConfirmSheet.show(
+                    context = app,
+                    item = s.capture,
+                    onConfirm = { runBusy { importFromResult() } },
+                    onPickToAsset = {
+                        runBusy { fineTune(etNote.text?.toString()?.trim(), "请选择转入账户") }
+                    },
+                )
+            } else {
+                runBusy { importFromResult() }
+            }
         }
         btnAdjust.setOnClickListener {
             if (s.busy) return@setOnClickListener
@@ -1194,6 +1360,44 @@ object CaptureBubbleManager {
                 .translationY(0f)
                 .setDuration(220L)
                 .start()
+
+            if (isRefund) {
+                scope.launch {
+                    val (db, repository) = withContext(Dispatchers.IO) {
+                        AppDatabase.getDatabase(app) to CaptureApp.from(app).repository
+                    }
+                    var latest = withContext(Dispatchers.IO) {
+                        repository.findById(capture.id)
+                    } ?: capture
+                    // 纯手动关联：只读已保存的 refundSourceBillId，不自动猜。
+                    val source = withContext(Dispatchers.IO) {
+                        latest.refundSourceBillId?.let { db.billDao().getBillById(it) }
+                    }
+                    withContext(Dispatchers.Main) {
+                        if (session !== s) return@withContext
+                        s.capture = latest
+                        s.refundSource = source
+                        s.renderSummary()
+                        if (source != null) {
+                            tvSummary.animate().cancel()
+                            tvSummary.scaleX = 1f
+                            tvSummary.scaleY = 1f
+                            tvSummary.animate()
+                                .scaleX(1.05f)
+                                .scaleY(1.05f)
+                                .setDuration(150L)
+                                .withEndAction {
+                                    tvSummary.animate()
+                                        .scaleX(1f)
+                                        .scaleY(1f)
+                                        .setDuration(180L)
+                                        .start()
+                                }
+                                .start()
+                        }
+                    }
+                }
+            }
         } catch (_: Throwable) {
             currentView = null
             currentParams = null
@@ -1215,10 +1419,17 @@ object CaptureBubbleManager {
             put("remarks", item.note?.takeIf { it.isNotBlank() } ?: "")
             item.bookName?.let { put("book_name", it) }
             put("exclude_from_stats", item.excludeFromStats)
+            if (item.subType == LocalBillType.SUBTYPE_REFUND || item.needsRefundLink) {
+                put("refund_mode", true)
+            }
+            item.refundSourceBillId?.takeIf { it > 0L }?.let {
+                put("refund_source_bill_id", it)
+                put("relatedBillId", it)
+            }
         }
     }
 
-    private fun PaymentCapture.toImportBill(): ImportBill = ImportBill(
+    private fun PaymentCapture.toImportBill(asNormalIncome: Boolean = false): ImportBill = ImportBill(
         captureId = id,
         type = billType ?: LocalBillType.TYPE_EXPENSE,
         subType = subType ?: LocalBillType.SUBTYPE_NORMAL,
@@ -1232,6 +1443,8 @@ object CaptureBubbleManager {
         remarks = note?.takeIf { it.isNotBlank() } ?: merchant.orEmpty(),
         note = note,
         bookName = bookName,
+        relatedBillId = refundSourceBillId,
+        asNormalIncome = asNormalIncome,
         excludeFromStats = excludeFromStats,
     )
 

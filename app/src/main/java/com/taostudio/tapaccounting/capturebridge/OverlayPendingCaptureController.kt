@@ -92,6 +92,8 @@ class OverlayPendingCaptureController(
     private val tvSaveDisabledHint: TextView? = rootFloatingView.findViewById(R.id.tv_save_disabled_hint)
 
     private var isSplitMode: Boolean = false
+    /** 当前待记是普通收入时，底部开关表达「关联退款（可选）」而不是拆分。 */
+    private var isIncomeRefundToggle: Boolean = false
     private var previousCategoryText: String? = null
     private val splitItemIds = mutableSetOf<String>()
 
@@ -125,7 +127,11 @@ class OverlayPendingCaptureController(
         formController.setOnCategoryChangedListener { categoryName -> onSingleCategoryChanged(categoryName) }
 
         switchSplitBill?.setOnCheckedChangeListener { _, isChecked ->
-            onSplitToggleChanged(isChecked)
+            if (isIncomeRefundToggle) {
+                onRefundToggleChanged(isChecked)
+            } else {
+                onSplitToggleChanged(isChecked)
+            }
         }
         btnSplitPreview?.setOnClickListener {
             triggerSplitPreview()
@@ -228,18 +234,35 @@ class OverlayPendingCaptureController(
 
         val item = pendingItems[currentIndex]
         val prefill = CapturePluginClient.toPrefillJson(item)
+        formController.clearRefundSource()
         formController.updateCaptureContext(item.id, UUID.randomUUID().toString())
         formController.fillDataToUi(prefill, showToast = false, forceMultiMode = false)
 
-        val canSplit = (item.billType == LocalBillType.TYPE_EXPENSE || item.billType == LocalBillType.TYPE_INCOME)
+        val isRefund = item.subType == LocalBillType.SUBTYPE_REFUND || item.needsRefundLink
+        val isTransfer = item.billType == LocalBillType.TYPE_TRANSFER
+        val isIncome = item.billType == LocalBillType.TYPE_INCOME
+        val canSplit = !isRefund && !isTransfer &&
+            (item.billType == LocalBillType.TYPE_EXPENSE || isIncome)
         if (canSplit) {
             splitToggleRow?.visibility = View.VISIBLE
-            val isSplit = item.id in splitItemIds
-            switchSplitBill?.isChecked = isSplit
-            if (isSplit) {
-                onSplitToggleChanged(true)
+            isIncomeRefundToggle = isIncome
+            if (isIncome) {
+                switchSplitBill?.text = "关联退款（可选）"
+                tvSplitHint?.text = "选一笔原支出账单"
+                btnSplitPreview?.visibility = View.GONE
+                switchSplitBill?.isChecked = false
+                if (isSplitMode) onSplitToggleChanged(false)
+            } else {
+                switchSplitBill?.text = "拆分记账"
+                tvSplitHint?.text = "按备注拆为多条明细"
+                val isSplit = item.id in splitItemIds
+                switchSplitBill?.isChecked = isSplit
+                if (isSplit) {
+                    onSplitToggleChanged(true)
+                }
             }
         } else {
+            isIncomeRefundToggle = false
             splitToggleRow?.visibility = View.GONE
             switchSplitBill?.isChecked = false
             if (isSplitMode) {
@@ -259,7 +282,10 @@ class OverlayPendingCaptureController(
         currentIndex = 0
         noteSyncJobs.values.forEach { it.cancel() }
         noteSyncJobs.clear()
+        isIncomeRefundToggle = false
+        switchSplitBill?.text = "拆分记账"
         splitToggleRow?.visibility = View.GONE
+        formController.clearRefundSource()
         if (isSplitMode) {
             onSplitToggleChanged(false)
             switchSplitBill?.isChecked = false
@@ -288,6 +314,9 @@ class OverlayPendingCaptureController(
         currentIndex = currentIndex.coerceIn(0, pendingItems.lastIndex)
         return pendingItems[currentIndex]
     }
+
+    private fun isRefundItem(item: CapturePluginClient.PendingCaptureItem): Boolean =
+        item.subType == LocalBillType.SUBTYPE_REFUND || item.needsRefundLink
 
     private fun renderContextBar() {
         val container = contextContainer ?: return
@@ -406,7 +435,9 @@ class OverlayPendingCaptureController(
         snapshotPendingDraftIfNeeded()
         mode = FormMode.NEW_BILL
         isBatchDrawerOpen = false
+        isIncomeRefundToggle = false
         splitToggleRow?.visibility = View.GONE
+        switchSplitBill?.text = "拆分记账"
         if (isSplitMode) {
             onSplitToggleChanged(false)
             switchSplitBill?.isChecked = false
@@ -427,11 +458,25 @@ class OverlayPendingCaptureController(
         mode = FormMode.PENDING
         isBatchDrawerOpen = false
         val current = currentItem()
-        val canSplit = current != null && (current.billType == LocalBillType.TYPE_EXPENSE || current.billType == LocalBillType.TYPE_INCOME)
+        val isRefundItem = current != null &&
+            (current.subType == LocalBillType.SUBTYPE_REFUND || current.needsRefundLink)
+        val canSplit = current != null && !isRefundItem &&
+            (current.billType == LocalBillType.TYPE_EXPENSE || current.billType == LocalBillType.TYPE_INCOME)
         if (canSplit) {
             splitToggleRow?.visibility = View.VISIBLE
-            switchSplitBill?.isChecked = current?.id in splitItemIds
+            isIncomeRefundToggle = current?.billType == LocalBillType.TYPE_INCOME
+            if (isIncomeRefundToggle) {
+                switchSplitBill?.text = "关联退款（可选）"
+                tvSplitHint?.text = "选一笔原支出账单"
+                btnSplitPreview?.visibility = View.GONE
+                switchSplitBill?.isChecked = false
+            } else {
+                switchSplitBill?.text = "拆分记账"
+                tvSplitHint?.text = "按备注拆为多条明细"
+                switchSplitBill?.isChecked = current?.id in splitItemIds
+            }
         } else {
+            isIncomeRefundToggle = false
             splitToggleRow?.visibility = View.GONE
         }
         hideBatchPanel()
@@ -1156,7 +1201,8 @@ class OverlayPendingCaptureController(
                     it.id !in splitItemIds &&
                         !it.note.isNullOrBlank() &&
                         it.categoryName.isNullOrBlank() &&
-                        it.billType != LocalBillType.TYPE_TRANSFER
+                        it.billType != LocalBillType.TYPE_TRANSFER &&
+                        !isRefundItem(it)
                 }
                 if (aiTargets.isNotEmpty()) {
                     classifyPendingItems(aiTargets, showToast = false)
@@ -1164,13 +1210,17 @@ class OverlayPendingCaptureController(
 
                 val categorized = pendingItems.filter {
                     it.id !in splitItemIds &&
-                        !it.categoryName.isNullOrBlank() &&
+                        (!it.categoryName.isNullOrBlank() || isRefundItem(it)) &&
                         it.amountCents > 0L
+                }
+                val unlinkedRefunds = pendingItems.filter {
+                    it.id !in splitItemIds && isRefundItem(it) && it.refundSourceBillId == null
                 }
                 val allMissing = pendingItems.filter {
                     it.id !in splitItemIds &&
                         it.categoryName.isNullOrBlank() &&
-                        it.billType != LocalBillType.TYPE_TRANSFER
+                        it.billType != LocalBillType.TYPE_TRANSFER &&
+                        !isRefundItem(it)
                 }
                 noNoteSkipped = allMissing.filter { it.note.isNullOrBlank() }
                 noteMissingForPrompt = allMissing.filter { !it.note.isNullOrBlank() }
@@ -1193,6 +1243,10 @@ class OverlayPendingCaptureController(
                             put("remarks", finalRemark)
                             putOpt("note", item.note)
                             putOpt("bookName", item.bookName)
+                            item.refundSourceBillId?.takeIf { it > 0L }?.let {
+                                put("relatedBillId", it)
+                                put("refundSourceBillId", it)
+                            }
                         }
                     )
                 }
@@ -1266,6 +1320,9 @@ class OverlayPendingCaptureController(
 
                 if (noNoteSkipped.isNotEmpty()) {
                     toastNoNoteSkipped(noNoteSkipped)
+                }
+                if (unlinkedRefunds.isNotEmpty()) {
+                    Utils.toast(ctx, "${unlinkedRefunds.size} 笔退款未关联原账单，已保留待记")
                 }
             } catch (e: Exception) {
                 Utils.toast(ctx, "批量入账失败：${e.message ?: e.javaClass.simpleName}")
@@ -1483,6 +1540,29 @@ class OverlayPendingCaptureController(
         var categoryName: String?,
         var inferred: Boolean = false,
     )
+
+    private fun onRefundToggleChanged(isChecked: Boolean) {
+        val item = currentItem()
+        if (!isChecked) {
+            formController.clearRefundSource()
+            btnSplitPreview?.visibility = View.GONE
+            return
+        }
+        if (item == null) {
+            switchSplitBill?.isChecked = false
+            return
+        }
+        OverlayDialogs.showRefundBillPickerDialog(
+            ctx = ctx,
+            onConfirm = { bill ->
+                formController.applyRefundSource(bill)
+            },
+            onDismiss = {
+                // 不关联就按普通收入走：开关回到未选，分类行保持可见。
+                if (switchSplitBill?.isChecked == true) switchSplitBill?.isChecked = false
+            },
+        )
+    }
 
     private fun onSplitToggleChanged(isChecked: Boolean) {
         isSplitMode = isChecked

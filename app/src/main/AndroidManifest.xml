@@ -371,6 +371,7 @@
         <receiver
             android:name=".capture.rule.CaptureSyncReceiver"
             android:exported="true"
+            android:permission="com.taostudio.tapaccounting.permission.CAPTURE_BRIDGE"
             tools:ignore="ExportedReceiver">
             <intent-filter>
                 <action android:name="com.taostudio.tapaccounting.action.CAPTURE_PULL_RULES" />

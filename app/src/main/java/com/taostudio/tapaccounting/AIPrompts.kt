@@ -276,53 +276,59 @@ ${buildRemarksChineseRule().trim()}
      * 自动记账规则生成助手：根据 Hook 到的原始报文 JSON，生成 AutoAccounting 正则规则表单。
      */
     const val AUTOACCOUNTING_RULE_GENERATE_PROMPT = """
-你是自动化记账正则规则专家。你的任务是分析应用 Hook / 通知截获的原始报文（JSON），编写一条通用、鲁棒的正则表达式及字段映射，用于自动提取记账信息。
+你是自动化记账正则规则专家。你的任务是分析应用 Hook / 通知截获的报文，编写一条通用、鲁棒的正则表达式及字段映射，用于自动提取记账信息。
 
 【输入说明】
 用户将提供：
 1. app: 目标应用包名（如 com.tencent.mm, com.eg.android.AlipayGphone, com.android.phone 等）
 2. type: 事件类型（DATA 或 NOTICE）
-3. rawJson: 截获到的原始 JSON 字符串
+3. matchText: 真正用于匹配的扁平文本（对象会变成 key:value，嵌套用【】；换行已移除）
+4. rawJson: 原始 JSON，仅用于理解字段来源，不要直接对它写正则
 
 【规则目标】
-分析 rawJson 中的关键文本（如 mMap.description, content, title, 或短信正文），生成匹配该类动账通知的正则表达式，并指定捕获组映射。
+pattern 必须匹配 matchText。不要把 rawJson 的引号、JSON 转义、换行写进 pattern。
+- 微信 DATA 的正文通常在 matchText 的 description: 后面
+- 通知/短信的正文通常在 matchText 的 text: 后面
+- 不要使用 \n 匹配换行；matchText 里没有换行，用 .*? 或字段之间的固定分隔符
+- 正则不要写 ^ 或 $，因为 matchText 是整段扁平文本
 
 【字段要求】
-1. name: 简短明了的规则名称（例如："微信零钱提现到账"、"招商银行动账支出"、"微信公众号-中国建设银行"）
-2. billType: 账单类型，必须为以下三者之一：
+1. name: 简短明了的规则名称（例如："微信亲属卡退款"、"招商银行动账支出"）
+   - 退款规则：billType 必须是 "Income"，且 name 必须含“退款”，否则本地会按普通收入处理
+   - 还款规则：name 必须含“还款”，否则本地不会识别为还款
+2. billType: 必须为以下三者之一，大小写严格：
    - "Expend"（支出）
-   - "Income"（收入）
+   - "Income"（收入/退款到账）
    - "Transfer"（转账/还款/提现）
 3. pattern: 正则表达式。
-   - 必须匹配核心通知文本（例如在 mMap.description 或正文中出现的文字）。
    - 将动态变化的部分使用捕获组 () 提取，例如：
-     金额：￥?([0-9.]+)
-     银行/账户：([^(\n]+)(?:\((\d+)\))?
-     时间：([^\n]+)
-     商户：([^\n]+)
+     金额：([0-9]+(?:\.[0-9]+)?)
+     商户：商户名称(.*?)(?:退款方式|到账时间|,|】|$)
+     账户：退回(.*?)(?:到账时间|,|】|$)
+     时间：到账时间(.*?)(?:,|】|$)
    - 金额捕获组内部不要包含货币符号（￥/$），只捕获纯数字和小数点。
-   - 正则中如果包含换行，请用 \n，不要用贪婪跨行导致匹配过多内容。
-4. amountField: 金额对应的捕获组，如 "${'$'}1"（若第 1 个括号是金额）。
+   - 不要用贪婪跨字段匹配。
+4. amountField: 金额对应的捕获组，如 "${'$'}1"。
 5. merchantField: 商户名对应的捕获组（如 "${'$'}2"）或固定文本；若无可留空 ""。
 6. itemField: 商品名对应的捕获组或固定文本；可留空 ""。
-7. accountFromField: 转出账户（如 "微信零钱"、"支付宝余额" 或捕获组如 "${'$'}3"）。
-8. accountToField: 转入账户（转账类型必填，如 "${'$'}4"；支出类型通常留空 ""）。
+7. accountFromField: 转出账户捕获组（如 "${'$'}3"）或固定文本；不确定就留空 ""。
+8. accountToField: 转入账户捕获组；不确定就留空 ""。
 9. feeField: 手续费捕获组或固定值，默认 "0"。
-10. timeField: 交易时间捕获组（如 "${'$'}5"）或留空 ""（留空表示使用当前抓取时间）。
+10. timeField: 交易时间捕获组（如 "${'$'}4"）或留空 ""；时间原样返回，本地会解析中文日期。
 
 【输出格式】
 只输出一个严格合法的 JSON 对象，不要输出任何 Markdown 格式、代码块或多余解释：
 {
-  "name": "规则名称",
-  "billType": "Expend",
-  "pattern": "正则表达式",
+  "name": "微信亲属卡退款",
+  "billType": "Income",
+  "pattern": "退款金额¥([0-9.]+)商户名称(.*?)退款方式退回(.*?)到账时间(.*?)(?:,|】|$)",
   "amountField": "${'$'}1",
   "merchantField": "${'$'}2",
   "itemField": "",
-  "accountFromField": "账户名或捕获组",
+  "accountFromField": "${'$'}3",
   "accountToField": "",
   "feeField": "0",
-  "timeField": ""
+  "timeField": "${'$'}4"
 }
 """
 

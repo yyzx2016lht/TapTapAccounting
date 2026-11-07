@@ -77,6 +77,66 @@ class CaptureSchemaMigrationTest {
         }
     }
 
+    @Test
+    fun migration44To45AddsRefundSourceBillId() {
+        Class.forName("org.sqlite.JDBC")
+        DriverManager.getConnection("jdbc:sqlite::memory:").use { connection ->
+            connection.createStatement().use { statement ->
+                CAPTURE_MIGRATION_41_42_SQL.forEach { statement.execute(it) }
+                statement.execute(
+                    "CREATE TABLE IF NOT EXISTS `ai_rule` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`keyword` TEXT NOT NULL, " +
+                        "`targetType` INTEGER, " +
+                        "`targetCategory` TEXT, " +
+                        "`targetAccount1` TEXT, " +
+                        "`targetAccount2` TEXT, " +
+                        "`isEnabled` INTEGER NOT NULL)"
+                )
+                CAPTURE_MIGRATION_42_43_SQL.forEach { statement.execute(it) }
+                CAPTURE_MIGRATION_43_44_SQL.forEach { statement.execute(it) }
+                CAPTURE_MIGRATION_44_45_SQL.forEach { statement.execute(it) }
+            }
+
+            var found: PragmaColumn? = null
+            connection.createStatement().use { statement ->
+                statement.executeQuery("PRAGMA table_info(`payment_captures`)").use { cursor ->
+                    while (cursor.next()) {
+                        if (cursor.getString("name") == "refundSourceBillId") {
+                            found = PragmaColumn(
+                                type = cursor.getString("type").orEmpty().uppercase(),
+                                notNull = cursor.getInt("notnull") != 0,
+                                defaultValue = cursor.getString("dflt_value"),
+                                primaryKey = cursor.getInt("pk") != 0,
+                            )
+                        }
+                    }
+                }
+            }
+            assertEquals("INTEGER", found?.type)
+            assertEquals(false, found?.notNull)
+        }
+
+        val schemaFile = File(
+            "schemas/com.taostudio.tapaccounting.data.local.AppDatabase/45.json",
+        )
+        assertTrue("找不到 Room 导出的 45.json：${schemaFile.absolutePath}", schemaFile.isFile)
+        val entities = JSONObject(schemaFile.readText())
+            .getJSONObject("database")
+            .getJSONArray("entities")
+        var columns = emptyList<String>()
+        for (index in 0 until entities.length()) {
+            val entity = entities.getJSONObject(index)
+            if (entity.getString("tableName") == "payment_captures") {
+                val fields = entity.getJSONArray("fields")
+                columns = (0 until fields.length()).map {
+                    fields.getJSONObject(it).getString("columnName")
+                }
+            }
+        }
+        assertTrue("45.json 的 payment_captures 缺少 refundSourceBillId", "refundSourceBillId" in columns)
+    }
+
     private fun assertColumns(connection: Connection, table: String, entity: JSONObject) {
         val expected = linkedMapOf<String, JSONObject>()
         val fields = entity.getJSONArray("fields")

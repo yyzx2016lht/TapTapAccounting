@@ -84,6 +84,8 @@ object AutoAccountingRuleEngine {
     private data class RuleDef(
         val name: String,
         val systemRuleName: String,
+        /** 用户规则需要 rawJson + 扁平文本两遍尝试。 */
+        val isUser: Boolean,
         /** rule.js + `JSON.stringify(rule_x.get(data))`，加载时拼一次。 */
         val code: String,
     )
@@ -145,7 +147,42 @@ object AutoAccountingRuleEngine {
         val output: String? = null,
         val fields: List<Pair<String, String>> = emptyList(),
         val error: String? = null,
+        /** 规则输出是否能被生产链路接受（type 非空、money > 0）。 */
+        val valid: Boolean = matched,
+        /** 测试命中但生产会被丢弃/待分类的原因。 */
+        val warning: String? = null,
+        /** raw / converted / text；用户规则按 raw → DataConvert → 正文投影 尝试。 */
+        val matchedInput: String? = null,
+        val localTypeLabel: String? = null,
     )
+
+    internal data class OutputInspection(
+        val type: String,
+        val money: Double,
+        val valid: Boolean,
+        val warning: String?,
+        val localTypeLabel: String?,
+    )
+
+    /** 测试/生产共用的输出判定，避免测试说通过、生产又丢弃。 */
+    internal fun inspectOutput(obj: JSONObject, ruleName: String): OutputInspection {
+        val type = normalizeAutoType(obj.optString("type"))
+        val money = obj.optDouble("money", Double.NaN)
+        val valid = type.isNotBlank() && !money.isNaN() && money > 0.0
+        val local = BillTypeLocalizer.localize(type, ruleName)
+        val warning = buildList {
+            if (type.isBlank()) add("输出缺少 type，生产环境会丢弃")
+            if (money.isNaN() || money <= 0.0) add("金额无效（${obj.opt("money")}），生产环境会丢弃")
+            if (local == null) add("规则名不含“退款/还款”等关键词，生产环境会按待分类处理")
+        }.joinToString("；").takeIf { it.isNotBlank() }
+        return OutputInspection(
+            type = type,
+            money = money,
+            valid = valid,
+            warning = warning,
+            localTypeLabel = localTypeLabel(local),
+        )
+    }
 
     /**
      * 用 QuickJS 单独跑一条规则，不写入任何状态；供规则页样本测试使用。
@@ -157,36 +194,68 @@ object AutoAccountingRuleEngine {
         js: String,
         systemRuleName: String,
         rawJson: String,
+        ruleName: String = "",
+        isUser: Boolean = false,
     ): RuleTestResult {
-        if (common.isBlank()) return RuleTestResult(false, error = "缺少 common 规则脚本")
         if (js.isBlank()) return RuleTestResult(false, error = "规则 JS 为空")
         if (!SYSTEM_RULE_NAME.matches(systemRuleName)) {
             return RuleTestResult(false, error = "规则变量名非法：$systemRuleName")
         }
+        val converted = if (isUser) RuleDataConvert.convert(rawJson) else rawJson
+        val projected = if (isUser) RuleTextProjection.extract(rawJson) else null
         return try {
             quickJs.createJSRuntime().use { runtime ->
                 runtime.createJSContext().use { ctx ->
                     installGlobals(ctx, rawJson)
                     try {
-                        ctx.evaluate(common, "common.js")
+                        if (common.isNotBlank()) ctx.evaluate(common, "common.js")
                         ctx.evaluate(CONSOLE_SHIM, "console.js")
                     } catch (t: Throwable) {
                         return RuleTestResult(false, error = "common.js 执行失败：${describe(t)}")
                     }
-                    val output = try {
-                        ctx.evaluate(
-                            js + "\nJSON.stringify(" + systemRuleName + ".get(data))",
-                            "rule_test.js",
-                            String::class.java,
-                        )
-                    } catch (_: ClassCastException) {
-                        null
-                    } catch (t: Throwable) {
-                        return RuleTestResult(false, error = "规则执行失败：${describe(t)}")
+
+                    var output: String? = null
+                    var matchedInput: String? = null
+                    var lastError: String? = null
+                    val inputs = if (isUser) {
+                        buildList {
+                            add("raw" to rawJson)
+                            if (converted != rawJson) add("converted" to converted)
+                            if (projected != null && projected != rawJson && projected != converted) {
+                                add("text" to projected)
+                            }
+                        }
+                    } else {
+                        listOf("raw" to rawJson)
                     }
+                    for ((kind, text) in inputs) {
+                        try {
+                            setData(ctx, text)
+                            output = ctx.evaluate(
+                                js + "\nJSON.stringify(" + systemRuleName + ".get(data))",
+                                "rule_test.js",
+                                String::class.java,
+                            )
+                        } catch (_: ClassCastException) {
+                            output = null
+                        } catch (t: Throwable) {
+                            lastError = describe(t)
+                            output = null
+                        }
+                        if (!output.isNullOrBlank() && output != "null" && output != "undefined") {
+                            matchedInput = kind
+                            break
+                        }
+                    }
+
                     if (output.isNullOrBlank() || output == "null" || output == "undefined") {
-                        return RuleTestResult(false)
+                        return RuleTestResult(
+                            matched = false,
+                            error = lastError?.let { "规则执行失败：$it" },
+                            matchedInput = null,
+                        )
                     }
+
                     val obj = try {
                         JSONObject(output)
                     } catch (t: Throwable) {
@@ -194,12 +263,21 @@ object AutoAccountingRuleEngine {
                             false,
                             output = output,
                             error = "规则输出不是 JSON 对象",
+                            matchedInput = matchedInput,
                         )
                     }
+
+                    val inspection = inspectOutput(obj, ruleName.ifBlank { systemRuleName })
+                    val fields = describeFields(obj).toMutableList()
+                    inspection.localTypeLabel?.let { fields.add("本地类型" to it) }
                     RuleTestResult(
                         matched = true,
                         output = obj.toString(),
-                        fields = describeFields(obj),
+                        fields = fields,
+                        valid = inspection.valid,
+                        warning = inspection.warning,
+                        matchedInput = matchedInput,
+                        localTypeLabel = inspection.localTypeLabel,
                     )
                 }
             }
@@ -251,25 +329,57 @@ object AutoAccountingRuleEngine {
                 runtime.createJSContext().use { ctx ->
                     installGlobals(ctx, rawJson)
                     try {
-                        ctx.evaluate(rules.common, "common.js")
+                        if (rules.common.isNotBlank()) {
+                            ctx.evaluate(rules.common, "common.js")
+                        }
                         ctx.evaluate(CONSOLE_SHIM, "console.js")
                     } catch (t: Throwable) {
                         log("common.js failed: ${describe(t)}")
                         return ParseOutcome.NoMatch
                     }
 
+                    val converted = if (candidates.any { it.isUser }) {
+                        RuleDataConvert.convert(rawJson)
+                    } else {
+                        rawJson
+                    }
+                    val projected = if (candidates.any { it.isUser }) {
+                        RuleTextProjection.extract(rawJson)
+                    } else {
+                        null
+                    }
                     for (rule in candidates) {
                         executed++
-                        val output = try {
-                            ctx.evaluate(rule.code, "rule.js", String::class.java)
-                        } catch (t: ClassCastException) {
-                            // JSON.stringify(undefined) 得到 undefined，String adapter 无法转换；
-                            // 语义上等同“该规则没命中”，不当作故障。
-                            continue
-                        } catch (t: Throwable) {
-                            failures++
-                            logFailure("rule failed id=${rule.systemRuleName} name=${rule.name}: ${describe(t)}")
-                            continue
+                        var output: String? = null
+                        var matchedInput: String? = null
+                        val inputs = if (rule.isUser) {
+                            buildList {
+                                add("raw" to rawJson)
+                                if (converted != rawJson) add("converted" to converted)
+                                if (projected != null && projected != rawJson && projected != converted) {
+                                    add("text" to projected)
+                                }
+                            }
+                        } else {
+                            listOf("raw" to rawJson)
+                        }
+                        for ((kind, text) in inputs) {
+                            try {
+                                setData(ctx, text)
+                                output = ctx.evaluate(rule.code, "rule.js", String::class.java)
+                            } catch (_: ClassCastException) {
+                                // JSON.stringify(undefined) 得到 undefined，String adapter 无法转换；
+                                // 语义上等同“该规则没命中”，不当作故障。
+                                output = null
+                            } catch (t: Throwable) {
+                                failures++
+                                logFailure("rule failed id=${rule.systemRuleName} name=${rule.name} input=$kind: ${describe(t)}")
+                                output = null
+                            }
+                            if (!output.isNullOrBlank() && output != "null" && output != "undefined") {
+                                matchedInput = kind
+                                break
+                            }
                         }
 
                         if (output.isNullOrBlank() || output == "null" || output == "undefined") {
@@ -284,7 +394,7 @@ object AutoAccountingRuleEngine {
                             continue
                         }
 
-                        val billType = obj.optString("type")
+                        val billType = normalizeAutoType(obj.optString("type"))
                         if (billType.isEmpty()) {
                             failures++
                             logFailure("rule output missing type name=${rule.name}: ${output.take(200)}")
@@ -320,13 +430,13 @@ object AutoAccountingRuleEngine {
                         }
                         if (local == null) {
                             log(
-                                "matched-but-unclassified rule=${rule.name} type=$billType " +
+                                "matched-but-unclassified rule=${rule.name} type=$billType input=$matchedInput " +
                                     "money=${parsed.amountCents} merchant=${parsed.merchant ?: "-"} " +
                                     "channel=${parsed.channel ?: "-"}",
                             )
                         } else {
                             log(
-                                "matched rule=${rule.name} type=$billType money=${parsed.amountCents} " +
+                                "matched rule=${rule.name} type=$billType input=$matchedInput money=${parsed.amountCents} " +
                                     "local=${parsed.localType}/${parsed.localSubType} " +
                                     "refundLink=${parsed.needsRefundLink} " +
                                     "merchant=${parsed.merchant ?: "-"} channel=${parsed.channel ?: "-"}",
@@ -353,7 +463,44 @@ object AutoAccountingRuleEngine {
     private fun installGlobals(ctx: JSContext, rawJson: String) {
         val global = ctx.globalObject
         global.setProperty("print", ctx.createJSFunction { _, _ -> ctx.createJSUndefined() })
-        global.setProperty("data", ctx.createJSString(rawJson))
+        setData(ctx, rawJson)
+    }
+
+    private fun setData(ctx: JSContext, text: String) {
+        ctx.globalObject.setProperty("data", ctx.createJSString(text))
+    }
+
+    private fun normalizeAutoType(raw: String): String = when (raw.trim().lowercase(Locale.US)) {
+        "income" -> "Income"
+        "transfer" -> "Transfer"
+        "expend" -> "Expend"
+        else -> raw.trim()
+    }
+
+    private fun localTypeLabel(mapping: LocalBillTypeMapping?): String? {
+        if (mapping == null) return null
+        return when (mapping.type) {
+            LocalBillType.TYPE_EXPENSE -> "支出"
+            LocalBillType.TYPE_INCOME -> if (mapping.subType == LocalBillType.SUBTYPE_REFUND) "收入/退款" else "收入"
+            LocalBillType.TYPE_TRANSFER -> when (mapping.subType) {
+                LocalBillType.SUBTYPE_REPAYMENT -> "转账/还款"
+                else -> "转账"
+            }
+            else -> null
+        }
+    }
+
+    private fun normalizeCurrency(raw: String?): String {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty()) return DEFAULT_CURRENCY
+        return when (text.uppercase(Locale.US)) {
+            "RMB", "人民币", "￥", "¥", "CNY" -> "CNY"
+            "USD", "美元", "$" -> "USD"
+            "EUR", "欧元", "€" -> "EUR"
+            "JPY", "日元", "円" -> "JPY"
+            "HKD", "港币", "港元" -> "HKD"
+            else -> text.uppercase(Locale.US)
+        }
     }
 
     private fun buildParsed(
@@ -367,10 +514,16 @@ object AutoAccountingRuleEngine {
         if (cents <= 0L) return null
 
         val rawTime = obj.optLong("time", 0L)
+        val parsedTextTime = if (rawTime <= 0L) {
+            RuleDateParser.parseMillis(obj.stringOrNull("timeText")) ?: 0L
+        } else {
+            0L
+        }
+        val effectiveTime = if (rawTime > 0L) rawTime else parsedTextTime
         val paidAt = when {
-            rawTime <= 0L -> System.currentTimeMillis()
-            rawTime < SECONDS_THRESHOLD -> rawTime * 1000L
-            else -> rawTime
+            effectiveTime <= 0L -> System.currentTimeMillis()
+            effectiveTime < SECONDS_THRESHOLD -> effectiveTime * 1000L
+            else -> effectiveTime
         }
         val feeCents = (obj.optDouble("fee", 0.0) * 100.0).roundToLong()
 
@@ -393,7 +546,7 @@ object AutoAccountingRuleEngine {
             accountNameFrom = obj.stringOrNull("accountNameFrom"),
             accountNameTo = obj.stringOrNull("accountNameTo"),
             feeCents = feeCents,
-            currency = obj.stringOrNull("currency") ?: DEFAULT_CURRENCY,
+            currency = normalizeCurrency(obj.stringOrNull("currency")),
             channel = obj.stringOrNull("channel"),
         )
     }
@@ -420,8 +573,7 @@ object AutoAccountingRuleEngine {
         val bundle = RuleBundleStore.load(context)
         val common = bundle.common
         if (common.isBlank()) {
-            log("rules bundle empty; local rules only")
-            return RuleSet(common = "", byKey = emptyMap())
+            log("common.js is empty; self-contained user rules can still run")
         }
 
         val byKey = LinkedHashMap<String, MutableList<RuleDef>>()
@@ -443,7 +595,14 @@ object AutoAccountingRuleEngine {
             if (rule.isUser) userRules++
             val code = js + "\nJSON.stringify(" + systemRuleName + ".get(data))"
             byKey.getOrPut("$app|$type") { ArrayList() }
-                .add(RuleDef(name = rule.name, systemRuleName = systemRuleName, code = code))
+                .add(
+                    RuleDef(
+                        name = rule.name,
+                        systemRuleName = systemRuleName,
+                        isUser = rule.isUser,
+                        code = code,
+                    ),
+                )
         }
         log(
             "rules loaded total=${bundle.rules.size} user=$userRules " +
@@ -473,6 +632,7 @@ object AutoAccountingRuleEngine {
         add("手续费", "fee")
         add("币种", "currency")
         add("时间", "time")
+        add("时间文本", "timeText")
         add("渠道", "channel")
         return fields
     }

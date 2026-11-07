@@ -14,6 +14,7 @@ import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import com.taostudio.tapaccounting.capture.notify.CaptureNotifier
 import com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine
 import com.taostudio.tapaccounting.capture.parse.CaptureRuleMatcher
+import com.taostudio.tapaccounting.capture.refund.RefundSignalDetector
 import com.taostudio.tapaccounting.capture.rule.CaptureRuleBundleBootstrap
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Bill
@@ -116,6 +117,9 @@ internal object CaptureIngestCoordinator {
                     } else {
                         item
                     }
+                }?.let { item ->
+                    // 规则没识别退款时，用原文兜底；排除返利/返现/红包。
+                    RefundSignalDetector.apply(item, ruleName = analysis.ruleName)
                 }
 
                 val rawJson = payload.rawJson
@@ -151,6 +155,7 @@ internal object CaptureIngestCoordinator {
                         ruleName = analysis.ruleName,
                     )
                 }
+                // 手动关联：入库后不自动猜原账单，等待用户在气泡/待记页选择。
                 val onlyExpense = CapturePrefs.isOnlyExpense(app)
                 val pendingItems = repository.listPending(50, onlyExpense = onlyExpense)
                 val count = pendingItems.size
@@ -196,11 +201,15 @@ internal object CaptureIngestCoordinator {
                 }
                 return
             }
-            // 屏幕上已经有气泡：只更新笔数，不再弹第二个。
-            if (com.taostudio.tapaccounting.capture.notify.CaptureBubbleManager.isShowing()) {
-                com.taostudio.tapaccounting.capture.notify.CaptureBubbleManager
-                    .updatePendingCount(pendingItems.size)
-                return
+            // 屏幕上已经有气泡：完整卡片只更新笔数；胶囊态先 pulse，再弹最新一笔摘要。
+            val bubble = com.taostudio.tapaccounting.capture.notify.CaptureBubbleManager
+            if (bubble.isShowing()) {
+                bubble.updatePendingCount(pendingItems.size)
+                if (bubble.isPeeking()) {
+                    bubble.pulsePeek(app)
+                } else {
+                    return
+                }
             }
             // 同一笔支付可能连续到达 WCDB/AppMessage/到账通知多条事件；
             // 450ms 内只保留最后一次，避免一个动作连弹多个气泡。

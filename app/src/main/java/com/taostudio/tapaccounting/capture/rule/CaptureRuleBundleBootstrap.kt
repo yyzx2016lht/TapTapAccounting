@@ -70,11 +70,11 @@ object CaptureRuleBundleBootstrap {
     }
 
     private fun install(context: Context, json: String, source: String): Boolean = try {
-        val bundle = RuleBundleStore.installFromJson(context, json)
+        val bundle = RuleBundleStore.importPreservingUser(context, json)
         Log.i(
             TAG,
             "rule bundle imported from $source: rules=${bundle.rules.size} " +
-                "enabled=${bundle.enabledCount} source=${bundle.source}",
+                "user=${bundle.userCount} enabled=${bundle.enabledCount} source=${bundle.source}",
         )
         true
     } catch (t: Throwable) {

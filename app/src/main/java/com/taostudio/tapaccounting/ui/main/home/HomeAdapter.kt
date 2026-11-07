@@ -906,12 +906,19 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             tvExcludeStats.visibility = if (bill.excludeFromStats && !isDeprecated) View.VISIBLE else View.GONE
 
             val suffix = detailSuffixProvider?.invoke(bill).orEmpty()
-            val (primaryText, secondaryText) = BillDisplayFormatter.resolvePrimarySecondaryText(
+            val (primaryText, secondaryBase) = BillDisplayFormatter.resolvePrimarySecondaryText(
                 categoryText = categoryText,
                 remarkText = bill.remark,
                 suffixText = suffix,
                 remarkPriority = remarkPriority
             )
+            // 退款行补充原账单指向：不查库，只显示关联 id，点击进详情可见来源账本。
+            val secondaryText = if (isRefund && bill.relatedBillId != null && bill.relatedBillId > 0L) {
+                if (secondaryBase.isNotEmpty()) "$secondaryBase · 原账单 #${bill.relatedBillId}"
+                else "原账单 #${bill.relatedBillId}"
+            } else {
+                secondaryBase
+            }
             tvCategory.text = primaryText
             if (secondaryText.isNotEmpty()) {
                 tvDetail.text = secondaryText

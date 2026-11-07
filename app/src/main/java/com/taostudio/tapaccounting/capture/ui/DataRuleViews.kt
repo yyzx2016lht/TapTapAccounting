@@ -21,6 +21,8 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import com.taostudio.tapaccounting.capture.bridge.CaptureBridgeClient
+import com.taostudio.tapaccounting.capture.CaptureApp
+import com.taostudio.tapaccounting.capture.data.CaptureEvent
 import com.taostudio.tapaccounting.capture.data.CapturePrefs
 import com.taostudio.tapaccounting.capture.data.RuleBundleCodec
 import com.taostudio.tapaccounting.capture.data.RuleBundleStore
@@ -31,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -246,7 +249,7 @@ internal class DataRuleViews(
             }
             if (systemRules.isNotEmpty()) {
                 val catLabel = if (selectedCategory == RuleCategory.ALL) "系统规则" else "${selectedCategory.emoji} ${selectedCategory.title}规则"
-                listHost.addView(sectionTitle("$catLabel (${filtered.size - userRules.size})", "只读 · 可测试/复制/启停"))
+                listHost.addView(sectionTitle("$catLabel (${filtered.size - userRules.size})", "只读 · 可测试/复制并编辑/启停"))
                 systemRules.forEach { listHost.addView(buildRuleCard(it, currentBundle ?: bundle)) }
             }
             if (filtered.size > shown.size) {
@@ -620,10 +623,8 @@ internal class DataRuleViews(
             setPadding(0, dp(9), 0, 0)
         }
         if (rule.isUser) {
-            if (rule.meta != null) {
-                addAction(actionRow, "编辑", CaptureUi.BRAND_DARK, CaptureUi.BRAND_SOFT, CaptureUi.BRAND_BORDER) {
-                    showRuleForm(rule, bundle)
-                }
+            addAction(actionRow, "编辑", CaptureUi.BRAND_DARK, CaptureUi.BRAND_SOFT, CaptureUi.BRAND_BORDER) {
+                openRuleEditor(rule, bundle)
             }
             addAction(actionRow, "原始 JS", CaptureUi.TEXT_SECONDARY, CaptureUi.BG_SUBTLE, CaptureUi.BORDER) {
                 showRawJsEditor(rule, bundle)
@@ -633,8 +634,8 @@ internal class DataRuleViews(
             showRuleTestDialog(rule, bundle.common)
         }
         if (!rule.isUser) {
-            addAction(actionRow, "复制为我的", CaptureUi.SUCCESS, CaptureUi.SUCCESS_SOFT, CaptureUi.SUCCESS_BORDER) {
-                copyAsMine(rule, bundle)
+            addAction(actionRow, "复制并编辑", CaptureUi.SUCCESS, CaptureUi.SUCCESS_SOFT, CaptureUi.SUCCESS_BORDER) {
+                copyAsMine(rule, bundle, editAfter = true)
             }
         } else {
             addAction(actionRow, "删除", CaptureUi.DANGER, CaptureUi.DANGER_SOFT, CaptureUi.DANGER_BORDER) {
@@ -736,7 +737,11 @@ internal class DataRuleViews(
         }
     }
 
-    private fun copyAsMine(rule: RuleBundleCodec.Rule, bundle: RuleBundleCodec.Bundle) {
+    internal fun copyAsMine(
+        rule: RuleBundleCodec.Rule,
+        bundle: RuleBundleCodec.Bundle,
+        editAfter: Boolean = false,
+    ) {
         val newName = nextRuleName(bundle, RuleJsBuilder.newRuleName())
         val copy = rule.copy(
             systemRuleName = newName,
@@ -749,7 +754,156 @@ internal class DataRuleViews(
             updateAt = System.currentTimeMillis(),
             meta = rule.meta?.let { copyJson(it) },
         )
-        persistRule(copy, "已复制为我的规则，可点「编辑」或「原始 JS」修改")
+        persistRule(copy, "已复制为我的规则") {
+            if (editAfter) openRuleEditor(copy, bundle)
+        }
+    }
+
+    internal fun editRule(rule: RuleBundleCodec.Rule, bundle: RuleBundleCodec.Bundle) {
+        openRuleEditor(rule, bundle)
+    }
+
+    internal fun copyAndEdit(rule: RuleBundleCodec.Rule, bundle: RuleBundleCodec.Bundle) {
+        copyAsMine(rule, bundle, editAfter = true)
+    }
+
+    private fun openRuleEditor(rule: RuleBundleCodec.Rule, bundle: RuleBundleCodec.Bundle) {
+        if (RuleJsBuilder.RuleForm.fromMeta(rule.meta) != null) {
+            scope.launch {
+                val sample = recentEventForRule(rule)?.rawJson
+                showRuleForm(rule, bundle, sampleJson = sample)
+            }
+        } else {
+            showJsRuleSettings(rule, bundle)
+        }
+    }
+
+    private suspend fun recentEventForRule(rule: RuleBundleCodec.Rule): CaptureEvent? =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val events = CaptureApp.from(activity).eventRepository.listRecent(200)
+                    .filter { candidate ->
+                        AutoAccountingRuleEngine.packageForSource(candidate.source)
+                            ?.equals(rule.app, ignoreCase = true) == true &&
+                            candidate.rawType.equals(rule.type, ignoreCase = true)
+                    }
+                val needsMMap = rule.js.contains("parseWechat") ||
+                    (rule.type == RuleBundleCodec.TYPE_DATA &&
+                        rule.app.contains("tencent", ignoreCase = true) &&
+                        (rule.name.contains("退款") || rule.name.contains("支付") || rule.name.contains("消费")))
+                val prefersTransfer = rule.name.contains("转账") || rule.name.contains("红包")
+                val titles = RuleJsBuilder.extractWechatTitles(rule.js).orEmpty()
+                events.firstOrNull { event ->
+                    val mMap = runCatching {
+                        JSONObject(event.rawJson).optJSONObject("mMap")
+                    }.getOrNull()
+                    if (needsMMap && mMap == null) return@firstOrNull false
+                    if (prefersTransfer &&
+                        !event.rawJson.contains("\"type\":\"transfer\"") &&
+                        !event.rawJson.contains("\"type\":\"red_package\"") &&
+                        !event.rawJson.contains("\"type\":\"aa\"")
+                    ) {
+                        return@firstOrNull false
+                    }
+                    if (titles.isEmpty()) return@firstOrNull true
+                    val title = mMap?.optString("title").orEmpty()
+                    titles.any { title.startsWith(it) }
+                } ?: events.firstOrNull { event ->
+                    !needsMMap || event.rawJson.contains("\"mMap\"")
+                }
+            }.getOrNull()
+        }
+
+    /**
+     * 复制/导入来的系统 JS 规则没有表单 meta；这里提供名称和标题匹配的结构化入口，
+     * 标题数组仍写回 JS，保证测试与生产执行同一份代码。
+     */
+    private fun showJsRuleSettings(rule: RuleBundleCodec.Rule, bundle: RuleBundleCodec.Bundle) {
+        val titles = RuleJsBuilder.extractWechatTitles(rule.js)
+        val layout = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        layout.addView(TextView(activity).apply {
+            text = "这是 JS 规则。可修改规则名称和 common.parseWechat 的标题列表；复杂逻辑用「原始 JS」。"
+            textSize = 11.5f
+            setTextColor(CaptureUi.TEXT_MUTED)
+            setPadding(0, 0, 0, dp(6))
+        })
+        val nameInput = addField(layout, "规则名称", "例如：微信亲属卡退款", rule.name)
+        layout.addView(fieldLabel("标题匹配（每行一个；留空不修改）"))
+        val titleInput = EditText(activity).apply {
+            setText(titles?.joinToString("\n").orEmpty())
+            hint = if (titles == null) {
+                "这个 JS 没有可识别的标题数组，请用原始 JS 编辑"
+            } else {
+                "例如：退款到账通知\n亲属卡退款到账通知"
+            }
+            textSize = 12.5f
+            typeface = Typeface.MONOSPACE
+            gravity = Gravity.TOP
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 3
+            maxLines = 6
+            isEnabled = titles != null
+            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setHintTextColor(CaptureUi.TEXT_MUTED)
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = CaptureUi.roundedBg(CaptureUi.BG_SUBTLE, dp(9), dp(1), CaptureUi.BORDER)
+        }
+        layout.addView(titleInput)
+        layout.addView(TextView(activity).apply {
+            text = "规则名含「退款」「还款」会影响本地账单类型；“到期/到账”等标题变体应加在标题匹配里。"
+            textSize = 11f
+            setTextColor(CaptureUi.TEXT_MUTED)
+            setPadding(0, dp(4), 0, 0)
+        })
+
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle("规则设置 · ${rule.name}")
+            .setView(ScrollView(activity).apply { addView(layout) })
+            .setPositiveButton("保存", null)
+            .setNeutralButton("原始 JS", null)
+            .setNegativeButton("取消", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                dialog.dismiss()
+                showRawJsEditor(rule, bundle)
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val name = nameInput.text?.toString()?.trim().orEmpty()
+                if (name.isBlank()) {
+                    toast("规则名称不能为空")
+                    return@setOnClickListener
+                }
+                var updatedJs = rule.js
+                val newTitles = titleInput.text?.toString()
+                    ?.lineSequence()
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() }
+                    ?.toList()
+                    .orEmpty()
+                if (titles != null && newTitles.isNotEmpty() && newTitles != titles) {
+                    val patched = RuleJsBuilder.replaceWechatTitles(rule.js, newTitles)
+                    if (patched == null) {
+                        toast("没有找到可替换的标题数组，请用「原始 JS」修改")
+                        return@setOnClickListener
+                    }
+                    updatedJs = patched
+                }
+                val updated = rule.copy(
+                    name = name,
+                    js = updatedJs,
+                    source = RuleBundleCodec.SOURCE_USER,
+                    creator = RuleBundleCodec.CREATOR_USER,
+                    updateAt = System.currentTimeMillis(),
+                )
+                dialog.dismiss()
+                persistRule(updated, "已保存「${updated.name}」")
+            }
+        }
+        dialog.show()
     }
 
     private fun confirmDelete(rule: RuleBundleCodec.Rule) {
@@ -877,6 +1031,7 @@ internal class DataRuleViews(
             "正则表达式",
             "例如：支付￥(\\d+\\.\\d{2}).*?商户：(.*?)，",
             initial.pattern,
+            singleLine = false,
         )
         val etAmount = addField(layout, "金额（捕获组，如 \$1）", "\$1 表示第 1 个括号；也可填固定金额", initial.amountField)
         val etMerchant = addField(layout, "商户（捕获组或固定值）", "如 \$2", initial.merchantField)
@@ -897,7 +1052,7 @@ internal class DataRuleViews(
         layout.addView(enabledBox)
 
         val formHint = TextView(activity).apply {
-            text = "保存后生成 var rule_x = {...}，付款时优先跑「我的」规则。"
+            text = "保存后生成 var rule_x = {...}，付款时优先跑「我的」规则。规则名含「退款」「还款」会影响本地账单类型。"
             textSize = 11.5f
             setTextColor(CaptureUi.TEXT_MUTED)
             setPadding(0, dp(4), 0, dp(8))
@@ -1151,39 +1306,43 @@ internal class DataRuleViews(
             }
 
             val r = result.rule
-            val form = RuleJsBuilder.RuleForm(
-                app = appPkg,
-                type = type,
-                name = r.optString("name", "AI 生成规则"),
-                enabled = true,
-                pattern = r.optString("pattern"),
-                billType = RuleJsBuilder.normalizeBillType(r.optString("billType", RuleJsBuilder.BILL_EXPEND)),
-                amountField = r.optString("amountField", "$1"),
-                merchantField = r.optString("merchantField"),
-                itemField = r.optString("itemField"),
-                accountFromField = r.optString("accountFromField"),
-                accountToField = r.optString("accountToField"),
-                feeField = r.optString("feeField", "0"),
-                currencyField = r.optString("currencyField", "CNY"),
-                timeField = r.optString("timeField"),
-                ignoreCase = true,
-            )
+            var form = aiRuleToForm(r, appPkg, type)
+            var testResult = testAiForm(form, sampleJson, bundle)
 
-            // 本地 QuickJS 验证
-            val draftJs = RuleJsBuilder.buildJs(form, "rule_test_ai")
-            val testResult = AutoAccountingRuleEngine.testRule(
-                common = bundle.common,
-                js = draftJs,
-                systemRuleName = "rule_test_ai",
-                rawJson = sampleJson,
-            )
+            // 首次生成失败/有生产风险时，带测试反馈自动回炉一次；仍失败再交给用户。
+            if (!testResult.valid && userInstruction.isNullOrBlank() && form.pattern.isNotBlank()) {
+                val retryInstruction = buildString {
+                    append("上一版规则在真实样本上未通过生产校验。")
+                    append("原因：").append(testResult.warning ?: testResult.error ?: "未命中")
+                    append("\n请修正 pattern 或字段映射；pattern 必须匹配扁平文本，不要使用 \\n。")
+                }
+                val retry = withContext(Dispatchers.IO) {
+                    bridge.generateRule(
+                        app = appPkg,
+                        type = type,
+                        rawJson = sampleJson,
+                        userInstruction = retryInstruction,
+                        currentPattern = form.pattern,
+                    )
+                }
+                if (retry.ok && retry.rule != null) {
+                    form = aiRuleToForm(retry.rule, appPkg, type)
+                    testResult = testAiForm(form, sampleJson, bundle)
+                }
+            }
 
-            val notice = if (testResult.matched) {
-                val fieldSummary = testResult.fields.take(4).joinToString("，") { "${it.first}: ${it.second}" }
-                "✓ AI 规则已在当前样本上验证通过！${if (fieldSummary.isNotEmpty()) fieldSummary else "已成功提取字段"}\n请核对字段后保存。"
-            } else {
-                val err = testResult.error?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
-                "⚠️ AI 生成了规则骨架，但在当前样本上尚未成功匹配$err，请检查并微调正则表达式。"
+            val notice = when {
+                testResult.valid && testResult.warning == null -> {
+                    val fieldSummary = testResult.fields.take(4).joinToString("，") { "${it.first}: ${it.second}" }
+                    "✓ AI 规则已在当前样本上验证通过！${if (fieldSummary.isNotEmpty()) fieldSummary else "已成功提取字段"}\n请核对字段后保存。"
+                }
+                testResult.matched -> {
+                    "⚠️ AI 规则命中了，但生产链路有风险：${testResult.warning ?: "字段不完整"}\n请修正后再保存。"
+                }
+                else -> {
+                    val err = testResult.error?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+                    "⚠️ AI 生成了规则骨架，但在当前样本上尚未成功匹配$err，请检查并微调正则表达式。"
+                }
             }
 
             showRuleFormForSample(
@@ -1196,6 +1355,50 @@ internal class DataRuleViews(
                 bundle = bundle,
             )
         }
+    }
+
+    private fun aiRuleToForm(
+        rule: JSONObject,
+        appPkg: String,
+        type: String,
+    ): RuleJsBuilder.RuleForm = RuleJsBuilder.RuleForm(
+        app = appPkg,
+        type = type,
+        name = rule.optString("name", "AI 生成规则"),
+        enabled = true,
+        pattern = rule.optString("pattern"),
+        billType = RuleJsBuilder.normalizeBillType(rule.optString("billType", RuleJsBuilder.BILL_EXPEND)),
+        amountField = rule.optString("amountField", "$1"),
+        merchantField = rule.optString("merchantField"),
+        itemField = rule.optString("itemField"),
+        accountFromField = rule.optString("accountFromField"),
+        accountToField = rule.optString("accountToField"),
+        feeField = rule.optString("feeField", "0"),
+        currencyField = rule.optString("currencyField", "CNY"),
+        timeField = rule.optString("timeField"),
+        ignoreCase = true,
+    )
+
+    private fun testAiForm(
+        form: RuleJsBuilder.RuleForm,
+        sampleJson: String,
+        bundle: RuleBundleCodec.Bundle,
+    ): AutoAccountingRuleEngine.RuleTestResult {
+        if (form.pattern.isBlank()) {
+            return AutoAccountingRuleEngine.RuleTestResult(
+                matched = false,
+                error = "AI 返回的正则为空",
+            )
+        }
+        val draftJs = RuleJsBuilder.buildJs(form, "rule_test_ai")
+        return AutoAccountingRuleEngine.testRule(
+            common = bundle.common,
+            js = draftJs,
+            systemRuleName = "rule_test_ai",
+            rawJson = sampleJson,
+            ruleName = form.name,
+            isUser = true,
+        )
     }
 
     private fun readForm(
@@ -1376,6 +1579,43 @@ internal class DataRuleViews(
             background = CaptureUi.roundedBg(CaptureUi.BG_SUBTLE, dp(10), dp(1), CaptureUi.BORDER)
         }
         layout.addView(sampleInput)
+        val sampleHint = TextView(activity).apply {
+            text = if (sampleJson.isNullOrBlank()) {
+                "当前是合成样本；系统规则/标题变体建议载入最近真实事件。"
+            } else {
+                "使用当前事件作为真实样本。"
+            }
+            textSize = 11f
+            setTextColor(CaptureUi.TEXT_MUTED)
+            setPadding(0, dp(3), 0, dp(2))
+        }
+        layout.addView(sampleHint)
+        layout.addView(
+            CaptureUi.button(
+                activity = activity,
+                text = "载入最近一条同应用/同类型真实事件",
+                textColor = CaptureUi.BRAND_DARK,
+                bgColor = CaptureUi.BRAND_SOFT,
+                strokeColor = CaptureUi.BRAND_BORDER,
+                textSizeSp = 12f,
+            ) {
+                sampleHint.text = "正在查找最近事件…"
+                scope.launch {
+                    val event = recentEventForRule(rule)
+                    if (event == null) {
+                        sampleHint.text = "没有找到同应用/同类型的真实事件；请手动粘贴。"
+                    } else {
+                        sampleInput.setText(event.rawJson)
+                        sampleHint.text = "已载入 ${dateFormat.format(Date(event.receivedAt))} 的真实事件；标题/来源/报文形状都以它为准。"
+                    }
+                }
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(6) }
+            },
+        )
         val resultView = TextView(activity).apply {
             text = "点下方按钮运行 QuickJS 测试。"
             textSize = 12f
@@ -1394,6 +1634,8 @@ internal class DataRuleViews(
                 val sample = sampleInput.text?.toString().orEmpty()
                 if (sample.isBlank()) {
                     toast("请先粘贴样本 JSON")
+                } else if (rule.js.contains("parseWechat") && !sample.contains("\"mMap\"")) {
+                    resultView.text = "✗ 这条规则需要微信 mMap 报文（{\"mMap\":{...}}）；当前样本不是。\n请点「载入最近一条同应用/同类型真实事件」，或粘贴真实通知。"
                 } else {
                     resultView.text = "运行中…"
                     scope.launch {
@@ -1403,6 +1645,8 @@ internal class DataRuleViews(
                                 js = rule.js,
                                 systemRuleName = rule.systemRuleName,
                                 rawJson = sample,
+                                ruleName = rule.name,
+                                isUser = rule.isUser,
                             )
                         }
                         resultView.text = formatTestResult(result)
@@ -1426,11 +1670,29 @@ internal class DataRuleViews(
 
     private fun formatTestResult(result: AutoAccountingRuleEngine.RuleTestResult): String {
         if (result.error != null) return "✗ ${result.error}"
-        if (!result.matched) return "未命中：规则返回 null/undefined"
+        if (!result.matched) return "未命中：规则返回 null/undefined；如果是用户规则，已尝试原始 JSON 和扁平文本。"
         return buildString {
-            append("✓ 命中，解析字段：\n")
+            append(
+                when {
+                    !result.valid -> "⚠️ 命中，但生产链路不会接受\n"
+                    result.warning != null -> "⚠️ 命中，有风险\n"
+                    else -> "✓ 命中，生产链路可接受\n"
+                },
+            )
+            result.matchedInput?.let {
+                append("· 匹配输入：").append(
+                    when (it) {
+                        "converted" -> "扁平文本（DataConvert）"
+                        "text" -> "正文投影（保留换行）"
+                        else -> "原始 JSON"
+                    },
+                ).append('\n')
+            }
+            result.localTypeLabel?.let { append("· 本地类型：").append(it).append('\n') }
+            result.warning?.takeIf { it.isNotBlank() }?.let { append("· 风险：").append(it).append('\n') }
+            append("· 解析字段：\n")
             result.fields.forEach { (label, value) ->
-                append("· ").append(label).append("：").append(value).append('\n')
+                append("  ").append(label).append("：").append(value).append('\n')
             }
             result.output?.let { output ->
                 append("\n原始输出：\n").append(output.take(500))
@@ -1471,7 +1733,7 @@ internal class DataRuleViews(
                 name.contains("公交") ->
                     """{"type":"bus","fee":"12.34","channel":"微信公交","display_name":"乘车码扣费","t":${System.currentTimeMillis()}}"""
                 name.contains("退款") ->
-                    """{"type":"refund","source":"微信支付","description":"退款金额￥12.34\n商户名称：美团","title":"退款成功","t":${System.currentTimeMillis()}}"""
+                    """{"mMap":{"description":"退款金额¥12.34\n商户名称美团平台商户\n退款方式退回支付卡(农业银行3077)\n到账时间2026年11月6日 22:30:43","title":"退款到账通知","display_name":"微信支付","source":"微信支付","t":${System.currentTimeMillis()}}}"""
                 name.contains("公众号") ->
                     """{"title":"${name.removePrefix("微信公众号")}","digest":"您于近期消费人民币12.34元","content":"您于近期消费人民币12.34元","t":${System.currentTimeMillis()}}"""
                 else ->
@@ -1505,13 +1767,18 @@ internal class DataRuleViews(
     //  保存与 UI 工具
     // ════════════════════════════════════════════════════════
 
-    private fun persistRule(rule: RuleBundleCodec.Rule, successMessage: String) {
+    private fun persistRule(
+        rule: RuleBundleCodec.Rule,
+        successMessage: String,
+        onSaved: (() -> Unit)? = null,
+    ) {
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     RuleBundleStore.upsert(activity, rule)
                 }
                 toast(successMessage)
+                onSaved?.invoke()
                 onDataChanged()
             } catch (t: Throwable) {
                 toast("保存失败：${t.message ?: t.javaClass.simpleName}")
@@ -1532,13 +1799,23 @@ internal class DataRuleViews(
         label: String,
         hint: String,
         initial: String,
+        singleLine: Boolean = true,
     ): EditText {
         container.addView(fieldLabel(label))
         return EditText(activity).apply {
             this.hint = hint
             setText(initial)
             textSize = 13f
-            isSingleLine = true
+            isSingleLine = singleLine
+            if (singleLine) {
+                inputType = InputType.TYPE_CLASS_TEXT
+            } else {
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                minLines = 3
+                maxLines = 6
+                gravity = Gravity.TOP
+                typeface = Typeface.MONOSPACE
+            }
             setTextColor(CaptureUi.TEXT_PRIMARY)
             setHintTextColor(CaptureUi.TEXT_MUTED)
             setPadding(dp(12), dp(9), dp(12), dp(9))

@@ -50,6 +50,20 @@ interface PaymentCaptureDao {
     @Query("UPDATE payment_captures SET assetName = :assetName, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateAssetName(id: String, assetName: String?, updatedAt: Long): Int
 
+    @Query("UPDATE payment_captures SET toAssetName = :toAssetName, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateToAssetName(id: String, toAssetName: String?, updatedAt: Long): Int
+
+    @Query(
+        "UPDATE payment_captures SET refundSourceBillId = :billId, needsRefundLink = :needsLink, " +
+            "updatedAt = :updatedAt WHERE id = :id"
+    )
+    suspend fun updateRefundSourceBillId(
+        id: String,
+        billId: Long?,
+        needsLink: Boolean,
+        updatedAt: Long,
+    ): Int
+
     @Query("UPDATE payment_captures SET splitRequested = :splitRequested, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateSplitRequested(id: String, splitRequested: Boolean, updatedAt: Long): Int
 

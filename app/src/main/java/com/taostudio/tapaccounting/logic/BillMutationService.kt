@@ -571,7 +571,8 @@ object BillMutationService {
         db: AppDatabase,
         originalBill: Bill,
         refundBill: Bill,
-        previousRefundBill: Bill? = null
+        previousRefundBill: Bill? = null,
+        targetBookName: String? = null,
     ): Bill {
         logFull("BILL_MUTATION", "refund:start sourceId=${originalBill.id}, refundId=${refundBill.id}, refundAmount=${refundBill.amount}")
         return db.withTransaction {
@@ -610,6 +611,10 @@ object BillMutationService {
             SharedMutationHooks.enqueueSaved(db, savedOriginal)
 
             val sourceCategory = stripRefundPrefix(latestOriginal.categoryName)
+            // 跨账本允许：以调用方账本为准，缺省回退原支出账本。
+            val refundBookName = targetBookName?.takeIf { it.isNotBlank() }
+                ?: refundBill.bookName.takeIf { it.isNotBlank() }
+                ?: latestOriginal.bookName
             val normalizedRefundBill = refundBill.copy(
                 id = existingRefund?.id ?: refundBill.id,
                 type = Bill.TYPE_INCOME,
@@ -619,7 +624,7 @@ object BillMutationService {
                 currency = latestOriginal.currency,
                 exchangeRate = latestOriginal.exchangeRate,
                 relatedBillId = latestOriginal.id,
-                bookName = latestOriginal.bookName,
+                bookName = refundBookName,
                 originalAmount = refundBill.amount
             )
             val normalizedRefundForStorage = normalizeBillCategoryName(

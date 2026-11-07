@@ -36,6 +36,8 @@ data class ImportBill(
     val feeCents: Long = 0,
     /** 退款关联的原支出账单；不能只靠名称猜。 */
     val relatedBillId: Long? = null,
+    /** 用户显式选择「按普通收入记」时才允许把未关联退款降级为普通收入。 */
+    val asNormalIncome: Boolean = false,
     /** 是否不计入收支统计。 */
     val excludeFromStats: Boolean = false,
 )

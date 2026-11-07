@@ -141,7 +141,8 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
 
         // 反向顺序：银行到账通知先到、微信/支付宝转账记录后到。
         if (transferIncomeDedupEnabled && entity.billType == LocalBillType.TYPE_TRANSFER) {
-            markEarlierIncomeAsDuplicate(entity, now, transferIncomeDedupWindowMillis)
+            val mergedTransfer = markEarlierIncomeAsDuplicate(entity, now, transferIncomeDedupWindowMillis)
+            return InsertOutcome(mergedTransfer, inserted = true)
         }
         return InsertOutcome(entity, inserted = true)
     }
@@ -149,14 +150,15 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
     /**
      * 反向顺序的转账判重：只处理还没入账的待记。
      * RECORDED 的收入已经写成账单，再标重复会造成“账单还在、待记没了”的漏账。
+     * 返回补全转入账户后的转账主记录。
      */
     private suspend fun markEarlierIncomeAsDuplicate(
         transfer: PaymentCapture,
         now: Long,
         transferIncomeDedupWindowMillis: Long,
-    ) {
-        val amount = transfer.amountCents ?: return
-        if (amount <= 0L) return
+    ): PaymentCapture {
+        val amount = transfer.amountCents ?: return transfer
+        if (amount <= 0L) return transfer
         val window = transferIncomeDedupWindowMillis.coerceIn(0L, MAX_DEDUP_WINDOW_MILLIS)
         val candidates = dao.findPotentialDuplicates(
             amount,
@@ -168,7 +170,16 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
             candidate.groupId == null &&
                 candidate.status != CaptureStatus.DUPLICATE &&
                 DuplicateDetector.isTransferIncomeDuplicate(candidate, transfer, window)
-        } ?: return
+        } ?: return transfer
+
+        // 收入先到时，转入账户只能从收入侧补；转出账户仍保留转账侧（如微信零钱）。
+        val targetAsset = transfer.toAssetName?.takeIf { it.isNotBlank() }
+            ?: income.assetName?.takeIf { it.isNotBlank() }
+        val mergedTransfer = if (targetAsset != null && targetAsset != transfer.toAssetName) {
+            transfer.copy(toAssetName = targetAsset, updatedAt = now).also { dao.update(it) }
+        } else {
+            transfer
+        }
         dao.update(
             income.copy(
                 status = CaptureStatus.DUPLICATE,
@@ -176,6 +187,7 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
                 updatedAt = now,
             )
         )
+        return mergedTransfer
     }
 
     suspend fun findById(id: String): PaymentCapture? = dao.findById(id)
@@ -257,6 +269,49 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
 
     suspend fun updateBookName(id: String, bookName: String?): Boolean =
         dao.updateBookName(id, bookName, System.currentTimeMillis()) > 0
+
+    suspend fun updateToAssetName(id: String, toAssetName: String?): Boolean =
+        dao.updateToAssetName(
+            id,
+            toAssetName?.trim()?.takeIf { it.isNotEmpty() },
+            System.currentTimeMillis(),
+        ) > 0
+
+    suspend fun updateRefundSourceBillId(id: String, billId: Long?): Boolean =
+        dao.updateRefundSourceBillId(
+            id = id,
+            billId = billId?.takeIf { it > 0L },
+            needsLink = billId == null || billId <= 0L,
+            updatedAt = System.currentTimeMillis(),
+        ) > 0
+
+    /** 普通收入手动关联原账单：转为退款，保留关联，账本跟随原账单。 */
+    suspend fun markAsRefund(id: String, source: com.taostudio.tapaccounting.data.local.entity.Bill): PaymentCapture? {
+        val existing = dao.findById(id) ?: return null
+        val updated = existing.copy(
+            billType = LocalBillType.TYPE_INCOME,
+            subType = LocalBillType.SUBTYPE_REFUND,
+            needsRefundLink = false,
+            refundSourceBillId = source.id,
+            bookName = source.bookName.takeIf { it.isNotBlank() } ?: existing.bookName,
+            updatedAt = System.currentTimeMillis(),
+        )
+        dao.update(updated)
+        return updated
+    }
+
+    /** 用户显式「按普通收入记」：清掉退款标记与原账单关联。 */
+    suspend fun markAsNormalIncome(id: String): PaymentCapture? {        val existing = dao.findById(id) ?: return null
+        val updated = existing.copy(
+            billType = LocalBillType.TYPE_INCOME,
+            subType = LocalBillType.SUBTYPE_NORMAL,
+            needsRefundLink = false,
+            refundSourceBillId = null,
+            updatedAt = System.currentTimeMillis(),
+        )
+        dao.update(updated)
+        return updated
+    }
 
     suspend fun updateExcludeFromStats(id: String, excludeFromStats: Boolean): Boolean =
         dao.updateExcludeFromStats(id, excludeFromStats, System.currentTimeMillis()) > 0

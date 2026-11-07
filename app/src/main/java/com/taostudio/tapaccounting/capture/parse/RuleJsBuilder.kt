@@ -1,6 +1,7 @@
 package com.taostudio.tapaccounting.capture.parse
 
 import com.taostudio.tapaccounting.capture.data.RuleBundleCodec
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
@@ -18,6 +19,8 @@ object RuleJsBuilder {
     const val BILL_EXPEND = "Expend"
     const val BILL_INCOME = "Income"
     const val BILL_TRANSFER = "Transfer"
+
+    private val RULE_NAME = Regex("^[A-Za-z_$][A-Za-z0-9_$]*$")
 
     data class RuleForm(
         val app: String = "",
@@ -87,9 +90,9 @@ object RuleJsBuilder {
             RuleBundleCodec.TYPE_DATA
         }
 
-    fun normalizeBillType(raw: String): String = when (raw.trim()) {
-        BILL_INCOME -> BILL_INCOME
-        BILL_TRANSFER -> BILL_TRANSFER
+    fun normalizeBillType(raw: String): String = when (raw.trim().lowercase(Locale.US)) {
+        BILL_INCOME.lowercase(Locale.US) -> BILL_INCOME
+        BILL_TRANSFER.lowercase(Locale.US) -> BILL_TRANSFER
         else -> BILL_EXPEND
     }
 
@@ -112,6 +115,135 @@ object RuleJsBuilder {
             Regex("(?<![$nameChars])${Regex.escape(oldName)}(?![$nameChars])"),
             newName,
         )
+    }
+
+    /**
+     * 只给复制后的系统 JS 规则使用：读取/替换 `common.parseWechat(..., titles)` 的标题列表。
+     * 这样改标题不需要用户在压缩 JS 里找数组，也不会引入执行期包装。
+     */
+    fun extractWechatTitles(js: String): List<String>? {
+        val call = findParseWechatCall(js) ?: return null
+        val arg = call.titleArg
+        val arrayText = when {
+            arg.trimStart().startsWith("[") -> arg
+            else -> {
+                val name = arg.trim()
+                if (!RULE_NAME.matches(name)) return null
+                val match = Regex(
+                    "(?:var|let|const)\\s+${Regex.escape(name)}\\s*=\\s*(\\[[^\\]]*\\])",
+                ).find(js) ?: return null
+                match.groupValues[1]
+            }
+        }
+        return parseStringArray(arrayText)
+    }
+
+    /**
+     * @return 替换后的 JS；没有找到标题数组时返回 null，调用方应回退到原始 JS 编辑。
+     */
+    fun replaceWechatTitles(js: String, titles: List<String>): String? {
+        if (titles.isEmpty()) return null
+        val call = findParseWechatCall(js) ?: return null
+        val replacement = JSONArray(titles).toString()
+        val arg = call.titleArg
+        if (arg.trimStart().startsWith("[")) {
+            return js.replaceRange(call.titleStart, call.titleEnd, replacement)
+        }
+        val name = arg.trim()
+        if (!RULE_NAME.matches(name)) return null
+        val match = Regex(
+            "(?:var|let|const)\\s+${Regex.escape(name)}\\s*=\\s*(\\[[^\\]]*\\])",
+        ).find(js) ?: return null
+        val range = match.groups[1]?.range ?: return null
+        return js.replaceRange(range.first, range.last + 1, replacement)
+    }
+
+    private fun parseStringArray(arrayText: String): List<String>? = runCatching {
+        val array = JSONArray(arrayText)
+        val titles = ArrayList<String>(array.length())
+        for (index in 0 until array.length()) {
+            val value = array.opt(index)
+            if (value !is String || value.isBlank()) return null
+            titles.add(value)
+        }
+        titles.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    private data class WechatCall(
+        val titleArg: String,
+        val titleStart: Int,
+        val titleEnd: Int,
+    )
+
+    private fun findParseWechatCall(js: String): WechatCall? {
+        val marker = "parseWechat("
+        var searchFrom = 0
+        while (true) {
+            val open = js.indexOf(marker, searchFrom)
+            if (open < 0) return null
+            val argsStart = open + marker.length
+            val close = findMatching(js, argsStart, '(', ')') ?: return null
+            val args = splitTopLevel(js, argsStart, close)
+            if (args.size >= 4) {
+                val title = args[3]
+                val raw = js.substring(title.first, title.last + 1)
+                return WechatCall(raw, title.first, title.last + 1)
+            }
+            searchFrom = close + 1
+        }
+    }
+
+    /** 从 [start]（已经过开括号）找到与之匹配的闭括号。 */
+    private fun findMatching(js: String, start: Int, open: Char, close: Char): Int? {
+        var depth = 1
+        var index = start
+        while (index < js.length) {
+            when (js[index]) {
+                '\'', '"', '`' -> index = skipString(js, index)
+                open -> depth++
+                close -> {
+                    depth--
+                    if (depth == 0) return index
+                }
+            }
+            index++
+        }
+        return null
+    }
+
+    private fun skipString(js: String, quoteIndex: Int): Int {
+        val quote = js[quoteIndex]
+        var index = quoteIndex + 1
+        while (index < js.length) {
+            when (js[index]) {
+                '\\' -> index += 2
+                quote -> return index
+                else -> index++
+            }
+        }
+        return js.length - 1
+    }
+
+    /** 在 [start, end) 内按顶层逗号切分参数，返回各自绝对区间。 */
+    private fun splitTopLevel(js: String, start: Int, end: Int): List<IntRange> {
+        val result = ArrayList<IntRange>()
+        var depth = 0
+        var partStart = start
+        var index = start
+        while (index < end) {
+            when (js[index]) {
+                '\'', '"', '`' -> index = skipString(js, index)
+                '(', '[', '{' -> depth++
+                ')', ']', '}' -> depth--
+                ',' -> if (depth == 0) {
+                    result.add(partStart until index)
+                    partStart = index + 1
+                }
+            }
+            index++
+        }
+        if (partStart <= end) result.add(partStart until end)
+        return result
     }
 
     fun buildJs(form: RuleForm, systemRuleName: String): String {
@@ -142,15 +274,6 @@ object RuleJsBuilder {
             append("      return isNaN(n) ? 0 : n;\n")
             append("    }\n")
             append("    var rawTime = pick(").append(JSONObject.quote(form.timeField)).append(");\n")
-            append("    var timeValue = 0;\n")
-            append("    if (rawTime !== \"\") {\n")
-            append("      if (/^\\d+(\\.\\d+)?$/.test(rawTime)) {\n")
-            append("        timeValue = parseFloat(rawTime);\n")
-            append("      } else {\n")
-            append("        var parsed = Date.parse(rawTime);\n")
-            append("        if (!isNaN(parsed)) timeValue = parsed;\n")
-            append("      }\n")
-            append("    }\n")
             append("    return {\n")
             append("      type: ").append(JSONObject.quote(billType)).append(",\n")
             append("      money: num(").append(JSONObject.quote(form.amountField)).append("),\n")
@@ -160,7 +283,8 @@ object RuleJsBuilder {
             append("      accountNameTo: String(pick(").append(JSONObject.quote(form.accountToField)).append(")),\n")
             append("      fee: num(").append(JSONObject.quote(form.feeField)).append("),\n")
             append("      currency: String(pick(").append(JSONObject.quote(form.currencyField)).append(")) || \"CNY\",\n")
-            append("      time: timeValue,\n")
+            append("      timeText: rawTime,\n")
+            append("      time: 0,\n")
             append("      channel: ").append(channel).append("\n")
             append("    };\n")
             append("  }\n")

@@ -530,6 +530,7 @@ class BillDetailActivity : AppCompatActivity() {
         val row = layoutInflater.inflate(R.layout.item_home_transaction, container, false)
         fillBillRow(row, linkedBill, forceGrayStyle = false)
         row.findViewById<View?>(R.id.cb_bill_select)?.visibility = View.GONE
+        row.setOnClickListener { BillDetailActivity.start(this, linkedBill.id) }
         container.addView(row)
     }
 

@@ -1804,33 +1804,28 @@ object OverlayDialogs {
 
     /**
      * 弹出"选择退款来源账单"对话框。
-     * 候选范围为 [bookNames] 指定的账本（含默认账本旧别名）内、未完全退款的支出账单；
-     * 分页加载（滚动到底自动加载下一页），搜索关键字直接查库，覆盖全部历史而非仅已加载项；
+     * 候选范围为全部账本、支出（非退款）、近 30 天，按时间倒序；
+     * 搜索关键字直接查库，同样只在 30 天窗口内；
      * 共享账本中仅保留自己创建的账单（别人的账单退款时会报"只能编辑自己创建的共享账单"）。
      *
-     * @param ctx         上下文（Activity 或 Service）
-     * @param bookNames   记账表单当前账本的名称与别名（BookAccountManager.rawAliases(selectedFormBook)）
-     * @param onConfirm   用户确认选择后的回调，参数为选中的支出账单
+     * @param onConfirm 用户确认选择后的回调，参数为选中的支出账单
      */
     fun showRefundBillPickerDialog(
         ctx: Context,
-        bookNames: List<String>,
-        onConfirm: (com.taostudio.tapaccounting.data.local.entity.Bill) -> Unit
+        onConfirm: (com.taostudio.tapaccounting.data.local.entity.Bill) -> Unit,
+        onDismiss: (() -> Unit)? = null,
     ) {
         val themeContext = android.view.ContextThemeWrapper(ctx, com.taostudio.tapaccounting.R.style.Theme_TapAccounting)
         val scope = CoroutineScope(Dispatchers.Main)
         val pageSize = 60
+        // 只显示最近 30 天，用户搜不到/翻到底时提示去账单详情页。
+        val afterTime = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L
 
         scope.launch(Dispatchers.IO) {
             val db = com.taostudio.tapaccounting.data.local.AppDatabase.getDatabase(ctx)
-            // 共享账本里别人创建的账单不允许退款（SharedMutationHooks.requireOwner），先取本机成员 id 供查询过滤
-            val localMemberId = bookNames.firstNotNullOfOrNull { name ->
-                db.sharedLedgerDao().getByBookName(name)?.localMemberId
-            }
             val firstPage = db.billDao().getRefundCandidateBillsPage(
-                bookNames = bookNames,
                 keyword = "",
-                localMemberId = localMemberId,
+                afterTime = afterTime,
                 limit = pageSize,
                 offset = 0
             )
@@ -1951,7 +1946,13 @@ object OverlayDialogs {
 
                     if (loadedBills.isEmpty()) {
                         listLayout.addView(android.widget.TextView(themeContext).apply {
-                            text = ctx.getString(R.string.no_matching_bill)
+                            text = if (activeKeyword.isNotBlank()) {
+                                ctx.getString(R.string.no_matching_bill) + "\n" +
+                                    ctx.getString(R.string.refund_picker_recent_hint)
+                            } else {
+                                ctx.getString(R.string.no_matching_bill) + "\n" +
+                                    ctx.getString(R.string.refund_picker_recent_hint)
+                            }
                             textSize = 13f
                             gravity = android.view.Gravity.CENTER
                             setTextColor(android.graphics.Color.parseColor("#BBBBBB"))
@@ -2011,6 +2012,7 @@ object OverlayDialogs {
                         }
 
                         val detailSb = StringBuilder(df.format(java.util.Date(normalizedTimeMillis(bill.time))))
+                        if (bill.bookName.isNotEmpty()) detailSb.append("  ·  ${bill.bookName}")
                         if (bill.accountName.isNotEmpty()) detailSb.append("  ·  ${bill.accountName}")
                         if (bill.remark.isNotEmpty())      detailSb.append("  ·  ${bill.remark}")
                         val tvDetail = android.widget.TextView(themeContext).apply {
@@ -2072,6 +2074,21 @@ object OverlayDialogs {
                             })
                         }
                     }
+
+                    // 到底提示：只显示最近 30 天，更多去账单详情页。
+                    if (reachedEnd && loadedBills.isNotEmpty()) {
+                        listLayout.addView(android.widget.TextView(themeContext).apply {
+                            text = ctx.getString(R.string.refund_picker_recent_hint)
+                            textSize = 12f
+                            gravity = android.view.Gravity.CENTER
+                            setTextColor(android.graphics.Color.parseColor("#BBBBBB"))
+                            layoutParams = android.widget.LinearLayout.LayoutParams(
+                                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).also {
+                                it.setMargins(0, (12 * dp).toInt(), 0, (12 * dp).toInt())
+                            }
+                        })
+                    }
                 }
 
                 // —— 分页加载：reset=true 从第一页重查（搜索），false 滚动加载下一页 ——
@@ -2085,9 +2102,8 @@ object OverlayDialogs {
                     val offset = if (reset) 0 else loadedBills.size
                     scope.launch(Dispatchers.IO) {
                         val page = db.billDao().getRefundCandidateBillsPage(
-                            bookNames = bookNames,
                             keyword = keyword,
-                            localMemberId = localMemberId,
+                            afterTime = afterTime,
                             limit = pageSize,
                             offset = offset
                         )
@@ -2173,6 +2189,12 @@ object OverlayDialogs {
                         isAllCaps = false
                         setOnClickListener { alertDialog.dismiss() }
                     }
+                    var confirmed = false
+                    if (onDismiss != null) {
+                        alertDialog.setOnDismissListener {
+                            if (!confirmed) onDismiss.invoke()
+                        }
+                    }
                     val btnConfirm = android.widget.Button(themeContext).apply {
                         text = ctx.getString(R.string.confirm)
                         textSize = 14f
@@ -2190,6 +2212,7 @@ object OverlayDialogs {
                             if (chosen == null) {
                                 android.widget.Toast.makeText(ctx, ctx.getString(R.string.please_select_bill), android.widget.Toast.LENGTH_SHORT).show()
                             } else {
+                                confirmed = true
                                 alertDialog.dismiss()
                                 onConfirm(chosen)
                             }

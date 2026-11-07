@@ -28,6 +28,7 @@ import com.taostudio.tapaccounting.capture.contract.CaptureSource
 import com.taostudio.tapaccounting.capture.contract.CaptureSources
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.data.CaptureEvent
+import com.taostudio.tapaccounting.capture.data.RuleBundleStore
 import com.taostudio.tapaccounting.capture.history.AutoAccountingHistoryImporter
 import com.taostudio.tapaccounting.capture.ingest.CaptureIngestCoordinator
 import com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine
@@ -775,6 +776,28 @@ class CaptureHistoryActivity : Activity() {
         }
         actions.addView(primaryRow)
 
+        if (event.matched) {
+            actions.addView(
+                CaptureUi.button(
+                    activity = this,
+                    text = "✏️ 编辑匹配规则",
+                    textColor = CaptureUi.TEXT_PRIMARY,
+                    bgColor = CaptureUi.BG_SUBTLE,
+                    strokeColor = CaptureUi.BORDER,
+                    radiusDp = 10,
+                    paddingV = 9,
+                    textSizeSp = 12.5f,
+                ) {
+                    editMatchedRule(event, dialog)
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { topMargin = dp(8) }
+                },
+            )
+        }
+
         val secondaryRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(8), 0, 0)
@@ -853,6 +876,41 @@ class CaptureHistoryActivity : Activity() {
             targetApp = appPkg,
             targetType = event.rawType.ifBlank { "DATA" },
         )
+    }
+
+    /**
+     * 从已命中的历史事件定位规则并直接编辑；系统规则先复制为“我的”，
+     * 避免用户为了改一个标题去压缩 JS 里翻数组。
+     */
+    private fun editMatchedRule(event: CaptureEvent, dialog: Dialog? = null) {
+        dialog?.dismiss()
+        scope.launch {
+            val bundle = withContext(Dispatchers.IO) { RuleBundleStore.load(this@CaptureHistoryActivity) }
+            val expectedApp = AutoAccountingRuleEngine.packageForSource(event.source)
+            val matched = bundle.rules.firstOrNull { rule ->
+                rule.name == event.ruleName &&
+                    rule.type.equals(event.rawType.ifBlank { "DATA" }, ignoreCase = true) &&
+                    (expectedApp == null || rule.app.equals(expectedApp, ignoreCase = true))
+            } ?: bundle.rules.firstOrNull { it.name == event.ruleName }
+            if (matched == null) {
+                AlertDialog.Builder(this@CaptureHistoryActivity)
+                    .setTitle("没有找到对应规则")
+                    .setMessage(
+                        "事件命中的规则是「${event.ruleName ?: "未知"}」，但当前规则包里没有同名规则。" +
+                            "它可能来自 AI 识别、已被删除，或规则包刚被同步覆盖。\n\n" +
+                            "可以直接用这条真实事件让 AI 生成一条新规则。",
+                    )
+                    .setPositiveButton("🤖 AI 写规则") { _, _ -> generateRuleForEventWithAi(event) }
+                    .setNegativeButton("取消", null)
+                    .show()
+                return@launch
+            }
+            if (matched.isUser) {
+                dataRuleViews.editRule(matched, bundle)
+            } else {
+                dataRuleViews.copyAndEdit(matched, bundle)
+            }
+        }
     }
 
     private fun writeRuleForEvent(event: CaptureEvent, dialog: Dialog? = null) {

@@ -47,7 +47,9 @@ import com.taostudio.tapaccounting.capture.data.CaptureRepository
 import com.taostudio.tapaccounting.capture.data.CategorySource
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import com.taostudio.tapaccounting.capture.data.RuleBundleCodec
+import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.AccountingRule
+import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.BuildConfig
 import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
@@ -1789,8 +1791,105 @@ class PendingListActivity : Activity() {
         categoryChip.visibility = if (item.splitRequested) View.GONE else View.VISIBLE
         pendingCategoryChips[item.id] = categoryChip
         pendingCategorySources[item.id] = currentCategorySource
-        chipRow1.addView(categoryChip)
+
+        fun styleRefundChip(tv: TextView, source: Bill?) {
+            if (source == null) {
+                tv.text = "关联退款"
+                tv.setTextColor(CaptureUi.WARNING)
+                tv.background = CaptureUi.rippleBg(
+                    fillColor = CaptureUi.WARNING_SOFT,
+                    radiusPx = dp(8),
+                    strokeWidthPx = dp(1),
+                    strokeColor = CaptureUi.WARNING_BORDER,
+                )
+                CaptureUi.applyTrailingIcon(tv, this@PendingListActivity, R.drawable.ic_chevron_down, CaptureUi.WARNING, 10)
+            } else {
+                val amount = String.format(Locale.CHINA, "¥%.2f", source.amount)
+                tv.text = "已关联：${source.categoryName.ifBlank { "支出" }} $amount"
+                tv.setTextColor(CaptureUi.SUCCESS)
+                tv.background = CaptureUi.rippleBg(
+                    fillColor = CaptureUi.SUCCESS_SOFT,
+                    radiusPx = dp(8),
+                    strokeWidthPx = dp(1),
+                    strokeColor = CaptureUi.SUCCESS_BORDER,
+                )
+                CaptureUi.applyTrailingIcon(tv, this@PendingListActivity, R.drawable.ic_chevron_down, CaptureUi.SUCCESS, 10)
+            }
+        }
+
+        if (isRefund) {
+            // 退款不再显示普通分类 chip：要么「关联退款」，要么「已关联：分类 金额」。
+            styleRefundChip(categoryChip, null)
+            categoryChip.setOnClickListener {
+                showRefundSourcePicker(item)
+            }
+            item.refundSourceBillId?.takeIf { it > 0L }?.let { sourceId ->
+                scope.launch {
+                    val source = withContext(Dispatchers.IO) {
+                        runCatching { AppDatabase.getDatabase(this@PendingListActivity).billDao().getBillById(sourceId) }
+                            .getOrNull()
+                    }
+                    source?.let { styleRefundChip(categoryChip, it) }
+                }
+            }
+        } else if (isTransfer) {
+            categoryChip.visibility = View.GONE
+        }
+        if (isTransfer) {
+            val hasToAsset = !item.toAssetName.isNullOrBlank()
+            val toChip = CaptureUi.chip(
+                activity = this,
+                text = if (hasToAsset) "到 · ${item.toAssetName}" else "选择转入账户",
+                textColor = if (hasToAsset) CaptureUi.TEXT_SECONDARY else CaptureUi.WARNING,
+                bgColor = if (hasToAsset) CaptureUi.BG_SUBTLE else CaptureUi.WARNING_SOFT,
+                strokeColor = if (hasToAsset) CaptureUi.BORDER else CaptureUi.WARNING_BORDER,
+                trailingIconRes = R.drawable.ic_chevron_down,
+                trailingIconTint = if (hasToAsset) CaptureUi.TEXT_SECONDARY else CaptureUi.WARNING,
+                onClick = { showToAssetPicker(item) },
+            )
+            chipRow1.addView(
+                toChip,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { marginEnd = dp(8) },
+            )
+        }
+        // 普通收入关联入口（可选）：点了转为退款并关联原账单。
+        if (isIncome && !isRefund && !isTransfer) {
+            val linkChip = CaptureUi.chip(
+                activity = this,
+                text = if ((item.refundSourceBillId ?: 0L) > 0L) "已关联" else "关联账单",
+                textColor = CaptureUi.WARNING,
+                bgColor = CaptureUi.WARNING_SOFT,
+                strokeColor = CaptureUi.WARNING_BORDER,
+                trailingIconRes = R.drawable.ic_chevron_down,
+                trailingIconTint = CaptureUi.WARNING,
+                onClick = { showRefundSourcePicker(item) },
+            )
+            chipRow1.addView(
+                linkChip,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    .apply { marginEnd = dp(8) },
+            )
+        }
         card.addView(chipRow1)
+
+        if (isRefund) {
+            val fallbackRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, dp(4))
+            }
+            fallbackRow.addView(
+                CaptureUi.chip(
+                    activity = this,
+                    text = "按普通收入记",
+                    textColor = CaptureUi.WARNING,
+                    bgColor = CaptureUi.WARNING_SOFT,
+                    strokeColor = CaptureUi.WARNING_BORDER,
+                ) { confirmRefundAsNormalIncome(item) },
+            )
+            card.addView(fallbackRow)
+        }
 
         // 第三行：【账本 Chip】+【不计入统计 Chip】
         val chipRow2 = LinearLayout(this).apply {
@@ -2027,7 +2126,8 @@ class PendingListActivity : Activity() {
 
         // 备注框下的“拆分记账”工作区
         val splitSubItems = splitDrafts.getOrPut(item.id) { mutableListOf() }
-        var splitRequested = item.splitRequested || splitSubItems.isNotEmpty()
+        var splitRequested = (item.splitRequested || splitSubItems.isNotEmpty()) &&
+            !isTransfer && !isRefund
         val splitBox = CheckBox(this).apply {
             text = "拆分记账（按多条明细分别归类入账）"
             textSize = 12f
@@ -2036,6 +2136,9 @@ class PendingListActivity : Activity() {
             setPadding(dp(2), dp(6), 0, 0)
         }
         card.addView(splitBox)
+        if (isTransfer || isRefund) {
+            splitBox.visibility = View.GONE
+        }
 
         val splitWorkArea = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2777,6 +2880,62 @@ class PendingListActivity : Activity() {
         }
     }
 
+    private fun showRefundSourcePicker(item: PaymentCapture) {
+        // 全账本近 30 天选择器；选中后账本跟随原支出账单，用户可在账本 chip 再改。
+        OverlayDialogs.showRefundBillPickerDialog(
+            ctx = this,
+            onConfirm = { bill ->
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        val repo = CaptureApp.from(this@PendingListActivity).repository
+                        if (item.subType != LocalBillType.SUBTYPE_REFUND && !item.needsRefundLink) {
+                            repo.markAsRefund(item.id, bill)
+                        } else {
+                            repo.updateRefundSourceBillId(item.id, bill.id)
+                        }
+                        if (bill.bookName.isNotBlank()) {
+                            repo.updateBookName(item.id, bill.bookName)
+                        }
+                    }
+                    toast("已关联：${bill.categoryName.ifBlank { "支出" }}")
+                    load()
+                }
+            },
+        )
+    }
+
+    private fun showToAssetPicker(
+        item: PaymentCapture,
+        onPicked: ((String) -> Unit)? = null,
+    ) {
+        OverlayDialogs.showGridAssetPicker(
+            ctx = this,
+            currentSelectionText = item.toAssetName.orEmpty(),
+            title = "选择转入账户",
+            allowClear = true,
+        ) { chosenAsset ->
+            scope.launch {
+                withContext(Dispatchers.IO) {
+                    CaptureApp.from(this@PendingListActivity).repository
+                        .updateToAssetName(item.id, chosenAsset)
+                }
+                toast(if (chosenAsset.isBlank()) "已清除转入账户" else "转入账户：$chosenAsset")
+                if (onPicked != null) onPicked(chosenAsset) else load()
+            }
+        }
+    }
+
+    private fun confirmRefundAsNormalIncome(item: PaymentCapture) {
+        AlertDialog.Builder(this)
+            .setTitle("按普通收入记？")
+            .setMessage("这笔退款将不再关联原消费账单，直接作为普通收入入账。只有确认它不是某笔支出的退款时才这样记。")
+            .setPositiveButton("按普通收入记") { _, _ ->
+                directImport(item, asNormalIncome = true)
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
     // ════════════════════════════════════════════════════════
     //  批量一键入账
     // ════════════════════════════════════════════════════════
@@ -2843,7 +3002,8 @@ class PendingListActivity : Activity() {
                     !it.splitRequested &&
                         !it.note.isNullOrBlank() &&
                         it.categoryName.isNullOrBlank() &&
-                        it.billType != LocalBillType.TYPE_TRANSFER
+                        it.billType != LocalBillType.TYPE_TRANSFER &&
+                        !it.isRefundCapture()
                 }
                 if (aiTargets.isNotEmpty() && Prefs.getAiKey(this@PendingListActivity).isNotBlank()) {
                     val outcome = withContext(Dispatchers.IO) {
@@ -2888,8 +3048,11 @@ class PendingListActivity : Activity() {
 
                 val freshReady = freshItems.filter {
                     !it.splitRequested &&
-                        !it.categoryName.isNullOrBlank() &&
+                        (!it.categoryName.isNullOrBlank() || it.isRefundCapture()) &&
                         (it.amountCents ?: 0L) > 0L
+                }
+                val unlinkedRefunds = freshItems.filter {
+                    !it.splitRequested && it.isRefundCapture() && it.refundSourceBillId == null
                 }
                 val allMissing = freshItems.filter { !it.splitRequested && it.needsCategory() }
                 noNoteSkipped = allMissing.filter { it.note.isNullOrBlank() }
@@ -2914,6 +3077,7 @@ class PendingListActivity : Activity() {
                             bookName = item.bookName?.takeIf { it.isNotBlank() }
                                 ?: latestSnapshot?.accountingContext?.currentBookName
                                 ?: latestSnapshot?.accountingContext?.defaultBookName,
+                            relatedBillId = item.refundSourceBillId,
                             excludeFromStats = item.excludeFromStats,
                         )
                     }
@@ -3007,6 +3171,9 @@ class PendingListActivity : Activity() {
                 }
                 if (splitSkipped > 0) {
                     toast("已跳过 $splitSkipped 笔勾选拆分的账单，请逐笔点“拆分入账”")
+                }
+                if (unlinkedRefunds.isNotEmpty()) {
+                    toast("${unlinkedRefunds.size} 笔退款未关联原账单，已保留待记")
                 }
             } catch (t: Throwable) {
                 if (t is CancellationException) return@launch
@@ -3234,13 +3401,55 @@ class PendingListActivity : Activity() {
         }
     }
 
-    private fun directImport(item: PaymentCapture) {
+    private fun directImport(
+        item: PaymentCapture,
+        asNormalIncome: Boolean = false,
+        skipTransferConfirm: Boolean = false,
+    ) {
         val type = item.billType ?: LocalBillType.TYPE_EXPENSE
+        val refund = item.subType == LocalBillType.SUBTYPE_REFUND || item.needsRefundLink
+        val effectiveSubType = if (asNormalIncome) LocalBillType.SUBTYPE_NORMAL else (item.subType ?: LocalBillType.SUBTYPE_NORMAL)
+        val effectiveNeedsRefundLink = if (asNormalIncome) false else item.needsRefundLink
+        val refundSourceBillId = if (asNormalIncome) null else item.refundSourceBillId
         if ((item.amountCents ?: 0L) <= 0L) {
             toast("金额缺失，不能直接入账")
             return
         }
-        if (type in setOf(LocalBillType.TYPE_EXPENSE, LocalBillType.TYPE_INCOME) &&
+        if (type == LocalBillType.TYPE_TRANSFER) {
+            if (!skipTransferConfirm) {
+                TransferConfirmSheet.show(
+                    context = this,
+                    item = item,
+                    onConfirm = {
+                        directImport(item, asNormalIncome = asNormalIncome, skipTransferConfirm = true)
+                    },
+                    onPickToAsset = {
+                        showToAssetPicker(item) { chosen ->
+                            if (chosen.isNotBlank()) {
+                                directImport(item.copy(toAssetName = chosen))
+                            }
+                        }
+                    },
+                )
+                return
+            }
+            if (item.assetName.isNullOrBlank() && item.paymentMethodRaw.isNullOrBlank()) {
+                toast("缺少转出账户，请先绑定资产")
+                showAssetPicker(item)
+                return
+            }
+            if (item.toAssetName.isNullOrBlank()) {
+                toast("请选择转入账户")
+                showToAssetPicker(item)
+                return
+            }
+        }
+        if (refund && !asNormalIncome && refundSourceBillId == null) {
+            toast("退款需先关联原消费账单")
+            showRefundSourcePicker(item)
+            return
+        }
+        if (!refund && type in setOf(LocalBillType.TYPE_EXPENSE, LocalBillType.TYPE_INCOME) &&
             item.categoryName.isNullOrBlank()
         ) {
             toast("请先为该笔账单选择分类")
@@ -3261,8 +3470,8 @@ class PendingListActivity : Activity() {
             val bill = ImportBill(
                 captureId = item.id,
                 type = type,
-                subType = item.subType ?: LocalBillType.SUBTYPE_NORMAL,
-                needsRefundLink = item.needsRefundLink,
+                subType = effectiveSubType,
+                needsRefundLink = effectiveNeedsRefundLink,
                 amountCents = item.amountCents ?: 0L,
                 currency = item.currency,
                 paidAt = item.paidAt,
@@ -3274,8 +3483,15 @@ class PendingListActivity : Activity() {
                 bookName = item.bookName?.takeIf { it.isNotBlank() }
                     ?: latestSnapshot?.accountingContext?.currentBookName
                     ?: latestSnapshot?.accountingContext?.defaultBookName,
+                relatedBillId = refundSourceBillId,
+                asNormalIncome = asNormalIncome,
                 excludeFromStats = item.excludeFromStats,
             )
+            if (asNormalIncome) {
+                withContext(Dispatchers.IO) {
+                    CaptureApp.from(this@PendingListActivity).repository.markAsNormalIncome(item.id)
+                }
+            }
             performDirectImport(item, bill)
         }
     }
@@ -3354,6 +3570,13 @@ class PendingListActivity : Activity() {
             put("remarks", item.note?.takeIf { it.isNotBlank() } ?: item.merchant.orEmpty())
             effectiveBook?.let { put("book_name", it) }
             put("exclude_from_stats", item.excludeFromStats)
+            if (item.subType == LocalBillType.SUBTYPE_REFUND || item.needsRefundLink) {
+                put("refund_mode", true)
+            }
+            item.refundSourceBillId?.takeIf { it > 0L }?.let {
+                put("refund_source_bill_id", it)
+                put("relatedBillId", it)
+            }
         }
         val requestId = UUID.randomUUID().toString()
         scope.launch {
@@ -3641,9 +3864,14 @@ class PendingListActivity : Activity() {
         return "¥" + String.format(Locale.CHINA, "%.2f", cents / 100.0)
     }
 
-    /** 转入/还款不需要消费分类；其余空分类的待记在一键入账时要弹窗补分类。 */
+    /** 转入/还款不需要消费分类；退款由原账单继承分类，也不在这里补分类。 */
     private fun PaymentCapture.needsCategory(): Boolean =
-        categoryName.isNullOrBlank() && billType != LocalBillType.TYPE_TRANSFER
+        categoryName.isNullOrBlank() &&
+            billType != LocalBillType.TYPE_TRANSFER &&
+            !isRefundCapture()
+
+    private fun PaymentCapture.isRefundCapture(): Boolean =
+        subType == LocalBillType.SUBTYPE_REFUND || needsRefundLink
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 

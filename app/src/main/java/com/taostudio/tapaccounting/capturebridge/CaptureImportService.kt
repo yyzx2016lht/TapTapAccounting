@@ -21,6 +21,8 @@ import com.taostudio.tapaccounting.logic.BillMutationService
 import com.taostudio.tapaccounting.logic.CategoryNameResolver
 import com.taostudio.tapaccounting.logic.DuplicateCaptureException
 import com.taostudio.tapaccounting.logic.PaymentGroups
+import com.taostudio.tapaccounting.logic.RefundImportAction
+import com.taostudio.tapaccounting.logic.RefundImportPolicy
 import com.taostudio.tapaccounting.logic.SplitAmounts
 import com.taostudio.tapaccounting.logic.SplitPreviewException
 import org.json.JSONArray
@@ -236,21 +238,41 @@ internal object CaptureImportService {
         }
 
         if (subType == Bill.SUBTYPE_REFUND || import.needsRefundLink) {
-            tryLinkedRefund(db, import, requestId, defaultBook)?.let { return it }
-            // 若原支出账单尚未入账或分类不同无法自动关联，退化为普通收入入账，绝不卡死用户。
-            return importAsNormalBill(
-                ctx = ctx,
-                db = db,
-                import = import.copy(
-                    type = Bill.TYPE_INCOME,
-                    subType = Bill.SUBTYPE_NORMAL,
-                    needsRefundLink = false,
-                ),
-                type = Bill.TYPE_INCOME,
-                subType = Bill.SUBTYPE_NORMAL,
-                requestId = requestId,
-                defaultBook = defaultBook,
-            )
+            when (
+                RefundImportPolicy.decide(
+                    isRefund = subType == Bill.SUBTYPE_REFUND,
+                    needsRefundLink = import.needsRefundLink,
+                    relatedBillId = import.relatedBillId,
+                    asNormalIncome = import.asNormalIncome,
+                )
+            ) {
+                RefundImportAction.LINKED_REFUND -> {
+                    tryLinkedRefund(db, import, requestId, defaultBook)?.let { return it }
+                    throw IllegalArgumentException("needs_refund_link")
+                }
+
+                RefundImportAction.AS_NORMAL_INCOME -> {
+                    return importAsNormalBill(
+                        ctx = ctx,
+                        db = db,
+                        import = import.copy(
+                            type = Bill.TYPE_INCOME,
+                            subType = Bill.SUBTYPE_NORMAL,
+                            needsRefundLink = false,
+                            asNormalIncome = true,
+                        ),
+                        type = Bill.TYPE_INCOME,
+                        subType = Bill.SUBTYPE_NORMAL,
+                        requestId = requestId,
+                        defaultBook = defaultBook,
+                    )
+                }
+
+                RefundImportAction.NEEDS_REFUND_LINK ->
+                    throw IllegalArgumentException("needs_refund_link")
+
+                RefundImportAction.NORMAL -> Unit
+            }
         }
 
         return importAsNormalBill(ctx, db, import, type, subType, requestId, defaultBook)
@@ -279,9 +301,11 @@ internal object CaptureImportService {
             import.categoryId?.let { id -> allCategories.firstOrNull { it.id == id } }
                 ?: CategoryNameResolver.resolve(allCategories, import.categoryName, type)
                 ?: if (type == Bill.TYPE_INCOME) {
-                    CategoryNameResolver.resolve(allCategories, "退款", Bill.TYPE_INCOME)
-                        ?: CategoryNameResolver.resolve(allCategories, "其他", Bill.TYPE_INCOME)
+                    // 普通收入缺分类优先「其他」；退款账单由 saveRefundBill 继承原分类。
+                    CategoryNameResolver.resolve(allCategories, "其他", Bill.TYPE_INCOME)
+                        ?: CategoryNameResolver.resolve(allCategories, "其它", Bill.TYPE_INCOME)
                         ?: allCategories.firstOrNull { it.type == Bill.TYPE_INCOME }
+                        ?: CategoryNameResolver.resolve(allCategories, "退款", Bill.TYPE_INCOME)
                 } else {
                     null
                 }
@@ -354,29 +378,18 @@ internal object CaptureImportService {
         requestId: String?,
         defaultBook: String,
     ): Triple<String, Long, String>? {
-        val resolvedAsset = runCatching { resolveAsset(db, import.assetId, import.assetName) }.getOrNull()
+        // 纯手动关联：没有 relatedBillId 就返回 null，由上层抛 needs_refund_link，不再自动猜。
         val original = import.relatedBillId?.let { relatedId ->
             db.billDao().getBillById(relatedId)
                 ?: throw IllegalArgumentException("refund_source_not_found")
-        } ?: run {
-            val probe = Bill(
-                type = Bill.TYPE_EXPENSE,
-                subType = Bill.SUBTYPE_REFUND,
-                amount = import.amountCents / 100.0,
-                originalAmount = import.amountCents / 100.0,
-                categoryName = import.categoryName.orEmpty(),
-                accountName = resolvedAsset?.name ?: import.assetName.orEmpty(),
-                bookName = import.bookName?.takeIf { it.isNotBlank() } ?: defaultBook,
-                time = normalizeMillis(import.paidAt),
-            )
-            BillMutationService.resolveRefundSourceBill(db, probe)
-                ?: return null
-        }
+        } ?: return null
         require(original.type == Bill.TYPE_EXPENSE && original.subType != Bill.SUBTYPE_REFUND) {
             "refund_source_not_expense"
         }
 
         val amount = import.amountCents / 100.0
+        // 退款落账账本：以调用方传入为准（用户最终选的账本），缺省回退原账单账本。
+        val refundBook = import.bookName?.takeIf { it.isNotBlank() } ?: original.bookName
         val refund = Bill(
             type = Bill.TYPE_INCOME,
             subType = Bill.SUBTYPE_REFUND,
@@ -390,11 +403,24 @@ internal object CaptureImportService {
             accountName = original.accountName,
             time = normalizeMillis(import.paidAt),
             remark = import.remarks,
-            bookName = original.bookName,
+            bookName = refundBook,
             relatedBillId = original.id,
             excludeFromStats = import.excludeFromStats,
         )
-        val saved = BillMutationService.saveRefundBill(db, original, refund)
+        val saved = BillMutationService.saveRefundBill(
+            db = db,
+            originalBill = original,
+            refundBill = refund,
+            targetBookName = refundBook,
+        )
+        runCatching {
+            db.paymentCaptureDao().updateRefundSourceBillId(
+                id = import.captureId,
+                billId = original.id,
+                needsLink = false,
+                updatedAt = System.currentTimeMillis(),
+            )
+        }
 
         val inserted = db.externalImportDao().insertIgnore(
             ExternalImport(
@@ -462,7 +488,9 @@ internal object CaptureImportService {
             note = obj.optString("note", "").takeIf { it.isNotBlank() },
             bookName = obj.optString("bookName", "").takeIf { it.isNotBlank() },
             feeCents = obj.optLong("feeCents", 0L),
-            relatedBillId = obj.longOrNull("relatedBillId"),
+            relatedBillId = obj.longOrNull("relatedBillId")
+                ?: obj.longOrNull("refundSourceBillId"),
+            asNormalIncome = obj.optBoolean("asNormalIncome", false),
             excludeFromStats = obj.optBoolean("excludeFromStats", false),
         )
     }

@@ -53,12 +53,18 @@ class BillAdapter(private val bills: List<Bill>) : RecyclerView.Adapter<BillAdap
         } else {
             bill.accountName
         }
-        val (primary, secondary) = BillDisplayFormatter.resolvePrimarySecondaryText(
+        val (primary, secondaryBase) = BillDisplayFormatter.resolvePrimarySecondaryText(
             categoryText = categoryText,
             remarkText = bill.remark,
             suffixText = detailSuffix,
             remarkPriority = Prefs.isBillRemarkPriority(holder.itemView.context)
         )
+        val secondary = if (isRefund && bill.relatedBillId != null && bill.relatedBillId > 0L) {
+            if (secondaryBase.isNotEmpty()) "$secondaryBase · 原账单 #${bill.relatedBillId}"
+            else "原账单 #${bill.relatedBillId}"
+        } else {
+            secondaryBase
+        }
         holder.tvCategory.text = primary
         holder.tvDetail.text = secondary.ifBlank { bill.accountName }
         

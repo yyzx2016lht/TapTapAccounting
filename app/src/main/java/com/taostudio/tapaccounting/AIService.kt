@@ -10,6 +10,7 @@ import com.taostudio.tapaccounting.data.local.entity.Asset
 import com.taostudio.tapaccounting.data.local.entity.AccountingRule
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.data.local.entity.Category
+import com.taostudio.tapaccounting.capture.parse.RuleDataConvert
 import com.taostudio.tapaccounting.logic.SplitAmounts
 import com.taostudio.tapaccounting.logic.SplitPreviewException
 import com.google.gson.JsonObject
@@ -1603,7 +1604,10 @@ object AIService {
             if (!userInstruction.isNullOrBlank()) {
                 append("用户对话调整要求（请严格按此要求修改或补充匹配逻辑）：\n").append(userInstruction).append('\n')
             }
-            append("原始报文 JSON：\n").append(cleanRaw.take(4000))
+            append("规则匹配文本（换行已移除，pattern 必须匹配这段）：\n")
+                .append(RuleDataConvert.convert(cleanRaw).take(4000)).append('\n')
+            append("原始报文 JSON（仅用于理解字段来源，不要直接对它写正则）：\n")
+                .append(cleanRaw.take(4000))
         }
 
         val content = try {

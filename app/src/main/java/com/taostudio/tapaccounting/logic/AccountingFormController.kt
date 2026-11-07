@@ -1148,36 +1148,13 @@ class AccountingFormController(
         }
         tvRefundToggle?.applyFormRowPressFeedback()
 
-        // 退款来源账单行：整行点击弹出账单选择
+        // 退款来源账单行：整行点击弹出账单选择（全账本近30天，可跨账本）
         layoutRefundSource?.setOnClickListener {
             if (!isActivityAlive()) return@setOnClickListener
-            OverlayDialogs.showRefundBillPickerDialog(ctx, BookAccountManager.rawAliases(selectedFormBook)) { chosenBill ->
-                selectedRefundSourceBill = chosenBill
-                val df = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
-                val symbol = com.taostudio.tapaccounting.logic.CurrencyManager.getSymbol(chosenBill.currency)
-                val label = "${chosenBill.categoryName.ifEmpty { ctx.getString(R.string.uncategorized) }}  ${df.format(java.util.Date(chosenBill.time))}  ${symbol}${AmountExpression.format(chosenBill.amount)}"
-                tvRefundSourceBill?.text = label
-                tvRefundSourceBill?.setTextColor(android.graphics.Color.parseColor("#E53935"))
-                // 自动填充：账户、分类（金额仅在未填写时才填入）
-                val currentAmount = parseAmountInput()
-                if (currentAmount == null || currentAmount == 0.0) {
-                    etMoney.setText(AmountExpression.format(chosenBill.amount))
-                }
-                if (tvAccount.text.toString().contains(ctx.getString(R.string.select_asset).take(2)) || tvAccount.text.isBlank()) {
-                    tvAccount.text = chosenBill.accountName
-                    refreshAccountIconForName(chosenBill.accountName)
-                }
-                if (tvCategory.text.toString().contains(ctx.getString(R.string.select_asset).take(2)) || tvCategory.text.isBlank()) {
-                    val baseCategory = if (chosenBill.categoryName.startsWith("退款：")) {
-                        chosenBill.categoryName.removePrefix("退款：").trim()
-                    } else if (chosenBill.categoryName.startsWith("退款·")) {
-                        // 兼容旧数据格式
-                        chosenBill.categoryName.removePrefix("退款·").trim()
-                    } else chosenBill.categoryName
-                    tvCategory.text = baseCategory
-                    refreshCategoryIconForSelection(baseCategory)
-                }
-            }
+            OverlayDialogs.showRefundBillPickerDialog(
+                ctx = ctx,
+                onConfirm = { chosenBill -> applyRefundSource(chosenBill) },
+            )
         }
 
         // 退款行右侧"取消退款"标签：点击退出退款模式
@@ -1394,6 +1371,75 @@ class AccountingFormController(
         layoutRefundSource?.visibility = View.VISIBLE
         rootView.findViewById<View?>(R.id.line_refund_source)?.visibility = View.VISIBLE
     }
+
+    /**
+     * 供待记页/气泡预填或用户选账单后复用：进入退款模式并显示原账单。
+     *
+     * @param fillAmount 金额为空时是否用原账单金额填入
+     * @param fillAsset 账户为空时是否用原账单账户填入
+     * @param fillCategory 分类为空时是否用原账单分类填入
+     */
+    fun applyRefundSource(
+        bill: com.taostudio.tapaccounting.data.local.entity.Bill,
+        fillAmount: Boolean = true,
+        fillAsset: Boolean = true,
+        fillCategory: Boolean = true,
+        editingExistingRefund: Boolean = false,
+    ) {
+        selectedRefundSourceBill = bill
+        // 跨账本：表单账本跟随原支出账本，用户仍可手动再改，保存用最终账本。
+        if (bill.bookName.isNotBlank() && bill.bookName != selectedFormBook) {
+            selectedFormBook = BookAccountManager.resolveWritableBook(ctx, bill.bookName)
+            tvBook.text = selectedFormBook
+        }
+        enterRefundMode()
+        val df = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
+        val symbol = com.taostudio.tapaccounting.logic.CurrencyManager.getSymbol(bill.currency)
+        val sourceTime = if (bill.time in 1..9_999_999_999L) bill.time * 1000L else bill.time
+        val baseAmount = maxOf(bill.originalAmount, bill.amount)
+        val currentAmount = parseAmountInput() ?: 0.0
+        val alreadyTotal = (baseAmount - bill.amount).coerceAtLeast(0.0)
+        val alreadyRefunded = if (editingExistingRefund) {
+            (alreadyTotal - currentAmount).coerceAtLeast(0.0)
+        } else {
+            alreadyTotal
+        }
+        val remaining = if (editingExistingRefund) bill.amount + currentAmount else bill.amount
+        val summary = "原账单：${bill.categoryName.ifEmpty { ctx.getString(R.string.uncategorized) }} " +
+            "${df.format(java.util.Date(sourceTime))}  $symbol${AmountExpression.format(baseAmount)}\n" +
+            "已退 ${symbol}${AmountExpression.format(alreadyRefunded)} · " +
+            "还可退 ${symbol}${AmountExpression.format(remaining)} · " +
+            "本次 ${symbol}${AmountExpression.format(currentAmount)}"
+        tvRefundSourceBill?.text = summary
+        tvRefundSourceBill?.setTextColor(android.graphics.Color.parseColor("#E53935"))
+        if (fillAmount) {
+            if (currentAmount == 0.0) {
+                etMoney.setText(AmountExpression.format(bill.amount))
+            }
+        }
+        if (fillAsset &&
+            (tvAccount.text.toString().contains(ctx.getString(R.string.select_asset).take(2)) ||
+                tvAccount.text.isBlank())
+        ) {
+            tvAccount.text = bill.accountName
+            refreshAccountIconForName(bill.accountName)
+        }
+        if (fillCategory) {
+            val baseCategory = bill.categoryName
+                .removePrefix("退款：")
+                .removePrefix("退款·")
+                .trim()
+            tvCategory.text = baseCategory
+            refreshCategoryIconForSelection(baseCategory)
+        }
+    }
+
+    /** 显式退出退款模式（例如用户改回普通收入）。 */
+    fun clearRefundSource() {
+        if (isRefundMode) exitRefundMode()
+    }
+
+    fun isInRefundMode(): Boolean = isRefundMode
 
     /** 退出退款模式：显示分类行，隐藏退款来源账单行，清空退款选择 */
     private fun exitRefundMode() {
@@ -2410,7 +2456,8 @@ class AccountingFormController(
                         rBill = BillMutationService.saveRefundBill(
                             db = db,
                             originalBill = latestRefundSource,
-                            refundBill = rBill
+                            refundBill = rBill,
+                            targetBookName = selectedFormBook,
                         )
                     } catch (e: IllegalArgumentException) {
                         withContext(Dispatchers.Main) {
@@ -2441,6 +2488,16 @@ class AccountingFormController(
                             applyAssetImpact = true,
                             captureId = captureId,
                             requestId = requestId
+                        )
+                    }
+                }
+                if (latestRefundSource != null && pendingCaptureId != null) {
+                    runCatching {
+                        db.paymentCaptureDao().updateRefundSourceBillId(
+                            id = pendingCaptureId,
+                            billId = latestRefundSource.id,
+                            needsLink = false,
+                            updatedAt = System.currentTimeMillis(),
                         )
                     }
                 }
@@ -3254,6 +3311,36 @@ class AccountingFormController(
         } else {
             // 未指定编辑目标时必须清空，避免覆盖上一笔编辑的账单
             editingBillId = null
+        }
+
+        val refundPrefill = json.optBoolean("refund_mode", false) ||
+            json.optInt("subType", 0) == Bill.SUBTYPE_REFUND
+        val refundSourceId = when {
+            json.has("refund_source_bill_id") -> json.optLong("refund_source_bill_id", 0L)
+            json.has("relatedBillId") -> json.optLong("relatedBillId", 0L)
+            else -> 0L
+        }
+        if (refundPrefill) {
+            if (refundSourceId > 0L) {
+                scope.launch(Dispatchers.IO) {
+                    val bill = AppDatabase.getDatabase(ctx).billDao().getBillById(refundSourceId)
+                    withContext(Dispatchers.Main) {
+                        if (bill != null) {
+                            applyRefundSource(
+                                bill = bill,
+                                fillAmount = false,
+                                editingExistingRefund = editingBillId != null,
+                            )
+                        } else {
+                            enterRefundMode()
+                        }
+                    }
+                }
+            } else {
+                enterRefundMode()
+            }
+        } else if (isRefundMode) {
+            exitRefundMode()
         }
 
         enforceTransferAssetConstraintIfNeeded(json, showToast)

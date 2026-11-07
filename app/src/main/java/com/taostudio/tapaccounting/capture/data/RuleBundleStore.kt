@@ -88,6 +88,17 @@ object RuleBundleStore {
         return save(context, decoded.copy(source = RuleBundleCodec.SOURCE_IMPORT))
     }
 
+    /**
+     * 从插件/内置资产回拉规则时使用：系统规则整体更新，但保留“我的”规则，
+     * 并按 systemRuleName 保留本地启停状态。避免打开插件状态页就把用户规则清空。
+     */
+    @Synchronized
+    fun importPreservingUser(context: Context, json: String): RuleBundleCodec.Bundle {
+        val imported = RuleBundleCodec.decode(json)
+        val existing = load(context)
+        return save(context, RuleBundleCodec.mergeImported(existing, imported))
+    }
+
     /** 兼容插件 UI 的命名。 */
     @Synchronized
     fun importJson(context: Context, json: String): RuleBundleCodec.Bundle =

@@ -48,6 +48,8 @@ data class PaymentCapture(
     /** 退款必须关联原支出账单。 */
     @ColumnInfo(defaultValue = "0")
     val needsRefundLink: Boolean = false,
+    /** 退款匹配/用户确认后的原支出账单 id；非退款或未关联为 null。 */
+    val refundSourceBillId: Long? = null,
     val status: String = CaptureStatus.PENDING,
     /** 用户勾选“拆分记账”；只影响插件入账分支，false 时永远按一笔入账。 */
     @ColumnInfo(defaultValue = "0")

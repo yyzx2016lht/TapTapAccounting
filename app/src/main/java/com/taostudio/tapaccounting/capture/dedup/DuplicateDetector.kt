@@ -233,12 +233,44 @@ object DuplicateDetector {
      * - 备注：合并互补备注
      */
     fun merge(existing: PaymentCapture, incoming: PaymentCapture): PaymentCapture {
-        val (betterAsset, betterRaw) = selectBetterAsset(
-            existing.assetName,
-            incoming.assetName,
-            existing.paymentMethodRaw,
-            incoming.paymentMethodRaw,
-        )
+        val transferSide = when {
+            existing.billType == LocalBillType.TYPE_TRANSFER -> existing
+            incoming.billType == LocalBillType.TYPE_TRANSFER -> incoming
+            else -> null
+        }
+        val incomeSide = when {
+            existing.billType == LocalBillType.TYPE_INCOME -> existing
+            incoming.billType == LocalBillType.TYPE_INCOME -> incoming
+            else -> null
+        }
+        val otherSide = if (transferSide === existing) incoming else existing
+
+        // 转账合并必须分清「转出账户」和「转入账户」：
+        // 银行到账的 assetName 是收款卡，绝不能覆盖微信零钱的转出账户。
+        val betterAsset: String?
+        val betterRaw: String?
+        if (transferSide != null) {
+            betterAsset = transferSide.assetName?.takeIf { it.isNotBlank() }
+                ?: otherSide.assetName?.takeIf { it.isNotBlank() }
+            betterRaw = transferSide.paymentMethodRaw?.takeIf { it.isNotBlank() }
+                ?: otherSide.paymentMethodRaw?.takeIf { it.isNotBlank() }
+        } else {
+            val selected = selectBetterAsset(
+                existing.assetName,
+                incoming.assetName,
+                existing.paymentMethodRaw,
+                incoming.paymentMethodRaw,
+            )
+            betterAsset = selected.first
+            betterRaw = selected.second
+        }
+        val betterToAsset = when {
+            transferSide != null -> transferSide.toAssetName?.takeIf { it.isNotBlank() }
+                ?: incomeSide?.assetName?.takeIf { it.isNotBlank() }
+                ?: otherSide.toAssetName?.takeIf { it.isNotBlank() }
+            else -> existing.toAssetName?.takeIf { it.isNotBlank() }
+                ?: incoming.toAssetName?.takeIf { it.isNotBlank() }
+        }
         val betterMerchant = selectBetterMerchant(existing.merchant, incoming.merchant)
         val mergedChannel = mergeChannels(
             existing.channel,
@@ -272,6 +304,7 @@ object DuplicateDetector {
             needsRefundLink = existing.needsRefundLink || incoming.needsRefundLink,
             assetName = betterAsset,
             paymentMethodRaw = betterRaw,
+            toAssetName = betterToAsset,
             merchant = betterMerchant,
             channel = mergedChannel,
             note = betterNote,

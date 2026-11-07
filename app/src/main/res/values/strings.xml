@@ -1384,6 +1384,7 @@
     <string name="no_matching_bill">未找到匹配账单</string>
     <string name="please_select_bill">请先选择一条账单</string>
     <string name="no_refundable_bills">暂无可退款的支出账单</string>
+    <string name="refund_picker_recent_hint">只显示最近30天，更多请到账单详情页选择</string>
     <string name="archived_assets">已收纳资产</string>
     <string name="collapse_assets">收起资产</string>
     <string name="archived">已收纳</string>

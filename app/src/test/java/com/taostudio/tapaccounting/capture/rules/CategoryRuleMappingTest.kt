@@ -141,4 +141,23 @@ class CategoryRuleMappingTest {
         job.join()
         assertTrue(notified)
     }
+
+    @Test
+    fun testCaptureInboxEventsNotifyBubbleOnlySkipsInboxReload() = runBlocking {
+        var bubbleNotified = false
+        var inboxNotified = false
+        val bubbleJob = launch(start = CoroutineStart.UNDISPATCHED) {
+            CaptureInboxEvents.changes.first()
+            bubbleNotified = true
+        }
+        val inboxJob = launch(start = CoroutineStart.UNDISPATCHED) {
+            CaptureInboxEvents.inboxChanges.first()
+            inboxNotified = true
+        }
+        CaptureInboxEvents.notifyChanged(reloadInbox = false)
+        bubbleJob.join()
+        assertTrue(bubbleNotified)
+        assertFalse(inboxNotified)
+        inboxJob.cancel()
+    }
 }

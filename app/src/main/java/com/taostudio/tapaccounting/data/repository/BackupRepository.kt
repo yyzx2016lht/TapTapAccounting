@@ -334,6 +334,10 @@ class BackupRepository(private val db: AppDatabase) {
             if (bills != null) {
                 db.billDao().deleteAll()
                 db.deletedBillDao().deleteAll()
+                // 全量覆盖恢复会重排账单自增 ID：清空旧 captureId 入账回执，并将未入账退款的
+                // refundSourceBillId 置空，防止待记退款错退到重排后的无关账单。
+                db.externalImportDao().deleteAll()
+                db.paymentCaptureDao().resetPendingRefundLinks(System.currentTimeMillis())
                 // Lots survive a bill-only overwrite: sourceBillId is SET_NULL. Deleting them here
                 // used to be safe only because overwrite forced assets in the same transaction.
                 if (investmentLots != null) db.investmentLotDao().deleteAll()
@@ -427,6 +431,7 @@ class BackupRepository(private val db: AppDatabase) {
                         existingRules.add(incoming.copy(id = newId))
                     }
                 }
+                com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine.invalidateCache()
             }
 
             if (chatMessages != null) {
@@ -697,6 +702,7 @@ class BackupRepository(private val db: AppDatabase) {
                         insertedRules++
                     }
                 }
+                com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine.invalidateCache()
             }
 
             // ── 聊天记录：追加 ──

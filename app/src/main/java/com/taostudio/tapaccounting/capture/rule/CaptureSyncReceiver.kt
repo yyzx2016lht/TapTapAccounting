@@ -35,10 +35,11 @@ class CaptureSyncReceiver : BroadcastReceiver() {
             }
 
             ACTION_PULL_LEGACY -> {
+                val force = intent.getBooleanExtra("force", false)
                 val pending = goAsync()
                 CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                     try {
-                        CaptureLegacyImporter.importIfNeeded(app, force = true)
+                        CaptureLegacyImporter.importIfNeeded(app, force = force)
                     } catch (t: Throwable) {
                         Log.w(TAG, "pull legacy failed", t)
                     } finally {

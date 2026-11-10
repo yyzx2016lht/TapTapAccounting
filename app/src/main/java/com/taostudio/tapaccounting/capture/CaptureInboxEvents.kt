@@ -17,14 +17,28 @@ import java.util.concurrent.atomic.AtomicInteger
 object CaptureInboxEvents {
 
     private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
+    private val _inboxChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
     private val suppressDepth = AtomicInteger(0)
 
-    /** 待记状态/列表发生变化，收件箱应重读一次数据库。 */
+    /** 待记状态/列表发生变化（供悬浮窗、测试等所有观察者监听）。 */
     val changes: SharedFlow<Unit> = _changes.asSharedFlow()
 
+    /**
+     * 外部变更触发的收件箱重载信号。
+     * 收件箱自身做完局部 View 增删时可传 `reloadInbox = false`，继续通知悬浮窗但不触发整页重绘。
+     */
+    val inboxChanges: SharedFlow<Unit> = _inboxChanges.asSharedFlow()
+
     fun notifyChanged() {
+        notifyChanged(reloadInbox = true)
+    }
+
+    fun notifyChanged(reloadInbox: Boolean) {
         if (suppressDepth.get() == 0) {
             _changes.tryEmit(Unit)
+            if (reloadInbox) {
+                _inboxChanges.tryEmit(Unit)
+            }
         }
     }
 

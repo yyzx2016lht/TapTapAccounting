@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.taostudio.tapaccounting.R
+import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -24,8 +25,9 @@ import java.util.Locale
  * 转账二次确认底部弹层。
  *
  * 转账是资产间调拨，入错一侧会同时污染两个账户；待记页「直接入账」和气泡
- * 「直接计入」都必须先经过这里确认。信息不完整（缺转入账户）时主按钮改成
- * 「选择转入账户」，选完再回来确认。
+ * 「直接计入」都必须先经过这里确认。缺转入账户时主按钮是「选择转入账户」，
+ * 「到」行本身也可点击进入选账户；选完后回到本面板核对（按钮变「确认入账」），
+ * 用户再点一次才真正入账，不会选完直接入账，也不会跳悬浮窗。
  */
 object TransferConfirmSheet {
 
@@ -34,6 +36,7 @@ object TransferConfirmSheet {
         item: PaymentCapture,
         onConfirm: () -> Unit,
         onPickToAsset: () -> Unit,
+        bookName: String? = null,
     ) {
         val ctx = context
         val density = ctx.resources.displayMetrics.density
@@ -45,8 +48,9 @@ object TransferConfirmSheet {
             background = androidx.core.content.ContextCompat.getDrawable(ctx, R.drawable.shape_dialog_bg)
         }
 
+        val isRepayment = CaptureTypeRules.isRepayment(item.billType, item.subType)
         container.addView(TextView(ctx).apply {
-            text = "确认转账"
+            text = if (isRepayment) "确认还款" else "确认转账"
             textSize = 17f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(CaptureUi.TEXT_PRIMARY)
@@ -59,19 +63,26 @@ object TransferConfirmSheet {
         val amount = String.format(Locale.CHINA, "¥%.2f", (item.amountCents ?: 0L) / 100.0)
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
             .format(Date(item.paidAt))
-        val rows = listOf(
-            "从" to (item.assetName ?: item.paymentMethodRaw ?: "未指定"),
-            "到" to (item.toAssetName ?: "未选择"),
-            "金额" to amount,
-            "时间" to time,
-            "账本" to (item.bookName?.takeIf { it.isNotBlank() } ?: "日常账本"),
-            "备注" to (item.note?.takeIf { it.isNotBlank() } ?: "—"),
-        )
-        rows.forEach { (label, value) ->
+        val toLabel = if (isRepayment) "还款到" else "到"
+        val dialogRef0 = arrayOfNulls<AlertDialog>(1)
+        // 先建「到」行占位变量，后面单独处理可点击，避免其它行可点误触。
+        var toRow: LinearLayout? = null
+        var toValueView: TextView? = null
+        fun addRow(label: String, value: String, isToRow: Boolean = false) {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(6), 0, dp(6))
+                setPadding(dp(8), dp(6), dp(8), dp(6))
+                if (isToRow) {
+                    isClickable = true
+                    isFocusable = true
+                    background = CaptureUi.rippleBg(
+                        fillColor = if (missingToAsset) CaptureUi.WARNING_SOFT else CaptureUi.BG_SUBTLE,
+                        radiusPx = dp(8),
+                        strokeWidthPx = dp(1),
+                        strokeColor = if (missingToAsset) CaptureUi.WARNING_BORDER else CaptureUi.BORDER,
+                    )
+                }
             }
             row.addView(TextView(ctx).apply {
                 text = label
@@ -79,22 +90,42 @@ object TransferConfirmSheet {
                 setTextColor(CaptureUi.TEXT_MUTED)
                 width = dp(48)
             })
-            row.addView(TextView(ctx).apply {
-                text = value
+            val valueView = TextView(ctx).apply {
+                text = if (isToRow && missingToAsset) "$value（点选）" else value
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(
-                    if (label == "到" && missingToAsset) CaptureUi.WARNING else CaptureUi.TEXT_PRIMARY
+                    if (isToRow && missingToAsset) CaptureUi.WARNING else CaptureUi.TEXT_PRIMARY
                 )
                 maxLines = 2
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
+            }
+            row.addView(valueView)
+            if (isToRow) {
+                toRow = row
+                toValueView = valueView
+            }
             container.addView(row)
+        }
+        addRow("从", item.assetName ?: item.paymentMethodRaw ?: "未指定")
+        addRow(toLabel, item.toAssetName ?: "未选择", isToRow = true)
+        addRow("金额", amount)
+        addRow("时间", time)
+        addRow("账本", bookName ?: item.bookName?.takeIf { it.isNotBlank() } ?: "日常账本")
+        addRow("备注", item.note?.takeIf { it.isNotBlank() } ?: "—")
+        // 「到」行可点击：复用现有资产网格选择器（调用方打开），选完回到本面板核对。
+        toRow?.setOnClickListener {
+            dialogRef0[0]?.dismiss()
+            onPickToAsset()
+        }
+        toValueView?.setOnClickListener {
+            dialogRef0[0]?.dismiss()
+            onPickToAsset()
         }
 
         if (missingToAsset) {
             container.addView(TextView(ctx).apply {
-                text = "转入账户缺失，无法确定钱到了哪个资产。"
+                text = if (isRepayment) "转入信用卡缺失，点「还款到」一行选择，选完回到本面板确认。" else "转入账户缺失，点「到」一行选择，选完回到本面板确认。"
                 textSize = 12f
                 setTextColor(CaptureUi.WARNING)
                 setPadding(0, dp(6), 0, dp(2))
@@ -106,7 +137,7 @@ object TransferConfirmSheet {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(16), 0, 0)
         }
-        val dialogRef = arrayOfNulls<AlertDialog>(1)
+        val dialogRef = dialogRef0
         val btnCancel = dialogButton(
             ctx = ctx,
             text = "取消",

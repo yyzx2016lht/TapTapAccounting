@@ -683,9 +683,11 @@ interface BillDao {
     ): List<Bill>
 
     /**
-     * 退款来源候选分页查询：全部账本、支出（非退款）、近 30 天、时间倒序。
+     * 退款来源候选分页查询：全部账本、支出（非退款）、时间倒序。
      *
-     * - [keyword] 非空时按分类名/备注模糊匹配（调用方负责转义 LIKE 通配符），同样只在 30 天窗口内；
+     * - [afterTime] 为调用方传入的窗口下限；传 0 表示不限时（利用已有 `>= :afterTime` 查全历史），
+     *   搜索时传 0，默认列表传近 180 天；
+     * - [keyword] 非空时按分类名/备注模糊匹配（调用方负责转义 LIKE 通配符）；
      * - 共享账单仅保留自己创建的（memberId 在 shared_ledger.localMemberId 中），避免选到退不了的账单；
      * - ORDER BY 对历史秒级时间戳统一 ×1000 后再排序，与展示层的归一化保持一致，避免翻页乱序。
      */
@@ -697,7 +699,9 @@ interface BillDao {
           AND (CASE WHEN time BETWEEN 1 AND 9999999999 THEN time * 1000 ELSE time END) >= :afterTime
           AND (isShared = 0 OR memberId IS NULL OR memberId = '' OR memberId IN (SELECT localMemberId FROM shared_ledger))
           AND (:keyword = '' OR categoryName LIKE '%' || :keyword || '%' ESCAPE '\'
-               OR remark LIKE '%' || :keyword || '%' ESCAPE '\')
+               OR remark LIKE '%' || :keyword || '%' ESCAPE '\'
+               OR PRINTF('%.2f', amount) LIKE '%' || :keyword || '%' ESCAPE '\'
+               OR CAST(amount AS TEXT) LIKE '%' || :keyword || '%' ESCAPE '\')
         ORDER BY (CASE WHEN time BETWEEN 1 AND 9999999999 THEN time * 1000 ELSE time END) DESC, id DESC
         LIMIT :limit OFFSET :offset
     """)

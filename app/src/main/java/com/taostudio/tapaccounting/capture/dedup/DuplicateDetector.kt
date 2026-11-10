@@ -2,6 +2,7 @@ package com.taostudio.tapaccounting.capture.dedup
 
 import com.taostudio.tapaccounting.capture.contract.CaptureStatus
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
+import com.taostudio.tapaccounting.capture.data.CaptureMerchant
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import org.json.JSONObject
 import kotlin.math.abs
@@ -23,6 +24,27 @@ object DuplicateDetector {
     const val DEFAULT_WINDOW_MILLIS: Long = 300_000L
 
     /**
+     * 能当去重父账单的状态。
+     *
+     * 对齐自动记账的思路：账本里已经记过的账单同样可以接住晚到的重复报文
+     * （典型是微信先记、银行动账推送 20 秒~75 分钟后才到）。
+     * RECORDED 父单只允许「把新记录标成 DUPLICATE」，不允许 merge 回写，
+     * 由 CaptureRepository 控制。
+     */
+    private val DEDUP_PARENT_STATUSES = setOf(
+        CaptureStatus.PENDING,
+        CaptureStatus.AI_DRAFT,
+        CaptureStatus.POSSIBLE_DUPLICATE,
+        CaptureStatus.RECORDED,
+    )
+
+    private fun normalizedCurrency(raw: String?): String =
+        raw?.trim()?.ifBlank { "CNY" } ?: "CNY"
+
+    private fun currenciesMatch(a: String?, b: String?): Boolean =
+        normalizedCurrency(a).equals(normalizedCurrency(b), ignoreCase = true)
+
+    /**
      * 在候选列表中查找最匹配的父账单。
      */
     fun findDuplicate(
@@ -32,12 +54,17 @@ object DuplicateDetector {
         val incomingAmount = incoming.amountCents ?: return null
         if (incomingAmount <= 0L) return null
 
-        return candidates.firstOrNull { candidate ->
-            candidate.id != incoming.id &&
-                candidate.groupId == null &&
-                candidate.status != CaptureStatus.DUPLICATE &&
-                isDuplicate(incoming, candidate)
-        }
+        // 优先未记账的父单：能 merge 到待记里就不要写进已记账那条。
+        // 已记账父单只在没有待记父单时才接住，避免历史账单被静默吞掉。
+        return candidates
+            .asSequence()
+            .filter { candidate ->
+                candidate.id != incoming.id &&
+                    candidate.groupId == null &&
+                    candidate.status in DEDUP_PARENT_STATUSES
+            }
+            .sortedBy { if (it.status == CaptureStatus.RECORDED) 1 else 0 }
+            .firstOrNull { isDuplicate(incoming, it) }
     }
 
     /**
@@ -68,6 +95,9 @@ object DuplicateDetector {
 
         if (abs(income.paidAt - transfer.paidAt) > windowMillis.coerceAtLeast(0L)) return false
 
+        // 币种不同不是同一笔资金动作（空按 CNY，忽略大小写）。
+        if (!currenciesMatch(income.currency, transfer.currency)) return false
+
         return assetsCompatible(income.assetName, transfer.toAssetName)
     }
 
@@ -97,18 +127,19 @@ object DuplicateDetector {
      * 2. 交易类型（支出/收入）若均存在，必须一致。
      * 3. 时间差超过时间窗口（300s） -> 非重复。
      * 4. 时间完全一致 -> 重复（同一事件多次重放/重发）。
-     * 5. 渠道存在重叠（如均为微信支付，或一方已合并该渠道）：
-     *    - 时间差 <= 2秒 -> 系统并发重复广播，判定为重复。
-     *    - 时间差 > 2秒 -> 真实连续付款，判定为【非重复】！
+     * 5. 渠道存在重叠（如均为微信支付，或一方已合并该渠道）-> 【非重复】，视为连续付款。
      * 6. 无重叠渠道（如 微信支付 vs 招商银行短信） -> 判定为【重复】！
-     * 7. 同来源的提现/转账阶段报文（发起/到账/确认收款，5分钟内、金额一致）-> 判定为【重复】，
-     *    即使流水号不同、billType 分别被识别成支出与转账。
+     * 7. 同来源的提现/转账阶段报文（发起/到账/确认收款，5分钟内、金额一致）-> 判定为【重复】。
+     * 8. 流水号不参与判重：同一笔交易不同报文的流水号经常不一致。
      */
     fun isDuplicate(incoming: PaymentCapture, existing: PaymentCapture): Boolean {
         if (incoming.amountCents != existing.amountCents) return false
 
         val timeDiff = abs(incoming.paidAt - existing.paidAt)
         if (timeDiff > DEFAULT_WINDOW_MILLIS) return false
+
+        // 币种不同不是同一笔交易：避免把外币账单并进人民币账单（空按 CNY，忽略大小写）。
+        if (!currenciesMatch(incoming.currency, existing.currency)) return false
 
         // 提现/转账会先后产生“发起”“到账”两三条不同报文，它们不是两笔付款。
         // 这些报文常常流水号不同、billType 也会被规则识别成支出/收入/转账中的不同值，
@@ -131,28 +162,34 @@ object DuplicateDetector {
         // 必须先于“同来源不同流水号 = 不同交易”的硬否决，否则会像 37.77 / 退款通知一样漏判。
         if (isSameNotificationContent(incoming, existing)) return true
 
+        // 对齐自动记账：不再用“商户名不同”否决合并。
+        // 同一时间同金额的跨渠道报文，默认按同一笔处理；误合并可在历史里解除。
+        // （merchantsConflict 仍留给 CaptureBillMatch 的“疑似已记”判断，那个只提醒不合并。）
+
         // 中等把握：同一来源、通知类、金额相同、时间很近、商户/渠道一致。
         // 允许自动合并，用户可在历史记录里恢复为待记。
         if (isLikelyNotificationDuplicate(incoming, existing)) return true
 
-        // 同一来源下如果都有明确的流水号/订单号且不相等，必定为两笔不同交易，绝不误杀
-        val txn1 = incoming.sourceTxnId?.trim().orEmpty()
-        val txn2 = existing.sourceTxnId?.trim().orEmpty()
-        if (txn1.isNotEmpty() && txn2.isNotEmpty() && incoming.source == existing.source && txn1 != txn2) {
+        // 对齐自动记账：流水号不参与判重。
+        // 同一笔交易在不同报文里流水号经常不一样（真机已确认），拿它当“两笔”的证据会漏判。
+
+        // 1. 同渠道且订单号/流水号或可信真实商户明确冲突 -> 不同交易（防止同秒合单连付被吞）
+        //    银行动账（动账提醒/银行名）与通用支付词（微信支付/支付宝）不触发商户冲突，
+        //    跨渠道报文（如微信/支付宝主单 vs 银行动账推送）也不受商户名限制。
+        val sameChannel = !isRefundLike(incoming) && !isRefundLike(existing) && hasChannelOverlap(incoming, existing)
+        if (sameChannel && (hasDistinctSameChannelOrderId(incoming, existing) || merchantsConflict(incoming, existing))) {
             return false
         }
 
-        // 1. 时间戳完全相同 -> 视为同一笔交易
+        // 2. 时间戳完全相同 -> 视为同一笔交易（已排除同渠道不同订单或不同真实商户）
         if (incoming.paidAt == existing.paidAt) return true
 
-        // 2. 检查渠道是否有重叠
-        val overlap = hasChannelOverlap(incoming, existing)
-        if (overlap) {
-            // 同渠道/同方式：只有极短时间差（<= 2000ms）才判定为广播重发；相隔较长说明是连续付款给同一商户
-            return timeDiff <= 2_000L
+        // 3. 同渠道/同方式 -> 两笔（连续付款给同一商户）；但退款特征豁免同渠道拦截
+        if (sameChannel) {
+            return false
         }
 
-        // 3. 渠道不同（如 微信支付 vs 银行动账短信） -> 判定为跨渠道重复
+        // 4. 渠道不同（如 微信支付 vs 银行动账短信）或退款事件 -> 判定为重复
         return true
     }
 
@@ -175,6 +212,30 @@ object DuplicateDetector {
             if (fallback.isNotEmpty()) result.add(fallback)
         }
         return result
+    }
+
+    private val ORDER_TXN_ID_REGEX = Regex(
+        """(?:tradeNO=|\\?"(?:tradeNo|tradeNumber)\\?"\s*:\s*\\?")([A-Za-z0-9_-]{8,})""",
+    )
+
+    private fun extractOrderTxnId(rawJson: String?): String? {
+        val raw = rawJson?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        return ORDER_TXN_ID_REGEX.find(raw)?.groupValues?.getOrNull(1)?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * 同来源、同渠道下，若双方都有明确的订单号/流水号且不相等，说明是两笔独立订单
+     * （例如支付宝同秒合单连付三笔 1 元，mct 都对齐到同一秒，但 tradeNO 不同）。
+     */
+    private fun hasDistinctSameChannelOrderId(a: PaymentCapture, b: PaymentCapture): Boolean {
+        if (a.source.isNotBlank() && b.source.isNotBlank() && a.source != b.source) return false
+        val txnA = a.sourceTxnId?.trim()?.takeIf { it.isNotEmpty() }
+        val txnB = b.sourceTxnId?.trim()?.takeIf { it.isNotEmpty() }
+        if (txnA != null && txnB != null && txnA != txnB) return true
+        val orderA = extractOrderTxnId(a.rawJson)
+        val orderB = extractOrderTxnId(b.rawJson)
+        return orderA != null && orderB != null && orderA != orderB
     }
 
     /**
@@ -285,23 +346,32 @@ object DuplicateDetector {
         val betterBook = existing.bookName?.takeIf { it.isNotBlank() }
             ?: incoming.bookName?.takeIf { it.isNotBlank() }
         val excludeStats = existing.excludeFromStats || incoming.excludeFromStats
+        val anyRefund = isRefundLike(existing) || isRefundLike(incoming)
+        val mergedRefundSourceBillId = existing.refundSourceBillId ?: incoming.refundSourceBillId
         val betterBillType = when {
+            anyRefund -> LocalBillType.TYPE_INCOME
             existing.billType == LocalBillType.TYPE_TRANSFER ||
                 incoming.billType == LocalBillType.TYPE_TRANSFER -> LocalBillType.TYPE_TRANSFER
             else -> existing.billType ?: incoming.billType
         }
         val betterSubType = when {
-            existing.subType == LocalBillType.SUBTYPE_REFUND ||
-                incoming.subType == LocalBillType.SUBTYPE_REFUND -> LocalBillType.SUBTYPE_REFUND
+            anyRefund -> LocalBillType.SUBTYPE_REFUND
             existing.subType == LocalBillType.SUBTYPE_REPAYMENT ||
                 incoming.subType == LocalBillType.SUBTYPE_REPAYMENT -> LocalBillType.SUBTYPE_REPAYMENT
             else -> existing.subType ?: incoming.subType ?: LocalBillType.SUBTYPE_NORMAL
         }
+        val betterNeedsRefundLink = if (anyRefund) {
+            (mergedRefundSourceBillId ?: 0L) <= 0L
+        } else {
+            existing.needsRefundLink || incoming.needsRefundLink
+        }
+        val betterRawJson = selectBetterRawJson(existing.rawJson, incoming.rawJson)
 
         return existing.copy(
             billType = betterBillType,
             subType = betterSubType,
-            needsRefundLink = existing.needsRefundLink || incoming.needsRefundLink,
+            needsRefundLink = betterNeedsRefundLink,
+            refundSourceBillId = mergedRefundSourceBillId,
             assetName = betterAsset,
             paymentMethodRaw = betterRaw,
             toAssetName = betterToAsset,
@@ -312,9 +382,18 @@ object DuplicateDetector {
             categorySource = betterCategorySource,
             bookName = betterBook,
             excludeFromStats = excludeStats,
+            rawJson = betterRawJson,
             ruleName = existing.ruleName ?: incoming.ruleName,
             updatedAt = System.currentTimeMillis(),
         )
+    }
+
+    private fun selectBetterRawJson(raw1: String?, raw2: String?): String? {
+        if (raw1.isNullOrBlank()) return raw2
+        if (raw2.isNullOrBlank()) return raw1
+        val hasFee1 = raw1.contains("_parsedFeeCents") || raw1.contains("手续费") || raw1.contains("服务费")
+        val hasFee2 = raw2.contains("_parsedFeeCents") || raw2.contains("手续费") || raw2.contains("服务费")
+        return if (!hasFee1 && hasFee2) raw2 else raw1
     }
 
     private fun selectBetterAsset(
@@ -325,17 +404,29 @@ object DuplicateDetector {
     ): Pair<String?, String?> {
         val a1 = asset1?.trim().orEmpty()
         val a2 = asset2?.trim().orEmpty()
+        val r1 = raw1?.trim().orEmpty()
+        val r2 = raw2?.trim().orEmpty()
+        val r1Generic = r1.isEmpty() || isDirtyMerchant(r1)
+        val r2Generic = r2.isEmpty() || isDirtyMerchant(r2)
         val chosenAsset = when {
-            a1.isNotEmpty() && a2.isNotEmpty() -> if (a2.length > a1.length) a2 else a1
+            a1.isNotEmpty() && a2.isNotEmpty() -> when {
+                r1Generic && !r2Generic -> a2
+                !r1Generic && r2Generic -> a1
+                a2.length > a1.length -> a2
+                else -> a1
+            }
             a1.isNotEmpty() -> a1
             a2.isNotEmpty() -> a2
             else -> null
         }
 
-        val r1 = raw1?.trim().orEmpty()
-        val r2 = raw2?.trim().orEmpty()
         val chosenRaw = when {
-            r1.isNotEmpty() && r2.isNotEmpty() -> if (r2.length > r1.length) r2 else r1
+            r1.isNotEmpty() && r2.isNotEmpty() -> when {
+                r1Generic && !r2Generic -> r2
+                !r1Generic && r2Generic -> r1
+                r2.length > r1.length -> r2
+                else -> r1
+            }
             r1.isNotEmpty() -> r1
             r2.isNotEmpty() -> r2
             else -> null
@@ -343,10 +434,8 @@ object DuplicateDetector {
         return Pair(chosenAsset, chosenRaw)
     }
 
-    private val BANK_KEYWORDS = listOf(
-        "银行", "招商", "工行", "建设", "农业", "中行", "交行", "邮储",
-        "平安", "浦发", "民生", "光大", "中信", "兴业", "广发",
-        "储蓄卡", "信用卡", "银行卡"
+    private val BANK_INSTITUTION_KEYWORDS = listOf(
+        "银行", "信用卡", "储蓄卡", "银行卡", "信用社", "农商行"
     )
 
     private val BANK_ACTION_KEYWORDS = listOf(
@@ -355,6 +444,9 @@ object DuplicateDetector {
 
     /**
      * 判断账单是否为银行通知（公众号/短信/动账提醒）。
+     *
+     * 商户名必须包含明确的机构后缀词（银行/信用卡/储蓄卡/信用社/农商行），
+     * 不再用“中信/平安/建设/招商/农业”等二字简称匹配商户，防止将“中信书店”“平安大药房”误判为银行动账。
      */
     fun isBankNotification(c: PaymentCapture): Boolean {
         val m = c.merchant?.trim().orEmpty()
@@ -369,17 +461,17 @@ object DuplicateDetector {
         }
 
         // 商户直接为银行机构（如 "招商银行"、"招商银行信用卡"、"中国工商银行" 等）
-        if (BANK_KEYWORDS.any { m.contains(it) }) return true
+        if (isBankMerchant(m)) return true
 
         // 或渠道为纯银行渠道且非通用支付平台
-        if (BANK_KEYWORDS.any { ch.contains(it) } && !ch.contains("微信支付") && !ch.contains("支付宝")) {
+        if (BANK_INSTITUTION_KEYWORDS.any { ch.contains(it) } && !ch.contains("微信支付") && !ch.contains("支付宝")) {
             return true
         }
 
-        // 或文本明确包含动账与银行关键词
+        // 或文本明确包含动账与银行机构词
         val text = "$m $ch $n"
         return text.contains("动账") ||
-            (BANK_KEYWORDS.any { text.contains(it) } && BANK_ACTION_KEYWORDS.any { text.contains(it) } && !text.contains("微信支付凭证"))
+            (BANK_INSTITUTION_KEYWORDS.any { text.contains(it) } && BANK_ACTION_KEYWORDS.any { text.contains(it) } && !text.contains("微信支付凭证"))
     }
 
     /**
@@ -409,13 +501,13 @@ object DuplicateDetector {
     }
 
     private fun isBankMerchant(name: String): Boolean =
-        BANK_KEYWORDS.any { name.contains(it) }
+        BANK_INSTITUTION_KEYWORDS.any { name.contains(it) }
 
     private fun isBankChannelLabel(label: String): Boolean {
         val text = label.trim()
         if (text.isEmpty()) return false
         if (text.contains("微信支付") || text.contains("支付宝")) return false
-        return BANK_KEYWORDS.any { text.contains(it) }
+        return BANK_INSTITUTION_KEYWORDS.any { text.contains(it) } || text.contains("动账")
     }
 
     private fun hasMixedBankAndPaymentChannels(capture: PaymentCapture): Boolean {
@@ -436,15 +528,24 @@ object DuplicateDetector {
      */
     private fun isSameRefundEvent(a: PaymentCapture, b: PaymentCapture): Boolean {
         if (!isRefundLike(a) || !isRefundLike(b)) return false
-        if (abs(a.paidAt - b.paidAt) > REFUND_EVENT_WINDOW_MS) return false
+        if (minTimeDiff(a, b) > REFUND_EVENT_WINDOW_MS) return false
         val nameA = refundCounterparty(a)
         val nameB = refundCounterparty(b)
-        if (nameA.isEmpty() || nameB.isEmpty()) return false
-        return nameA == nameB
+        if (nameA.isNotEmpty() && nameB.isNotEmpty()) {
+            return nameA == nameB || nameA.contains(nameB) || nameB.contains(nameA)
+        }
+        return true
     }
 
     private fun isRefundLike(capture: PaymentCapture): Boolean =
         capture.subType == LocalBillType.SUBTYPE_REFUND || capture.needsRefundLink
+
+    private fun minTimeDiff(a: PaymentCapture, b: PaymentCapture): Long = minOf(
+        abs(a.paidAt - b.paidAt),
+        abs(a.paidAt - b.updatedAt),
+        abs(b.paidAt - a.updatedAt),
+        abs(a.capturedAt - b.capturedAt),
+    )
 
     private fun refundCounterparty(capture: PaymentCapture): String {
         val merchant = capture.merchant?.trim().orEmpty()
@@ -474,14 +575,14 @@ object DuplicateDetector {
         .lowercase()
 
     /**
-     * 通知类消息的内容去重：同来源、2 秒内、去掉易变字段后的内容完全一致。
+     * 通知类消息的内容去重：同来源、3 秒内、去掉易变字段后的内容完全一致。
      *
      * 典型：37.77 亲属卡通知两条只差 t；退款到账通知两条只差 t。
      * 真实转账/支付报文里有 wcpayinfo/transcationid，不会被当成通知类。
      */
     private fun isSameNotificationContent(a: PaymentCapture, b: PaymentCapture): Boolean {
         if (a.source != b.source) return false
-        if (abs(a.paidAt - b.paidAt) > NOTIFICATION_CONTENT_WINDOW_MS) return false
+        if (minTimeDiff(a, b) > NOTIFICATION_CONTENT_WINDOW_MS) return false
         if (!isNotificationLike(a) || !isNotificationLike(b)) return false
         val keyA = CaptureContentFingerprint.of(a.source, a.rawJson) ?: return false
         val keyB = CaptureContentFingerprint.of(b.source, b.rawJson) ?: return false
@@ -490,21 +591,28 @@ object DuplicateDetector {
 
     /**
      * 中等把握的通知重复：金额已在最前面校验过，这里要求来源相同、通知类、
-     * 时间很近，并且商户或渠道至少有一项明确一致。
+     * 时间很近（或与刚合并进父单的通知间隔 <= 3 秒），并且商户或渠道至少有一项明确一致。
      *
      * 允许自动合并；用户可以在历史记录里恢复为待记。
      */
     private fun isLikelyNotificationDuplicate(a: PaymentCapture, b: PaymentCapture): Boolean {
         if (a.source != b.source) return false
-        if (abs(a.paidAt - b.paidAt) > NOTIFICATION_LIKELY_WINDOW_MS) return false
-        if (!isNotificationLike(a) || !isNotificationLike(b)) return false
+        val diff = minTimeDiff(a, b)
+        if (diff > NOTIFICATION_LIKELY_WINDOW_MS) return false
+        val aNotif = isNotificationLike(a)
+        val bNotif = isNotificationLike(b)
+        val mergedParentWithNotif = (aNotif && b.channel?.contains("+") == true) ||
+            (bNotif && a.channel?.contains("+") == true)
+        if (!(aNotif && bNotif) && !(mergedParentWithNotif && diff <= NOTIFICATION_CONTENT_WINDOW_MS)) {
+            return false
+        }
 
         val merchantA = normalizeText(a.merchant)
         val merchantB = normalizeText(b.merchant)
         val channelA = normalizeText(a.channel)
         val channelB = normalizeText(b.channel)
         val sameMerchant = merchantA.isNotEmpty() && merchantA == merchantB
-        val sameChannel = channelA.isNotEmpty() && channelA == channelB
+        val sameChannel = channelA.isNotEmpty() && (channelA == channelB || hasChannelOverlap(a, b))
         if (!sameMerchant && !sameChannel) return false
 
         val methodA = normalizeText(a.paymentMethodRaw)
@@ -530,9 +638,9 @@ object DuplicateDetector {
         .replace(Regex("\\s+"), " ")
         .lowercase()
 
-    private const val NOTIFICATION_CONTENT_WINDOW_MS = 2_000L
+    private const val NOTIFICATION_CONTENT_WINDOW_MS = 3_000L
     private const val NOTIFICATION_LIKELY_WINDOW_MS = 5_000L
-    private const val REFUND_EVENT_WINDOW_MS = 5_000L
+    private const val REFUND_EVENT_WINDOW_MS = DEFAULT_WINDOW_MILLIS
 
     private fun selectBetterMerchant(m1: String?, m2: String?): String? {
         val t1 = m1?.trim().orEmpty()
@@ -554,9 +662,79 @@ object DuplicateDetector {
         name.startsWith("待") ||
             name.startsWith("wxid_") ||
             name == "财付通" ||
+            name == "支付宝" ||
             name == "支付宝 - 交易" ||
             name == "微信支付凭证" ||
-            name == "微信支付"
+            name == "微信支付" ||
+            name == "微信退款" ||
+            name == "支付宝退款" ||
+            name == "退款" ||
+            name in GENERIC_MERCHANTS
+
+    private val MERCHANT_NOISE = Regex("""[\s\-_·•,，.。:：;；/\\|()（）\[\]【】"'“”‘’]""")
+
+    private val GENERIC_MERCHANTS = setOf(
+        "商户", "商家", "收款方", "付款方", "消费", "交易", "转账",
+        "二维码收款", "扫二维码付款", "付款给个人", "个人收款",
+        "动账提醒", "动账", "消费提醒", "交易提醒", "入账提醒",
+        "支出提醒", "收款提醒", "付款提醒", "银行通知", "银行短信",
+    )
+
+    /**
+     * 只把“能区分店铺”的商户名拿来参与判重。
+     *
+     * 银行/信用卡、支付平台、脏文本（待确认、wxid_…）以及“商户”“消费”这类
+     * 通用词都不算可信商户名；它们必须继续走原来的跨渠道合并逻辑。
+     */
+    fun trustedMerchantName(raw: String?): String {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.isEmpty()) return ""
+        if (isBankMerchant(trimmed) || isDirtyMerchant(trimmed)) return ""
+        val normalized = trimmed.replace(MERCHANT_NOISE, "").lowercase()
+        if (normalized.length < 2) return ""
+        if (normalized in GENERIC_MERCHANTS) return ""
+        return normalized
+    }
+
+    /**
+     * 两边都有可信商户名，且既不相等也不互相包含时，判为不同商户。
+     *
+     * “星巴克”与“星巴克臻选上海烘焙工坊”视为同一家；只有明显不同的两家店才返回 true。
+     * 任一侧没有可信商户名时返回 false，保持原来的金额/时间/渠道判重能力。
+     */
+    fun merchantsConflict(a: String?, b: String?): Boolean {
+        val na = trustedMerchantName(a)
+        val nb = trustedMerchantName(b)
+        if (na.isEmpty() || nb.isEmpty()) return false
+        if (na == nb) return false
+        return !na.contains(nb) && !nb.contains(na)
+    }
+
+    /**
+     * 取一笔待记里“最能代表收款方”的商户名。
+     *
+     * 微信支付通知的 `merchant` 来自插件缓存 `cachedPayShop`，新付款到达时可能还是上一笔的旧值；
+     * 原始报文里的 `display_name` 才是本次真实收款方（如“从新改变”/“小霞包”）。
+     * 因此优先用 display_name，取不到再回退 merchant。
+     */
+    fun merchantKey(capture: PaymentCapture): String {
+        val display = CaptureMerchant.rawDisplayName(capture.rawJson)
+        if (!display.isNullOrBlank() && trustedMerchantName(display).isNotEmpty()) {
+            return trustedMerchantName(display)
+        }
+        return trustedMerchantName(capture.merchant)
+    }
+
+    fun merchantsConflict(a: PaymentCapture, b: PaymentCapture): Boolean {
+        // 银行动账/短信没有真实收款方，商户名经常是“动账提醒”“中国建设银行”这类占位文本，
+        // 不能拿它和微信支付主单的真实商户互判不同，否则跨渠道合并会漏。
+        if (isBankNotification(a) || isBankNotification(b)) return false
+        val na = merchantKey(a)
+        val nb = merchantKey(b)
+        if (na.isEmpty() || nb.isEmpty()) return false
+        if (na == nb) return false
+        return !na.contains(nb) && !nb.contains(na)
+    }
 
     private fun selectBetterNote(n1: String?, n2: String?): String? {
         val t1 = n1?.trim().orEmpty()

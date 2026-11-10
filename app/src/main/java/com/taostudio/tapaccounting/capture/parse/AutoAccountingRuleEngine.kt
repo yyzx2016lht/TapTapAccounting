@@ -38,7 +38,10 @@ object AutoAccountingRuleEngine {
     private const val SECONDS_THRESHOLD = 10_000_000_000L
     private const val DEFAULT_CURRENCY = "CNY"
     private const val MAX_FAILURE_LOGS = 3
+    /** 单条 JS 规则最大执行时长（500ms），超时立即通过 QuickJS InterruptHandler 中断防死锁/ANR。 */
+    internal const val RULE_EVAL_TIMEOUT_NANOS = 500_000_000L
     private val SYSTEM_RULE_NAME = Regex("^[A-Za-z_$][A-Za-z0-9_$]*$")
+    private val FEE_TEXT_REGEX = Regex("""(?:手续费|服务费)[:：\s]*[￥¥]?\s*([0-9]+(?:\.[0-9]{1,2})?)\s*元?""")
 
     private const val PACKAGE_WECHAT = "com.tencent.mm"
     private const val PACKAGE_ALIPAY = "com.eg.android.AlipayGphone"
@@ -205,13 +208,30 @@ object AutoAccountingRuleEngine {
         val projected = if (isUser) RuleTextProjection.extract(rawJson) else null
         return try {
             quickJs.createJSRuntime().use { runtime ->
+                var evalDeadlineNanos = Long.MAX_VALUE
+                runtime.setInterruptHandler {
+                    System.nanoTime() > evalDeadlineNanos
+                }
                 runtime.createJSContext().use { ctx ->
                     installGlobals(ctx, rawJson)
+                    // console shim 必须先于 common.js（与 parse 路径一致）。
                     try {
-                        if (common.isNotBlank()) ctx.evaluate(common, "common.js")
+                        evalDeadlineNanos = System.nanoTime() + RULE_EVAL_TIMEOUT_NANOS
                         ctx.evaluate(CONSOLE_SHIM, "console.js")
                     } catch (t: Throwable) {
+                        return RuleTestResult(false, error = "console shim 执行失败：${describe(t)}")
+                    } finally {
+                        evalDeadlineNanos = Long.MAX_VALUE
+                    }
+                    try {
+                        if (common.isNotBlank()) {
+                            evalDeadlineNanos = System.nanoTime() + RULE_EVAL_TIMEOUT_NANOS
+                            ctx.evaluate(common, "common.js")
+                        }
+                    } catch (t: Throwable) {
                         return RuleTestResult(false, error = "common.js 执行失败：${describe(t)}")
+                    } finally {
+                        evalDeadlineNanos = Long.MAX_VALUE
                     }
 
                     var output: String? = null
@@ -229,8 +249,10 @@ object AutoAccountingRuleEngine {
                         listOf("raw" to rawJson)
                     }
                     for ((kind, text) in inputs) {
+                        var timedOut = false
                         try {
                             setData(ctx, text)
+                            evalDeadlineNanos = System.nanoTime() + RULE_EVAL_TIMEOUT_NANOS
                             output = ctx.evaluate(
                                 js + "\nJSON.stringify(" + systemRuleName + ".get(data))",
                                 "rule_test.js",
@@ -239,8 +261,14 @@ object AutoAccountingRuleEngine {
                         } catch (_: ClassCastException) {
                             output = null
                         } catch (t: Throwable) {
-                            lastError = describe(t)
+                            timedOut = System.nanoTime() > evalDeadlineNanos
+                            lastError = if (timedOut) "规则执行超时（>500ms）" else describe(t)
+                            if (timedOut) {
+                                Log.w(TAG, "testRule timeout (>500ms) rule=$systemRuleName input=$kind")
+                            }
                             output = null
+                        } finally {
+                            evalDeadlineNanos = Long.MAX_VALUE
                         }
                         if (!output.isNullOrBlank() && output != "null" && output != "undefined") {
                             matchedInput = kind
@@ -326,16 +354,33 @@ object AutoAccountingRuleEngine {
 
         return try {
             quickJs.createJSRuntime().use { runtime ->
+                var evalDeadlineNanos = Long.MAX_VALUE
+                runtime.setInterruptHandler {
+                    System.nanoTime() > evalDeadlineNanos
+                }
                 runtime.createJSContext().use { ctx ->
                     installGlobals(ctx, rawJson)
+                    // console shim 必须先于 common.js：common.js 里一句 console.log
+                    // 在 shim 安装前执行就会抛错，导致整包 NoMatch。
+                    try {
+                        evalDeadlineNanos = System.nanoTime() + RULE_EVAL_TIMEOUT_NANOS
+                        ctx.evaluate(CONSOLE_SHIM, "console.js")
+                    } catch (t: Throwable) {
+                        log("console shim failed: ${describe(t)}")
+                        return ParseOutcome.NoMatch
+                    } finally {
+                        evalDeadlineNanos = Long.MAX_VALUE
+                    }
                     try {
                         if (rules.common.isNotBlank()) {
+                            evalDeadlineNanos = System.nanoTime() + RULE_EVAL_TIMEOUT_NANOS
                             ctx.evaluate(rules.common, "common.js")
                         }
-                        ctx.evaluate(CONSOLE_SHIM, "console.js")
                     } catch (t: Throwable) {
                         log("common.js failed: ${describe(t)}")
                         return ParseOutcome.NoMatch
+                    } finally {
+                        evalDeadlineNanos = Long.MAX_VALUE
                     }
 
                     val converted = if (candidates.any { it.isUser }) {
@@ -366,6 +411,7 @@ object AutoAccountingRuleEngine {
                         for ((kind, text) in inputs) {
                             try {
                                 setData(ctx, text)
+                                evalDeadlineNanos = System.nanoTime() + RULE_EVAL_TIMEOUT_NANOS
                                 output = ctx.evaluate(rule.code, "rule.js", String::class.java)
                             } catch (_: ClassCastException) {
                                 // JSON.stringify(undefined) 得到 undefined，String adapter 无法转换；
@@ -373,8 +419,14 @@ object AutoAccountingRuleEngine {
                                 output = null
                             } catch (t: Throwable) {
                                 failures++
-                                logFailure("rule failed id=${rule.systemRuleName} name=${rule.name} input=$kind: ${describe(t)}")
+                                val timedOut = System.nanoTime() > evalDeadlineNanos
+                                if (timedOut) {
+                                    Log.w(TAG, "rule timeout (>500ms) skipped id=${rule.systemRuleName} name=${rule.name} input=$kind")
+                                }
+                                logFailure("rule failed id=${rule.systemRuleName} name=${rule.name} input=$kind: ${if (timedOut) "timeout >500ms" else describe(t)}")
                                 output = null
+                            } finally {
+                                evalDeadlineNanos = Long.MAX_VALUE
                             }
                             if (!output.isNullOrBlank() && output != "null" && output != "undefined") {
                                 matchedInput = kind
@@ -635,6 +687,48 @@ object AutoAccountingRuleEngine {
         add("时间文本", "timeText")
         add("渠道", "channel")
         return fields
+    }
+
+    /**
+     * 从待记记录的 rawJson 提取真实手续费（单位：分）。
+     * 优先读取入库时规则引擎写入的 `_parsedFeeCents` / `feeCents` / `fee`，
+     * 其次对转账类待记按明确「手续费/服务费」字段提取或回跑一次规则引擎；无手续费返回 0L。
+     */
+    fun extractFeeCents(capture: com.taostudio.tapaccounting.capture.data.PaymentCapture): Long {
+        val raw = capture.rawJson?.trim().orEmpty()
+        if (raw.isEmpty()) return 0L
+        runCatching {
+            val obj = JSONObject(raw)
+            if (obj.has("_parsedFeeCents")) {
+                val parsed = obj.optLong("_parsedFeeCents", 0L)
+                if (parsed > 0L) return parsed
+            }
+            if (obj.has("feeCents")) {
+                val feeCents = obj.optLong("feeCents", 0L)
+                if (feeCents > 0L) return feeCents
+            }
+            if (obj.has("fee")) {
+                val feeVal = obj.optDouble("fee", 0.0)
+                if (!feeVal.isNaN() && feeVal > 0.0) {
+                    return (feeVal * 100.0).roundToLong().coerceAtLeast(0L)
+                }
+            }
+        }
+        val match = FEE_TEXT_REGEX.find(raw)
+        if (match != null) {
+            val yuan = match.groupValues.getOrNull(1)?.toDoubleOrNull() ?: 0.0
+            if (yuan > 0.0) {
+                return (yuan * 100.0).roundToLong().coerceAtLeast(0L)
+            }
+        }
+        if (capture.billType == LocalBillType.TYPE_TRANSFER) {
+            val rawType = if (raw.contains("\"type\":\"NOTICE\"") || capture.source.contains('.')) "NOTICE" else "DATA"
+            val outcome = runCatching { parse(capture.source, rawType, raw) }.getOrNull()
+            if (outcome is ParseOutcome.Matched && outcome.rule.feeCents > 0L) {
+                return outcome.rule.feeCents
+            }
+        }
+        return 0L
     }
 
     internal fun packageForSource(source: String): String? {

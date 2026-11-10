@@ -112,14 +112,16 @@ class ModuleStatusActivity : Activity() {
         notifyAppSync()
     }
 
-    private fun notifyAppSync() {
+    private fun notifyAppSync(forceLegacy: Boolean = false) {
         for (action in listOf(
             "com.taostudio.tapaccounting.action.CAPTURE_PULL_RULES",
             "com.taostudio.tapaccounting.action.CAPTURE_PULL_LEGACY",
         )) {
             runCatching {
                 sendBroadcast(
-                    Intent(action).setPackage("com.taostudio.tapaccounting")
+                    Intent(action)
+                        .setPackage("com.taostudio.tapaccounting")
+                        .putExtra("force", forceLegacy)
                 )
             }
         }

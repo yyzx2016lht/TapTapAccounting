@@ -26,6 +26,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
+import com.taostudio.tapaccounting.Utils
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import com.taostudio.tapaccounting.capture.CaptureApp
 import com.taostudio.tapaccounting.capture.contract.AccountingContext
@@ -42,6 +43,8 @@ import com.taostudio.tapaccounting.capture.notify.CaptureNotifier
 import com.taostudio.tapaccounting.capture.parse.CaptureRuleMatcher
 import com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine
 import com.taostudio.tapaccounting.capture.rules.DefaultAccountingRuleEngine
+import com.taostudio.tapaccounting.capture.stats.RuleHitInfo
+import com.taostudio.tapaccounting.capture.stats.RuleHitStats
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.AccountingRule
 import kotlinx.coroutines.CoroutineScope
@@ -409,6 +412,9 @@ internal class RuleMappingViews(
             }
             .keys
 
+        // 命中统计（只读）：null = 加载中；加载完后按 ruleId 取数，取不到按“从未命中”。
+        var hitStats: Map<Long, RuleHitInfo>? = null
+
         // 来源筛选："ALL"、"USER"、"SEED"、"AI"
         var currentSourceFilter = "ALL"
         var currentQuery = ""
@@ -666,6 +672,94 @@ internal class RuleMappingViews(
             container.addView(healthCard)
         }
 
+        // 完整「规则体检」（只读统计，不改规则引擎）：
+        // 短关键词误伤风险数 / 冲突规则数 / 从未命中过的规则数 / 最近命中过的规则数。
+        // 短关键词与冲突数可直接从规则列表算；命中两数等命中统计加载完再填，加载中显示「…」。
+        val healthShortTv = TextView(activity).apply {
+            textSize = 12.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(CaptureUi.TEXT_PRIMARY)
+        }
+        val healthConflictTv = TextView(activity).apply {
+            textSize = 12.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(CaptureUi.TEXT_PRIMARY)
+        }
+        val healthNeverTv = TextView(activity).apply {
+            textSize = 12.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(CaptureUi.TEXT_PRIMARY)
+        }
+        val healthRecentTv = TextView(activity).apply {
+            textSize = 12.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(CaptureUi.TEXT_PRIMARY)
+        }
+        fun makeHealthRow(label: String, valueTv: TextView): View {
+            val row = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(3), 0, dp(3))
+            }
+            row.addView(TextView(activity).apply {
+                text = label
+                textSize = 12.5f
+                setTextColor(CaptureUi.TEXT_SECONDARY)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            row.addView(valueTv)
+            return row
+        }
+        val fullHealthCard = CaptureUi.card(activity, paddingH = 14, paddingV = 12, radiusDp = 14).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(12) }
+            addView(TextView(activity).apply {
+                text = "规则体检"
+                textSize = 15f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(CaptureUi.TEXT_PRIMARY)
+            })
+            addView(TextView(activity).apply {
+                text = "只读统计：风险与冲突按现有规则列表算；命中数按已记账账单的规则来源聚合（30 天内算最近）。每条规则胶囊上也有命中次数/最近命中。"
+                textSize = 12f
+                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setLineSpacing(0f, 1.2f)
+                setPadding(0, dp(2), 0, dp(8))
+            })
+            addView(makeHealthRow("短关键词误伤风险数", healthShortTv))
+            addView(makeHealthRow("冲突规则数", healthConflictTv))
+            addView(makeHealthRow("从未命中过的规则数", healthNeverTv))
+            addView(makeHealthRow("最近命中过的规则数", healthRecentTv))
+        }
+        container.addView(fullHealthCard)
+
+        fun updateFullHealth() {
+            val stats = hitStats
+            if (stats == null) {
+                // 短关键词与冲突无需命中数据，立即可算；命中两数等加载完再填。
+                val provisional = RuleHitStats.computeHealth(
+                    rules = activeRules,
+                    hitStats = emptyMap(),
+                )
+                healthShortTv.text = provisional.shortKeywordRiskCount.toString()
+                healthConflictTv.text = provisional.conflictRuleCount.toString()
+                healthNeverTv.text = "…"
+                healthRecentTv.text = "…"
+            } else {
+                val report = RuleHitStats.computeHealth(
+                    rules = activeRules,
+                    hitStats = stats,
+                )
+                healthShortTv.text = report.shortKeywordRiskCount.toString()
+                healthConflictTv.text = report.conflictRuleCount.toString()
+                healthNeverTv.text = report.neverHitCount.toString()
+                healthRecentTv.text = report.recentlyHitCount.toString()
+            }
+        }
+        updateFullHealth()
+
         // 来源分段筛选胶囊栏
         val segmentRow = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -789,7 +883,16 @@ internal class RuleMappingViews(
                 val sortedCatRules = catRules.sortedWith(DefaultAccountingRuleEngine.ruleComparator)
 
                 sortedCatRules.forEach { rule ->
-                    flow.addView(buildRuleCapsule(rule, categoryPaths, activeRules))
+                    val stats = hitStats
+                    flow.addView(
+                        buildRuleCapsule(
+                            rule,
+                            categoryPaths,
+                            activeRules,
+                            hitInfo = stats?.get(rule.id),
+                            statsLoading = stats == null,
+                        )
+                    )
                 }
 
                 groupCard.addView(flow)
@@ -848,6 +951,16 @@ internal class RuleMappingViews(
 
         renderList()
 
+        // 异步只读加载命中统计：加载完后刷新体检数字与胶囊（取不到则全部显示“从未命中”）。
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching { RuleHitStats.loadHitStats(activity) }.getOrDefault(emptyMap())
+            }
+            hitStats = loaded
+            updateFullHealth()
+            renderList()
+        }
+
         return scroll
     }
 
@@ -855,6 +968,8 @@ internal class RuleMappingViews(
         initialRule: AccountingRule,
         categoryPaths: List<String>,
         activeRules: MutableList<AccountingRule>,
+        hitInfo: RuleHitInfo? = null,
+        statsLoading: Boolean = false,
     ): View {
         var currentRule = initialRule
         val tv = TextView(activity).apply {
@@ -877,7 +992,8 @@ internal class RuleMappingViews(
                 AccountingRule.Source.SEED, AccountingRule.Source.IMPORT -> "预置 · "
                 else -> ""
             }
-            tv.text = "$sourceLabel${rule.keyword}"
+            tv.text = "$sourceLabel${rule.keyword}" +
+                RuleHitStats.hitSuffix(hitInfo, statsLoading)
 
             if (rule.enabled) {
                 tv.alpha = 1.0f
@@ -1335,7 +1451,7 @@ internal class RuleMappingViews(
         onSimulateExpense: () -> Unit,
         onSimulateWcdb: () -> Unit,
         onTestRuleSamples: (() -> Unit)? = null,
-        onCustomSimulateExpense: (() -> Unit)? = null,
+        onCustomSimulateExpense: ((billType: Int) -> Unit)? = null,
     ): View {
         val scroll = ScrollView(activity).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -1523,6 +1639,82 @@ internal class RuleMappingViews(
             }
         }
         container.addView(promptCard)
+
+        fun buildFeedbackRow(
+            title: String,
+            desc: String,
+            checked: Boolean,
+            onChecked: (Boolean) -> Unit,
+        ): View {
+            val row = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                background = CaptureUi.rippleBg(activity, CaptureUi.BG_SURFACE)
+                setPadding(0, dp(10), 0, dp(10))
+            }
+            val textCol = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            textCol.addView(TextView(activity).apply {
+                text = title
+                textSize = 14f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(CaptureUi.TEXT_PRIMARY)
+            })
+            textCol.addView(TextView(activity).apply {
+                text = desc
+                textSize = 11.5f
+                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setLineSpacing(0f, 1.2f)
+                setPadding(0, dp(2), dp(8), 0)
+            })
+            row.addView(textCol)
+            val sw = Switch(activity).apply {
+                isChecked = checked
+                setOnCheckedChangeListener { _, value -> onChecked(value) }
+            }
+            row.addView(sw)
+            row.setOnClickListener { sw.toggle() }
+            return row
+        }
+
+        val feedbackCard = CaptureUi.card(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(12) }
+
+            addView(TextView(activity).apply {
+                text = "提醒反馈"
+                textSize = 15f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(CaptureUi.TEXT_PRIMARY)
+            })
+            addView(TextView(activity).apply {
+                text = "账单落库时轻震一下；完全静默模式也生效。入账震动与手势设置页的「记账成功震动」是同一个开关。"
+                textSize = 12f
+                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setLineSpacing(0f, 1.2f)
+                setPadding(0, dp(4), 0, dp(6))
+            })
+            addView(
+                buildFeedbackRow(
+                    title = "检测到账单时震动",
+                    desc = "自动记账识别到一笔新账单时震动",
+                    checked = CapturePrefs.isDetectVibrateEnabled(activity),
+                ) { CapturePrefs.setDetectVibrateEnabled(activity, it) },
+            )
+            addView(
+                buildFeedbackRow(
+                    title = "入账成功震动",
+                    desc = "气泡、通知栏、待记页入账成功后震动",
+                    checked = Prefs.isSaveVibrateEnabled(activity),
+                ) { Prefs.setSaveVibrateEnabled(activity, it) },
+            )
+        }
+        container.addView(feedbackCard)
         container.addView(buildRuleModeCard())
 
         val transferDedupCard = CaptureUi.card(activity).apply {
@@ -1689,9 +1881,9 @@ internal class RuleMappingViews(
                 ) { onSimulateExpense() }.apply {
                     setOnLongClickListener {
                         if (onCustomSimulateExpense != null) {
-                            onCustomSimulateExpense()
+                            onCustomSimulateExpense(LocalBillType.TYPE_EXPENSE)
                         } else {
-                            showCustomSimulateDialog()
+                            showCustomSimulateDialog(initialBillType = LocalBillType.TYPE_EXPENSE)
                         }
                         true
                     }
@@ -1701,16 +1893,16 @@ internal class RuleMappingViews(
             btnRow.addView(
                 CaptureUi.button(
                     activity = activity,
-                    text = "📦 真实报文",
+                    text = "💰 模拟收入",
                     textColor = CaptureUi.BRAND_DARK,
                     bgColor = CaptureUi.BRAND_SOFT,
                     strokeColor = CaptureUi.BRAND_BORDER,
                 ) { onSimulateWcdb() }.apply {
                     setOnLongClickListener {
                         if (onCustomSimulateExpense != null) {
-                            onCustomSimulateExpense()
+                            onCustomSimulateExpense(LocalBillType.TYPE_INCOME)
                         } else {
-                            showCustomSimulateDialog()
+                            showCustomSimulateDialog(initialBillType = LocalBillType.TYPE_INCOME)
                         }
                         true
                     }
@@ -1874,12 +2066,100 @@ internal class RuleMappingViews(
     }
 
     fun showCustomSimulateDialog(
-        onSubmit: ((source: String, amountCents: Long, merchant: String, note: String?) -> Unit)? = null,
+        onSubmit: ((source: String, amountCents: Long, merchant: String, note: String?, billType: Int, subType: Int) -> Unit)? = null,
+        initialBillType: Int = LocalBillType.TYPE_EXPENSE,
+        initialSubType: Int = LocalBillType.SUBTYPE_NORMAL,
     ) {
         val container = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(12), dp(20), dp(8))
         }
+
+        container.addView(TextView(activity).apply {
+            text = "类型"
+            textSize = 12f
+            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setPadding(0, 0, 0, dp(4))
+        })
+        var selectedBillType = initialBillType
+        var selectedSubType = initialSubType
+        if (selectedBillType == LocalBillType.TYPE_TRANSFER && selectedSubType != LocalBillType.SUBTYPE_REPAYMENT) {
+            selectedSubType = LocalBillType.SUBTYPE_NORMAL
+        } else if (selectedBillType != LocalBillType.TYPE_TRANSFER) {
+            selectedSubType = LocalBillType.SUBTYPE_NORMAL
+        }
+        val typeRow = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val btnExpense = TextView(activity).apply {
+            text = "支出"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        val btnIncome = TextView(activity).apply {
+            text = "收入"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        val btnTransfer = TextView(activity).apply {
+            text = "转账"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        val btnRepayment = TextView(activity).apply {
+            text = "还款"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+        }
+        fun updateTypeUi() {
+            fun style(tv: TextView, selected: Boolean, selectedColor: Int, selectedBg: Int, selectedBorder: Int) {
+                tv.setTextColor(if (selected) selectedColor else CaptureUi.TEXT_SECONDARY)
+                tv.background = CaptureUi.rippleBg(
+                    fillColor = if (selected) selectedBg else CaptureUi.BG_SUBTLE,
+                    radiusPx = dp(8),
+                    strokeWidthPx = dp(1),
+                    strokeColor = if (selected) selectedBorder else CaptureUi.BORDER,
+                )
+            }
+            val isExpense = selectedBillType == LocalBillType.TYPE_EXPENSE
+            val isIncome = selectedBillType == LocalBillType.TYPE_INCOME
+            val isTransfer = selectedBillType == LocalBillType.TYPE_TRANSFER && selectedSubType != LocalBillType.SUBTYPE_REPAYMENT
+            val isRepayment = selectedBillType == LocalBillType.TYPE_TRANSFER && selectedSubType == LocalBillType.SUBTYPE_REPAYMENT
+            style(btnExpense, isExpense, CaptureUi.BRAND_DARK, CaptureUi.BRAND_SOFT, CaptureUi.BRAND_BORDER)
+            style(btnIncome, isIncome, CaptureUi.SUCCESS, CaptureUi.SUCCESS_SOFT, CaptureUi.SUCCESS_BORDER)
+            style(btnTransfer, isTransfer, CaptureUi.BRAND_DARK, CaptureUi.BRAND_SOFT, CaptureUi.BRAND_BORDER)
+            style(btnRepayment, isRepayment, CaptureUi.BRAND_DARK, CaptureUi.BRAND_SOFT, CaptureUi.BRAND_BORDER)
+        }
+        btnExpense.setOnClickListener {
+            selectedBillType = LocalBillType.TYPE_EXPENSE
+            selectedSubType = LocalBillType.SUBTYPE_NORMAL
+            updateTypeUi()
+        }
+        btnIncome.setOnClickListener {
+            selectedBillType = LocalBillType.TYPE_INCOME
+            selectedSubType = LocalBillType.SUBTYPE_NORMAL
+            updateTypeUi()
+        }
+        btnTransfer.setOnClickListener {
+            selectedBillType = LocalBillType.TYPE_TRANSFER
+            selectedSubType = LocalBillType.SUBTYPE_NORMAL
+            updateTypeUi()
+        }
+        btnRepayment.setOnClickListener {
+            selectedBillType = LocalBillType.TYPE_TRANSFER
+            selectedSubType = LocalBillType.SUBTYPE_REPAYMENT
+            updateTypeUi()
+        }
+        updateTypeUi()
+        typeRow.addView(btnExpense, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
+        typeRow.addView(btnIncome, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
+        typeRow.addView(btnTransfer, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
+        typeRow.addView(btnRepayment, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        container.addView(typeRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
         container.addView(TextView(activity).apply {
             text = "金额（元）"
@@ -1988,9 +2268,9 @@ internal class RuleMappingViews(
                 val merchant = etMerchant.text?.toString()?.trim().takeIf { !it.isNullOrBlank() } ?: "自定义星巴克"
                 val note = etDesc.text?.toString()?.trim().takeIf { !it.isNullOrBlank() }
                 if (onSubmit != null) {
-                    onSubmit(selectedSource, amountCents, merchant, note)
+                    onSubmit(selectedSource, amountCents, merchant, note, selectedBillType, selectedSubType)
                 } else {
-                    simulateCustomCapture(selectedSource, amountCents, merchant, note)
+                    simulateCustomCapture(selectedSource, amountCents, merchant, note, selectedBillType, selectedSubType)
                 }
             }
             .setNegativeButton("取消", null)
@@ -2002,6 +2282,8 @@ internal class RuleMappingViews(
         amountCents: Long,
         merchant: String,
         note: String?,
+        billType: Int = LocalBillType.TYPE_EXPENSE,
+        subType: Int = LocalBillType.SUBTYPE_NORMAL,
     ) {
         val now = System.currentTimeMillis()
         val appContext = activity.applicationContext
@@ -2022,8 +2304,8 @@ internal class RuleMappingViews(
                         paidAt = now,
                         capturedAt = now,
                         note = note,
-                        billType = LocalBillType.TYPE_EXPENSE,
-                        subType = LocalBillType.SUBTYPE_NORMAL,
+                        billType = billType,
+                        subType = subType,
                         rawJson = JSONObject().apply {
                             put("simulated", true)
                             put("amountCents", amountCents)
@@ -2042,6 +2324,14 @@ internal class RuleMappingViews(
                     Pair(payload, pendingList)
                 }
                 val saved = outcome.second.firstOrNull { it.id == outcome.first.captureId }
+                if (saved != null && CapturePrefs.isDetectVibrateEnabled(activity)) {
+                    Utils.vibrate(
+                        activity,
+                        duration = 35L,
+                        reason = "capture-simulate-custom",
+                        amplitude = 170,
+                    )
+                }
                 if (saved != null && CapturePrefs.getPromptMode(activity) == CapturePrefs.MODE_BUBBLE) {
                     CaptureBubbleManager.showBubble(activity, saved, outcome.second.size)
                 }

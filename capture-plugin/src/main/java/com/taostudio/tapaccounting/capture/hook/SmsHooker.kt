@@ -55,7 +55,7 @@ internal object SmsHooker {
                                     )
                                     val body = Normalizer.normalize(buildBody(parts), Normalizer.Form.NFC)
                                     if (body.isBlank()) return
-                                    handle(sender, body)
+                                    handle(sender, body, parts[0].timestampMillis)
                                 } catch (t: Throwable) {
                                     log("dispatchIntent handle failed: ${t.javaClass.simpleName}: ${t.message}")
                                 }
@@ -79,7 +79,7 @@ internal object SmsHooker {
         return sb.toString()
     }
 
-    private fun handle(sender: String, body: String) {
+    private fun handle(sender: String, body: String, timestampMillis: Long) {
         // 核心过滤：必须命中账单动账白名单（排除验证码、营销广告、个人短信）
         if (!DataFilter.matches(body)) {
             return
@@ -102,6 +102,7 @@ internal object SmsHooker {
             merchant = sender.takeIf { it.isNotBlank() },
             dataType = "DATA",
             contextOverride = AndroidAppHelper.currentApplication(),
+            paidAt = timestampMillis,
         )
     }
 

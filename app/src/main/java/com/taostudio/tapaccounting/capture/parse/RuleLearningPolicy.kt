@@ -35,21 +35,42 @@ internal object RuleLearningPolicy {
             ?: cleaned
     }
 
+    /** 一笔账单/待记可用来学习规则的最小字段集。 */
+    data class LearnValues(
+        val note: String,
+        val categoryName: String,
+        val billType: Int,
+        val subType: Int,
+    )
+
     /**
-     * 触发条件：AI / MANUAL 分类 + 备注非空 + 分类非“其他” + 普通收支 + 非退款。
+     * 触发条件：备注非空 + 分类非空且不是“其他” + 普通收支 + 非退款。
      *
-     * 转账没有二级分类，退款/退款关联账单也不学习；重复入账由调用方过滤，不进入这里。
+     * 入账后优先用最终落库的账单字段调用；待记草稿只在账单缺失时兜底，
+     * 避免把用户改分类/改备注前的 AI 原值学成规则。
      */
+    fun resolveLearnValues(
+        note: String?,
+        categoryName: String?,
+        billType: Int?,
+        subType: Int?,
+    ): LearnValues? {
+        val cleanNote = note?.trim().orEmpty()
+        if (cleanNote.isEmpty()) return null
+        val cleanCategory = categoryName?.trim().orEmpty()
+        if (cleanCategory.isEmpty()) return null
+        if (leafCategoryName(cleanCategory) == OTHER_CATEGORY) return null
+        val type = billType ?: return null
+        if (type != LocalBillType.TYPE_EXPENSE && type != LocalBillType.TYPE_INCOME) return null
+        if (subType == LocalBillType.SUBTYPE_REFUND) return null
+        return LearnValues(cleanNote, cleanCategory, type, subType ?: 0)
+    }
+
+    /** 待记草稿入口：来源必须是 AI/MANUAL，且没有待关联的退款。 */
     fun isEligible(capture: PaymentCapture): Boolean {
         if (capture.categorySource != CategorySource.AI && capture.categorySource != CategorySource.MANUAL) return false
-        if (capture.note.isNullOrBlank()) return false
-        val category = capture.categoryName?.trim().orEmpty()
-        if (category.isEmpty()) return false
-        if (leafCategoryName(category) == OTHER_CATEGORY) return false
-        val type = capture.billType ?: return false
-        if (type != LocalBillType.TYPE_EXPENSE && type != LocalBillType.TYPE_INCOME) return false
-        if (capture.subType == LocalBillType.SUBTYPE_REFUND || capture.needsRefundLink) return false
-        return true
+        if (capture.needsRefundLink) return false
+        return resolveLearnValues(capture.note, capture.categoryName, capture.billType, capture.subType) != null
     }
 
     sealed interface Decision {

@@ -11,15 +11,19 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import com.taostudio.tapaccounting.BookAccountManager
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.capture.ui.PendingListActivity
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
+import com.taostudio.tapaccounting.capture.data.CaptureMerchant
 import com.taostudio.tapaccounting.capture.data.CapturePrefs
 import com.taostudio.tapaccounting.capture.data.CaptureRepository
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.capture.contract.CaptureSources
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -36,6 +40,9 @@ object CaptureNotifier {
     const val GROUP_KEY_PENDING: String = "capture_pending_group"
     const val NOTIFICATION_ID_SUMMARY: Int = 1001
 
+    /** 已记账父单吸收重复报文时的一次性提示，与待记汇总不共用 id。 */
+    private const val NOTIFICATION_ID_MERGE_HINT: Int = 1003
+
     @Deprecated("Use NOTIFICATION_ID_SUMMARY", ReplaceWith("NOTIFICATION_ID_SUMMARY"))
     const val NOTIFICATION_ID: Int = NOTIFICATION_ID_SUMMARY
 
@@ -48,6 +55,9 @@ object CaptureNotifier {
         val code = captureId.hashCode()
         return if (code == NOTIFICATION_ID_SUMMARY) 1002 else code
     }
+
+    /** 同一笔待记的「✓ 记这笔」广播 requestCode；避开 childId（补备注）与 childId+1（不计）。 */
+    fun recordActionRequestCode(captureId: String): Int = childNotificationId(captureId) + 2
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -75,6 +85,14 @@ object CaptureNotifier {
                 .listPending(50, onlyExpense = onlyExpense)
         }
         refreshWithItems(app, pendingItems)
+    }
+
+    /** 切账本等非挂起场景用：后台刷新一次，不阻塞调用方。 */
+    fun refreshAllAsync(context: Context) {
+        val app = context.applicationContext
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+            runCatching { refreshAll(app) }
+        }
     }
 
     /** 兼容旧调用签名。 */
@@ -127,6 +145,61 @@ object CaptureNotifier {
         postedChildIds.remove(childId)
     }
 
+    /**
+     * 新报文被“已记账”的父单吸收时给一次轻提示（6 秒自动消失、不响铃）。
+     *
+     * 对齐自动记账的「检测到重复账单，已自动合并」提示。只在这个场景提示，
+     * 合并进待记父单时不打扰——待记卡片本身已经带上了合并后的信息。
+     */
+    fun showMergeHint(context: Context, capture: PaymentCapture) {
+        val app = context.applicationContext
+        val manager = app.getSystemService(NotificationManager::class.java) ?: return
+        if (!CapturePrefs.isNotificationEnabled(app)) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(app, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        ensureChannel(app)
+
+        val contentIntent = Intent(app, PendingListActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            putExtra(EXTRA_OPEN_CAPTURE_INBOX, true)
+        }
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+        val pendingIntent = PendingIntent.getActivity(app, NOTIFICATION_ID_MERGE_HINT, contentIntent, flags)
+
+        val amountText = capture.amountCents?.let {
+            String.format(Locale.CHINA, "¥%.2f", it / 100.0)
+        }
+        val who = CaptureMerchant.preferred(capture)
+        val title = if (amountText != null) "已合并 1 笔重复 · $amountText" else "已合并 1 笔重复"
+        val text = buildString {
+            if (!who.isNullOrBlank()) append(who).append(" · ")
+            append("与已记账那笔相同，可在历史里解除")
+        }
+
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(app, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(app)
+        }
+        builder
+            .setSmallIcon(R.drawable.ic_capture)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(Notification.CATEGORY_STATUS)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setTimeoutAfter(6_000L)
+        manager.notify(NOTIFICATION_ID_MERGE_HINT, builder.build())
+    }
+
     private fun notifyPending(context: Context, count: Int, items: List<PaymentCapture>) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
@@ -154,6 +227,9 @@ object CaptureNotifier {
         }
 
         val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+        val books = BookAccountManager.getBookAccounts(context)
+        fun bookOf(item: PaymentCapture): String =
+            BookAccountManager.resolveImportBook(context, item.bookName, books)
         val latest = items.firstOrNull()
         val subtitle = if (latest != null) {
             formatItemLine(latest, timeFmt)
@@ -179,6 +255,12 @@ object CaptureNotifier {
             .setGroupSummary(true)
             .setCategory(Notification.CATEGORY_STATUS)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
+
+        // 只有全部待记都落在同一个账本时才在汇总上写账本，避免多账本时误导。
+        val itemBooks = items.map(::bookOf).distinct()
+        if (itemBooks.size == 1) {
+            summaryBuilder.setSubText("账本 · ${itemBooks.first()}")
+        }
 
         if (items.size > 1) {
             val inbox = Notification.InboxStyle().setBigContentTitle(title)
@@ -230,20 +312,26 @@ object CaptureNotifier {
             val childTitle = buildString {
                 append(amtStr)
                 if (typeTag.isNotEmpty()) append(" ").append(typeTag)
-                val desc = item.merchant?.takeIf { it.isNotBlank() }
+                val desc = CaptureMerchant.preferred(item)?.takeIf { it.isNotBlank() }
                     ?: item.assetName?.takeIf { it.isNotBlank() }
                     ?: CaptureSources.displayName(item.source)
                 append(" · ").append(desc)
             }
 
+            val sourceLabel = CaptureSources.displayName(item.source)
             val childText = buildString {
                 append(timeFmt.format(Date(item.paidAt)))
-                append(" · ").append(CaptureSources.displayName(item.source))
-                if (item.assetName != null && item.assetName != item.merchant) {
+                append(" · ").append(sourceLabel)
+                if (item.assetName != null &&
+                    item.assetName != item.merchant &&
+                    item.assetName != sourceLabel
+                ) {
                     append(" · ").append(item.assetName)
                 }
                 if (!item.categoryName.isNullOrBlank()) {
                     append(" (").append(item.categoryName).append(")")
+                } else if (!BubbleRecordPolicy.isTransfer(item) && !BubbleRecordPolicy.isRefund(item)) {
+                    append(" (未分类)")
                 }
                 if (!item.note.isNullOrBlank()) {
                     append(" [备注:").append(item.note).append("]")
@@ -256,10 +344,12 @@ object CaptureNotifier {
                 @Suppress("DEPRECATION")
                 Notification.Builder(context)
             }
+            val book = bookOf(item)
             childBuilder
                 .setSmallIcon(R.drawable.ic_capture)
                 .setContentTitle(childTitle)
                 .setContentText(childText)
+                .setSubText("账本 · $book")
                 .setContentIntent(childPendingIntent)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -267,6 +357,37 @@ object CaptureNotifier {
                 .setGroupSummary(false)
                 .setCategory(Notification.CATEGORY_STATUS)
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
+
+            // 专属 ✓ 记这笔（齐全时直接入账，不打开 App）
+            val recordIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+                action = NotificationActionReceiver.ACTION_RECORD_CAPTURE
+                putExtra(NotificationActionReceiver.EXTRA_CAPTURE_ID, item.id)
+                // 通知上显示哪个账本，点「✓ 记这笔」就写哪个账本。
+                putExtra(NotificationActionReceiver.EXTRA_BOOK_NAME, book)
+            }
+            val recordPendingIntent = PendingIntent.getBroadcast(
+                context,
+                recordActionRequestCode(item.id),
+                recordIntent,
+                immutableFlags,
+            )
+            val recordBlock = BubbleRecordPolicy.importBlock(item, bridgeAvailable = true)
+            if (recordBlock == null) {
+                val recordAction = Notification.Action.Builder(
+                    R.drawable.ic_capture,
+                    "✓ 记这笔",
+                    recordPendingIntent,
+                ).build()
+                childBuilder.addAction(recordAction)
+            } else {
+                // 缺分类/资产/可能已记时不摆「记这笔」，避免点了又被拦回来。
+                val goAction = Notification.Action.Builder(
+                    R.drawable.ic_capture,
+                    "去处理",
+                    childPendingIntent,
+                ).build()
+                childBuilder.addAction(goAction)
+            }
 
             // 专属 RemoteInput 补备注
             val replyIntent = Intent(context, NotificationActionReceiver::class.java).apply {
@@ -352,7 +473,7 @@ object CaptureNotifier {
             String.format(Locale.CHINA, "%s%.2f", amtPrefix, it / 100.0)
         } ?: "待补金额"
         val asset = item.assetName ?: item.paymentMethodRaw
-        val merchant = item.merchant?.takeIf { it.isNotBlank() }
+        val merchant = CaptureMerchant.preferred(item)?.takeIf { it.isNotBlank() }
         val note = item.note?.takeIf { it.isNotBlank() }
         val cat = item.categoryName?.takeIf { it.isNotBlank() }
         return buildString {

@@ -25,6 +25,7 @@ class BubbleRecordPolicyTest {
         categoryName: String? = "餐饮",
         status: String = CaptureStatus.PENDING,
         needsRefundLink: Boolean = false,
+        refundSourceBillId: Long? = null,
     ): PaymentCapture = PaymentCapture(
         id = "capture-1",
         source = "WECHAT",
@@ -39,6 +40,7 @@ class BubbleRecordPolicyTest {
         billType = billType,
         subType = subType,
         needsRefundLink = needsRefundLink,
+        refundSourceBillId = refundSourceBillId,
         paidAt = 100000L,
         capturedAt = 100000L,
         bookName = "日常账本",
@@ -117,17 +119,36 @@ class BubbleRecordPolicyTest {
     }
 
     @Test
-    fun `refund still needs the original bill in the floating window`() {
+    fun `unlinked refund still needs the original bill in the floating window`() {
         val refund = capture(
             billType = LocalBillType.TYPE_INCOME,
             subType = LocalBillType.SUBTYPE_REFUND,
             needsRefundLink = true,
+            refundSourceBillId = null,
         )
 
         assertEquals(
             BubbleRecordPolicy.Block.UNSAFE_BILL_TYPE,
             BubbleRecordPolicy.importBlock(refund, bridgeAvailable = true),
         )
+        assertEquals(
+            BubbleRecordPolicy.Block.UNSAFE_BILL_TYPE,
+            BubbleRecordPolicy.preClassificationBlock(refund, bridgeAvailable = true),
+        )
+    }
+
+    @Test
+    fun `linked refund records directly without its own category`() {
+        val refund = capture(
+            billType = LocalBillType.TYPE_INCOME,
+            subType = LocalBillType.SUBTYPE_REFUND,
+            needsRefundLink = false,
+            refundSourceBillId = 4869L,
+            categoryName = null,
+        )
+
+        assertNull(BubbleRecordPolicy.importBlock(refund, bridgeAvailable = true))
+        assertNull(BubbleRecordPolicy.preClassificationBlock(refund, bridgeAvailable = true))
     }
 
     @Test

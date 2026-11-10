@@ -58,7 +58,7 @@ object SplitAmounts {
             return Outcome.Error("invalid_total", "付款金额无效，无法拆分")
         }
         if (rawItems.isEmpty()) {
-            return Outcome.Error("split_empty", "没从备注里拆出条目，请把备注写成「苹果30 雪梨40」")
+            return Outcome.Error("split_empty", "没从备注里拆出条目，请补充明细和金额")
         }
 
         val cleaned = rawItems.map { it.copy(name = it.name.trim()) }

@@ -47,6 +47,9 @@ interface PaymentCaptureDao {
     @Query("UPDATE payment_captures SET note = :note, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateNote(id: String, note: String?, updatedAt: Long): Int
 
+    @Query("UPDATE payment_captures SET billType = :billType, subType = :subType, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateBillTypeAndSubType(id: String, billType: Int?, subType: Int?, updatedAt: Long): Int
+
     @Query("UPDATE payment_captures SET assetName = :assetName, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateAssetName(id: String, assetName: String?, updatedAt: Long): Int
 
@@ -63,6 +66,13 @@ interface PaymentCaptureDao {
         needsLink: Boolean,
         updatedAt: Long,
     ): Int
+
+    @Query(
+        "UPDATE payment_captures SET refundSourceBillId = NULL, needsRefundLink = 1, " +
+            "updatedAt = :updatedAt WHERE status IN ('PENDING', 'POSSIBLE_DUPLICATE', 'AI_DRAFT') " +
+            "AND (subType = 2 OR refundSourceBillId IS NOT NULL)"
+    )
+    suspend fun resetPendingRefundLinks(updatedAt: Long): Int
 
     @Query("UPDATE payment_captures SET splitRequested = :splitRequested, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateSplitRequested(id: String, splitRequested: Boolean, updatedAt: Long): Int

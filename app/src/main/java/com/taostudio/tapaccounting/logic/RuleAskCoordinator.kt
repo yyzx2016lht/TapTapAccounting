@@ -91,6 +91,6 @@ object RuleAskCoordinator {
                 useSolidPanelBackground = true,
             )
         }
-        return true
+        return dialog.isShowing
     }
 }

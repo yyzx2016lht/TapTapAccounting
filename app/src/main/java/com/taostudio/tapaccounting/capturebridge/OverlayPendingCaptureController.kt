@@ -36,6 +36,8 @@ import com.taostudio.tapaccounting.capture.bridge.RuleLearningManager
 import com.taostudio.tapaccounting.capture.contract.CaptureSource
 import com.taostudio.tapaccounting.capture.contract.ImportItemStatus
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
+import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
+import com.taostudio.tapaccounting.capture.ui.PendingImportPlanner
 import com.taostudio.tapaccounting.logic.AccountingFormController
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import kotlinx.coroutines.CoroutineScope
@@ -238,8 +240,8 @@ class OverlayPendingCaptureController(
         formController.updateCaptureContext(item.id, UUID.randomUUID().toString())
         formController.fillDataToUi(prefill, showToast = false, forceMultiMode = false)
 
-        val isRefund = item.subType == LocalBillType.SUBTYPE_REFUND || item.needsRefundLink
-        val isTransfer = item.billType == LocalBillType.TYPE_TRANSFER
+        val isRefund = isRefundItem(item)
+        val isTransfer = isTransferItem(item)
         val isIncome = item.billType == LocalBillType.TYPE_INCOME
         val canSplit = !isRefund && !isTransfer &&
             (item.billType == LocalBillType.TYPE_EXPENSE || isIncome)
@@ -316,7 +318,40 @@ class OverlayPendingCaptureController(
     }
 
     private fun isRefundItem(item: CapturePluginClient.PendingCaptureItem): Boolean =
-        item.subType == LocalBillType.SUBTYPE_REFUND || item.needsRefundLink
+        CaptureTypeRules.isRefundLike(item.subType, item.needsRefundLink)
+
+    private fun isTransferItem(item: CapturePluginClient.PendingCaptureItem): Boolean =
+        CaptureTypeRules.isTransferLike(item.billType, item.subType)
+
+    /**
+     * 悬浮窗批量就绪：转账/还款不要求分类，只要金额>0 且转出/转入齐全且不同。
+     * 核心三条件共用 [PendingImportPlanner.isTransferBatchReady]，和待记页分桶口径一致。
+     */
+    private fun isTransferBatchReadyItem(item: CapturePluginClient.PendingCaptureItem): Boolean {
+        if (!isTransferItem(item)) return false
+        return PendingImportPlanner.isTransferBatchReady(
+            amountCents = item.amountCents,
+            fromAssetName = item.displayAsset(),
+            toAssetName = item.toAssetName,
+        )
+    }
+
+    /**
+     * 悬浮窗批量就绪（与待记页 [PendingImportPlanner] 同一口径）：
+     * - 转账/还款：金额>0 且转出/转入齐全且不同；
+     * - 退款：只有已关联原账单（refundSourceBillId>0）才就绪（继承原分类），
+     *   未关联进 unlinkedRefunds，不计入一键入账按钮计数；
+     * - 普通收支：分类非空才就绪。
+     */
+    private fun isBatchReadyItem(item: CapturePluginClient.PendingCaptureItem): Boolean {
+        if (item.amountCents <= 0L) return false
+        if (isTransferItem(item)) return isTransferBatchReadyItem(item)
+        return isBatchReadyItemFor(
+            categoryName = item.categoryName,
+            isRefundItem = isRefundItem(item),
+            refundSourceBillId = item.refundSourceBillId,
+        )
+    }
 
     private fun renderContextBar() {
         val container = contextContainer ?: return
@@ -767,9 +802,7 @@ class OverlayPendingCaptureController(
             setPadding(0, dp(10), 0, 0)
         }
 
-        val categorizedCount = pendingItems.count {
-            !it.categoryName.isNullOrBlank() && it.amountCents > 0L
-        }
+        val categorizedCount = pendingItems.count { isBatchReadyItem(it) }
         val btnCommitAll = TextView(ctx).apply {
             text = if (isBusy) "自动归类中…" else "✓ 一键入账 (${categorizedCount}笔)"
             textSize = 13.5f
@@ -842,11 +875,11 @@ class OverlayPendingCaptureController(
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
 
-        val isRefund = item.subType == LocalBillType.SUBTYPE_REFUND || item.needsRefundLink
+        val isRefund = isRefundItem(item)
         val isIncome = item.billType == LocalBillType.TYPE_INCOME
         val amtPrefix = when {
             isIncome || isRefund -> "+"
-            item.billType == LocalBillType.TYPE_TRANSFER -> ""
+            isTransferItem(item) -> ""
             else -> "-"
         }
         topLine.addView(TextView(ctx).apply {
@@ -997,9 +1030,7 @@ class OverlayPendingCaptureController(
     /** 悬浮窗批量行失去焦点/收起键盘后，只在仍缺分类时补一次 AI。 */
     private fun autoClassifyPendingItem(item: CapturePluginClient.PendingCaptureItem) {
         if (isBusy || item.id in splitItemIds) return
-        if (!item.note.isNullOrBlank() && item.categoryName.isNullOrBlank() &&
-            item.billType != LocalBillType.TYPE_TRANSFER
-        ) {
+        if (!item.note.isNullOrBlank() && item.categoryName.isNullOrBlank() && !isTransferItem(item)) {
             scope.launch {
                 classifyPendingItems(listOf(item), showToast = false)
             }
@@ -1026,7 +1057,7 @@ class OverlayPendingCaptureController(
         // 用输入框里的最新备注，而不是等 debounce 落库后的旧 note。
         val note = etRemark?.text?.toString()?.trim().orEmpty()
         if (note.isBlank() || !item.categoryName.isNullOrBlank()) return
-        if (item.billType == LocalBillType.TYPE_TRANSFER) return
+        if (isTransferItem(item)) return
         item.note = note
         scope.launch {
             val updatedCount = classifyPendingItems(listOf(item), showToast = false)
@@ -1070,7 +1101,7 @@ class OverlayPendingCaptureController(
             it.id !in splitItemIds &&
                 !it.note.isNullOrBlank() &&
                 it.categoryName.isNullOrBlank() &&
-                it.billType != LocalBillType.TYPE_TRANSFER
+                !isTransferItem(it)
         }
         if (targets.isEmpty()) return 0
         if (Prefs.getAiKey(ctx).isBlank()) {
@@ -1201,25 +1232,27 @@ class OverlayPendingCaptureController(
                     it.id !in splitItemIds &&
                         !it.note.isNullOrBlank() &&
                         it.categoryName.isNullOrBlank() &&
-                        it.billType != LocalBillType.TYPE_TRANSFER &&
+                        !isTransferItem(it) &&
                         !isRefundItem(it)
                 }
                 if (aiTargets.isNotEmpty()) {
                     classifyPendingItems(aiTargets, showToast = false)
                 }
 
+                // 转账/还款不要求分类，金额>0 且转出/转入齐全就批量入账（与待记页口径一致）。
                 val categorized = pendingItems.filter {
-                    it.id !in splitItemIds &&
-                        (!it.categoryName.isNullOrBlank() || isRefundItem(it)) &&
-                        it.amountCents > 0L
+                    it.id !in splitItemIds && isBatchReadyItem(it)
+                }
+                val incompleteTransfers = pendingItems.filter {
+                    it.id !in splitItemIds && isTransferItem(it) && !isTransferBatchReadyItem(it)
                 }
                 val unlinkedRefunds = pendingItems.filter {
-                    it.id !in splitItemIds && isRefundItem(it) && it.refundSourceBillId == null
+                    it.id !in splitItemIds && isRefundItem(it) && (it.refundSourceBillId ?: 0L) <= 0L
                 }
                 val allMissing = pendingItems.filter {
                     it.id !in splitItemIds &&
                         it.categoryName.isNullOrBlank() &&
-                        it.billType != LocalBillType.TYPE_TRANSFER &&
+                        !isTransferItem(it) &&
                         !isRefundItem(it)
                 }
                 noNoteSkipped = allMissing.filter { it.note.isNullOrBlank() }
@@ -1321,6 +1354,9 @@ class OverlayPendingCaptureController(
                 if (noNoteSkipped.isNotEmpty()) {
                     toastNoNoteSkipped(noNoteSkipped)
                 }
+                if (incompleteTransfers.isNotEmpty()) {
+                    Utils.toast(ctx, "${incompleteTransfers.size} 笔转账/还款转出或转入不全，已保留待记")
+                }
                 if (unlinkedRefunds.isNotEmpty()) {
                     Utils.toast(ctx, "${unlinkedRefunds.size} 笔退款未关联原账单，已保留待记")
                 }
@@ -1366,9 +1402,7 @@ class OverlayPendingCaptureController(
 
     private fun updateBatchFooter() {
         val count = pendingItems.count {
-            it.id !in splitItemIds &&
-                !it.categoryName.isNullOrBlank() &&
-                it.amountCents > 0L
+            it.id !in splitItemIds && isBatchReadyItem(it)
         }
         batchCommitButton?.apply {
             text = if (isBusy) "自动归类并入账中…" else "✓ 一键入账 (${count}笔)"
@@ -1554,8 +1588,23 @@ class OverlayPendingCaptureController(
         }
         OverlayDialogs.showRefundBillPickerDialog(
             ctx = ctx,
+            afterTimeMillis = System.currentTimeMillis() - 180L * 24 * 60 * 60 * 1000,
             onConfirm = { bill ->
                 formController.applyRefundSource(bill)
+                // 与待记页一致：待记项账本跟随原支出账单。
+                val target = currentItem()
+                if (target != null) {
+                    val resolved = com.taostudio.tapaccounting.BookAccountManager
+                        .resolveWritableBook(ctx, bill.bookName)
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                com.taostudio.tapaccounting.capture.CaptureApp.from(ctx)
+                                    .repository.updateBookName(target.id, resolved)
+                            }
+                        }
+                    }
+                }
             },
             onDismiss = {
                 // 不关联就按普通收入走：开关回到未选，分类行保持可见。
@@ -1633,7 +1682,6 @@ class OverlayPendingCaptureController(
             Utils.toast(ctx, "转账/还款/退款不支持文字拆分")
             return
         }
-
         btnSplitPreview?.text = "拆分中…"
         btnSplitPreview?.isEnabled = false
         isBusy = true
@@ -2217,7 +2265,7 @@ class OverlayPendingCaptureController(
         val code = error?.trim().orEmpty()
         val fallback = message?.trim().orEmpty()
         return when {
-            code == "split_empty" -> fallback.ifEmpty { "没从备注里拆出条目，请把备注写成「苹果30 雪梨40」" }
+            code == "split_empty" -> fallback.ifEmpty { "没从备注里拆出条目，请补充明细和金额" }
             code == "split_total_exceeds" -> fallback.ifEmpty { "明细合计超过付款，请改备注" }
             code == "split_total_mismatch" -> fallback.ifEmpty { "拆分合计与付款不一致，请重新确认" }
             code == "split_amount_missing" -> fallback.ifEmpty { "有多项缺金额，请补金额或改备注" }
@@ -2229,6 +2277,22 @@ class OverlayPendingCaptureController(
             code == "missing_category" -> fallback.ifEmpty { "有条目缺少分类，请先选择分类" }
             code.startsWith("category_not_found") -> fallback.ifEmpty { "分类在敲敲记账中不存在" }
             else -> fallback.ifEmpty { code }
+        }
+    }
+
+    companion object {
+        /**
+         * 批量就绪决议（纯函数，便于单测）：退款只有已关联（refundSourceBillId>0）
+         * 才就绪；未关联退款不计入一键入账按钮计数，进 unlinkedRefunds 保留待记。
+         * 与待记页 [PendingImportPlanner] 分桶口径一致。
+         */
+        internal fun isBatchReadyItemFor(
+            categoryName: String?,
+            isRefundItem: Boolean,
+            refundSourceBillId: Long?,
+        ): Boolean {
+            if (isRefundItem) return (refundSourceBillId ?: 0L) > 0L
+            return !categoryName.isNullOrBlank()
         }
     }
 }

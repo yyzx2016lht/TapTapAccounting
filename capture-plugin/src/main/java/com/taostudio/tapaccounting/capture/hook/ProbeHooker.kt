@@ -263,10 +263,11 @@ internal object ProbeHooker {
         val paymentMethod = cache?.payTools
             ?.let { ProbeText.findPaymentMethod(it) }
             ?: ProbeText.findPaymentMethod(text)
+        // 支付通知本身带的 display_name 才是本次真实收款方；cachedPayShop 可能是上一笔的旧值。
         val merchant = ProbeText.cleanMerchant(
             talker?.takeIf { type == MSG_TYPE_TRANSFER || type == APPMSG_TYPE_TRANSFER || type == MSG_TYPE_RED_PACKAGE },
-            cache?.payShop,
             ProbeText.xmlTagText(xmlSource, "display_name"),
+            cache?.payShop,
             ProbeText.xmlTagText(xmlSource, "nickname"),
             ProbeText.xmlTagText(xmlSource, "title"),
         )
@@ -285,6 +286,10 @@ internal object ProbeHooker {
             amountCents = amountCents,
             dataType = "DATA",
         )
+        // 支付事件已经消费掉 RichText 缓存里的收款方，避免下一笔同金额支付复用旧商户。
+        if (table == TABLE_MESSAGE && type == MSG_TYPE_BOX && (amountCents ?: 0L) > 0L) {
+            WechatRichCache.clearShop()
+        }
     }
 
     /**

@@ -1804,8 +1804,8 @@ object OverlayDialogs {
 
     /**
      * 弹出"选择退款来源账单"对话框。
-     * 候选范围为全部账本、支出（非退款）、近 30 天，按时间倒序；
-     * 搜索关键字直接查库，同样只在 30 天窗口内；
+     * 默认列表为全部账本、支出（非退款）、近 180 天，按时间倒序；
+     * 搜索关键字一旦有关键词就不限时，直接查整个账本历史；
      * 共享账本中仅保留自己创建的账单（别人的账单退款时会报"只能编辑自己创建的共享账单"）。
      *
      * @param onConfirm 用户确认选择后的回调，参数为选中的支出账单
@@ -1814,12 +1814,18 @@ object OverlayDialogs {
         ctx: Context,
         onConfirm: (com.taostudio.tapaccounting.data.local.entity.Bill) -> Unit,
         onDismiss: (() -> Unit)? = null,
+        showUnlink: Boolean = false,
+        onUnlink: (() -> Unit)? = null,
+        afterTimeMillis: Long = System.currentTimeMillis() - 180L * 24 * 60 * 60 * 1000,
+        defaultLimit: Int = 60,
+        enableScrollPagination: Boolean = true,
+        footerHintText: String? = null,
     ) {
         val themeContext = android.view.ContextThemeWrapper(ctx, com.taostudio.tapaccounting.R.style.Theme_TapAccounting)
         val scope = CoroutineScope(Dispatchers.Main)
-        val pageSize = 60
-        // 只显示最近 30 天，用户搜不到/翻到底时提示去账单详情页。
-        val afterTime = System.currentTimeMillis() - 30L * 24L * 60L * 60L * 1000L
+        val pageSize = defaultLimit.coerceAtLeast(1)
+        // 默认列表近 180 天；搜索时 queryAfter 归 0 查全历史。
+        val afterTime = afterTimeMillis
 
         scope.launch(Dispatchers.IO) {
             val db = com.taostudio.tapaccounting.data.local.AppDatabase.getDatabase(ctx)
@@ -1838,6 +1844,7 @@ object OverlayDialogs {
 
                 if (firstPage.isEmpty()) {
                     android.widget.Toast.makeText(ctx, ctx.getString(R.string.no_refundable_bills), android.widget.Toast.LENGTH_SHORT).show()
+                    onDismiss?.invoke()
                     return@withContext
                 }
 
@@ -1918,6 +1925,22 @@ object OverlayDialogs {
                 scrollView.addView(listLayout)
                 container.addView(scrollView)
 
+                if (!footerHintText.isNullOrBlank()) {
+                    container.addView(android.widget.TextView(themeContext).apply {
+                        text = footerHintText
+                        textSize = 11.5f
+                        gravity = android.view.Gravity.CENTER
+                        setTextColor(android.graphics.Color.parseColor("#999999"))
+                        val dp12 = (12 * dp).toInt()
+                        val dp6 = (6 * dp).toInt()
+                        setPadding(dp12, dp6, dp12, dp6)
+                        layoutParams = android.widget.LinearLayout.LayoutParams(
+                            android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                            android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
+                        )
+                    })
+                }
+
                 // —— 按钮区上细线 ——
                 container.addView(android.view.View(themeContext).apply {
                     layoutParams = android.widget.LinearLayout.LayoutParams(
@@ -1947,11 +1970,10 @@ object OverlayDialogs {
                     if (loadedBills.isEmpty()) {
                         listLayout.addView(android.widget.TextView(themeContext).apply {
                             text = if (activeKeyword.isNotBlank()) {
-                                ctx.getString(R.string.no_matching_bill) + "\n" +
-                                    ctx.getString(R.string.refund_picker_recent_hint)
+                                ctx.getString(R.string.no_matching_bill)
                             } else {
                                 ctx.getString(R.string.no_matching_bill) + "\n" +
-                                    ctx.getString(R.string.refund_picker_recent_hint)
+                                    (footerHintText ?: ctx.getString(R.string.refund_picker_recent_hint))
                             }
                             textSize = 13f
                             gravity = android.view.Gravity.CENTER
@@ -2075,8 +2097,8 @@ object OverlayDialogs {
                         }
                     }
 
-                    // 到底提示：只显示最近 30 天，更多去账单详情页。
-                    if (reachedEnd && loadedBills.isNotEmpty()) {
+                    // 到底提示：仅默认窗口模式且未固定底部 footerHintText 时提示，搜索已查全历史不提示。
+                    if (footerHintText.isNullOrBlank() && reachedEnd && loadedBills.isNotEmpty() && activeKeyword.isBlank()) {
                         listLayout.addView(android.widget.TextView(themeContext).apply {
                             text = ctx.getString(R.string.refund_picker_recent_hint)
                             textSize = 12f
@@ -2094,16 +2116,18 @@ object OverlayDialogs {
                 // —— 分页加载：reset=true 从第一页重查（搜索），false 滚动加载下一页 ——
                 fun loadPage(reset: Boolean) {
                     if (!reset) {
-                        if (isQuerying || reachedEnd) return
+                        if ((!enableScrollPagination && activeKeyword.isBlank()) || isQuerying || reachedEnd) return
                     }
                     val generation = ++queryGeneration
                     isQuerying = true
                     val keyword = escapeLikeWildcards(activeKeyword)
                     val offset = if (reset) 0 else loadedBills.size
+                    // 有关键词就不限时（afterTime=0 走全历史），空关键词走默认窗口。
+                    val queryAfter = if (activeKeyword.isBlank()) afterTime else 0L
                     scope.launch(Dispatchers.IO) {
                         val page = db.billDao().getRefundCandidateBillsPage(
                             keyword = keyword,
-                            afterTime = afterTime,
+                            afterTime = queryAfter,
                             limit = pageSize,
                             offset = offset
                         )
@@ -2194,6 +2218,27 @@ object OverlayDialogs {
                         alertDialog.setOnDismissListener {
                             if (!confirmed) onDismiss.invoke()
                         }
+                    }
+                    if (showUnlink && onUnlink != null) {
+                        val btnUnlink = android.widget.Button(themeContext).apply {
+                            text = ctx.getString(R.string.refund_unlink)
+                            textSize = 14f
+                            setTextColor(android.graphics.Color.parseColor("#B91C1C"))
+                            background = makeBtnBg(android.graphics.Color.parseColor("#F2F2F2"))
+                            layoutParams = android.widget.LinearLayout.LayoutParams(
+                                0, (40 * dp).toInt(), 1f).also {
+                                it.marginStart = (6 * dp).toInt()
+                                it.marginEnd = (6 * dp).toInt()
+                            }
+                            setPadding(0, 0, 0, 0)
+                            isAllCaps = false
+                            setOnClickListener {
+                                confirmed = true
+                                alertDialog.dismiss()
+                                onUnlink()
+                            }
+                        }
+                        btnRow.addView(btnUnlink)
                     }
                     val btnConfirm = android.widget.Button(themeContext).apply {
                         text = ctx.getString(R.string.confirm)

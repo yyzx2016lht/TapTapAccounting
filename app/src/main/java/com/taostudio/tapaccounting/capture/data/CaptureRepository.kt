@@ -10,10 +10,14 @@ import com.taostudio.tapaccounting.capture.parse.CaptureRuleMatcher
 import com.taostudio.tapaccounting.data.local.entity.AccountingRule
 import kotlin.math.abs
 
-/** 一次插入的结果；inserted=false 表示命中幂等去重（id 或 source+sourceTxnId）。 */
+/**
+ * 一次插入的结果；inserted=false 表示命中幂等去重（id 或 source+sourceTxnId）或合并进已有记录。
+ * [mergedIntoRecorded] 为 true 时表示新记录被已记账的父单吸收，可据此给用户一次轻提示。
+ */
 data class InsertOutcome(
     val capture: PaymentCapture,
     val inserted: Boolean,
+    val mergedIntoRecorded: Boolean = false,
 )
 
 class CaptureRepository(private val dao: PaymentCaptureDao) {
@@ -81,17 +85,18 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
             val window = DuplicateDetector.DEFAULT_WINDOW_MILLIS
             val startTime = entity.paidAt - window
             val endTime = entity.paidAt + window
-            val candidateStatuses = listOf(
+            // 对齐自动记账：已记账的账单也能当父单，接住晚到的银行/平台推送。
+            // 已记账父单只标子记录 DUPLICATE，不 merge（账单已经写进账本，回写会改乱历史）。
+            val duplicateParentStatuses = listOf(
                 CaptureStatus.PENDING,
                 CaptureStatus.AI_DRAFT,
                 CaptureStatus.POSSIBLE_DUPLICATE,
                 CaptureStatus.RECORDED,
-                CaptureStatus.IGNORED,
             )
-            val candidates = dao.findPotentialDuplicates(amount, startTime, endTime, candidateStatuses)
+            val candidates = dao.findPotentialDuplicates(amount, startTime, endTime, duplicateParentStatuses)
             val duplicateParent = DuplicateDetector.findDuplicate(entity, candidates)
             if (duplicateParent != null) {
-                // 1. 保存当前 capture 为 DUPLICATE 子账单，指向主账单 groupId
+                // 1. 保存当前 capture 为 DUPLICATE 子记录，指向父单 groupId
                 val child = entity.copy(
                     status = CaptureStatus.DUPLICATE,
                     groupId = duplicateParent.id,
@@ -99,7 +104,12 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
                 )
                 dao.insert(child)
 
-                // 2. 将互补信息合并到主账单
+                if (duplicateParent.status == CaptureStatus.RECORDED) {
+                    // 父单已入账：不合并字段、不新建账单，只留子记录供“解除合并”。
+                    return InsertOutcome(child, inserted = false, mergedIntoRecorded = true)
+                }
+
+                // 2. 将互补信息合并到待记父单
                 val mergedParent = DuplicateDetector.merge(duplicateParent, entity)
                 dao.update(mergedParent)
 
@@ -110,11 +120,19 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
             // 两边来源和 billType 都不同，普通去重会放过；这里按用户配置的窗口归入「重复」。
             if (transferIncomeDedupEnabled) {
                 val transferWindow = transferIncomeDedupWindowMillis.coerceIn(0L, MAX_DEDUP_WINDOW_MILLIS)
+                // 转账↔到账判重只插 DUPLICATE 子记录、不 merge 父单，所以 RECORDED 也能当父账单，
+                // 但 IGNORED（已不计）不能被关联。
+                val transferCandidateStatuses = listOf(
+                    CaptureStatus.PENDING,
+                    CaptureStatus.AI_DRAFT,
+                    CaptureStatus.POSSIBLE_DUPLICATE,
+                    CaptureStatus.RECORDED,
+                )
                 val transferCandidates = dao.findPotentialDuplicates(
                     amount,
                     entity.paidAt - transferWindow,
                     entity.paidAt + transferWindow,
-                    candidateStatuses,
+                    transferCandidateStatuses,
                 )
                 val transferParent = transferCandidates.firstOrNull { candidate ->
                     candidate.groupId == null &&
@@ -263,6 +281,9 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
     suspend fun updateNote(id: String, note: String?): Boolean =
         dao.updateNote(id, note?.takeIf { it.isNotBlank() }, System.currentTimeMillis()) > 0
 
+    suspend fun updateBillTypeAndSubType(id: String, billType: Int, subType: Int): Boolean =
+        dao.updateBillTypeAndSubType(id, billType, subType, System.currentTimeMillis()) > 0
+
     /** 只更新“拆分记账”勾选；不影响备注/分类，也不触发 AI。 */
     suspend fun updateSplitRequested(id: String, requested: Boolean): Boolean =
         dao.updateSplitRequested(id, requested, System.currentTimeMillis()) > 0
@@ -285,15 +306,31 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
             updatedAt = System.currentTimeMillis(),
         ) > 0
 
-    /** 普通收入手动关联原账单：转为退款，保留关联，账本跟随原账单。 */
-    suspend fun markAsRefund(id: String, source: com.taostudio.tapaccounting.data.local.entity.Bill): PaymentCapture? {
+    /** 普通收入手动关联原账单：转为退款，保留关联，账本由调用方按可写规则解析后传入。 */
+    suspend fun markAsRefund(
+        id: String,
+        source: com.taostudio.tapaccounting.data.local.entity.Bill,
+        bookName: String,
+    ): PaymentCapture? {
         val existing = dao.findById(id) ?: return null
         val updated = existing.copy(
             billType = LocalBillType.TYPE_INCOME,
             subType = LocalBillType.SUBTYPE_REFUND,
             needsRefundLink = false,
             refundSourceBillId = source.id,
-            bookName = source.bookName.takeIf { it.isNotBlank() } ?: existing.bookName,
+            bookName = bookName.takeIf { it.isNotBlank() } ?: existing.bookName,
+            updatedAt = System.currentTimeMillis(),
+        )
+        dao.update(updated)
+        return updated
+    }
+
+    /** 用户取消关联：清掉原账单关联，保留退款态等待重新关联（不静默转回普通收入）。 */
+    suspend fun unlinkRefundSource(id: String): PaymentCapture? {
+        val existing = dao.findById(id) ?: return null
+        val updated = existing.copy(
+            refundSourceBillId = null,
+            needsRefundLink = true,
             updatedAt = System.currentTimeMillis(),
         )
         dao.update(updated)
@@ -333,11 +370,19 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
      *
      * 只跑 NOTE / ANY 规则，不跑商户规则。用户手动选择的分类（MANUAL）不被覆盖；
      * 其余来源在未命中时清空分类，等待智能归类。
+     *
+     * 转账/还款/退款按 [CaptureTypeRules.canReclassifyByNote] 拦截：不满足时只更新备注，
+     * 保留原 `categoryName / categorySource / categoryRuleId`，不跑规则、不清空分类。
      */
     suspend fun updateNoteAndReclassify(context: Context, id: String, note: String?): PaymentCapture? {
         val cleanNote = note?.trim()?.takeIf { it.isNotEmpty() }
         val existing = dao.findById(id) ?: return null
         val now = System.currentTimeMillis()
+        if (!CaptureTypeRules.canReclassifyByNote(existing.billType, existing.subType, existing.needsRefundLink)) {
+            val updated = existing.copy(note = cleanNote, updatedAt = now)
+            dao.update(updated)
+            return updated
+        }
         val keepManual = existing.categorySource == CategorySource.MANUAL
         val ruleMatch = if (keepManual) {
             null
@@ -460,9 +505,14 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
         dao.update(updated)
 
         val db = com.taostudio.tapaccounting.data.local.AppDatabase.getDatabase(context)
-        val rawChannel = existing.paymentMethodRaw?.trim().orEmpty()
-        if (rememberAssetMapping && rawChannel.isNotEmpty() && !cleanAsset.isNullOrBlank()) {
+        val rawChannel = existing.paymentMethodRaw?.let { CaptureRuleMatcher.normalizePaymentChannel(it) }.orEmpty()
+        if (rememberAssetMapping &&
+            rawChannel.isNotEmpty() &&
+            !CaptureRuleMatcher.isGenericCardChannel(rawChannel) &&
+            !cleanAsset.isNullOrBlank()
+        ) {
             val existingRule = db.assetMappingDao().findByPattern(rawChannel)
+                ?: existing.paymentMethodRaw?.trim()?.let { db.assetMappingDao().findByPattern(it) }
             db.assetMappingDao().upsert(
                 AssetMappingRule(
                     id = existingRule?.id ?: 0L,
@@ -473,9 +523,13 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
                     enabled = true,
                 )
             )
-            // 顺手把其它同支付方式的待记条目也填上该资产
+            // 顺手把其它同支付方式的待记条目也填上该资产（忽略中英文括号差异）
             listPending(200, onlyExpense = false)
-                .filter { it.id != id && it.paymentMethodRaw?.trim().equals(rawChannel, ignoreCase = true) }
+                .filter {
+                    it.id != id &&
+                        it.paymentMethodRaw?.let { ch -> CaptureRuleMatcher.normalizePaymentChannel(ch) }
+                            .equals(rawChannel, ignoreCase = true)
+                }
                 .forEach { other ->
                     dao.updateAssetName(other.id, cleanAsset, now)
                 }
@@ -518,6 +572,7 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
                     updatedAt = now,
                 )
             )
+            com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine.invalidateCache()
         }
 
         return updated
@@ -533,6 +588,7 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
         val pendingItems = listPending(200, onlyExpense = false)
             .filter { it.status == CaptureStatus.PENDING }
         var count = 0
+        val normPattern = CaptureRuleMatcher.normalizePaymentChannel(rule.pattern)
         val regex = if (rule.isRegex) {
             runCatching { Regex(rule.pattern, RegexOption.IGNORE_CASE) }.getOrNull()
         } else null
@@ -540,10 +596,13 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
         for (item in pendingItems) {
             val raw = item.paymentMethodRaw?.trim().orEmpty()
             if (raw.isEmpty()) continue
+            val normRaw = CaptureRuleMatcher.normalizePaymentChannel(raw)
             val matches = if (regex != null) {
-                regex.containsMatchIn(raw)
+                regex.containsMatchIn(raw) || regex.containsMatchIn(normRaw)
+            } else if (CaptureRuleMatcher.isGenericCardChannel(normPattern)) {
+                normRaw.equals(normPattern, ignoreCase = true)
             } else {
-                raw.contains(rule.pattern, ignoreCase = true)
+                normRaw.contains(normPattern, ignoreCase = true)
             }
             if (matches) {
                 if (item.assetName != rule.targetAssetName) {

@@ -7,6 +7,7 @@ object CapturePrefs {
     private const val KEY_PROMPT_MODE = "prompt_mode"
     private const val KEY_BUBBLE_ENABLED = "alert_bubble_enabled"
     private const val KEY_NOTIFICATION_ENABLED = "alert_notification_enabled"
+    private const val KEY_DETECT_VIBRATE = "detect_vibrate_enabled"
     private const val KEY_ONLY_EXPENSE = "only_expense_v2"
     private const val KEY_SEEDED_DEFAULTS = "seeded_defaults_v1"
     private const val KEY_LEGACY_IMPORTED = "legacy_imported_v1"
@@ -77,6 +78,17 @@ object CapturePrefs {
     fun setNotificationEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_NOTIFICATION_ENABLED, enabled).apply()
         syncLegacyPromptMode(context)
+    }
+
+    /**
+     * 检测到账单落库时是否震动。与气泡/通知开关独立：静默模式下也可以只靠震动感知。
+     * 默认开启。
+     */
+    fun isDetectVibrateEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DETECT_VIBRATE, true)
+
+    fun setDetectVibrateEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DETECT_VIBRATE, enabled).apply()
     }
 
     /**

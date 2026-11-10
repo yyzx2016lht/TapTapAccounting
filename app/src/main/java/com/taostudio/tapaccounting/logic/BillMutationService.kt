@@ -573,9 +573,24 @@ object BillMutationService {
         refundBill: Bill,
         previousRefundBill: Bill? = null,
         targetBookName: String? = null,
+        captureId: String? = null,
+        requestId: String? = null,
     ): Bill {
-        logFull("BILL_MUTATION", "refund:start sourceId=${originalBill.id}, refundId=${refundBill.id}, refundAmount=${refundBill.amount}")
-        return db.withTransaction {
+        logFull("BILL_MUTATION", "refund:start sourceId=${originalBill.id}, refundId=${refundBill.id}, refundAmount=${refundBill.amount}, captureId=$captureId")
+        val isNewCaptureImport = captureId != null && previousRefundBill == null && refundBill.id == 0L
+        var capturedBill: Bill? = null
+        val result = db.withTransaction {
+            if (isNewCaptureImport && captureId != null) {
+                val existing = db.externalImportDao().getByCaptureId(captureId)
+                if (existing != null) {
+                    val existingBill = db.billDao().getBillById(existing.billId)
+                    if (existingBill != null) {
+                        logFull("BILL_MUTATION", "refund:duplicate captureId=$captureId -> billId=${existingBill.id}")
+                        return@withTransaction existingBill
+                    }
+                    db.externalImportDao().deleteByCaptureId(captureId)
+                }
+            }
             previousRefundBill?.let { SharedMutationHooks.requireOwner(db, it) }
             val latestOriginal = db.billDao().getBillById(originalBill.id)
                 ?: error("Original bill not found")
@@ -611,9 +626,8 @@ object BillMutationService {
             SharedMutationHooks.enqueueSaved(db, savedOriginal)
 
             val sourceCategory = stripRefundPrefix(latestOriginal.categoryName)
-            // 跨账本允许：以调用方账本为准，缺省回退原支出账本。
+            // 跨账本允许：以调用方账本为准；未指定时跟随原支出账本（历史行为）。
             val refundBookName = targetBookName?.takeIf { it.isNotBlank() }
-                ?: refundBill.bookName.takeIf { it.isNotBlank() }
                 ?: latestOriginal.bookName
             val normalizedRefundBill = refundBill.copy(
                 id = existingRefund?.id ?: refundBill.id,
@@ -656,11 +670,48 @@ object BillMutationService {
             if (impacted == 0 && savedRefundBill.type in setOf(Bill.TYPE_EXPENSE, Bill.TYPE_INCOME, Bill.TYPE_TRANSFER)) {
                 logWarn("BILL_GUARD", "（警告）refund 写入后资产未变化，billId=${savedRefundBill.id}, type=${savedRefundBill.type}, asset=${savedRefundBill.accountName}, toAsset=${savedRefundBill.toAccountName}")
             }
+            if (isNewCaptureImport && captureId != null) {
+                val inserted = db.externalImportDao().insertIgnore(
+                    ExternalImport(
+                        captureId = captureId,
+                        billId = savedRefundBill.id,
+                        requestId = requestId,
+                        createdAt = System.currentTimeMillis()
+                    )
+                )
+                if (inserted == -1L) {
+                    val existing = db.externalImportDao().getByCaptureId(captureId)
+                    throw DuplicateCaptureException(captureId, existing?.billId ?: savedRefundBill.id)
+                }
+                runCatching {
+                    db.paymentCaptureDao().updateRefundSourceBillId(
+                        id = captureId,
+                        billId = latestOriginal.id,
+                        needsLink = false,
+                        updatedAt = System.currentTimeMillis(),
+                    )
+                }
+                capturedBill = savedRefundBill
+            }
             logFull("BILL_MUTATION", "refund:done refundId=${savedRefundBill.id}, sourceId=${latestOriginal.id}, refundAmount=${savedRefundBill.amount}, sourceCurrentAmount=${newActualExpense}")
             auditBill("refund", savedRefundBill)
             SharedMutationHooks.enqueueSaved(db, savedRefundBill)
             db.billDao().getBillById(savedRefundBill.id) ?: savedRefundBill
-        }.also { notifyWidgetsChanged() }
+        }
+        notifyWidgetsChanged()
+        capturedBill?.let { broadcastBillCreated(it, captureId!!) }
+        if (isNewCaptureImport && captureId != null) {
+            CaptureInboxEvents.markRecorded(db, captureId)
+            if (capturedBill != null) {
+                val appContext = runCatching { TapApplication.app() }.getOrNull()
+                if (appContext != null) {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        RuleLearningManager.schedule(appContext, captureId)
+                    }
+                }
+            }
+        }
+        return result
     }
 
     suspend fun resolveRefundSourceBill(db: AppDatabase, refundBill: Bill): Bill? {

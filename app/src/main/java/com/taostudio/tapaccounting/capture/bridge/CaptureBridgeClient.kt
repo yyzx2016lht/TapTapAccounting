@@ -61,6 +61,29 @@ class CaptureBridgeClient(context: Context) {
         val error: String? = null,
     )
 
+    /** 拆分来源常量；与 BillRuleProvenance.Source 的取值一致（MANUAL / RULE / AI）。 */
+    object SplitItemSource {
+        const val MANUAL = "MANUAL"
+        const val RULE = "RULE"
+        const val AI = "AI"
+
+        /** UI 徽标文案（不带 Context 便于单测）；空/未知返回 null。 */
+        fun label(source: String?): String? = when (source?.trim()?.uppercase(Locale.US)) {
+            MANUAL -> "手动"
+            RULE -> "规则"
+            AI -> "AI"
+            else -> null
+        }
+
+        /** 归一化来源：空/未知返回 null。 */
+        fun normalize(raw: String?): String? = when (raw?.trim()?.uppercase(Locale.US)) {
+            MANUAL -> MANUAL
+            RULE -> RULE
+            AI -> AI
+            else -> null
+        }
+    }
+
     /** 拆分预览的一条明细；金额已由 App 用付款差额补齐（必要时 inferred=true）。 */
     data class SplitItem(
         val name: String,
@@ -68,6 +91,8 @@ class CaptureBridgeClient(context: Context) {
         val categoryName: String? = null,
         /** 金额是否按付款差额推算，确认页显示“按差额”。 */
         val inferred: Boolean = false,
+        /** 分类来源：手动 / 规则 / AI；null 表示旧数据（确认页按手动兜底）。 */
+        val source: String? = null,
     )
 
     data class SplitPreviewResult(
@@ -459,6 +484,11 @@ class CaptureBridgeClient(context: Context) {
                 amountCents = item.amountCents,
                 categoryName = ruleCategories[index] ?: aiCategories[index] ?: fallbackCategory,
                 inferred = item.inferred,
+                source = when {
+                    ruleCategories.containsKey(index) -> SplitItemSource.RULE
+                    aiCategories.containsKey(index) -> SplitItemSource.AI
+                    else -> SplitItemSource.MANUAL
+                },
             )
         }
         SplitPreviewResult(
@@ -622,6 +652,11 @@ class CaptureBridgeClient(context: Context) {
                 amountCents = raw.amountCents,
                 categoryName = localRuleCat ?: raw.aiCategory ?: fallbackCategory,
                 inferred = raw.inferred,
+                source = when {
+                    localRuleCat != null -> SplitItemSource.RULE
+                    raw.aiCategory != null -> SplitItemSource.AI
+                    else -> SplitItemSource.MANUAL
+                },
             )
         }
         SplitPreviewResult(
@@ -652,11 +687,14 @@ class CaptureBridgeClient(context: Context) {
         if (items.isEmpty()) return@withContext null
         val itemArray = JSONArray()
         items.forEach { item ->
+            val normalizedSource = SplitItemSource.normalize(item.source)
             itemArray.put(
                 JSONObject()
                     .put("name", item.name)
                     .put("amountCents", item.amountCents)
                     .put("categoryName", item.categoryName ?: JSONObject.NULL)
+                    .put("source", normalizedSource ?: JSONObject.NULL)
+                    .put("inferred", item.inferred)
             )
         }
         val payload = JSONObject()
@@ -935,6 +973,7 @@ class CaptureBridgeClient(context: Context) {
                     put("type", bill.type)
                     put("subType", bill.subType)
                     put("needsRefundLink", bill.needsRefundLink)
+                    put("asNormalIncome", bill.asNormalIncome)
                     put("amountCents", bill.amountCents)
                     put("currency", bill.currency)
                     put("paidAt", bill.paidAt)

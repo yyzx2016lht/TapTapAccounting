@@ -134,6 +134,17 @@ class BillDetailActivity : AppCompatActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val newId = intent.getLongExtra(BILL_ID, -1L)
+        if (newId != -1L && newId != billId) {
+            billId = newId
+            bill = null
+            loadBillData()
+        }
+    }
+
     private fun initViews() {
         tvCategory = findViewById(R.id.tv_category)
         tvCategoryInitial = findViewById(R.id.tv_category_initial)
@@ -828,6 +839,7 @@ class BillDetailActivity : AppCompatActivity() {
                             newCategory = persistedCategory,
                             note = updatedBill.remark,
                             merchant = null,
+                            oldRemark = originalBill.remark,
                             onFinished = {
                                 setResult(RESULT_OK)
                                 finish()
@@ -1001,6 +1013,8 @@ class BillDetailActivity : AppCompatActivity() {
         fun createIntent(context: Context, billId: Long): Intent {
             return Intent(context, BillDetailActivity::class.java).apply {
                 putExtra(BILL_ID, billId)
+                // 原账单↔退款来回点只复用栈内实例，不无限叠页。
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
         }
 

@@ -52,6 +52,36 @@ class CapturePayloadParserTest {
         assertTrue(payload.rawJson?.contains("c-2") == true)
     }
 
+    @Test
+    fun `normalizes second timestamps to millis`() {
+        val payload = CapturePayloadParser.parse(
+            JSONObject()
+                .put("captureId", "c-sec")
+                .put("source", "SMS")
+                .put("paid_at", 1_700_000_000L)
+                .put("captured_at", 1_700_000_001L)
+                .toString(),
+        )
+
+        assertEquals(1_700_000_000_000L, payload.paidAt)
+        assertEquals(1_700_000_001_000L, payload.capturedAt)
+    }
+
+    @Test
+    fun `keeps millisecond timestamps unchanged`() {
+        val payload = CapturePayloadParser.parse(
+            JSONObject()
+                .put("captureId", "c-ms")
+                .put("source", "SMS")
+                .put("paidAt", 1_700_000_000_123L)
+                .put("capturedAt", 1_700_000_000_456L)
+                .toString(),
+        )
+
+        assertEquals(1_700_000_000_123L, payload.paidAt)
+        assertEquals(1_700_000_000_456L, payload.capturedAt)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `rejects negative amount`() {
         CapturePayloadParser.parse(

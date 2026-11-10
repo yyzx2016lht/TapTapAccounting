@@ -35,7 +35,9 @@ object RuleDateParser {
         "MM-dd HH:mm",
     )
 
-    fun parseMillis(input: String?): Long? {
+    private const val FUTURE_ROLLBACK_THRESHOLD_MS = 30L * 24 * 60 * 60 * 1000L
+
+    fun parseMillis(input: String?, nowMillis: Long = System.currentTimeMillis()): Long? {
         val text = input?.trim().orEmpty()
         if (text.isEmpty()) return null
 
@@ -55,12 +57,15 @@ object RuleDateParser {
             parseWith(pattern, text)?.let { return it }
         }
 
-        val now = Calendar.getInstance()
+        val now = Calendar.getInstance().apply { timeInMillis = nowMillis }
         for (pattern in SHORT_PATTERNS) {
             parseWith(pattern, text)?.let { parsed ->
                 val calendar = Calendar.getInstance().apply {
                     timeInMillis = parsed
                     set(Calendar.YEAR, now.get(Calendar.YEAR))
+                    if (timeInMillis - nowMillis > FUTURE_ROLLBACK_THRESHOLD_MS) {
+                        add(Calendar.YEAR, -1)
+                    }
                 }
                 return calendar.timeInMillis
             }

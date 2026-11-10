@@ -1380,11 +1380,15 @@
     <string name="go_authorize">去授权</string>
     <string name="cannot_launch_shizuku">无法启动 Shizuku，请检查是否已安装</string>
     <string name="refund_source_bill_title">选择退款来源账单</string>
-    <string name="search_category_or_remark">搜索分类或备注</string>
+    <string name="search_category_or_remark">搜索分类、备注或金额</string>
     <string name="no_matching_bill">未找到匹配账单</string>
     <string name="please_select_bill">请先选择一条账单</string>
     <string name="no_refundable_bills">暂无可退款的支出账单</string>
-    <string name="refund_picker_recent_hint">只显示最近30天，更多请到账单详情页选择</string>
+    <string name="refund_picker_recent_hint">只显示最近一段时间的账单，更多请到账单详情页选择</string>
+    <string name="refund_book_switched_fmt">已切换到《%1$s》账本</string>
+    <string name="refund_unlink">取消关联</string>
+    <string name="refund_relink">更换关联</string>
+    <string name="refund_link">关联原账单</string>
     <string name="archived_assets">已收纳资产</string>
     <string name="collapse_assets">收起资产</string>
     <string name="archived">已收纳</string>

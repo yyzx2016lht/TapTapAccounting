@@ -160,7 +160,73 @@ class RuleCorrectionCoordinatorTest {
         assertNull(decision.existingRule)
     }
 
-    // 4. 边界条件验证
+    // 4. 改分类时能找到自动学习留下的旧规则
+    @Test
+    fun testFindStaleRule_byOldRemarkKeyword() {
+        val aiRule = AccountingRule(
+            id = 78L,
+            keyword = "挡雨棚",
+            matchField = AccountingRule.MatchField.NOTE,
+            targetCategory = "住房 - 家具",
+            source = AccountingRule.Source.AI,
+        )
+        val prov = BillRuleProvenance(billId = 4921L, source = BillRuleProvenance.Source.AI)
+
+        val stale = RuleCorrectionCoordinator.findStaleRule("挡雨棚", prov, listOf(aiRule))
+        assertEquals(aiRule, stale)
+
+        val decision = RuleCorrectionCoordinator.decideCorrection(
+            oldCategory = "住房 - 家具",
+            newCategory = "日用品",
+            candidateKeyword = stale?.keyword,
+            provenance = prov,
+            matchingRules = listOf(aiRule),
+        )
+        assertEquals(RuleCorrectionCoordinator.CorrectionAction.CREATE_OR_SOLIDIFY_RULE, decision.action)
+        assertEquals(aiRule, decision.existingRule)
+        assertEquals("挡雨棚", decision.keyword)
+        assertEquals("日用品", decision.targetCategory)
+    }
+
+    @Test
+    fun testFindStaleRule_byProvenanceRuleId() {
+        val userRule = AccountingRule(
+            id = 20L,
+            keyword = "美团外卖",
+            matchField = AccountingRule.MatchField.NOTE,
+            targetCategory = "餐饮",
+            source = AccountingRule.Source.USER,
+        )
+        val prov = BillRuleProvenance(
+            billId = 102L,
+            source = BillRuleProvenance.Source.RULE,
+            ruleId = 20L,
+        )
+        assertEquals(userRule, RuleCorrectionCoordinator.findStaleRule(null, prov, listOf(userRule)))
+    }
+
+    @Test
+    fun testFindStaleRule_ignoresDisabledAndProtectedRules() {
+        val disabledAi = AccountingRule(
+            id = 79L,
+            keyword = "挡雨棚",
+            matchField = AccountingRule.MatchField.NOTE,
+            targetCategory = "住房 - 家具",
+            source = AccountingRule.Source.AI,
+            enabled = false,
+        )
+        val seed = AccountingRule(
+            id = 80L,
+            keyword = "挡雨棚",
+            matchField = AccountingRule.MatchField.NOTE,
+            targetCategory = "住房 - 家具",
+            source = AccountingRule.Source.SEED,
+        )
+        val prov = BillRuleProvenance(billId = 4921L, source = BillRuleProvenance.Source.AI)
+        assertNull(RuleCorrectionCoordinator.findStaleRule("挡雨棚", prov, listOf(disabledAi, seed)))
+    }
+
+    // 5. 边界条件验证
     @Test
     fun testDecideCorrection_noOpWhenCategoryUnchanged() {
         val decision = RuleCorrectionCoordinator.decideCorrection(

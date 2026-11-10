@@ -98,4 +98,42 @@ class RawContentFingerprintTest {
         assertNull(RawContentFingerprint.of("WECHAT", "DATA", "   "))
         assertNull(RawContentFingerprint.of("WECHAT", "DATA", null))
     }
+
+    @Test
+    fun createTimeDifferenceIsVolatile() {
+        val a = """{"amount":"10.00","createTime":"2026-11-06 10:00:00"}"""
+        val b = """{"amount":"10.00","createTime":"2026-11-06 10:00:05"}"""
+        assertEquals(
+            RawContentFingerprint.of("WECHAT", "DATA", a),
+            RawContentFingerprint.of("WECHAT", "DATA", b),
+        )
+    }
+
+    @Test
+    fun differentAmountDoesNotMerge() {
+        val a = """{"amount":"10.00"}"""
+        val b = """{"amount":"20.00"}"""
+        assertNotEquals(
+            RawContentFingerprint.of("WECHAT", "DATA", a),
+            RawContentFingerprint.of("WECHAT", "DATA", b),
+        )
+    }
+
+    @Test
+    fun differentSourceTxnIdDoesNotMerge() {
+        val json = """{"amount":"10.00","description":"test"}"""
+        assertNotEquals(
+            RawContentFingerprint.of("WECHAT", "DATA", json, sourceTxnId = "txn-1"),
+            RawContentFingerprint.of("WECHAT", "DATA", json, sourceTxnId = "txn-2"),
+        )
+    }
+
+    @Test
+    fun sameSourceTxnIdMerges() {
+        val json = """{"amount":"10.00","description":"test"}"""
+        assertEquals(
+            RawContentFingerprint.of("WECHAT", "DATA", json, sourceTxnId = "txn-1"),
+            RawContentFingerprint.of("WECHAT", "DATA", json, sourceTxnId = "txn-1"),
+        )
+    }
 }

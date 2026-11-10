@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import com.taostudio.tapaccounting.capture.contract.CaptureContract
 import com.taostudio.tapaccounting.capture.data.CapturePrefs
+import com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import java.io.File
 
@@ -109,8 +110,9 @@ object CaptureLegacyImporter {
                     TABLE_COLUMNS.forEach { (table, columns) ->
                         try {
                             val columnList = columns.joinToString(", ") { "`$it`" }
+                            // 用 INSERT OR IGNORE 保护主库已演进的状态（RECORDED/IGNORED）与用户改过的规则，禁止旧库快照反向覆盖。
                             support.execSQL(
-                                "INSERT OR REPLACE INTO main.`$table` ($columnList) " +
+                                "INSERT OR IGNORE INTO main.`$table` ($columnList) " +
                                     "SELECT $columnList FROM legacy.`$table`"
                             )
                             importedTables++
@@ -149,6 +151,7 @@ object CaptureLegacyImporter {
             } finally {
                 runCatching { support.execSQL("DETACH DATABASE legacy") }
             }
+            AccountingRuleEngine.invalidateCache()
             if (!paymentCapturesImported) {
                 // 待记主表没迁成功不能置完成标记；打开插件会再次触发 force 迁移。
                 Log.w(TAG, "payment_captures not imported; keep legacy flag false")

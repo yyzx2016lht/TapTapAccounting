@@ -3,11 +3,13 @@ package com.taostudio.tapaccounting.capture.ingest
 import android.content.Context
 import android.util.Log
 import com.taostudio.tapaccounting.BuildConfig
+import com.taostudio.tapaccounting.Utils
 import com.taostudio.tapaccounting.capture.contract.CaptureContract
 import com.taostudio.tapaccounting.capture.contract.CapturePayload
 import com.taostudio.tapaccounting.capture.contract.CaptureStatus
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.data.CaptureEventRepository
+import com.taostudio.tapaccounting.capture.data.CaptureMerchant
 import com.taostudio.tapaccounting.capture.data.CapturePrefs
 import com.taostudio.tapaccounting.capture.data.CaptureRepository
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
@@ -76,7 +78,6 @@ internal object CaptureIngestCoordinator {
                 if (recentIngestedIds.size > MAX_SEEN) {
                     recentIngestedIds.entries.removeAll { now - it.value > DEDUP_TTL_MS }
                 }
-                recentIngestedIds[payload.captureId] = now
 
                 AutoAccountingRuleEngine.init(app)
                 // 主 APK 不内置规则包；首次入库前确保已经从插件/文件导入。
@@ -161,8 +162,20 @@ internal object CaptureIngestCoordinator {
                 val count = pendingItems.size
 
                 if (outcome != null && outcome.inserted) {
+                    if (CapturePrefs.isDetectVibrateEnabled(app)) {
+                        Utils.vibrate(
+                            app,
+                            duration = 35L,
+                            reason = "capture-detect",
+                            amplitude = 170,
+                        )
+                    }
                     maybeNotify(app, pendingItems)
                     maybeCheckPossibleDuplicate(app, outcome.capture)
+                } else if (outcome != null && outcome.mergedIntoRecorded) {
+                    // 晚到的重复报文被已记账的父单吸收：给一次轻提示，避免用户以为漏记。
+                    runCatching { CaptureNotifier.showMergeHint(app, outcome.capture) }
+                        .onFailure { Log.w(TAG, "merge hint failed: ${it.message}") }
                 }
 
                 val ack = if (outcome == null) {
@@ -171,6 +184,11 @@ internal object CaptureIngestCoordinator {
                     ackOk(outcome.capture.id, outcome.inserted, count)
                 }
                 CaptureRelayAck.ack(payload.captureId)
+                // 幂等标记必须在写库成功（或 outcome == null 已 ACK）之后：
+                // DB 以 captureId 为主键幂等，第一次写库失败时不标记，
+                // 重试会重新走写库由主键兜底，不会被缓存直接 ACK 丢账。
+                // 并发重复投递由 ingestMutex 串行化：第一个成功后第二个才会看到标记。
+                recentIngestedIds[payload.captureId] = System.currentTimeMillis()
                 ack
             }
         } catch (t: Throwable) {
@@ -203,19 +221,22 @@ internal object CaptureIngestCoordinator {
             }
             // 屏幕上已经有气泡：完整卡片只更新笔数；胶囊态先 pulse，再弹最新一笔摘要。
             val bubble = com.taostudio.tapaccounting.capture.notify.CaptureBubbleManager
+            var peeking = false
             if (bubble.isShowing()) {
                 bubble.updatePendingCount(pendingItems.size)
                 if (bubble.isPeeking()) {
                     bubble.pulsePeek(app)
+                    peeking = true
                 } else {
                     return
                 }
             }
             // 同一笔支付可能连续到达 WCDB/AppMessage/到账通知多条事件；
             // 450ms 内只保留最后一次，避免一个动作连弹多个气泡。
+            // 胶囊态多等一点，先让 1.35 倍 pulse + 「新待记」文案演完再顶掉它。
             bubbleJob?.cancel()
             bubbleJob = bgScope.launch {
-                delay(450L)
+                delay(if (peeking) 700L else 450L)
                 val intent = android.content.Intent(
                     app,
                     com.taostudio.tapaccounting.OverlayService::class.java,
@@ -244,7 +265,7 @@ internal object CaptureIngestCoordinator {
         if (amountCents <= 0L) return
         bgScope.launch {
             val matched = runCatching {
-                hasRecentMatchingBill(app, capture.paidAt, amountCents)
+                hasRecentMatchingBill(app, capture)
             }.getOrDefault(false)
             if (!matched) return@launch
             runCatching {
@@ -261,15 +282,28 @@ internal object CaptureIngestCoordinator {
 
     private suspend fun hasRecentMatchingBill(
         context: Context,
-        paidAt: Long,
-        amountCents: Long,
+        capture: PaymentCapture,
     ): Boolean {
-        val bills = AppDatabase.getDatabase(context).billDao()
-            .getBillsBetweenTimesList(
-                paidAt - POSSIBLE_DUPLICATE_WINDOW_MS,
-                paidAt + POSSIBLE_DUPLICATE_WINDOW_MS,
-            )
-        return CaptureBillMatch.matches(bills, amountCents)
+        val amountCents = capture.amountCents ?: return false
+        if (amountCents <= 0L) return false
+        val startTime = capture.paidAt - POSSIBLE_DUPLICATE_WINDOW_MS
+        val endTime = capture.paidAt + POSSIBLE_DUPLICATE_WINDOW_MS
+        val db = AppDatabase.getDatabase(context)
+        val bills = db.billDao().getBillsBetweenTimesList(startTime, endTime)
+        if (!CaptureBillMatch.matches(bills, amountCents)) return false
+
+        // 账单本身没有商户字段，回查同一时间窗内已入账的待记：
+        // 只有全部已入账记录都和本次商户明显不同，才确认是另一笔同金额消费。
+        val recorded = db.paymentCaptureDao().findPotentialDuplicates(
+            amountCents = amountCents,
+            startTime = startTime,
+            endTime = endTime,
+            statuses = listOf(CaptureStatus.RECORDED),
+        ).filter { it.id != capture.id }
+        return CaptureBillMatch.hasPossiblySameRecord(
+            recorded = recorded,
+            incoming = capture,
+        )
     }
 
     private data class Enriched(
@@ -279,6 +313,14 @@ internal object CaptureIngestCoordinator {
         val autoType: String?,
         val channel: String?,
     )
+
+    /** 插件缓存可能把上一笔的收款方带进来；原始报文里的 display_name 更可信。 */
+    private fun withDisplayMerchant(payload: CapturePayload): CapturePayload {
+        val display = CaptureMerchant.rawDisplayName(payload.rawJson)
+            ?.takeIf { CaptureMerchant.isUsable(it) }
+            ?: return payload
+        return if (display == payload.merchant) payload else payload.copy(merchant = display)
+    }
 
     private fun enrichWithRules(payload: CapturePayload): Enriched {
         val raw = payload.rawJson
@@ -291,7 +333,7 @@ internal object CaptureIngestCoordinator {
         } catch (t: Throwable) {
             Log.w(TAG, "rule engine failed", t)
             return Enriched(
-                payload.takeIf { it.billType != null },
+                payload.takeIf { it.billType != null }?.let(::withDisplayMerchant),
                 matched = false,
                 ruleName = null,
                 autoType = null,
@@ -306,13 +348,26 @@ internal object CaptureIngestCoordinator {
                     Enriched(null, matched = false, ruleName = null, autoType = null, channel = null)
                 } else {
                     Log.i(TAG, "rule no match, keep explicit type=${payload.billType}")
-                    Enriched(payload, matched = false, ruleName = null, autoType = null, channel = null)
+                    Enriched(
+                        withDisplayMerchant(payload),
+                        matched = false,
+                        ruleName = null,
+                        autoType = null,
+                        channel = null,
+                    )
                 }
             }
 
             is AutoAccountingRuleEngine.ParseOutcome.Matched -> {
                 val parsed = outcome.rule
-                val enriched = payload.copy(
+                val updatedRawJson = if (parsed.feeCents > 0L) {
+                    runCatching {
+                        JSONObject(raw).put("_parsedFeeCents", parsed.feeCents).toString()
+                    }.getOrDefault(payload.rawJson)
+                } else {
+                    payload.rawJson
+                }
+                val enriched = withDisplayMerchant(payload.copy(
                     amountCents = parsed.amountCents,
                     paidAt = parsed.paidAt.takeIf { it > 0L } ?: payload.paidAt,
                     merchant = parsed.merchant ?: payload.merchant,
@@ -323,10 +378,11 @@ internal object CaptureIngestCoordinator {
                     subType = parsed.localSubType ?: payload.subType,
                     needsRefundLink =
                         if (parsed.localType != null) parsed.needsRefundLink else payload.needsRefundLink,
+                    rawJson = updatedRawJson,
                     ruleVersion = AutoAccountingRuleEngine.RULE_VERSION,
                     needsAmount = false,
                     channel = parsed.channel ?: payload.channel,
-                )
+                ))
                 Log.i(
                     TAG,
                     "rule matched rule=${parsed.ruleName} auto=${parsed.type} " +

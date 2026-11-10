@@ -10,11 +10,13 @@ import com.taostudio.tapaccounting.RuleKeywordPolicy
 import com.taostudio.tapaccounting.capture.CaptureApp
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.data.CapturePrefs
+import com.taostudio.tapaccounting.capture.data.CategorySource
 import com.taostudio.tapaccounting.capture.data.RuleLearningTask
 import com.taostudio.tapaccounting.capture.data.RuleLearningTaskDao
 import com.taostudio.tapaccounting.capture.parse.RuleLearningPolicy
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.AccountingRule
+import com.taostudio.tapaccounting.data.local.entity.Bill
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -175,6 +177,9 @@ object RuleLearningManager {
                     learned += LearnedRule(rawKeyword, targetCategory, entry.billType)
                 }
             }
+            if (learned.isNotEmpty()) {
+                com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine.invalidateCache()
+            }
 
             learned
         }
@@ -240,16 +245,25 @@ object RuleLearningManager {
             val capture = app.repository.findById(captureId) ?: return@withContext null
             // 拆分 capture 排除单条规则学习
             if (capture.splitRequested) return@withContext null
-            if (!RuleLearningPolicy.isEligible(capture)) return@withContext null
+            // 规则命中的账不重复学 AI 规则；AI / 用户手选才学。
+            if (capture.categorySource != CategorySource.AI && capture.categorySource != CategorySource.MANUAL) {
+                return@withContext null
+            }
+            if (capture.needsRefundLink) return@withContext null
 
-            val note = capture.note?.trim().orEmpty()
-            val categoryName = capture.categoryName?.trim().orEmpty()
-            val billType = capture.billType ?: return@withContext null
-            if (note.isEmpty() || categoryName.isEmpty()) return@withContext null
+            // 以最终落库的账单为准：用户改过的备注/分类只存在于账单里，待记草稿仍是 AI 原值。
+            val bill = resolveBill(app.database, captureId)
+            val values = RuleLearningPolicy.resolveLearnValues(
+                note = bill?.remark ?: capture.note,
+                categoryName = bill?.categoryName ?: capture.categoryName,
+                billType = bill?.type ?: capture.billType,
+                subType = bill?.subType ?: capture.subType,
+            ) ?: return@withContext null
 
             // 若已有启用的 NOTE/ANY 规则能把备注解析到同一分类，跳过
-            val existingRuleCat = com.taostudio.tapaccounting.capture.parse.CaptureRuleMatcher.resolveNoteCategory(context, note)
-            if (existingRuleCat == categoryName) return@withContext null
+            val existingRuleCat = com.taostudio.tapaccounting.capture.parse.CaptureRuleMatcher
+                .resolveNoteCategory(context, values.note)
+            if (existingRuleCat == values.categoryName) return@withContext null
 
             val dao = app.database.ruleLearningTaskDao()
             dao.findByCaptureId(captureId)?.let { return@withContext it }
@@ -257,15 +271,19 @@ object RuleLearningManager {
             dao.insertIgnore(
                 RuleLearningTask(
                     captureId = capture.id,
-                    note = note,
-                    categoryName = categoryName,
-                    billType = billType,
+                    note = values.note,
+                    categoryName = values.categoryName,
+                    billType = values.billType,
                     attempts = 0,
                     createdAt = System.currentTimeMillis(),
                 )
             )
             dao.findByCaptureId(captureId)
         }
+
+    /** captureId → 入账回执 → 账单；没有入账记录时返回 null。 */
+    private suspend fun resolveBill(db: AppDatabase, captureId: String): Bill? =
+        db.externalImportDao().getByCaptureId(captureId)?.let { db.billDao().getBillById(it.billId) }
 
     private suspend fun process(context: Context, notify: Boolean): List<LearnedRule> =
         mutex.withLock {
@@ -314,28 +332,38 @@ object RuleLearningManager {
             return null
         }
 
-        // 用户可能在后台学习前改了备注/分类：以数据库最新状态为准，过期任务直接丢弃。
+        // 用户可能在后台学习前改了备注/分类：以最终落库的账单为准，任务里的旧值不再使用。
         val capture = app.repository.findById(task.captureId)
-        if (capture != null) {
-            val sameNote = capture.note?.trim().orEmpty() == task.note.trim()
-            val sameCategory = capture.categoryName?.trim().orEmpty() == task.categoryName.trim()
-            if (capture.splitRequested || !sameNote || !sameCategory || !RuleLearningPolicy.isEligible(capture)) {
-                taskDao.deleteById(task.id)
-                return null
-            }
+        if (capture?.splitRequested == true) {
+            taskDao.deleteById(task.id)
+            return null
+        }
+        val bill = resolveBill(app.database, task.captureId)
+        if (bill == null) {
+            // 账单已删：没有可学习的最终值，任务作废。
+            taskDao.deleteById(task.id)
+            return null
+        }
+        val values = RuleLearningPolicy.resolveLearnValues(
+            note = bill.remark,
+            categoryName = bill.categoryName,
+            billType = bill.type,
+            subType = bill.subType,
+        ) ?: run {
+            taskDao.deleteById(task.id)
+            return null
         }
 
-        val targetCategory = capture?.categoryName?.trim().orEmpty()
-            .ifEmpty { task.categoryName.trim() }
+        val targetCategory = values.categoryName
 
         val keyword = try {
             val res = AIService.suggestRuleKeywords(
                 ctx = context,
                 items = listOf(
                     AIService.RuleKeywordInput(
-                        note = task.note,
+                        note = values.note,
                         categoryName = targetCategory,
-                        billType = task.billType,
+                        billType = values.billType,
                     )
                 )
             )
@@ -365,18 +393,18 @@ object RuleLearningManager {
                     RuleLearningPolicy.newAccountingRule(
                         keyword = keyword,
                         targetCategory = targetCategory,
-                        targetType = task.billType,
+                        targetType = values.billType,
                         learnedAt = now,
                     )
                 )
-                LearnedRule(keyword, targetCategory, task.billType)
+                LearnedRule(keyword, targetCategory, values.billType)
             }
 
             is RuleLearningPolicy.UnifiedDecision.Update -> {
                 accountingRuleDao.update(
                     decision.rule.copy(
                         targetCategory = targetCategory,
-                        targetType = task.billType,
+                        targetType = values.billType,
                         matchMode = RuleLearningPolicy.preferredMatchMode(keyword),
                         source = AccountingRule.Source.AI,
                         learnedAt = now,
@@ -384,7 +412,7 @@ object RuleLearningManager {
                         enabled = true,
                     )
                 )
-                LearnedRule(keyword, targetCategory, task.billType)
+                LearnedRule(keyword, targetCategory, values.billType)
             }
 
             RuleLearningPolicy.UnifiedDecision.SkipSameCategory,

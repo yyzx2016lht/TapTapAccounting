@@ -1352,10 +1352,10 @@ class OverlayManager(private val ctx: Context) {
             .withLayer()
             .setListener(object : AnimatorListenerAdapter() {
                 private var cancelled = false
-                override fun onAnimationCancel(animation: Animator) {
-                    cancelled = true
-                }
-                override fun onAnimationEnd(animation: Animator) {
+                private var cleanedUp = false
+                private fun cleanup() {
+                    if (cleanedUp) return
+                    cleanedUp = true
                     currentViewAnimator = null
                     currentAnimator = null
                     view.visibility = View.INVISIBLE
@@ -1363,6 +1363,13 @@ class OverlayManager(private val ctx: Context) {
                     overlayView = null
                     overlayParams = null
                     isRemovingOverlay = false
+                }
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                    cleanup()
+                }
+                override fun onAnimationEnd(animation: Animator) {
+                    cleanup()
                     if (!cancelled) {
                         handlePostRemove(isSaved)
                     }

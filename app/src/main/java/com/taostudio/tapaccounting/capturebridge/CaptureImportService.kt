@@ -8,10 +8,13 @@ import com.taostudio.tapaccounting.AiImageCompressor
 import com.taostudio.tapaccounting.AIService
 import com.taostudio.tapaccounting.BookAccountManager
 import com.taostudio.tapaccounting.Prefs
+import com.taostudio.tapaccounting.Utils
 import com.taostudio.tapaccounting.capture.CaptureInboxEvents
 import com.taostudio.tapaccounting.capture.bridge.RuleLearningManager
 import com.taostudio.tapaccounting.capture.contract.ImportBill
 import com.taostudio.tapaccounting.capture.contract.ImportItemStatus
+import com.taostudio.tapaccounting.capture.contract.LocalBillType
+import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Asset
 import com.taostudio.tapaccounting.data.local.entity.Bill
@@ -47,9 +50,6 @@ internal object CaptureImportService {
      */
     suspend fun importBills(ctx: Context, array: JSONArray, requestId: String?): JSONObject {
         val db = AppDatabase.getDatabase(ctx)
-        val bookRows = db.bookDao().getAll()
-        val books = BookAccountManager.getBookAccounts(ctx, bookRows.map { it.name })
-        val defaultBook = BookAccountManager.getDefaultBook(ctx, books)
         val results = JSONArray()
         var allOk = true
         val missingCategoryRetries = mutableListOf<ImportBill>()
@@ -67,7 +67,7 @@ internal object CaptureImportService {
             }
 
             try {
-                val created = importOne(ctx, db, import, requestId, defaultBook)
+                val created = importOne(ctx, db, import, requestId)
                 results.put(successResult(created))
                 if (created.third == ImportItemStatus.ERROR) allOk = false
             } catch (t: DuplicateCaptureException) {
@@ -89,7 +89,6 @@ internal object CaptureImportService {
                     db = db,
                     imports = missingCategoryRetries,
                     requestId = requestId,
-                    defaultBook = defaultBook,
                     results = results,
                     allOk = allOk,
                 )
@@ -104,6 +103,7 @@ internal object CaptureImportService {
         }
 
         // 入账成功的待记统一推进状态；悬浮窗批量入账时列表不会走生命周期，必须主动通知刷新。
+        var createdCount = 0
         val recordedIds = buildList {
             for (i in 0 until results.length()) {
                 val r = results.optJSONObject(i) ?: continue
@@ -111,9 +111,15 @@ internal object CaptureImportService {
                 if (status == ImportItemStatus.CREATED || status == ImportItemStatus.DUPLICATE) {
                     r.optString("captureId").takeIf { it.isNotBlank() }?.let { add(it) }
                 }
+                if (status == ImportItemStatus.CREATED) createdCount++
             }
         }
         CaptureInboxEvents.markRecorded(db, recordedIds)
+        // 自动记账入账（气泡「记这笔」、通知栏、待记页、悬浮窗批量）统一走这里；
+        // 和手动记账共用「记账成功震动」开关，避免两套偏好。
+        if (createdCount > 0 && Prefs.isSaveVibrateEnabled(ctx)) {
+            Utils.vibrate(ctx, duration = 50L, reason = "capture-save", amplitude = 200)
+        }
 
         return JSONObject()
             .put("ok", allOk)
@@ -127,7 +133,6 @@ internal object CaptureImportService {
         db: AppDatabase,
         imports: List<ImportBill>,
         requestId: String?,
-        defaultBook: String,
         results: JSONArray,
         allOk: Boolean,
     ): Boolean {
@@ -177,7 +182,6 @@ internal object CaptureImportService {
                     db = db,
                     import = import.copy(categoryId = null, categoryName = categoryName),
                     requestId = requestId,
-                    defaultBook = defaultBook,
                 )
                 results.put(successResult(created))
                 if (created.third == ImportItemStatus.ERROR) ok = false
@@ -213,7 +217,6 @@ internal object CaptureImportService {
         db: AppDatabase,
         import: ImportBill,
         requestId: String?,
-        defaultBook: String
     ): Triple<String, Long, String> {
         val existing = db.externalImportDao().getByCaptureId(import.captureId)
         if (existing != null && db.billDao().getBillById(existing.billId) != null) {
@@ -247,7 +250,7 @@ internal object CaptureImportService {
                 )
             ) {
                 RefundImportAction.LINKED_REFUND -> {
-                    tryLinkedRefund(db, import, requestId, defaultBook)?.let { return it }
+                    tryLinkedRefund(db, import, requestId)?.let { return it }
                     throw IllegalArgumentException("needs_refund_link")
                 }
 
@@ -264,7 +267,6 @@ internal object CaptureImportService {
                         type = Bill.TYPE_INCOME,
                         subType = Bill.SUBTYPE_NORMAL,
                         requestId = requestId,
-                        defaultBook = defaultBook,
                     )
                 }
 
@@ -275,7 +277,7 @@ internal object CaptureImportService {
             }
         }
 
-        return importAsNormalBill(ctx, db, import, type, subType, requestId, defaultBook)
+        return importAsNormalBill(ctx, db, import, type, subType, requestId)
     }
 
     private suspend fun importAsNormalBill(
@@ -285,7 +287,6 @@ internal object CaptureImportService {
         type: Int,
         subType: Int,
         requestId: String?,
-        defaultBook: String,
     ): Triple<String, Long, String> {
         val asset = resolveAsset(db, import.assetId, import.assetName)
         val toAsset = resolveAsset(db, import.toAssetId, import.toAssetName)
@@ -294,24 +295,33 @@ internal object CaptureImportService {
             requireNotNull(asset) { "missing_asset" }
             requireNotNull(toAsset) { "missing_to_asset" }
             require(asset.id != toAsset.id) { "same_asset" }
+        } else if (type in setOf(Bill.TYPE_EXPENSE, Bill.TYPE_INCOME) && Prefs.isAssetFeatureEnabled(ctx)) {
+            requireNotNull(asset) { "missing_asset" }
+        }
+        // 币种不一致直接拒绝，不猜汇率；资产为 null 时不校验（转账已在上面走 missing_asset/missing_to_asset）。
+        val billCurrency = import.currency.trim().ifBlank { "CNY" }
+        if (type == Bill.TYPE_TRANSFER) {
+            if (asset != null && toAsset != null) {
+                validateCurrencyMatch(billCurrency, asset.currency, toAsset.currency)?.let {
+                    throw IllegalArgumentException(it)
+                }
+            }
+        } else if (asset != null) {
+            validateCurrencyMatch(billCurrency, asset.currency)?.let {
+                throw IllegalArgumentException(it)
+            }
         }
 
         val allCategories = db.categoryDao().getAllCategoriesList()
-        val resolvedCategory = if (type in setOf(Bill.TYPE_EXPENSE, Bill.TYPE_INCOME)) {
-            import.categoryId?.let { id -> allCategories.firstOrNull { it.id == id } }
-                ?: CategoryNameResolver.resolve(allCategories, import.categoryName, type)
-                ?: if (type == Bill.TYPE_INCOME) {
-                    // 普通收入缺分类优先「其他」；退款账单由 saveRefundBill 继承原分类。
-                    CategoryNameResolver.resolve(allCategories, "其他", Bill.TYPE_INCOME)
-                        ?: CategoryNameResolver.resolve(allCategories, "其它", Bill.TYPE_INCOME)
-                        ?: allCategories.firstOrNull { it.type == Bill.TYPE_INCOME }
-                        ?: CategoryNameResolver.resolve(allCategories, "退款", Bill.TYPE_INCOME)
-                } else {
-                    null
-                }
-        } else {
-            null
-        }
+        // 普通收入/支出都必须显式定分类：缺分类抛 missing_category 让调用方弹选择器，
+        // 不再兜底「其他/其它/第一个收入分类/退款」（退款走 saveRefundBill 继承原分类，不走这里）。
+        // AS_NORMAL_INCOME（asNormalIncome=true）也共用本校验，不单独豁免。
+        val resolvedCategory = resolveImportCategory(
+            allCategories,
+            import.categoryId,
+            import.categoryName,
+            type,
+        )
         if (type in setOf(Bill.TYPE_EXPENSE, Bill.TYPE_INCOME)) {
             // 分类对不上时宁可报错让用户改，也不写一笔“空分类”的账进统计。
             requireNotNull(resolvedCategory) {
@@ -326,12 +336,34 @@ internal object CaptureImportService {
             else -> resolvedCategory?.name.orEmpty()
         }
 
+        val effectiveFeeCents = when {
+            import.feeCents > 0L -> import.feeCents
+            type == Bill.TYPE_TRANSFER -> {
+                val cap = db.paymentCaptureDao().findById(import.captureId)
+                val parentFee = cap?.let {
+                    com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine.extractFeeCents(it)
+                } ?: 0L
+                if (parentFee > 0L) {
+                    parentFee
+                } else {
+                    db.paymentCaptureDao().listMergedChildren(import.captureId)
+                        .firstNotNullOfOrNull { child ->
+                            com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine
+                                .extractFeeCents(child)
+                                .takeIf { it > 0L }
+                        } ?: 0L
+                }
+            }
+            else -> 0L
+        }
+
         val bill = Bill(
             type = type,
             subType = subType,
             amount = import.amountCents / 100.0,
             originalAmount = import.amountCents / 100.0,
-            currency = import.currency.ifBlank { "CNY" },
+            currency = billCurrency,
+            exchangeRate = 1.0,
             categoryId = resolvedCategory?.id,
             categoryName = categoryName,
             accountId = asset?.id,
@@ -340,8 +372,8 @@ internal object CaptureImportService {
             toAccountName = toAsset?.name.orEmpty(),
             time = normalizeMillis(import.paidAt),
             remark = import.remarks,
-            fee = import.feeCents / 100.0,
-            bookName = import.bookName?.takeIf { it.isNotBlank() } ?: defaultBook,
+            fee = effectiveFeeCents / 100.0,
+            bookName = BookAccountManager.resolveImportBook(ctx, import.bookName),
             relatedBillId = import.relatedBillId,
             excludeFromStats = import.excludeFromStats,
         )
@@ -376,7 +408,6 @@ internal object CaptureImportService {
         db: AppDatabase,
         import: ImportBill,
         requestId: String?,
-        defaultBook: String,
     ): Triple<String, Long, String>? {
         // 纯手动关联：没有 relatedBillId 就返回 null，由上层抛 needs_refund_link，不再自动猜。
         val original = import.relatedBillId?.let { relatedId ->
@@ -390,6 +421,8 @@ internal object CaptureImportService {
         val amount = import.amountCents / 100.0
         // 退款落账账本：以调用方传入为准（用户最终选的账本），缺省回退原账单账本。
         val refundBook = import.bookName?.takeIf { it.isNotBlank() } ?: original.bookName
+        // SCENE-19：若用户或抓取指定了有效入账资产（如购物返利退到微信零钱），优先进指定资产；否则回退原消费账户。
+        val customAsset = runCatching { resolveAsset(db, import.assetId, import.assetName) }.getOrNull()
         val refund = Bill(
             type = Bill.TYPE_INCOME,
             subType = Bill.SUBTYPE_REFUND,
@@ -399,42 +432,48 @@ internal object CaptureImportService {
             exchangeRate = original.exchangeRate,
             categoryId = original.categoryId,
             categoryName = "退款：${original.categoryName}",
-            accountId = original.accountId,
-            accountName = original.accountName,
+            accountId = customAsset?.id ?: original.accountId,
+            accountName = customAsset?.name ?: original.accountName,
             time = normalizeMillis(import.paidAt),
             remark = import.remarks,
             bookName = refundBook,
             relatedBillId = original.id,
             excludeFromStats = import.excludeFromStats,
         )
-        val saved = BillMutationService.saveRefundBill(
-            db = db,
-            originalBill = original,
-            refundBill = refund,
-            targetBookName = refundBook,
-        )
-        runCatching {
-            db.paymentCaptureDao().updateRefundSourceBillId(
-                id = import.captureId,
-                billId = original.id,
-                needsLink = false,
-                updatedAt = System.currentTimeMillis(),
+        // 退款账单、待记关联与入账回执必须在同一事务里：并发/重试时如果回执已被别人写入，
+        // 必须把本次刚写的退款账单一起回滚，否则会留下两笔退款收入。
+        val saved = db.withTransaction {
+            val savedRefund = BillMutationService.saveRefundBill(
+                db = db,
+                originalBill = original,
+                refundBill = refund,
+                targetBookName = refundBook,
             )
-        }
-
-        val inserted = db.externalImportDao().insertIgnore(
-            ExternalImport(
-                captureId = import.captureId,
-                billId = saved.id,
-                requestId = requestId,
-                createdAt = System.currentTimeMillis(),
-            )
-        )
-        if (inserted == -1L) {
-            val existing = db.externalImportDao().getByCaptureId(import.captureId)
-            if (existing != null) {
-                return Triple(import.captureId, existing.billId, ImportItemStatus.DUPLICATE)
+            runCatching {
+                db.paymentCaptureDao().updateRefundSourceBillId(
+                    id = import.captureId,
+                    billId = original.id,
+                    needsLink = false,
+                    updatedAt = System.currentTimeMillis(),
+                )
             }
+
+            val inserted = db.externalImportDao().insertIgnore(
+                ExternalImport(
+                    captureId = import.captureId,
+                    billId = savedRefund.id,
+                    requestId = requestId,
+                    createdAt = System.currentTimeMillis(),
+                )
+            )
+            if (inserted == -1L) {
+                val existing = db.externalImportDao().getByCaptureId(import.captureId)
+                throw DuplicateCaptureException(
+                    import.captureId,
+                    existing?.billId ?: savedRefund.id,
+                )
+            }
+            savedRefund
         }
         return Triple(import.captureId, saved.id, ImportItemStatus.CREATED)
     }
@@ -454,19 +493,62 @@ internal object CaptureImportService {
             ?: throw IllegalArgumentException("asset_not_found:$trimmed")
     }
 
+    /**
+     * 普通收支的分类决议（纯函数，ID 优先）：只认显式 categoryId / categoryName，
+     * 普通收入缺分类返回 null（调用方抛 `missing_category`），不再兜底「其他」等。
+     * 转账不要求分类，返回 null。
+     */
+    fun resolveImportCategory(
+        categories: List<com.taostudio.tapaccounting.data.local.entity.Category>,
+        categoryId: Long?,
+        categoryName: String?,
+        type: Int,
+    ): com.taostudio.tapaccounting.data.local.entity.Category? {
+        if (type !in setOf(Bill.TYPE_EXPENSE, Bill.TYPE_INCOME)) return null
+        return categoryId?.let { id -> categories.firstOrNull { it.id == id } }
+            ?: CategoryNameResolver.resolve(categories, categoryName, type)
+    }
+
+    fun validateCurrencyMatch(
+        billCurrency: String,
+        sourceCurrency: String,
+        targetCurrency: String? = null
+    ): String? {
+        val bill = billCurrency.trim().ifBlank { "CNY" }
+        val source = sourceCurrency.trim().ifBlank { "CNY" }
+        if (targetCurrency == null) {
+            return if (bill.equals(source, ignoreCase = true)) null
+            else "currency_mismatch:$bill:$source"
+        }
+        val target = targetCurrency.trim().ifBlank { "CNY" }
+        val matchesSource = bill.equals(source, ignoreCase = true)
+        val matchesTarget = bill.equals(target, ignoreCase = true)
+        return if (matchesSource && matchesTarget) null
+        else "currency_mismatch:$bill:$source:$target"
+    }
+
+    fun normalizeLegacyType(type: Int, subType: Int): Pair<Int, Int> {
+        return if (type == Bill.TYPE_REPAYMENT) {
+            Bill.TYPE_TRANSFER to Bill.SUBTYPE_REPAYMENT
+        } else {
+            type to subType
+        }
+    }
+
     fun parseImportBill(obj: JSONObject): ImportBill {
         val captureId = obj.optString("captureId", "").trim()
         require(captureId.isNotEmpty()) { "missing_captureId" }
         val amountCents = obj.optLong("amountCents", -1L)
         require(amountCents > 0L) { "invalid_amountCents" }
-        val type = obj.optInt("type", Bill.TYPE_EXPENSE)
-        val subType = if (obj.has("subType")) {
+        val rawType = obj.optInt("type", Bill.TYPE_EXPENSE)
+        val rawSubType = if (obj.has("subType")) {
             obj.optInt("subType", Bill.SUBTYPE_NORMAL)
-        } else if (type == Bill.TYPE_REPAYMENT) {
+        } else if (rawType == Bill.TYPE_REPAYMENT) {
             Bill.SUBTYPE_REPAYMENT
         } else {
             Bill.SUBTYPE_NORMAL
         }
+        val (type, subType) = normalizeLegacyType(rawType, rawSubType)
         return ImportBill(
             captureId = captureId,
             type = type,
@@ -496,6 +578,41 @@ internal object CaptureImportService {
     }
 
     // ---------------- 文字拆分记账 ----------------
+
+    /**
+     * 把一条待记转成 [importBills] 的入账载荷（通知栏「✓ 记这笔」等无需悬浮窗的入口共用）。
+     *
+     * 金额/币种/时间/账本/备注/资产全部带上；退款带 `relatedBillId` 与 `refundSourceBillId`，
+     * 转账带 `toAssetName`。字段与插件侧 `CaptureBridgeClient.importBills` 保持一致。
+     */
+    fun captureImportPayload(capture: PaymentCapture): JSONObject {
+        val feeCents = com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine.extractFeeCents(capture)
+        val payload = JSONObject()
+            .put("captureId", capture.id)
+            .put("type", capture.billType ?: LocalBillType.TYPE_EXPENSE)
+            .put("subType", capture.subType ?: LocalBillType.SUBTYPE_NORMAL)
+            .put("needsRefundLink", capture.needsRefundLink)
+            .put("amountCents", capture.amountCents ?: 0L)
+            .put("currency", capture.currency)
+            .put("paidAt", capture.paidAt)
+            .put("remarks", capture.note?.takeIf { it.isNotBlank() }.orEmpty())
+            .put("excludeFromStats", capture.excludeFromStats)
+            .put("feeCents", feeCents)
+        capture.assetId?.takeIf { it > 0L }?.let { payload.put("assetId", it) }
+        (capture.assetName ?: capture.paymentMethodRaw)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { payload.put("assetName", it) }
+        capture.toAssetName?.trim()?.takeIf { it.isNotEmpty() }?.let { payload.put("toAssetName", it) }
+        capture.categoryName?.trim()?.takeIf { it.isNotEmpty() }?.let { payload.put("categoryName", it) }
+        capture.note?.takeIf { it.isNotBlank() }?.let { payload.put("note", it) }
+        capture.bookName?.trim()?.takeIf { it.isNotEmpty() }?.let { payload.put("bookName", it) }
+        capture.refundSourceBillId?.takeIf { it > 0L }?.let {
+            payload.put("relatedBillId", it)
+            payload.put("refundSourceBillId", it)
+        }
+        return payload
+    }
 
     /**
      * 只让 AI 按备注拆条目和金额；每个条目的分类由插件先跑本地规则、再用
@@ -748,17 +865,15 @@ internal object CaptureImportService {
                 "拆分合计与付款不一致，请重新确认",
             )
         }
-        val bookRows = db.bookDao().getAll()
-        val books = BookAccountManager.getBookAccounts(ctx, bookRows.map { it.name })
-        val defaultBook = BookAccountManager.getDefaultBook(ctx, books)
         val paidAt = normalizeMillis(payload.optLong("paidAt", System.currentTimeMillis()))
-        val currency = payload.optString("currency", "CNY").ifBlank { "CNY" }
+        val currency = payload.optString("currency", "CNY").trim().ifBlank { "CNY" }
         val assetId = payload.longOrNull("assetId")
         val assetName = payload.optString("assetName", "")
             .takeUnless { it.isBlank() || it == "null" }
-        val bookName = payload.optString("bookName", "")
-            .takeUnless { it.isBlank() || it == "null" }
-            ?: defaultBook
+        val bookName = BookAccountManager.resolveImportBook(
+            ctx,
+            payload.optString("bookName", "").takeUnless { it.isBlank() || it == "null" },
+        )
         val excludeFromStats = payload.optBoolean("excludeFromStats", false)
 
         val outcome = try {
@@ -778,6 +893,14 @@ internal object CaptureImportService {
                 }
 
                 val asset = resolveAsset(db, assetId, assetName)
+                if (Prefs.isAssetFeatureEnabled(ctx)) {
+                    requireNotNull(asset) { "missing_asset" }
+                }
+                if (asset != null) {
+                    validateCurrencyMatch(currency, asset.currency)?.let {
+                        throw IllegalArgumentException(it)
+                    }
+                }
                 val categories = db.categoryDao().getAllCategoriesList()
                 val groupId = PaymentGroups.newGroupId()
                 val billIds = ArrayList<Long>(items.size)
@@ -791,6 +914,7 @@ internal object CaptureImportService {
                         amount = amount,
                         originalAmount = amount,
                         currency = currency,
+                        exchangeRate = 1.0,
                         categoryId = category.id,
                         categoryName = category.name,
                         accountId = asset?.id,
@@ -857,6 +981,7 @@ internal object CaptureImportService {
                 message.startsWith("asset_not_found:") -> "asset_not_found"
                 message == "missing_asset" -> "missing_asset"
                 message == "missing_category" -> "missing_category"
+                message.startsWith("currency_mismatch") -> "currency_mismatch"
                 else -> message
             }
             return errorJson(code, message)
@@ -888,6 +1013,9 @@ internal object CaptureImportService {
         }
         // 拆分入账同样要把待记推进到 RECORDED，并通知收件箱刷新（悬浮窗后面可能正开着列表）。
         CaptureInboxEvents.markRecorded(db, captureId)
+        if (!outcome.duplicate && Prefs.isSaveVibrateEnabled(ctx)) {
+            Utils.vibrate(ctx, duration = 50L, reason = "capture-save-split", amplitude = 200)
+        }
         val billIds = JSONArray()
         outcome.billIds.forEach { billIds.put(it) }
         return JSONObject()

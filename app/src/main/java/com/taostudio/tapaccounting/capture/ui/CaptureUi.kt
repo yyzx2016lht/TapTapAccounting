@@ -214,6 +214,9 @@ internal object CaptureUi {
             this.text = text
             textSize = textSizeSp
             if (bold) setTypeface(typeface, Typeface.BOLD)
+            isSingleLine = true
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER
             setTextColor(textColor)
             setPadding(px(paddingH), px(paddingV), px(paddingH), px(paddingV))
@@ -244,6 +247,9 @@ internal object CaptureUi {
             this.text = text
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
+            isSingleLine = true
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
             setTextColor(textColor)
             setPadding(px(10), px(5), px(10), px(5))

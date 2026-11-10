@@ -24,6 +24,19 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** 拆单来源徽标纯函数（便于单测；金额 inferred 标记不受影响）。 */
+internal object SplitConfirmSource {
+    /** 旧数据 source=null 按手动兜底（用户手加/差额补齐的常见来源）。 */
+    fun effectiveSource(source: String?): String =
+        source?.takeIf { CaptureBridgeClient.SplitItemSource.normalize(it) != null }
+            ?.let { CaptureBridgeClient.SplitItemSource.normalize(it)!! }
+            ?: CaptureBridgeClient.SplitItemSource.MANUAL
+
+    /** 来源徽标文案；与 [CaptureBridgeClient.SplitItemSource.label] 对齐。 */
+    fun sourceLabel(source: String?): String =
+        CaptureBridgeClient.SplitItemSource.label(source) ?: "手动"
+}
+
 /**
  * 插件里的拆分确认页（activity 用底部 Dialog，气泡用同内容的 overlay 卡片）。
  *
@@ -296,6 +309,28 @@ internal object SplitConfirmSheet {
             confirmButton.alpha = if (enabled) 1f else 0.45f
         }
 
+        private fun sourceBadge(source: String?): View {
+            val label = SplitConfirmSource.sourceLabel(source)
+            val normalized = SplitConfirmSource.effectiveSource(source)
+            val (textColor, bgColor, strokeColor) = when (normalized) {
+                CaptureBridgeClient.SplitItemSource.AI ->
+                    Triple(CaptureUi.BRAND_DARK, CaptureUi.BRAND_SOFT, CaptureUi.BRAND_BORDER)
+                CaptureBridgeClient.SplitItemSource.RULE ->
+                    Triple(CaptureUi.WARNING, CaptureUi.WARNING_SOFT, CaptureUi.WARNING_BORDER)
+                else ->
+                    Triple(CaptureUi.TEXT_SECONDARY, CaptureUi.BG_SUBTLE, CaptureUi.BORDER)
+            }
+            return TextView(context).apply {
+                text = label
+                textSize = 10.5f
+                setTypeface(typeface, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setTextColor(textColor)
+                setPadding(dp(6), dp(2), dp(6), dp(2))
+                background = CaptureUi.roundedBg(bgColor, dp(8), dp(1), strokeColor)
+            }
+        }
+
         private fun buildItemRow(item: CaptureBridgeClient.SplitItem): View {
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -314,7 +349,12 @@ internal object SplitConfirmSheet {
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
-            left.addView(TextView(context).apply {
+            val categoryRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(1), 0, 0)
+            }
+            categoryRow.addView(TextView(context).apply {
                 text = item.categoryName?.takeIf { it.isNotBlank() } ?: "待分类"
                 textSize = 11.5f
                 setTextColor(
@@ -322,8 +362,13 @@ internal object SplitConfirmSheet {
                 )
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                setPadding(0, dp(1), 0, 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { marginEnd = dp(6) }
             })
+            categoryRow.addView(sourceBadge(item.source))
+            left.addView(categoryRow)
             row.addView(left)
 
             row.addView(TextView(context).apply {
@@ -352,6 +397,7 @@ internal object SplitConfirmSheet {
                     amountCents = diffCents,
                     categoryName = category,
                     inferred = false,
+                    source = CaptureBridgeClient.SplitItemSource.MANUAL,
                 )
             )
             render()

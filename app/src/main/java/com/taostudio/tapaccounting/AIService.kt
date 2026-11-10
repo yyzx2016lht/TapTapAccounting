@@ -69,7 +69,7 @@ object AIService {
     private const val CATEGORY_CLASSIFY_TIMEOUT_MS = 15_000L
     private const val CATEGORY_CLASSIFY_BATCH_TIMEOUT_MS = 25_000L
     /** 文字拆分只做一次轻量解析；超时由调用方提示改备注或重试。 */
-    private const val SPLIT_PREVIEW_TIMEOUT_MS = 20_000L
+    private const val SPLIT_PREVIEW_TIMEOUT_MS = 45_000L
     private const val IMAGE_SPLIT_PREVIEW_TIMEOUT_MS = 35_000L
     /** 规则关键词只是后台副作用，超时就留给插件下次启动补跑。 */
     private const val RULE_KEYWORD_TIMEOUT_MS = 10_000L
@@ -1221,7 +1221,7 @@ object AIService {
         if (items.isEmpty()) {
             throw SplitPreviewException(
                 "split_empty",
-                "没从备注里拆出条目，请把备注写成「苹果30 雪梨40」",
+                "没从备注里拆出条目，请补充明细和金额",
             )
         }
         Logger.d(

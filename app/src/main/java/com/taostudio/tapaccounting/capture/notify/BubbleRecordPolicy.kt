@@ -39,7 +39,12 @@ internal object BubbleRecordPolicy {
     ): Block? {
         if (!bridgeAvailable) return Block.BRIDGE_UNAVAILABLE
         if ((capture.amountCents ?: 0L) <= 0L) return Block.AMOUNT_MISSING
-        if (isRefund(capture)) return Block.UNSAFE_BILL_TYPE
+        // 未关联原账单的退款不许在气泡里写；已关联的放行，走直接入账（账户若未单独指定则沿用原支出账单账户）。
+        if (isRefund(capture)) {
+            if (capture.refundSourceBillId == null) return Block.UNSAFE_BILL_TYPE
+            if (capture.status == CaptureStatus.POSSIBLE_DUPLICATE) return Block.POSSIBLE_DUPLICATE
+            return null
+        }
         if (isTransfer(capture)) {
             if (capture.assetName.isNullOrBlank()) return Block.ASSET_UNMAPPED
             if (capture.toAssetName.isNullOrBlank()) return Block.MISSING_TO_ASSET
@@ -57,6 +62,9 @@ internal object BubbleRecordPolicy {
         bridgeAvailable: Boolean,
     ): Block? = preClassificationBlock(capture, bridgeAvailable)
         ?: if (isTransfer(capture)) {
+            null
+        } else if (isRefund(capture)) {
+            // 已关联退款：分类继承原账单，不要求待记自带分类（能到这里的一定已关联）。
             null
         } else if (capture.categoryName.isNullOrBlank()) {
             Block.MISSING_CATEGORY

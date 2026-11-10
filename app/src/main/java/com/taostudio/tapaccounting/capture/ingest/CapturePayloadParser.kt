@@ -33,8 +33,8 @@ internal object CapturePayloadParser {
         }
         require(amountCents == null || amountCents >= 0L) { "negative amount" }
 
-        val paidAt = obj.longOrNull("paidAt", "paid_at", "time")?.takeIf { it > 0L } ?: now
-        val capturedAt = obj.longOrNull("capturedAt", "captured_at")?.takeIf { it > 0L } ?: now
+        val paidAt = normalizeMillis(obj.longOrNull("paidAt", "paid_at", "time")) ?: now
+        val capturedAt = normalizeMillis(obj.longOrNull("capturedAt", "captured_at")) ?: now
 
         return CapturePayload(
             captureId = captureId,
@@ -66,6 +66,10 @@ internal object CapturePayloadParser {
     }
 
     private fun JSONObject.hasValue(key: String): Boolean = has(key) && !isNull(key)
+
+    /** 兼容秒级时间戳（relay/外部调用方可能传秒），统一落成毫秒。 */
+    private fun normalizeMillis(value: Long?): Long? =
+        value?.takeIf { it > 0L }?.let { if (it < 10_000_000_000L) it * 1000L else it }
 
     private fun JSONObject.stringOrNull(vararg keys: String): String? {
         for (key in keys) {

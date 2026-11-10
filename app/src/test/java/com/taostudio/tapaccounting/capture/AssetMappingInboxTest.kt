@@ -60,6 +60,17 @@ class AssetMappingInboxTest {
             return 1
         }
 
+        override suspend fun updateBillTypeAndSubType(
+            id: String,
+            billType: Int?,
+            subType: Int?,
+            updatedAt: Long,
+        ): Int {
+            val cur = items[id] ?: return 0
+            items[id] = cur.copy(billType = billType, subType = subType, updatedAt = updatedAt)
+            return 1
+        }
+
         override suspend fun updateAssetName(id: String, assetName: String?, updatedAt: Long): Int {
             val cur = items[id] ?: return 0
             items[id] = cur.copy(assetName = assetName, updatedAt = updatedAt)
@@ -162,6 +173,17 @@ class AssetMappingInboxTest {
                     it.paidAt in startTime..endTime &&
                     it.status in statuses
             }
+
+        override suspend fun resetPendingRefundLinks(updatedAt: Long): Int {
+            var count = 0
+            items.forEach { (k, v) ->
+                if (v.refundSourceBillId != null && v.status != CaptureStatus.RECORDED) {
+                    items[k] = v.copy(refundSourceBillId = null, needsRefundLink = true, updatedAt = updatedAt)
+                    count++
+                }
+            }
+            return count
+        }
     }
 
     private fun sampleCapture(

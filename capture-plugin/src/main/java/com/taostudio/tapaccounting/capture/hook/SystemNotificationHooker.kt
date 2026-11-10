@@ -114,7 +114,7 @@ internal object SystemNotificationHooker {
                                     val notification = param.args
                                         .firstOrNull { it is Notification } as? Notification
                                         ?: return
-                                    process(pkg, notification)
+                                    process(pkg, notification, notification.`when`)
                                 } catch (t: Throwable) {
                                     log("enqueue handle failed: ${t.javaClass.simpleName}: ${t.message}")
                                 }
@@ -151,7 +151,7 @@ internal object SystemNotificationHooker {
                                         as? StatusBarNotification
                                         ?: return
                                     val notification = sbn.notification ?: return
-                                    process(sbn.packageName, notification)
+                                    process(sbn.packageName, notification, sbn.postTime)
                                 } catch (t: Throwable) {
                                     log("posted handle failed: ${t.javaClass.simpleName}: ${t.message}")
                                 }
@@ -168,7 +168,7 @@ internal object SystemNotificationHooker {
         }
     }
 
-    private fun process(pkg: String, notification: Notification) {
+    private fun process(pkg: String, notification: Notification, postTime: Long) {
         val normalizedPkg = pkg.trim()
         if (normalizedPkg.isEmpty() || normalizedPkg !in WHITELIST) return
 
@@ -214,12 +214,14 @@ internal object SystemNotificationHooker {
             .toString()
 
         log("notification pkg=$normalizedPkg title=${title.take(60)} text=${text.take(100)}")
+        val eventTime = notification.`when`.takeIf { it > 0L } ?: postTime
         CaptureForwarder.forward(
             source = source,
             rawJson = rawJson,
             merchant = title.takeIf { it.isNotBlank() },
             dataType = "NOTICE",
             contextOverride = systemContext() ?: AndroidAppHelper.currentApplication(),
+            paidAt = eventTime,
         )
     }
 

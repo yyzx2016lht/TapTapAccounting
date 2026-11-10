@@ -36,7 +36,7 @@ internal object CaptureForwarder {
 
     private const val RULE_VERSION = "probe-2"
     private const val DEDUP_WINDOW_MS = 30_000L
-    private const val CONTENT_DEDUP_WINDOW_MS = 2_000L
+    private const val CONTENT_DEDUP_WINDOW_MS = 30_000L
     private const val MAX_SEEN = 512
     private const val TAG = "TapCaptureForward"
 
@@ -57,12 +57,14 @@ internal object CaptureForwarder {
         amountCents: Long? = null,
         dataType: String = "DATA",
         contextOverride: Context? = null,
+        /** 事件本身的时间（通知 when / 短信 timestamp）；缺省用投递时刻。 */
+        paidAt: Long? = null,
     ) {
         val raw = rawJson.trim()
         if (raw.isEmpty()) return
 
         // 核心兜底过滤：非明确金额且不含记账关键词的内容一律不投递（杜绝唤醒与落库开销）
-        if (amountCents == null && !DataFilter.matches(raw) && !DataFilter.matches(merchant)) {
+        if (amountCents == null && sourceTxnId.isNullOrBlank() && !DataFilter.matches(raw) && !DataFilter.matches(merchant)) {
             return
         }
 
@@ -73,7 +75,7 @@ internal object CaptureForwarder {
             return
         }
 
-        val contentKey = RawContentFingerprint.of(source, dataType, raw)
+        val contentKey = RawContentFingerprint.of(source, dataType, raw, sourceTxnId)
         if (contentKey != null &&
             !markSeen(seenContent, contentKey, now, CONTENT_DEDUP_WINDOW_MS)
         ) {
@@ -102,18 +104,18 @@ internal object CaptureForwarder {
                 amountCents = amountCents,
                 dataType = dataType,
                 now = now,
+                paidAt = paidAt,
             )
 
             val context = contextOverride ?: appContext()
-            if (context != null) {
-                forwardToApp(context, payload, captureId)
-            }
+            val broadcastSent = context != null && forwardToApp(context, payload, captureId)
 
             val relayQueued = tryRelay(payload, captureId)
             if (relayQueued) {
                 log("forward relay queued source=$source captureId=$captureId")
-            } else if (context == null) {
-                log("forward failed source=$source: no app context and relay down")
+            }
+            if (!broadcastSent && !relayQueued) {
+                log("forward failed: broadcast+relay unavailable source=$source captureId=$captureId")
                 seenRaw.remove(rawKey)
                 contentKey?.let { seenContent.remove(it) }
             }
@@ -126,8 +128,8 @@ internal object CaptureForwarder {
      * 显式组件不受 Android 11+ 包可见性影响；主应用没装/版本旧时广播会被系统静默丢弃，
      * 不影响下面再走 relay 队列。
      */
-    private fun forwardToApp(context: Context, payload: String, captureId: String) {
-        try {
+    private fun forwardToApp(context: Context, payload: String, captureId: String): Boolean {
+        return try {
             val intent = Intent(CaptureContract.APP_INGEST_ACTION).apply {
                 component = ComponentName(
                     CaptureContract.APP_PACKAGE,
@@ -139,8 +141,10 @@ internal object CaptureForwarder {
             }
             context.sendBroadcast(intent)
             log("forward app broadcast sent captureId=$captureId")
+            true
         } catch (t: Throwable) {
             log("forward app broadcast failed: ${t.javaClass.simpleName}: ${t.message}")
+            false
         }
     }
 
@@ -189,6 +193,7 @@ internal object CaptureForwarder {
         amountCents: Long?,
         dataType: String,
         now: Long,
+        paidAt: Long? = null,
     ): String {
         val json = JSONObject()
             .put("captureId", captureId)
@@ -196,7 +201,7 @@ internal object CaptureForwarder {
             .put("source", source.trim())
             .put("rawType", dataType.trim().uppercase(Locale.US).ifEmpty { "DATA" })
             .put("currency", "CNY")
-            .put("paidAt", now)
+            .put("paidAt", paidAt?.takeIf { it > 0L } ?: now)
             .put("capturedAt", now)
             .put("rawJson", rawJson)
             .put("ruleVersion", RULE_VERSION)

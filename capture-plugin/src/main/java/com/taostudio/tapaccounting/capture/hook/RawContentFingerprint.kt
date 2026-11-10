@@ -10,7 +10,8 @@ import java.security.MessageDigest
  * 不判断交易是否相同：
  * - 去掉每次投递都会变的字段（t、cachedAt、消息/通知 id、发布时间）；
  * - 保留金额、描述、商户、对方、paysubtype、交易号、cachedPay* 等业务内容；
- * - 同一 source + rawType 下内容完全相同，才认为可能是同一条通知。
+ * - 同一 source + rawType 下内容完全相同，才认为可能是同一条通知；
+ * - 故意的取舍：不把裸 `id` 列为易变字段，`id` 可能是交易号，删掉会让重复漏判。
  */
 internal object RawContentFingerprint {
 
@@ -21,10 +22,23 @@ internal object RawContentFingerprint {
         "msgsvrid",
         "notificationid",
         "posttime",
+        "createtime",
+        "create_time",
+        "rowid",
+        "msgtime",
+        "msg_time",
+        "timestamp",
+        "notifyid",
+        "post_time",
         "when",
     )
 
-    fun of(source: String, rawType: String, rawJson: String?): String? {
+    fun of(
+        source: String,
+        rawType: String,
+        rawJson: String?,
+        sourceTxnId: String? = null,
+    ): String? {
         val raw = rawJson?.trim().orEmpty()
         if (raw.isEmpty()) return null
 
@@ -38,6 +52,11 @@ internal object RawContentFingerprint {
             append(rawType.trim().uppercase())
             append('|')
             append(canonical)
+            val txn = sourceTxnId?.trim().orEmpty()
+            if (txn.isNotEmpty()) {
+                append('|')
+                append(txn)
+            }
         }
         return md5(payload)
     }

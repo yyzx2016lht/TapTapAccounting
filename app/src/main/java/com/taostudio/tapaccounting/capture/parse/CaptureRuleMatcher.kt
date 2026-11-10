@@ -54,6 +54,14 @@ object CaptureRuleMatcher {
         CapturePrefs.setDefaultsSeeded(context, true)
     }
 
+    private val GENERIC_CARD_PATTERNS = setOf("银行卡", "储蓄卡", "信用卡", "借记卡", "卡")
+
+    internal fun normalizePaymentChannel(raw: String): String =
+        raw.trim().replace('（', '(').replace('）', ')')
+
+    internal fun isGenericCardChannel(raw: String): Boolean =
+        normalizePaymentChannel(raw) in GENERIC_CARD_PATTERNS
+
     /**
      * 把原始支付方式（如 "零钱"、"招商银行储蓄卡(4852)"）映射成敲敲记账资产名。
      */
@@ -61,30 +69,51 @@ object CaptureRuleMatcher {
         val raw = rawPaymentMethod?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         ensureSeeded(context)
         val rules = AppDatabase.getDatabase(context).assetMappingDao().listEnabled()
+        return matchAssetName(rules, raw)
+    }
 
-        // 1. 精确匹配优先
-        rules.firstOrNull { !it.isRegex && it.pattern.equals(raw, ignoreCase = true) }?.let {
+    internal fun matchAssetName(rules: List<AssetMappingRule>, rawPaymentMethod: String?): String? {
+        val raw = rawPaymentMethod?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val normRaw = normalizePaymentChannel(raw)
+
+        // 1. 精确匹配优先（忽略中英文括号差异）
+        rules.firstOrNull {
+            it.enabled && !it.isRegex &&
+                normalizePaymentChannel(it.pattern).equals(normRaw, ignoreCase = true) &&
+                it.targetAssetName.isNotBlank()
+        }?.let {
             return it.targetAssetName
         }
 
         // 2. 包含 / 正则匹配
         for (rule in rules) {
-            val matched = if (rule.isRegex) {
-                runCatching { Regex(rule.pattern, RegexOption.IGNORE_CASE).containsMatchIn(raw) }
-                    .getOrDefault(false)
-            } else {
-                raw.contains(rule.pattern, ignoreCase = true)
+            if (!rule.enabled || rule.targetAssetName.isBlank()) continue
+            val normPattern = normalizePaymentChannel(rule.pattern)
+            if (normPattern.isEmpty()) continue
+            // 防止通用词（如历史脏规则「银行卡」）贪婪子串命中「银行卡(3066)」等带尾号渠道
+            if (!rule.isRegex && normPattern in GENERIC_CARD_PATTERNS && !normPattern.equals(normRaw, ignoreCase = true)) {
+                continue
             }
-            if (matched && rule.targetAssetName.isNotBlank()) {
+            if (!rule.isRegex && normPattern == "余额" && normRaw.contains("余额宝")) {
+                continue
+            }
+            val matched = if (rule.isRegex) {
+                runCatching {
+                    Regex(rule.pattern, RegexOption.IGNORE_CASE).containsMatchIn(raw) ||
+                        Regex(normPattern, RegexOption.IGNORE_CASE).containsMatchIn(normRaw)
+                }.getOrDefault(false)
+            } else {
+                normRaw.contains(normPattern, ignoreCase = true)
+            }
+            if (matched) {
                 return rule.targetAssetName
             }
         }
 
-        // 3. 启发式兜底（仅通用支付通道，绝不预置个人银行卡及尾号）
+        // 3. 启发式兜底（仅通用支付通道，绝不把「余额宝」硬编码兜底为「支付宝」，也不剥离银行卡尾号）
         return when {
-            raw.contains("零钱") -> "微信"
-            raw.contains("花呗") -> "花呗"
-            raw.contains("余额") -> "支付宝"
+            normRaw.contains("零钱") -> "微信"
+            normRaw.contains("花呗") -> "花呗"
             else -> null
         }
     }

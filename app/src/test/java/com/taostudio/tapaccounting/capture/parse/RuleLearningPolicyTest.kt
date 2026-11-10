@@ -2,6 +2,7 @@ package com.taostudio.tapaccounting.capture.parse
 
 import com.taostudio.tapaccounting.data.local.entity.AccountingRule
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -122,6 +123,31 @@ class RuleLearningPolicyTest {
         assertEquals("苹果", keyword)
         val coffee = com.taostudio.tapaccounting.RuleKeywordPolicy.directKeywordFromNote("瑞幸咖啡")
         assertEquals("瑞幸咖啡", coffee)
+    }
+
+    @Test
+    fun `learn values come from the final bill fields`() {
+        val values = RuleLearningPolicy.resolveLearnValues(
+            note = " 电动车挡雨帘 ",
+            categoryName = " 日用品 ",
+            billType = 0,
+            subType = 0,
+        )
+        assertEquals("电动车挡雨帘", values?.note)
+        assertEquals("日用品", values?.categoryName)
+        assertEquals(0, values?.billType)
+        assertEquals(0, values?.subType)
+    }
+
+    @Test
+    fun `ineligible final bill fields do not learn`() {
+        assertNull(RuleLearningPolicy.resolveLearnValues(" ", "日用品", 0, 0))
+        assertNull(RuleLearningPolicy.resolveLearnValues("挡雨棚", " ", 0, 0))
+        assertNull(RuleLearningPolicy.resolveLearnValues("挡雨棚", "其他", 0, 0))
+        // 转账没有分类可学。
+        assertNull(RuleLearningPolicy.resolveLearnValues("挡雨棚", "日用品", 2, 0))
+        // 退款账单不学。
+        assertNull(RuleLearningPolicy.resolveLearnValues("挡雨棚", "日用品", 0, 2))
     }
 
     @Test

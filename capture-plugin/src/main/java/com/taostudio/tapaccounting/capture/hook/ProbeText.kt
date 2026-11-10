@@ -13,17 +13,21 @@ internal object ProbeText {
 
     private const val MAX_AMOUNT_YUAN = 1_000_000.0
 
+    /** 金额数字：带千分位优先，其次普通写法。千分位必须排前面，否则“1,000”会被普通分支截成“1”。 */
+    private const val NUMBER_WITH_OPTIONAL_THOUSANDS =
+        "(?:[0-9]{1,3}(?:,[0-9]{3})+(?:\\.[0-9]{1,2})?|[0-9]{1,9}(?:\\.[0-9]{1,2})?)"
+
     /** 带货币符号的金额，优先使用。 */
-    private val CURRENCY_AMOUNT = Regex("""[¥￥]\s*([0-9]{1,9}(?:\.[0-9]{1,2})?)""")
+    private val CURRENCY_AMOUNT = Regex("""[¥￥]\s*($NUMBER_WITH_OPTIONAL_THOUSANDS)""")
 
     /** 支付上下文里的金额，如“付款金额 12.00”“实付：12”。 */
     private val CONTEXT_AMOUNT = Regex(
-        """(?:实付|金额|付款|收款|转账|消费|扣款|退款|支付)\D{0,8}([0-9]{1,9}(?:\.[0-9]{1,2})?)""",
+        """(?:实付|金额|付款|收款|转账|消费|扣款|退款|支付)\D{0,8}($NUMBER_WITH_OPTIONAL_THOUSANDS)""",
     )
 
     /** JSON 里明确叫 amount 的字段；字段名足够明确，整数也按“元”处理。 */
     private val JSON_AMOUNT = Regex(
-        """"(?:amount|payAmount|totalAmount|receiptAmount|tradeAmount|actualAmount)"\s*:\s*"?([0-9]{1,9}(?:\.[0-9]{1,2})?)"""",
+        """"(?:amount|payAmount|totalAmount|receiptAmount|tradeAmount|actualAmount)"\s*:\s*"?($NUMBER_WITH_OPTIONAL_THOUSANDS)"""",
         RegexOption.IGNORE_CASE,
     )
 

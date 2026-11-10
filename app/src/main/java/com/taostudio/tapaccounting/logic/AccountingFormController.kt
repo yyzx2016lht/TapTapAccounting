@@ -287,14 +287,18 @@ class AccountingFormController(
     fun isPendingMode(): Boolean = captureId != null
 
     fun isSaveBlockedByPendingRule(): Boolean {
-        if (!isPendingMode()) return false
+        // 退款模式分类继承原账单，不按缺分类拦截；缺原账单由 handleSave 弹退款选择器。
+        if (isRefundMode) return false
         val spinnerPos = spType.selectedItemPosition
         val isRepayment = isAssetFeatureEnabled && spinnerPos == 3
         val type = if (spinnerPos > 2) 2 else spinnerPos
-        if (isRepayment || (type != 0 && type != 1)) return false
-        val hasCategory = currentCategoryName().isNotBlank()
-        val hasRemark = etRemark.text?.toString()?.trim().orEmpty().isNotBlank()
-        return !hasCategory && !hasRemark
+        return Companion.isPendingSaveBlockedByCategory(
+            captureId = captureId,
+            type = type,
+            isRepayment = isRepayment,
+            isRefundMode = isRefundMode,
+            categoryName = currentCategoryName(),
+        )
     }
 
     fun updateSaveButtonState() {
@@ -333,6 +337,29 @@ class AccountingFormController(
         }
     }
 
+    /**
+     * DIRECT 结果条出现条件（纯函数，便于单测）：委托 companion（逻辑见 companion）。
+     */
+    internal fun shouldShowDirectResultBar(
+        pendingCaptureId: String?,
+        finalCategory: String,
+        source: String?,
+        type: Int,
+        aiMode: String,
+        hasPendingQueue: Boolean,
+    ): Boolean = Companion.shouldShowDirectResultBar(
+        pendingCaptureId = pendingCaptureId,
+        finalCategory = finalCategory,
+        source = source,
+        type = type,
+        aiMode = aiMode,
+        hasPendingQueue = hasPendingQueue,
+    )
+
+    /** 结果条文案（纯函数）：委托 companion。 */
+    internal fun directResultTextFor(info: DirectResultInfo): String =
+        Companion.directResultTextFor(info)
+
     fun showCategoryPicker() {
         if (!isActivityAlive()) return
         val currentType = if (spType.selectedItemPosition == 1) Prefs.TYPE_INCOME else Prefs.TYPE_EXPENSE
@@ -351,6 +378,10 @@ class AccountingFormController(
             if (!suppressCategoryCallback) {
                 onCategoryChanged?.invoke(normalized)
             }
+            // DIRECT 结果条「改分类」：在既有回调之外再持久化已入账账单。
+            val hook = directRecategoryHook
+            directRecategoryHook = null
+            if (hook != null && normalized.isNotBlank()) hook(normalized)
         }
     }
 
@@ -365,8 +396,279 @@ class AccountingFormController(
         layoutFormActions?.visibility = View.VISIBLE
     }
 
+    // ---- DIRECT 结果条（AI 直接入账后的结果提示 + 撤销规则 / 改分类）----
+
+    /**
+     * 显示结果条：复用同一视图（不叠加）；收起金额键盘避免遮挡；关闭后走延迟收尾。
+     * 结果条位于表单底部（layout_form_content 内、金额键盘之前），金额键盘展开时自动隐藏。
+     */
+    private fun showDirectResultBar(info: DirectResultInfo, onDismiss: () -> Unit) {
+        directResultInfo = info
+        pendingAfterDirectResult = onDismiss
+        var bar = directResultBar
+        if (bar == null) {
+            bar = buildDirectResultBar()
+            directResultBar = bar
+            val parent = amountKeypadView?.parent as? LinearLayout
+                ?: rootView.findViewById<LinearLayout>(R.id.layout_form_content)
+            if (parent != null) {
+                val keypadIndex = if (amountKeypadView != null) parent.indexOfChild(amountKeypadView) else parent.childCount
+                parent.addView(bar, if (keypadIndex >= 0) keypadIndex else parent.childCount)
+            } else {
+                // 兜底：rootView 为 FrameLayout 时直接追加底部对齐。仅在测试/异常布局下出现。
+                (rootView as? ViewGroup)?.addView(bar)
+            }
+        }
+        directResultText?.text = directResultTextFor(info)
+        // 结果条可见期间禁用原保存键，避免重复入账堆积；关闭后由收尾决定是否关窗。
+        btnSave.isEnabled = false
+        btnSave.alpha = 0.45f
+        bar.visibility = if (isAmountKeypadVisible) View.GONE else View.VISIBLE
+        if (isAmountKeypadVisible) {
+            // 结果条不挡键盘：保持键盘优先，关闭键盘后再恢复结果条。
+        } else {
+            bar.post { /* 结果条在内容流内，高度变化后由 BottomSheet 重新测量 */}
+        }
+    }
+
+    private fun buildDirectResultBar(): LinearLayout {
+        val bar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            // 圆角底：复用已有 brand token，不新增硬编码色值。
+            val bg = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                setColor(ctx.getColor(R.color.brand_primary_soft))
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), ctx.getColor(R.color.brand_primary_border))
+            }
+            background = bg
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
+        }
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val resultTitleView = TextView(ctx).apply {
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(ctx.getColor(R.color.brand_primary_dark))
+            maxLines = 2
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        directResultText = resultTitleView
+        val closeView = TextView(ctx).apply {
+            this.text = "✕"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(ctx.getColor(R.color.text_secondary))
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { dismissDirectResultBar() }
+        }
+        header.addView(resultTitleView)
+        header.addView(closeView)
+        bar.addView(header)
+
+        val actions = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        val undoBtn = TextView(ctx).apply {
+            this.text = "撤销规则"
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(ctx.getColor(R.color.danger_color))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            isClickable = true
+            isFocusable = true
+            val undoBg = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                setColor(android.graphics.Color.WHITE)
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), ctx.getColor(R.color.danger_color))
+            }
+            background = undoBg
+            setOnClickListener { onDirectUndoRuleClicked() }
+        }
+        val changeBtn = TextView(ctx).apply {
+            this.text = ctx.getString(R.string.btn_change_category)
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(android.graphics.Color.WHITE)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            isClickable = true
+            isFocusable = true
+            val changeBg = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                setColor(ctx.getColor(R.color.brand_primary))
+                cornerRadius = dp(10).toFloat()
+            }
+            background = changeBg
+            setOnClickListener { onDirectChangeCategoryClicked() }
+        }
+        actions.addView(undoBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) })
+        actions.addView(changeBtn, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(actions)
+        return bar
+    }
+
+    private fun dismissDirectResultBar() {
+        directResultBar?.visibility = View.GONE
+        directResultInfo = null
+        directRecategoryHook = null
+        // 恢复保存键（若收尾是推进队列下一笔，下一笔需要可保存；若关窗则无影响）。
+        btnSave.isEnabled = true
+        btnSave.alpha = 1.0f
+        val after = pendingAfterDirectResult
+        pendingAfterDirectResult = null
+        after?.invoke()
+    }
+
+    /**
+     * 撤销本次 AI 规则学习：复用既有 DAO 删除能力（不另造新接口），与规则页「撤销」一致。
+     * 1) 删除 rule_learning_tasks 中等待学习的任务（尚未学到的直接阻止）；
+     * 2) 若 provenance 已绑定 ruleId 且为 AI 规则，删除/停用该规则（USER/AI 删除，导入/内置仅停用）；
+     * 3) 短备注可通过 directKeyword 定位到刚学到的 AI 规则并删除；
+     * 4) 来源改回 MANUAL，避免后续误判。
+     */
+    private fun onDirectUndoRuleClicked() {
+        val info = directResultInfo ?: return
+        scope.launch(Dispatchers.IO) {
+            val db = AppDatabase.getDatabase(ctx)
+            var deletedRule = false
+            runCatching {
+                if (!info.captureId.isNullOrBlank()) {
+                    db.ruleLearningTaskDao().deleteByCaptureId(info.captureId)
+                }
+            }
+            // provenance 绑定的 AI 规则
+            val prov = runCatching { db.billRuleProvenanceDao().getByBillId(info.billId) }.getOrNull()
+            val ruleId = info.ruleId ?: prov?.ruleId
+            if (ruleId != null && ruleId > 0L) {
+                runCatching {
+                    val rule = db.accountingRuleDao().listAll().firstOrNull { it.id == ruleId }
+                    if (rule != null) {
+                        if (rule.source == AccountingRule.Source.AI || rule.source == AccountingRule.Source.USER) {
+                            db.accountingRuleDao().deleteById(rule.id)
+                            deletedRule = true
+                        } else {
+                            db.accountingRuleDao().update(rule.copy(enabled = false, updatedAt = System.currentTimeMillis()))
+                            deletedRule = true
+                        }
+                    }
+                }
+            } else {
+                // 短备注：directKeyword 即学习关键词，直接定位删除。
+                val directKeyword = com.taostudio.tapaccounting.RuleKeywordPolicy.directKeywordFromNote(info.note)
+                if (!directKeyword.isNullOrBlank()) {
+                    runCatching {
+                        val candidates = db.accountingRuleDao().findAllByKeyword(directKeyword)
+                        candidates.filter { it.source == AccountingRule.Source.AI }
+                            .forEach {
+                                // 只删与本次分类一致的，避免误删同关键词的其它分类规则。
+                                if (it.targetCategory == info.categoryName || it.targetCategory.isNullOrBlank()) {
+                                    db.accountingRuleDao().deleteById(it.id)
+                                    deletedRule = true
+                                }
+                            }
+                    }
+                }
+            }
+            // 来源改回 MANUAL（账单本身不变）。
+            runCatching {
+                val existing = db.billRuleProvenanceDao().getByBillId(info.billId)
+                if (existing != null) {
+                    db.billRuleProvenanceDao().upsert(
+                        existing.copy(source = BillRuleProvenance.Source.MANUAL, ruleId = null, keyword = null)
+                    )
+                }
+            }
+            withContext(Dispatchers.Main) {
+                Utils.toast(ctx, if (deletedRule) "已撤销规则" else "已撤销规则学习（尚未学到则不会再学）")
+                updateCategoryBadge()
+            }
+        }
+    }
+
+    /** 改分类：打开既有分类选择器；选完后走 Bill 更新 + provenance MANUAL + updateCaptureDraft。 */
+    private fun onDirectChangeCategoryClicked() {
+        val info = directResultInfo ?: return
+        if (!isActivityAlive()) return
+        // 已入账账单：不允许清空（与 showCategoryPicker 的 allowClear 约定一致）。
+        editingBillId = info.billId
+        hideAmountKeypad()
+        directRecategoryHook = { newCategory -> persistDirectRecategory(info, newCategory) }
+        showCategoryPicker()
+    }
+
+    private fun persistDirectRecategory(info: DirectResultInfo, newCategory: String) {
+        val clean = newCategory.trim()
+        if (clean.isBlank()) return
+        // 先更新本地文案（bar 与表单分类行保持一致）。
+        directResultInfo = info.copy(categoryName = clean)
+        directResultText?.text = directResultTextFor(directResultInfo!!)
+        scope.launch(Dispatchers.IO) {
+            val db = AppDatabase.getDatabase(ctx)
+            val bill = db.billDao().getBillById(info.billId)
+            if (bill != null) {
+                val type = if (bill.type == 1) 1 else 0
+                val leaf = clean.substringAfterLast(" - ").substringAfterLast(" > ").trim()
+                val categories = db.categoryDao().getAllCategoriesList()
+                val categoryId = categories.firstOrNull { it.type == type && it.name == leaf }?.id
+                    ?: categories.firstOrNull { it.name == leaf }?.id
+                    ?: bill.categoryId
+                if (categoryId != null) {
+                    runCatching { db.billDao().updateBillCategory(info.billId, clean, categoryId) }
+                }
+            }
+            // provenance 改为 MANUAL（用户自选），与单条改分类写入一致。
+            runCatching {
+                val existing = db.billRuleProvenanceDao().getByBillId(info.billId)
+                val captureIdForProv = info.captureId ?: existing?.captureId
+                db.billRuleProvenanceDao().upsert(
+                    BillRuleProvenance(
+                        billId = info.billId,
+                        captureId = captureIdForProv,
+                        source = BillRuleProvenance.Source.MANUAL,
+                        ruleId = null,
+                        keyword = null,
+                    )
+                )
+            }
+            // 走现有草稿回执路径：捕获草稿同步新分类（已入账时也仅更新分类字段，不改状态）。
+            if (!info.captureId.isNullOrBlank()) {
+                runCatching {
+                    CapturePluginClient.updateCaptureDraft(
+                        context = ctx,
+                        captureId = info.captureId,
+                        categoryName = clean,
+                        categorySource = BillRuleProvenance.Source.MANUAL,
+                    )
+                }
+            }
+            withContext(Dispatchers.Main) {
+                // 表单分类行与徽标同步（tvCategory 已由 picker 更新，这里只刷徽标）。
+                updateCategoryBadge()
+                Utils.toast(ctx, "已改分类 $clean")
+            }
+        }
+    }
+
     /** 清空待记预填，恢复为空白记账状态。 */
     fun resetToBlankBill() {
+        // 结果条是单次展示：重置表单时静默收起，不触发关窗收尾。
+        directResultBar?.visibility = View.GONE
+        directResultInfo = null
+        pendingAfterDirectResult = null
+        directRecategoryHook = null
         this.captureId = null
         this.requestId = null
         this.formExcludeFromStats = false
@@ -391,6 +693,10 @@ class AccountingFormController(
 
     /** P1-29: 界面销毁时取消协程。 */
     fun destroy() {
+        directResultBar?.visibility = View.GONE
+        directResultInfo = null
+        pendingAfterDirectResult = null
+        directRecategoryHook = null
         aiAssistantInstance?.shutdown()
         aiAssistantInstance = null
         scope.cancel()
@@ -400,6 +706,29 @@ class AccountingFormController(
     private var currentCategorySource: String? = null
     private var currentCategoryRuleId: Long? = null
     private var currentRuleKeyword: String? = null
+
+    /** DIRECT 结果条：刚通过 AI 直接入账的一笔（结果条只记一次，重复保存只更新文案，不堆视图）。 */
+    data class DirectResultInfo(
+        val billId: Long,
+        val captureId: String?,
+        val categoryName: String,
+        val amount: Double,
+        val currency: String,
+        val type: Int,
+        val note: String,
+        val ruleId: Long?,
+        val keyword: String?,
+        val source: String?,
+    )
+
+    private var directResultBar: LinearLayout? = null
+    private var directResultText: TextView? = null
+    private var directResultInfo: DirectResultInfo? = null
+    /** 结果条关闭后要执行的收尾（挂起的 onCloseRequest）；null 表示无挂起。 */
+    private var pendingAfterDirectResult: (() -> Unit)? = null
+    /** 改分类一次钩子：在 showCategoryPicker 回调后持久化已入账账单的分类。 */
+    private var directRecategoryHook: ((String) -> Unit)? = null
+
     private val saveLock = SaveReentryLock()
     private var isSaving: Boolean
         get() = saveLock.isLocked()
@@ -461,6 +790,8 @@ class AccountingFormController(
     private var selectedRefundSourceBill: com.taostudio.tapaccounting.data.local.entity.Bill? = null
     /** 当前是否处于退款模式（分类行被退款来源行替换） */
     private var isRefundMode: Boolean = false
+    /** 表单填充代次：每次 fillDataToUi / 主动清退款态时 +1，异步回调过期直接丢弃。 */
+    private var fillGeneration: Long = 0L
 
     /** 当前表单选定的账本（独立于全局选中账本，初始值同步全局） */
     private var selectedFormBook: String =
@@ -739,8 +1070,9 @@ class AccountingFormController(
             btnSwapAccounts?.visibility = View.GONE
         }
 
-        // 分类：仅支出/收入时显示
-        layoutCategory.visibility = if (!isTransfer && !isRepayment) View.VISIBLE else View.GONE
+        // 分类：仅支出/收入时显示；退款模式下隐藏（与退款来源行互斥）。
+        layoutCategory.visibility =
+            if (!isTransfer && !isRepayment && !isRefundMode) View.VISIBLE else View.GONE
 
         // 手续费：仅转账时显示
         layoutFee.visibility = if (isAssetFeatureEnabled && isTransfer) View.VISIBLE else View.GONE
@@ -1151,10 +1483,7 @@ class AccountingFormController(
         // 退款来源账单行：整行点击弹出账单选择（全账本近30天，可跨账本）
         layoutRefundSource?.setOnClickListener {
             if (!isActivityAlive()) return@setOnClickListener
-            OverlayDialogs.showRefundBillPickerDialog(
-                ctx = ctx,
-                onConfirm = { chosenBill -> applyRefundSource(chosenBill) },
-            )
+            showRefundSourcePicker()
         }
 
         // 退款行右侧"取消退款"标签：点击退出退款模式
@@ -1178,7 +1507,7 @@ class AccountingFormController(
         btnSave.setOnClickListener { v ->
             hideAmountKeypad()
             if (isSaveBlockedByPendingRule()) {
-                Utils.toast(ctx, ctx.getString(R.string.pending_save_hint_need_category_or_remark))
+                Utils.toast(ctx, ctx.getString(R.string.please_select_category))
                 showCategoryPicker()
                 return@setOnClickListener
             }
@@ -1322,6 +1651,8 @@ class AccountingFormController(
         }
         formBody?.visibility = View.GONE
         keypad.visibility = View.VISIBLE
+        // DIRECT 结果条不挡键盘：键盘展开时暂隐藏，收起后恢复。
+        directResultBar?.visibility = View.GONE
         isAmountKeypadVisible = true
     }
 
@@ -1335,6 +1666,10 @@ class AccountingFormController(
         if (isAmountKeypadVisible) {
             // 返回键只收起键盘；表达式可求值时规整为结果，不提交账单
             hideAmountKeypad()
+            return true
+        }
+        if (directResultBar?.visibility == View.VISIBLE && directResultInfo != null) {
+            dismissDirectResultBar()
             return true
         }
         if (layoutAiConfirmBar?.visibility == View.VISIBLE) {
@@ -1351,6 +1686,10 @@ class AccountingFormController(
         amountKeypad?.close()
         etMoney.isCursorVisible = false
         etMoney.clearFocus()
+        // 键盘收起后恢复 DIRECT 结果条（若尚未关闭）。
+        if (directResultInfo != null) {
+            directResultBar?.visibility = View.VISIBLE
+        }
     }
 
     private fun confirmAmountInput() {
@@ -1372,6 +1711,29 @@ class AccountingFormController(
         rootView.findViewById<View?>(R.id.line_refund_source)?.visibility = View.VISIBLE
     }
 
+    /** 退款来源选择器（退款行点击 / 保存拦截共用）。 */
+    private fun showRefundSourcePicker() {
+        if (!isActivityAlive()) return
+        OverlayDialogs.showRefundBillPickerDialog(
+            ctx = ctx,
+            onConfirm = { chosenBill -> applyRefundSource(chosenBill) },
+        )
+    }
+
+    /**
+     * P0-4：退款模式没选原账单时拦截保存，弹退款选择器让用户选，禁止普通落账。
+     * 返回 true 表示已拦截（调用方直接 return）。
+     * 只有显式退出退款模式（点「取消退款」/ clearRefundSource）后才按普通收入走。
+     */
+    private fun interceptUnlinkedRefundIfNeeded(): Boolean {
+        if (!Companion.shouldInterceptUnlinkedRefund(isRefundMode, selectedRefundSourceBill != null)) {
+            return false
+        }
+        Utils.toast(ctx, "退款需先关联原消费账单")
+        showRefundSourcePicker()
+        return true
+    }
+
     /**
      * 供待记页/气泡预填或用户选账单后复用：进入退款模式并显示原账单。
      *
@@ -1391,6 +1753,7 @@ class AccountingFormController(
         if (bill.bookName.isNotBlank() && bill.bookName != selectedFormBook) {
             selectedFormBook = BookAccountManager.resolveWritableBook(ctx, bill.bookName)
             tvBook.text = selectedFormBook
+            Utils.toast(ctx, ctx.getString(R.string.refund_book_switched_fmt, selectedFormBook))
         }
         enterRefundMode()
         val df = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
@@ -1436,6 +1799,7 @@ class AccountingFormController(
 
     /** 显式退出退款模式（例如用户改回普通收入）。 */
     fun clearRefundSource() {
+        fillGeneration++
         if (isRefundMode) exitRefundMode()
     }
 
@@ -1971,11 +2335,18 @@ class AccountingFormController(
 
     private fun handleSave() {
         if (isSaving) return
+        // DIRECT 结果条可见时，保存键只做关闭收尾，避免重复入账堆积。
+        if (directResultInfo != null) {
+            dismissDirectResultBar()
+            return
+        }
         val money = parseAmountInput() ?: 0.0
         if (money <= 0) {
             Utils.toast(ctx, ctx.getString(R.string.toast_input_amount))
             return
         }
+        // P0-4：退款模式没选原账单直接拦截弹退款选择器，禁止按普通收入落账。
+        if (interceptUnlinkedRefundIfNeeded()) return
         val spinnerPos = spType.selectedItemPosition
         // 0=支出,1=收入,2=转账,3=还款（本质 type=2 subType=REPAYMENT）
         val isRepayment = isAssetFeatureEnabled && spinnerPos == 3
@@ -1985,111 +2356,28 @@ class AccountingFormController(
             return
         }
 
-        // 待记模式保存校验与分类判定
+        // 待记模式保存校验与分类判定（P1-4：与待记卡/气泡统一）：
+        // 没分类先弹分类选择器，备注不能替代分类直接写库。
+        // 分类已确定（用户手选 / 规则或 AI 预填）才写库；DIRECT 结果条不变。
         if (captureId != null && !isRepayment && (type == 0 || type == 1)) {
-            val currentCat = currentCategoryName()
-            val currentRemark = etRemark.text?.toString()?.trim().orEmpty()
-
-            if (currentCat.isBlank() && currentRemark.isBlank()) {
-                Utils.toast(ctx, ctx.getString(R.string.pending_save_hint_need_category_or_remark))
+            if (Companion.isPendingSaveBlockedByCategory(
+                    captureId = captureId,
+                    type = type,
+                    isRepayment = isRepayment,
+                    isRefundMode = isRefundMode,
+                    categoryName = currentCategoryName(),
+                )
+            ) {
+                Utils.toast(ctx, ctx.getString(R.string.please_select_category))
                 showCategoryPicker()
                 return
             }
 
-            // Priority 1: User explicitly selected category
-            if (currentCat.isNotBlank() && currentCategorySource == BillRuleProvenance.Source.MANUAL) {
-                isSaving = true
-                performSaveWithLock()
-                return
+            if (currentCategorySource == null) {
+                currentCategorySource = BillRuleProvenance.Source.MANUAL
             }
-
-            // If category is already present (e.g. from existing rule or confirmation)
-            if (currentCat.isNotBlank()) {
-                if (currentCategorySource == null) {
-                    currentCategorySource = BillRuleProvenance.Source.MANUAL
-                }
-                isSaving = true
-                performSaveWithLock()
-                return
-            }
-
-            // No category, but remark is present!
-            val cId = captureId ?: return
-            btnSave.isEnabled = false
-            scope.launch {
-                try {
-                    // Priority 2: Check local rule via AccountingRuleEngine.matchNote
-                    val ruleMatch = withContext(Dispatchers.IO) {
-                        com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine.matchNote(ctx, currentRemark)
-                    }
-                    if (ruleMatch != null) {
-                        applyCategoryName(ruleMatch.categoryName, BillRuleProvenance.Source.RULE, ruleMatch.ruleId)
-                        currentRuleKeyword = ruleMatch.keyword
-                        withContext(Dispatchers.IO) {
-                            CapturePluginClient.updateCaptureDraft(
-                                context = ctx,
-                                captureId = cId,
-                                note = currentRemark,
-                                categoryName = ruleMatch.categoryName,
-                                categorySource = BillRuleProvenance.Source.RULE,
-                            )
-                        }
-                        isSaving = true
-                        performSaveWithLock()
-                        return@launch
-                    }
-
-                    // Priority 3: AI classification
-                    if (Prefs.getAiKey(ctx).isBlank()) {
-                        Utils.toast(ctx, ctx.getString(R.string.toast_ai_no_key))
-                        showCategoryPicker()
-                        return@launch
-                    }
-
-                    btnSave.text = ctx.getString(R.string.toast_ai_classifying)
-                    val aiCategory = try {
-                        withContext(Dispatchers.IO) {
-                            CaptureImportService.classifySingleNote(ctx, cId, currentRemark, type)
-                        }
-                    } catch (e: Exception) {
-                        null
-                    }
-
-                    if (!isActivityAlive() || captureId != cId) return@launch
-                    val latestRemark = etRemark.text?.toString()?.trim().orEmpty()
-                    if (latestRemark != currentRemark) return@launch
-                    if (currentCategoryName().isNotBlank()) return@launch
-
-                    if (aiCategory.isNullOrBlank()) {
-                        Utils.toast(ctx, ctx.getString(R.string.toast_ai_classify_failed))
-                        showCategoryPicker()
-                        return@launch
-                    }
-
-                    // AI succeeded
-                    applyCategoryName(aiCategory, BillRuleProvenance.Source.AI)
-                    withContext(Dispatchers.IO) {
-                        CapturePluginClient.updateCaptureDraft(
-                            context = ctx,
-                            captureId = cId,
-                            note = currentRemark,
-                            categoryName = aiCategory,
-                            categorySource = BillRuleProvenance.Source.AI,
-                        )
-                    }
-
-                    val aiMode = CapturePrefs.getAiCategoryMode(ctx)
-                    if (aiMode == CapturePrefs.AI_CATEGORY_CONFIRM) {
-                        showAiConfirmBar()
-                    } else {
-                        isSaving = true
-                        performSaveWithLock()
-                    }
-                } finally {
-                    btnSave.isEnabled = true
-                    btnSave.text = ctx.getString(R.string.save_and_record)
-                }
-            }
+            isSaving = true
+            performSaveWithLock()
             return
         }
 
@@ -2444,7 +2732,14 @@ class AccountingFormController(
                         originalAmount = BillAssetImpactService.roundMoneyForCurrency(money, effectiveCurrency)
                     )
                 } else {
-                    latestRefundSource = null // 来源账单无效，按普通收入处理
+                    // 来源账单已失效：禁止静默按普通收入处理，弹选择器让用户重新选
+                    //（只有显式退出退款模式后才按普通收入走）。
+                    val msg = ctx.getString(R.string.refund_invalid)
+                    withContext(Dispatchers.Main) {
+                        Utils.toast(ctx, msg)
+                        showRefundSourcePicker()
+                    }
+                    return@launch
                 }
             }
 
@@ -2458,6 +2753,8 @@ class AccountingFormController(
                             originalBill = latestRefundSource,
                             refundBill = rBill,
                             targetBookName = selectedFormBook,
+                            captureId = pendingCaptureId,
+                            requestId = requestId,
                         )
                     } catch (e: IllegalArgumentException) {
                         withContext(Dispatchers.Main) {
@@ -2634,12 +2931,42 @@ class AccountingFormController(
                     return@withContext
                 }
 
-                maybeAskLearnRule(finalCategory, type, rBill.remark, pendingCaptureId)
-
-                if (pendingBills.isNotEmpty()) {
-                    processNextPendingBill()
+                // DIRECT 结果条：AI 直接入账成功后不直接关窗，先展示分类/金额 + 撤销规则 / 改分类。
+                // 结果条关闭后走既有收尾（队列下一笔或 onCloseRequest）。
+                val aiModeNow = CapturePrefs.getAiCategoryMode(ctx)
+                val showDirect = shouldShowDirectResultBar(
+                    pendingCaptureId = pendingCaptureId,
+                    finalCategory = finalCategory,
+                    source = currentCategorySource,
+                    type = type,
+                    aiMode = aiModeNow,
+                    hasPendingQueue = pendingBills.isNotEmpty(),
+                )
+                if (showDirect) {
+                    hideAmountKeypad()
+                    val info = DirectResultInfo(
+                        billId = rBill.id,
+                        captureId = pendingCaptureId,
+                        categoryName = finalCategory,
+                        amount = money,
+                        currency = effectiveCurrency,
+                        type = type,
+                        note = rBill.remark,
+                        ruleId = currentCategoryRuleId,
+                        keyword = currentRuleKeyword,
+                        source = currentCategorySource,
+                    )
+                    // 复用同一实例：重复保存只更新文案与挂起收尾，不堆视图。
+                    showDirectResultBar(info) {
+                        maybeAskLearnRule(finalCategory, type, rBill.remark, didReplaceExisting) {
+                            finishSaveFlow()
+                        }
+                    }
+                    return@withContext
                 } else {
-                    onCloseRequest(true)
+                    maybeAskLearnRule(finalCategory, type, rBill.remark, didReplaceExisting) {
+                        finishSaveFlow()
+                    }
                 }
             }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -2918,6 +3245,7 @@ class AccountingFormController(
             )
         }
         dao.upsert(rule)
+        com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine.invalidateCache()
     }
 
     private enum class RuleConflictDecision { OVERWRITE, CANCEL_RECORD, DISMISS }
@@ -2976,26 +3304,44 @@ class AccountingFormController(
 
     /**
      * ASK 模式：保存成功后问一次是否把这条备注→分类记成规则。
-     * 不阻塞关窗；用户点“记住”才写 accounting_rules。
+     * 用户选择后再进入关窗/下一笔流程，用户点“记住”才写 accounting_rules。
      */
     private fun maybeAskLearnRule(
         category: String,
         type: Int,
         note: String,
-        captureId: String?,
+        didReplaceExisting: Boolean,
+        onFinished: () -> Unit,
     ) {
-        if (captureId == null) return
-        if (CapturePrefs.getRuleLearnMode(ctx) != CapturePrefs.RULE_LEARN_ASK) return
-        if (type != 0 && type != 1) return
+        if (didReplaceExisting) {
+            onFinished()
+            return
+        }
+        if (CapturePrefs.getRuleLearnMode(ctx) != CapturePrefs.RULE_LEARN_ASK) {
+            onFinished()
+            return
+        }
+        if (type != 0 && type != 1) {
+            onFinished()
+            return
+        }
         val cleanNote = note.trim()
         val cleanCategory = category.trim()
-        if (cleanNote.isEmpty() || cleanCategory.isEmpty()) return
+        if (cleanNote.isEmpty() || cleanCategory.isEmpty()) {
+            onFinished()
+            return
+        }
         val leaf = cleanCategory.substringAfterLast(" - ").substringAfterLast(" > ").trim()
-        if (leaf == "其他" || leaf == "差额调整") return
+        if (leaf == "其他" || leaf == "差额调整") {
+            onFinished()
+            return
+        }
 
         val entry = RuleLearningManager.RuleLearnEntry(cleanNote, cleanCategory, type)
         // 与列表/批量/气泡/拆分共用同一套 ASK 提示。
-        RuleAskCoordinator.showIfNeeded(ctx, listOf(entry))
+        if (!RuleAskCoordinator.showIfNeeded(ctx, listOf(entry), onFinished)) {
+            onFinished()
+        }
     }
 
     private fun finishSaveFlow() {
@@ -3086,6 +3432,13 @@ class AccountingFormController(
     private var lastAiSuggestOriginalText: String? = null
 
     fun fillDataToUi(json: JSONObject, showToast: Boolean = true, forceMultiMode: Boolean = false) {
+        // 新预填到账时静默收起上一次的结果条，避免与新账混淆。
+        directResultBar?.visibility = View.GONE
+        directResultInfo = null
+        pendingAfterDirectResult = null
+        directRecategoryHook = null
+        fillGeneration++
+        val myGeneration = fillGeneration
         val localRuleCorrected = json.optBoolean("_local_rule_corrected", false)
         val original = json.takeIf { it.has("original_text_from_user") }?.optString("original_text_from_user")
         val remarks = json.takeIf { it.has("remarks") }?.optString("remarks")
@@ -3325,6 +3678,8 @@ class AccountingFormController(
                 scope.launch(Dispatchers.IO) {
                     val bill = AppDatabase.getDatabase(ctx).billDao().getBillById(refundSourceId)
                     withContext(Dispatchers.Main) {
+                        // 表单可能已被后续填充覆盖，过期回调直接丢弃，避免串单。
+                        if (myGeneration != fillGeneration || !isActivityAlive()) return@withContext
                         if (bill != null) {
                             applyRefundSource(
                                 bill = bill,
@@ -3399,6 +3754,64 @@ class AccountingFormController(
                     Utils.toast(ctx, ctx.getString(R.string.toast_transfer_to_expense))
                 }
             }
+        }
+    }
+
+    companion object {
+        /**
+         * DIRECT 结果条出现条件（纯函数，便于单测）：
+         * 待记入账（captureId 非空）、收支、已分类、来源为 AI、AI 模式为 DIRECT 且无队列待处理。
+         */
+        internal fun shouldShowDirectResultBar(
+            pendingCaptureId: String?,
+            finalCategory: String,
+            source: String?,
+            type: Int,
+            aiMode: String,
+            hasPendingQueue: Boolean,
+        ): Boolean {
+            if (pendingCaptureId.isNullOrBlank()) return false
+            if (type != 0 && type != 1) return false
+            if (finalCategory.isBlank()) return false
+            if (source != BillRuleProvenance.Source.AI) return false
+            if (aiMode != CapturePrefs.AI_CATEGORY_DIRECT) return false
+            if (hasPendingQueue) return false
+            return true
+        }
+
+        /** 结果条文案（纯函数）：已入账分类 + 金额。 */
+        internal fun directResultTextFor(info: DirectResultInfo): String {
+            val amount = String.format(Locale.getDefault(), "%.2f", info.amount)
+            val symbol = CurrencyManager.getSymbol(info.currency)
+            return "已记入 ${info.categoryName} ${symbol}${amount}"
+        }
+
+        /**
+         * 是否应拦截“退款模式但没选原账单”的保存（纯函数，便于单测）：
+         * 退款模式（[isRefundMode]）下没选原账单必须弹退款选择器，禁止按普通收入落账；
+         * 只有显式退出退款模式（isRefundMode=false）后才按普通收入走。
+         */
+        internal fun shouldInterceptUnlinkedRefund(
+            isRefundMode: Boolean,
+            hasRefundSource: Boolean,
+        ): Boolean = isRefundMode && !hasRefundSource
+
+        /**
+         * 待记单笔保存是否因缺分类拦截（纯函数，便于单测，P1-4 口径）：
+         * 待记模式收支缺分类一律拦截弹分类选择器，备注不能替代分类直接写库；
+         * 退款模式（分类继承原账单）、转账/还款不拦截。
+         */
+        internal fun isPendingSaveBlockedByCategory(
+            captureId: String?,
+            type: Int,
+            isRepayment: Boolean,
+            isRefundMode: Boolean,
+            categoryName: String?,
+        ): Boolean {
+            if (captureId == null) return false
+            if (isRefundMode) return false
+            if (isRepayment || (type != 0 && type != 1)) return false
+            return categoryName.isNullOrBlank()
         }
     }
 

@@ -128,6 +128,37 @@ object RuleCorrectionCoordinator {
     }
 
     /**
+     * 找到这笔账“之前生效、现在被用户改正”的规则。
+     *
+     * 优先按溯源 ruleId；历史版本的溯源没记 ruleId 时，用旧备注的关键词回退，
+     * 避免自动学习刚写下的规则在用户改分类后仍然生效。
+     */
+    fun findStaleRule(
+        oldRemark: String?,
+        provenance: BillRuleProvenance?,
+        rules: List<AccountingRule>,
+    ): AccountingRule? {
+        provenance?.ruleId?.let { id ->
+            rules.firstOrNull {
+                it.id == id && it.enabled &&
+                    (it.source == AccountingRule.Source.AI || it.source == AccountingRule.Source.USER)
+            }?.let { return it }
+        }
+        val oldKeyword = provenance?.keyword?.trim()?.takeIf { it.isNotEmpty() }
+            ?: RuleKeywordPolicy.directKeywordFromNote(oldRemark)
+            ?: oldRemark?.trim()?.takeIf { it.isNotEmpty() && it.length <= 8 }
+            ?: return null
+        return rules.firstOrNull {
+            it.enabled &&
+                it.keyword.equals(oldKeyword, ignoreCase = true) &&
+                (it.source == AccountingRule.Source.AI || it.source == AccountingRule.Source.USER) &&
+                (it.matchField == AccountingRule.MatchField.NOTE ||
+                    it.matchField == AccountingRule.MatchField.ANY ||
+                    it.matchField == AccountingRule.MatchField.REMARK)
+        }
+    }
+
+    /**
      * 用户修改分类后统一协调入口。
      */
     fun onUserCorrectCategory(
@@ -137,6 +168,7 @@ object RuleCorrectionCoordinator {
         newCategory: String?,
         note: String?,
         merchant: String? = null,
+        oldRemark: String? = null,
         onFinished: () -> Unit = {}
     ) {
         val cleanOld = oldCategory?.trim().orEmpty()
@@ -150,26 +182,40 @@ object RuleCorrectionCoordinator {
             val db = AppDatabase.getDatabase(ctx)
             val provenance = if (billId > 0) db.billRuleProvenanceDao().getByBillId(billId) else null
 
-            // 候选关键词提取策略：商户名 > 溯源记录已有关键词 > 从备注提取短词 > 备注整词
-            val candidateKeyword = merchant?.trim()?.takeIf { it.isNotEmpty() }
-                ?: provenance?.keyword?.trim()?.takeIf { it.isNotEmpty() }
+            // 关键词来源：旧备注（可能是自动学到的规则关键词）> 新备注 > 商户名。
+            val provenanceKeyword = provenance?.keyword?.trim()?.takeIf { it.isNotEmpty() }
+            val oldKeyword = provenanceKeyword
+                ?: oldRemark?.let { RuleKeywordPolicy.directKeywordFromNote(it) }?.takeIf { it.isNotEmpty() }
+                ?: oldRemark?.trim()?.takeIf { it.isNotEmpty() && it.length <= 8 }
+            val newKeyword = merchant?.trim()?.takeIf { it.isNotEmpty() }
                 ?: note?.let { RuleKeywordPolicy.directKeywordFromNote(it) }?.takeIf { it.isNotEmpty() }
                 ?: note?.trim()?.takeIf { it.isNotEmpty() }
 
-            if (candidateKeyword.isNullOrBlank()) {
-                withContext(Dispatchers.Main) { onFinished() }
-                return@launch
-            }
-
+            // 只收集可被用户修正的 AI/USER 规则；SEED/IMPORT 不在这里被转成 USER。
             val matchingRules = mutableListOf<AccountingRule>()
             provenance?.ruleId?.let { rid ->
                 db.accountingRuleDao().listAll().find { it.id == rid }?.let { matchingRules.add(it) }
             }
-            val byKeyword = db.accountingRuleDao().findAllByKeyword(candidateKeyword)
-            byKeyword.forEach { rule ->
-                if (matchingRules.none { it.id == rule.id }) {
-                    matchingRules.add(rule)
+            listOfNotNull(oldKeyword, newKeyword, provenanceKeyword)
+                .distinct()
+                .forEach { keyword ->
+                    db.accountingRuleDao().findAllByKeyword(keyword)
+                        .filter { it.source == AccountingRule.Source.AI || it.source == AccountingRule.Source.USER }
+                        .forEach { rule ->
+                            if (matchingRules.none { it.id == rule.id }) matchingRules.add(rule)
+                        }
                 }
+
+            // 有旧规则时沿用旧关键词原地更新，避免把「挡雨棚」这类旧关键词丢掉；
+            // 没有旧规则时按新备注建规则，旧关键词只作兜底。
+            val staleRule = findStaleRule(oldRemark, provenance, matchingRules)
+            val candidateKeyword = staleRule?.keyword?.trim()?.takeIf { it.isNotEmpty() }
+                ?: newKeyword
+                ?: oldKeyword
+
+            if (candidateKeyword.isNullOrBlank()) {
+                withContext(Dispatchers.Main) { onFinished() }
+                return@launch
             }
 
             val decision = decideCorrection(
@@ -214,6 +260,7 @@ object RuleCorrectionCoordinator {
                                         updatedAt = now
                                     )
                                     db.accountingRuleDao().upsert(ruleToSave)
+                                    com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine.invalidateCache()
                                     withContext(Dispatchers.Main) {
                                         Toast.makeText(ctx, "规则已保存", Toast.LENGTH_SHORT).show()
                                         onFinished()
@@ -265,6 +312,7 @@ object RuleCorrectionCoordinator {
         } else {
             db.accountingRuleDao().update(rule.copy(enabled = false, updatedAt = now))
         }
+        com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine.invalidateCache()
     }
 
     /** 撤销这次自动分类：账单分类落回「其他」，并清掉来源记录，避免再次提示。 */
@@ -304,6 +352,7 @@ object RuleCorrectionCoordinator {
                     newCategory = newCategory,
                     note = newRemark,
                     merchant = null,
+                    oldRemark = oldRemark,
                     onFinished = onFinished,
                 )
             }
@@ -390,6 +439,7 @@ object RuleCorrectionCoordinator {
                                             updatedAt = now,
                                         )
                                     )
+                                    com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine.invalidateCache()
                                     db.billRuleProvenanceDao().upsert(
                                         provenance.copy(
                                             source = BillRuleProvenance.Source.MANUAL,

@@ -176,7 +176,46 @@ object BookAccountManager {
     }
 
     fun setSelectedBook(context: Context, bookName: String) {
-        prefs(context).edit().putString(KEY_SELECTED_BOOK, normalizeBookName(bookName)).apply()
+        val normalized = normalizeBookName(bookName)
+        val old = prefs(context).getString(KEY_SELECTED_BOOK, null)
+        prefs(context).edit().putString(KEY_SELECTED_BOOK, normalized).apply()
+        if (old != normalized) {
+            // 待记通知上展示的账本跟着当前选中走；切账本后异步刷一次，避免显示旧账本。
+            runCatching {
+                com.taostudio.tapaccounting.capture.notify.CaptureNotifier.refreshAllAsync(context)
+            }
+        }
+    }
+
+    /**
+     * 自动记账入账时的账本解析。
+     *
+     * 默认永远跟 App 当前选中的账本；只有用户在单条待记上手动指定过账本时才用指定值。
+     * 「全部账本」是聚合视图，不能落库，退回默认账本。
+     */
+    fun resolveImportBook(
+        context: Context,
+        explicitBook: String?,
+        availableBooks: List<String>? = null,
+    ): String {
+        val available = (availableBooks ?: getBookAccounts(context))
+            .map { normalizeBookName(it) }
+            .filter { it.isNotBlank() && it != ALL_BOOK }
+            .distinct()
+        val rawExplicit = explicitBook?.trim().orEmpty()
+        val explicit = if (rawExplicit.isBlank()) "" else normalizeBookName(rawExplicit)
+        if (explicit.isNotBlank() &&
+            explicit != ALL_BOOK &&
+            (available.isEmpty() || available.contains(explicit))
+        ) {
+            return explicit
+        }
+        val selected = resolveWritableBook(context, getSelectedBook(context, availableBooks))
+        return when {
+            available.isEmpty() -> selected
+            available.contains(selected) -> selected
+            else -> getDefaultBook(context, available)
+        }
     }
 
     fun getCollapsedBookAccounts(context: Context, availableBooks: List<String> = getBookAccounts(context)): List<String> {

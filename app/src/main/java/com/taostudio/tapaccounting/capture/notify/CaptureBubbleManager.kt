@@ -46,11 +46,14 @@ import com.taostudio.tapaccounting.capture.contract.CaptureStatus
 import com.taostudio.tapaccounting.capture.contract.ImportBill
 import com.taostudio.tapaccounting.capture.contract.ImportItemStatus
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
+import com.taostudio.tapaccounting.capture.data.CaptureMerchant
 import com.taostudio.tapaccounting.capture.data.CategorySource
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import com.taostudio.tapaccounting.capture.ui.TransferConfirmSheet
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.capture.ui.SplitConfirmSheet
+import com.taostudio.tapaccounting.R
+import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -85,7 +88,7 @@ object CaptureBubbleManager {
     private var dismissRunnable: Runnable? = null
     private var session: BubbleSession? = null
 
-    /** 收起后贴在屏幕右侧的小圈（显示金额），最多停留 60 秒。 */
+    /** 收起后贴在屏幕右上角的小圈（显示金额），最多停留 60 秒。 */
     private var peekView: View? = null
     private var peekParams: WindowManager.LayoutParams? = null
     private var peekDismissRunnable: Runnable? = null
@@ -104,6 +107,8 @@ object CaptureBubbleManager {
     private var peekFlagsBeforeSuppress = 0
     private var cardHiddenForPicker = false
     private var cardFlagsBeforePicker = 0
+    private var pickerTimeoutRunnable: Runnable? = null
+    private const val PICKER_SUSPEND_TIMEOUT_MS = 60_000L
     private var inboxWatcherJob: Job? = null
     @Volatile
     private var isPeeking: Boolean = false
@@ -133,6 +138,8 @@ object CaptureBubbleManager {
         var refundSource: com.taostudio.tapaccounting.data.local.entity.Bill? = null,
         var busy: Boolean = false,
         var state: BubbleState = BubbleState.SUMMARY,
+        /** 归类失败时保留在输入态的自定义提示；成功/重新打开输入时清空。 */
+        var inputStatusOverride: String? = null,
     ) {
         fun renderSummary() {
             val item = capture
@@ -176,7 +183,7 @@ object CaptureBubbleManager {
             } else {
                 buildString {
                     append(amountStr)
-                    item.merchant?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it.take(10)) }
+                    CaptureMerchant.preferred(item)?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it.take(10)) }
                     assetStr?.let { append(" (").append(it.take(assetLimit)).append(")") }
                     append(" · 待记 ").append(pendingCount).append(" 笔")
                 }
@@ -236,25 +243,41 @@ object CaptureBubbleManager {
     /**
      * 新事件到达时让胶囊先 pulse 一下，再弹最新摘要：
      * 用户能感知「有新增」，而不是胶囊无声被替换。
+     *
+     * 1.18 倍缩放几乎看不出来，这里放大到 1.35 并轻微透明 + 文案临时换成「新待记」，
+     * 保证在小胶囊上看得出「刚刚来了一笔」。
      */
     fun pulsePeek(context: Context) {
         val app = context.applicationContext
         mainHandler.post {
             val view = peekView ?: return@post
+            val label = view.findViewWithTag<TextView>("peek_label")
             view.animate().cancel()
             view.animate()
-                .scaleX(1.18f)
-                .scaleY(1.18f)
-                .setDuration(140L)
+                .scaleX(1.35f)
+                .scaleY(1.35f)
+                .alpha(0.88f)
+                .setDuration(180L)
                 .setInterpolator(DecelerateInterpolator())
                 .withEndAction {
+                    if (peekView !== view) return@withEndAction
                     view.animate()
                         .scaleX(1f)
                         .scaleY(1f)
-                        .setDuration(180L)
+                        .alpha(1f)
+                        .setDuration(200L)
+                        .setInterpolator(OvershootInterpolator(1.2f))
                         .start()
                 }
                 .start()
+            // 数字变化太小，短暂换成「新待记」，看完再回到「待记 N」。
+            if (label != null) {
+                label.text = "新待记"
+                val restoreText = "待记 ${(session?.pendingCount ?: 1).coerceAtLeast(1)}"
+                mainHandler.postDelayed({
+                    if (peekView === view) label.text = restoreText
+                }, 900L)
+            }
         }
     }
 
@@ -408,6 +431,33 @@ object CaptureBubbleManager {
         }
         root.addView(tvStatus)
 
+        // 账本 chip：默认跟 App 当前选中；点开可改，改完写回这条待记。
+        var currentBook = com.taostudio.tapaccounting.BookAccountManager
+            .resolveImportBook(app, capture.bookName)
+        val bookRow = LinearLayout(app).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        lateinit var chipBook: TextView
+        fun styleBookChip(book: String) {
+            chipBook.text = "账本 · $book"
+            chipBook.setTextColor(Color.parseColor("#93C5FD"))
+            chipBook.background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1E3A8A"))
+                cornerRadius = dp(10).toFloat()
+            }
+        }
+        chipBook = TextView(app).apply {
+            textSize = 12f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+        }
+        styleBookChip(currentBook)
+        bookRow.addView(chipBook)
+        root.addView(bookRow)
+
         val noteRow = LinearLayout(app).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
@@ -461,6 +511,27 @@ object CaptureBubbleManager {
             visibility = View.GONE
         }
         splitRow.addView(chipSplit)
+        // 仅退款显示「关联退款」；普通收入也有拆分和选图，和支出保持一致。
+        val chipRefund = TextView(app).apply {
+            text = "关联退款"
+            textSize = 12f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#FDE68A"))
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#78350F"))
+                cornerRadius = dp(10).toFloat()
+            }
+            visibility = View.GONE
+        }
+        splitRow.addView(
+            chipRefund,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
         splitRow.addView(
             chipImage,
             LinearLayout.LayoutParams(
@@ -600,6 +671,33 @@ object CaptureBubbleManager {
             Toast.makeText(app, message, Toast.LENGTH_SHORT).show()
         }
 
+        chipBook.setOnClickListener {
+            val books = runCatching {
+                com.taostudio.tapaccounting.BookAccountManager.getBookAccounts(app)
+            }.getOrDefault(emptyList())
+                .filter { it != com.taostudio.tapaccounting.BookAccountManager.ALL_BOOK }
+            OverlayDialogs.showBookPickerDialog(
+                ctx = app,
+                books = (books + currentBook).distinct(),
+                currentBook = currentBook,
+            ) { chosen ->
+                currentBook = com.taostudio.tapaccounting.BookAccountManager
+                    .resolveImportBook(app, chosen)
+                s.capture = s.capture.copy(bookName = currentBook)
+                styleBookChip(currentBook)
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            CaptureApp.from(app).repository
+                                .updateBookName(s.capture.id, currentBook)
+                        }
+                    }
+                    CaptureNotifier.refreshAllAsync(app)
+                }
+                toast("账本已切换：$currentBook")
+            }
+        }
+
         fun styleSplitChip(active: Boolean) {
             chipSplit.text = if (active) "✓ 拆分" else "拆分"
             chipSplit.setTextColor(Color.parseColor(if (active) "#FFFFFF" else "#93C5FD"))
@@ -625,6 +723,25 @@ object CaptureBubbleManager {
             }
         }
         styleSplitChip(s.splitEnabled)
+
+        /**
+         * 退款显示「关联退款」并隐藏拆分；普通收入/支出都显示「拆分」，
+         * 拆分开启后再出现「选图」。与悬浮窗口径一致：只有退款不能拆。
+         */
+        fun refreshLinkSplitRow() {
+            val linked = s.capture.refundSourceBillId != null
+            styleSplitChip(s.splitEnabled)
+            val chips = splitRowVisibility(
+                isRefund = BubbleRecordPolicy.isRefund(s.capture),
+                splitEnabled = s.splitEnabled,
+            )
+            chipRefund.text = if (linked) "更换关联" else "关联退款"
+            chipRefund.visibility = if (chips.showRefundLink) View.VISIBLE else View.GONE
+            chipSplit.visibility = if (chips.showSplit) View.VISIBLE else View.GONE
+            chipImage.visibility = if (chips.showImage) View.VISIBLE else View.GONE
+        }
+
+        refreshLinkSplitRow()
 
         var imageSplitHandler: ((List<Uri>) -> Unit)? = null
         chipImage.setOnClickListener {
@@ -662,6 +779,8 @@ object CaptureBubbleManager {
             s.summaryActions.visibility = if (state == BubbleState.SUMMARY) View.VISIBLE else View.GONE
             s.resultActions.visibility = if (state == BubbleState.RESULT) View.VISIBLE else View.GONE
             s.statusText.visibility = if (state == BubbleState.SUMMARY) View.GONE else View.VISIBLE
+            // 只在最终确认页显示账本，不在汇总/输入/归类过程中常驻。
+            bookRow.visibility = if (state == BubbleState.RESULT) View.VISIBLE else View.GONE
             s.inputRecordButton.isEnabled = !s.busy
             s.resultRecordButton.isEnabled = !s.busy
             s.resultAdjustButton.isEnabled = !s.busy
@@ -677,8 +796,13 @@ object CaptureBubbleManager {
 
                 BubbleState.INPUT -> {
                     cancelAutoDismiss()
-                    setStatus("写一句备注，自动归类", "#94A3B8")
+                    val override = s.inputStatusOverride
+                    setStatus(
+                        override ?: "写一句备注，自动归类",
+                        if (override != null) "#FCD34D" else "#94A3B8",
+                    )
                     if (previous != BubbleState.INPUT) enableWindowFocus(app)
+                    refreshLinkSplitRow()
                 }
 
                 BubbleState.CLASSIFYING -> {
@@ -888,6 +1012,19 @@ object CaptureBubbleManager {
                     CaptureApp.from(app).repository
                         .updateStatus(capture.id, CaptureStatus.RECORDED)
                 }
+                if (!result.duplicate) {
+                    val billType = capture.billType ?: LocalBillType.TYPE_EXPENSE
+                    com.taostudio.tapaccounting.logic.RuleAskCoordinator.showIfNeeded(
+                        app,
+                        items.map {
+                            RuleLearningManager.RuleLearnEntry(
+                                note = it.name,
+                                categoryName = it.categoryName.orEmpty(),
+                                billType = billType,
+                            )
+                        },
+                    )
+                }
                 CaptureNotifier.refreshAll(app)
                 toast(
                     if (result.duplicate) {
@@ -940,7 +1077,7 @@ object CaptureBubbleManager {
                 fineTune(base.note, BubbleRecordPolicy.Block.AMOUNT_MISSING.message)
                 return
             }
-            if (isActive()) setStatus("正在按备注拆分…", "#94A3B8")
+            if (isActive()) setStatus("正在按备注拆分，最多 45 秒…", "#94A3B8")
             val preview = CaptureBridgeClient(app).previewSplit(
                 captureId = base.id,
                 note = base.note,
@@ -1011,7 +1148,11 @@ object CaptureBubbleManager {
             s.capture = base
             val earlyBlock = BubbleRecordPolicy.preClassificationBlock(base, bridgeAvailable = true)
             if (earlyBlock != null) {
-                fineTune(noteText, earlyBlock.message)
+                if (earlyBlock == BubbleRecordPolicy.Block.UNSAFE_BILL_TYPE) {
+                    chipRefund.performClick()
+                } else {
+                    fineTune(noteText, earlyBlock.message)
+                }
                 return
             }
 
@@ -1020,7 +1161,18 @@ object CaptureBubbleManager {
                 return
             }
 
+            // 已关联退款：分类继承原账单，不跑归类，直接进确认。
+            val linkedRefundSourceId = if (BubbleRecordPolicy.isRefund(base)) base.refundSourceBillId else null
             var category = base.categoryName?.takeIf { it.isNotBlank() }
+            var categoryFromSource = false
+            if (category == null && linkedRefundSourceId != null) {
+                val source = s.refundSource?.takeIf { it.id == linkedRefundSourceId }
+                    ?: withContext(Dispatchers.IO) {
+                        AppDatabase.getDatabase(app).billDao().getBillById(linkedRefundSourceId)
+                    }?.also { s.refundSource = it }
+                category = source?.categoryName?.takeIf { it.isNotBlank() }
+                categoryFromSource = category != null
+            }
             if (category == null && !base.note.isNullOrBlank()) {
                 val classified = withContext(Dispatchers.IO) {
                     CaptureNoteClassifier.classifyAndApply(
@@ -1034,18 +1186,25 @@ object CaptureBubbleManager {
                 s.capture = classified ?: base
             }
             if (category.isNullOrBlank()) {
-                fineTune(noteText, BubbleRecordPolicy.Block.MISSING_CATEGORY.message)
+                // AI 超时/没给出结果时不要把用户直接甩进悬浮窗：
+                // 备注还留在输入框里，点「记这笔」即可重试，或先「只存备注」。
+                if (isActive()) {
+                    s.inputStatusOverride =
+                        "AI 归类超时或没给出结果，点「记这笔」重试；也可以先「只存备注」"
+                    applyState(BubbleState.INPUT)
+                }
                 return
             }
 
             s.capture = withContext(Dispatchers.IO) { repository.findById(base.id) } ?: s.capture
             if (isActive()) {
-                setStatus("归类：$category")
+                s.inputStatusOverride = null
+                setStatus(if (categoryFromSource) "原账单分类：$category" else "归类：$category")
                 applyState(BubbleState.RESULT)
             }
         }
 
-        suspend fun importFromResult() {
+        suspend fun importFromResult(dismissImmediatelyOnSuccess: Boolean = false) {
             val repository = CaptureApp.from(app).repository
             val latest = withContext(Dispatchers.IO) { repository.findById(s.capture.id) } ?: s.capture
             s.capture = latest
@@ -1054,7 +1213,11 @@ object CaptureBubbleManager {
             val bridgeOk = bridge.pingDetail().ok
             val block = BubbleRecordPolicy.importBlock(latest, bridgeAvailable = bridgeOk)
             if (block != null) {
-                fineTune(latest.note, block.message)
+                if (block == BubbleRecordPolicy.Block.UNSAFE_BILL_TYPE) {
+                    chipRefund.performClick()
+                } else {
+                    fineTune(latest.note, block.message)
+                }
                 return
             }
 
@@ -1085,7 +1248,10 @@ object CaptureBubbleManager {
                         ),
                     )
                     CaptureNotifier.refreshAll(app)
-                    if (isActive()) {
+                    if (dismissImmediatelyOnSuccess) {
+                        toast("✓ 退款已关联并入账")
+                        dismissImmediate(app)
+                    } else if (isActive()) {
                         val cat = latest.categoryName?.takeIf { it.isNotBlank() }
                         setStatus("✓ 已记" + (cat?.let { " · 归类：$it" } ?: ""), "#6EE7B7")
                         applyState(BubbleState.RECORDED)
@@ -1097,7 +1263,10 @@ object CaptureBubbleManager {
                         repository.updateStatus(latest.id, CaptureStatus.RECORDED)
                     }
                     CaptureNotifier.refreshAll(app)
-                    if (isActive()) {
+                    if (dismissImmediatelyOnSuccess) {
+                        toast("✓ 退款已关联并入账")
+                        dismissImmediate(app)
+                    } else if (isActive()) {
                         val cat = latest.categoryName?.takeIf { it.isNotBlank() }
                         setStatus("✓ 已记" + (cat?.let { " · 归类：$it" } ?: ""), "#6EE7B7")
                         applyState(BubbleState.RECORDED)
@@ -1210,7 +1379,24 @@ object CaptureBubbleManager {
             val first = result.optJSONArray("results")?.optJSONObject(0)
             val status = first?.optString("status").orEmpty()
             if (status == ImportItemStatus.CREATED || status == ImportItemStatus.DUPLICATE) {
-                withContext(Dispatchers.IO) { repository.updateStatus(latest.id, CaptureStatus.RECORDED) }
+                withContext(Dispatchers.IO) {
+                    repository.updateStatus(latest.id, CaptureStatus.RECORDED)
+                    if (status == ImportItemStatus.CREATED) {
+                        RuleLearningManager.schedule(app, latest.id)
+                    }
+                }
+                if (status == ImportItemStatus.CREATED) {
+                    com.taostudio.tapaccounting.logic.RuleAskCoordinator.showIfNeeded(
+                        app,
+                        listOf(
+                            RuleLearningManager.RuleLearnEntry(
+                                note = normalized.note.orEmpty(),
+                                categoryName = normalized.categoryName.orEmpty(),
+                                billType = LocalBillType.TYPE_INCOME,
+                            )
+                        ),
+                    )
+                }
                 CaptureNotifier.refreshAll(app)
                 if (isActive()) {
                     setStatus("✓ 已按普通收入记", "#6EE7B7")
@@ -1254,14 +1440,72 @@ object CaptureBubbleManager {
 
         fun openInput() {
             s.renderSummary()
+            s.inputStatusOverride = null
             applyState(BubbleState.INPUT)
         }
 
+        fun openBubbleRefundPicker() {
+            if (s.busy) return
+            cancelAutoDismiss()
+            val linkedId = s.capture.refundSourceBillId
+            OverlayDialogs.showRefundBillPickerDialog(
+                ctx = app,
+                afterTimeMillis = 0L,
+                defaultLimit = 30,
+                enableScrollPagination = false,
+                footerHintText = "30笔之前的可以在待记收件箱里找到",
+                showUnlink = linkedId != null,
+                onConfirm = { bill ->
+                    runBusy {
+                        val noteText = etNote.text?.toString()?.trim()
+                        if (!noteText.isNullOrBlank()) {
+                            persistNote(noteText)?.let { s.capture = it }
+                        }
+                        val targetBook = com.taostudio.tapaccounting.BookAccountManager
+                            .resolveWritableBook(app, bill.bookName)
+                        val oldBook = s.capture.bookName.orEmpty()
+                        val updated = withContext(Dispatchers.IO) {
+                            CaptureApp.from(app).repository.markAsRefund(s.capture.id, bill, targetBook)
+                        }
+                        if (updated != null) {
+                            s.capture = updated
+                            s.refundSource = bill
+                            if (targetBook != oldBook) {
+                                toast(app.getString(R.string.refund_book_switched_fmt, targetBook))
+                            }
+                            s.renderSummary()
+                            refreshLinkSplitRow()
+                            importFromResult(dismissImmediatelyOnSuccess = true)
+                        }
+                    }
+                },
+                onUnlink = {
+                    scope.launch {
+                        val updated = withContext(Dispatchers.IO) {
+                            CaptureApp.from(app).repository.unlinkRefundSource(s.capture.id)
+                        }
+                        if (updated != null) {
+                            s.capture = updated
+                            s.refundSource = null
+                            toast("已取消关联")
+                            s.renderSummary()
+                            refreshLinkSplitRow()
+                        }
+                    }
+                },
+                onDismiss = {
+                    if (isActive() && s.state == BubbleState.SUMMARY && !s.busy) {
+                        scheduleAutoPeek(app, 2_000L)
+                    }
+                },
+            )
+        }
+
+        chipRefund.setOnClickListener { openBubbleRefundPicker() }
+
         btnClose.setOnClickListener { dismissImmediate(app) }
         btnRefundList.setOnClickListener {
-            if (s.busy) return@setOnClickListener
-            // 退款清单：打开悬浮窗并自动进入退款模式，显示/更换原账单。
-            runBusy { fineTune(etNote.text?.toString()?.trim(), "退款需确认原账单") }
+            openBubbleRefundPicker()
         }
         btnSmartIncome.setOnClickListener {
             if (s.busy) return@setOnClickListener
@@ -1272,17 +1516,74 @@ object CaptureBubbleManager {
                 openInput()
             }
         }
+        // 转账确认统一入口：气泡内选转入账户，选完回到本面板再确认，不跳悬浮窗。
+        fun showTransferSheet(capture: PaymentCapture) {
+            TransferConfirmSheet.show(
+                context = app,
+                item = capture,
+                onConfirm = { runBusy { importFromResult() } },
+                onPickToAsset = {
+                    OverlayDialogs.showGridAssetPicker(
+                        ctx = app,
+                        currentSelectionText = capture.toAssetName.orEmpty(),
+                        title = "选择转入账户",
+                        allowClear = true,
+                    ) { chosen ->
+                        runBusy {
+                            val repository = CaptureApp.from(app).repository
+                            val latest = withContext(Dispatchers.IO) {
+                                repository.findById(s.capture.id) ?: s.capture
+                            }
+                            val picked = chosen.trim()
+                            val updated = withContext(Dispatchers.IO) {
+                                if (picked.isEmpty()) {
+                                    repository.updateToAssetName(latest.id, null)
+                                } else {
+                                    repository.updateToAssetName(latest.id, picked)
+                                }
+                                if (picked.isNotEmpty() && BubbleRecordPolicy.isTransfer(latest)) {
+                                    val assets = runCatching {
+                                        AppDatabase.getDatabase(app).assetDao().getAllAssetsList()
+                                    }.getOrDefault(emptyList())
+                                    val target = assets.firstOrNull { it.name.trim() == picked }
+                                    if (target != null) {
+                                        val targetType = if (target.assetCategory == "CREDIT_CARD") {
+                                            LocalBillType.TYPE_TRANSFER to LocalBillType.SUBTYPE_REPAYMENT
+                                        } else {
+                                            LocalBillType.TYPE_TRANSFER to LocalBillType.SUBTYPE_NORMAL
+                                        }
+                                        if (latest.billType != targetType.first ||
+                                            latest.subType != targetType.second
+                                        ) {
+                                            repository.updateBillTypeAndSubType(
+                                                latest.id,
+                                                targetType.first,
+                                                targetType.second,
+                                            )
+                                        }
+                                    }
+                                }
+                                repository.findById(latest.id) ?: latest.copy(
+                                    toAssetName = picked.takeIf { it.isNotEmpty() },
+                                )
+                            }
+                            if (!isActive()) return@runBusy
+                            s.capture = updated
+                            s.renderSummary()
+                            toast(
+                                if (picked.isEmpty()) "已清除转入账户" else "转入账户：$picked",
+                            )
+                            showTransferSheet(updated)
+                        }
+                    }
+                },
+            )
+        }
+
         btnDirect.setOnClickListener {
             if (s.busy) return@setOnClickListener
             if (BubbleRecordPolicy.isTransfer(s.capture)) {
-                TransferConfirmSheet.show(
-                    context = app,
-                    item = s.capture,
-                    onConfirm = { runBusy { importFromResult() } },
-                    onPickToAsset = {
-                        runBusy { fineTune(etNote.text?.toString()?.trim(), "请选择转入账户") }
-                    },
-                )
+                showTransferSheet(s.capture)
             } else {
                 runBusy { importFromResult() }
             }
@@ -1419,6 +1720,10 @@ object CaptureBubbleManager {
             put("remarks", item.note?.takeIf { it.isNotBlank() } ?: "")
             item.bookName?.let { put("book_name", it) }
             put("exclude_from_stats", item.excludeFromStats)
+            val feeCents = com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine.extractFeeCents(item)
+            if (feeCents > 0L) {
+                put("fee", feeCents / 100.0)
+            }
             if (item.subType == LocalBillType.SUBTYPE_REFUND || item.needsRefundLink) {
                 put("refund_mode", true)
             }
@@ -1435,12 +1740,13 @@ object CaptureBubbleManager {
         subType = subType ?: LocalBillType.SUBTYPE_NORMAL,
         needsRefundLink = needsRefundLink,
         amountCents = amountCents ?: 0L,
+        feeCents = com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine.extractFeeCents(this),
         currency = currency,
         paidAt = paidAt,
         assetName = assetName ?: paymentMethodRaw,
         toAssetName = toAssetName,
         categoryName = categoryName,
-        remarks = note?.takeIf { it.isNotBlank() } ?: merchant.orEmpty(),
+        remarks = note?.takeIf { it.isNotBlank() }.orEmpty(),
         note = note,
         bookName = bookName,
         relatedBillId = refundSourceBillId,
@@ -1453,7 +1759,7 @@ object CaptureBubbleManager {
         val message = rawMessage?.trim().orEmpty()
         return when {
             code == "split_empty" -> message.ifEmpty {
-                "没从备注里拆出条目，请把备注写成「苹果30 雪梨40」"
+                "没从备注里拆出条目，请补充明细和金额"
             }
             code == "split_total_exceeds" -> message.ifEmpty { "明细合计超过付款，请改备注" }
             code == "split_amount_missing" -> message.ifEmpty { "有多项缺金额，请补金额或改备注" }
@@ -1623,10 +1929,11 @@ object CaptureBubbleManager {
 
     fun resumePeekFromPicker(context: Context) = resumePeek(context.applicationContext, "picker")
 
-    /** 选图期间连卡片一起藏起来并放掉触摸，回来再恢复。 */
+    /** 选图期间连卡片一起藏起来并放掉触摸，回来再恢复；60 秒未返回则自动销毁隐形窗口释放状态锁。 */
     fun suspendForPicker(context: Context) {
         val app = context.applicationContext
         suspendPeekForPicker(app)
+        schedulePickerTimeout(app)
         val view = currentView ?: return
         val params = currentParams ?: return
         if (cardHiddenForPicker) return
@@ -1640,6 +1947,7 @@ object CaptureBubbleManager {
 
     fun resumeFromPicker(context: Context) {
         val app = context.applicationContext
+        cancelPickerTimeout()
         if (cardHiddenForPicker) {
             cardHiddenForPicker = false
             val view = currentView
@@ -1652,6 +1960,23 @@ object CaptureBubbleManager {
             }
         }
         resumePeekFromPicker(app)
+    }
+
+    private fun schedulePickerTimeout(app: Context) {
+        cancelPickerTimeout()
+        val runnable = Runnable {
+            pickerTimeoutRunnable = null
+            if (cardHiddenForPicker || "picker" in peekSuppressors) {
+                dismissImmediate(app)
+            }
+        }
+        pickerTimeoutRunnable = runnable
+        mainHandler.postDelayed(runnable, PICKER_SUSPEND_TIMEOUT_MS)
+    }
+
+    private fun cancelPickerTimeout() {
+        pickerTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        pickerTimeoutRunnable = null
     }
 
     /** 摘要 / 输入 / 结果态都可以向下拖动把手：整张卡滑向右边缘、缩成胶囊。 */
@@ -1747,12 +2072,12 @@ object CaptureBubbleManager {
                 view.alpha = 1f
                 view.translationX = 0f
                 view.translationY = 0f
-                showPeek(app, s, targetCenterY)
+                showPeek(app, s)
             }
             .start()
     }
 
-    private fun showPeek(app: Context, s: BubbleSession, centerY: Int) {
+    private fun showPeek(app: Context, s: BubbleSession) {
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
         // 任何残留的胶囊/目标先清掉，避免叠出第二颗。
         sweepStaleWindows(app)
@@ -1838,7 +2163,8 @@ object CaptureBubbleManager {
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = screenW - windowW - edgeMargin
-            y = (centerY - windowH / 2).coerceIn(safeTop, screenH - windowH - safeBottom)
+            // 小圈默认停右下角；卡片收起后才显示，不会挡住悬浮窗。
+            y = (screenH - windowH - dp(84)).coerceIn(safeTop, screenH - windowH - safeBottom)
         }
 
         // 删除目标改成底部居中的小胶囊 ✕：只有把胶囊真的拖到它上面松手才关闭。
@@ -2267,6 +2593,7 @@ object CaptureBubbleManager {
         cancelAutoDismiss()
         cancelPeekDismiss()
         cancelPeekEntrance()
+        cancelPickerTimeout()
         hideDropHint(app)
         val hadPeek = peekView != null
         peekView?.let { removeWindow(app, it) }
@@ -2292,3 +2619,21 @@ object CaptureBubbleManager {
         }
     }
 }
+
+/** 气泡里拆分 / 选图 / 关联退款三颗 chip 的可见性（纯逻辑，便于单测）。 */
+internal data class BubbleSplitChips(
+    val showSplit: Boolean,
+    val showImage: Boolean,
+    val showRefundLink: Boolean,
+)
+
+/**
+ * 只有退款隐藏拆分（走「关联退款」）；普通支出和普通收入都支持拆分，
+ * 「选图」跟着拆分开关走。
+ */
+internal fun splitRowVisibility(isRefund: Boolean, splitEnabled: Boolean): BubbleSplitChips =
+    if (isRefund) {
+        BubbleSplitChips(showSplit = false, showImage = false, showRefundLink = true)
+    } else {
+        BubbleSplitChips(showSplit = true, showImage = splitEnabled, showRefundLink = false)
+    }

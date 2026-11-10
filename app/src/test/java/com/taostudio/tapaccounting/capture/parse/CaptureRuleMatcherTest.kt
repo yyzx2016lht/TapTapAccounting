@@ -63,4 +63,22 @@ class CaptureRuleMatcherTest {
         assertNull(CaptureRuleMatcher.matchNoteCategory(rules, null))
         assertNull(CaptureRuleMatcher.matchNoteCategory(rules, "   "))
     }
+
+    @Test
+    fun `AssetNameResolver does not map bare yue to Alipay and preserves tail numbers`() {
+        val assets = listOf(
+            com.taostudio.tapaccounting.data.local.entity.Asset(id = 1, name = "微信", type = "FUND", balance = 0.0),
+            com.taostudio.tapaccounting.data.local.entity.Asset(id = 2, name = "支付宝", type = "FUND", balance = 0.0),
+            com.taostudio.tapaccounting.data.local.entity.Asset(id = 3, name = "工商银行(3529)", type = "FUND", balance = 0.0),
+            com.taostudio.tapaccounting.data.local.entity.Asset(id = 4, name = "工商银行(5468)", type = "FUND", balance = 0.0),
+        )
+        assertNull(com.taostudio.tapaccounting.logic.AssetNameResolver.resolve(assets, "余额"))
+        assertEquals("微信", com.taostudio.tapaccounting.logic.AssetNameResolver.resolve(assets, "零钱")?.name)
+        assertEquals("支付宝", com.taostudio.tapaccounting.logic.AssetNameResolver.resolve(assets, "支付宝余额")?.name)
+        assertEquals(
+            "工商银行(3529)",
+            com.taostudio.tapaccounting.logic.AssetNameResolver.resolve(assets, "工商银行储蓄卡（3529）")?.name,
+        )
+        assertNull(com.taostudio.tapaccounting.logic.AssetNameResolver.resolve(assets, "工商银行储蓄卡(9999)"))
+    }
 }

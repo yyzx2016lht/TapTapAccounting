@@ -10,6 +10,7 @@ import com.taostudio.tapaccounting.data.local.dao.CategoryDao
 import com.taostudio.tapaccounting.data.local.dao.RecurringPatternDao
 import com.taostudio.tapaccounting.data.local.entity.Category
 import com.taostudio.tapaccounting.logic.BillDeleteHelper
+import com.taostudio.tapaccounting.logic.CategoryPathResolver
 
 class CategoryRepository(
     private val categoryDao: CategoryDao,
@@ -70,31 +71,8 @@ class CategoryRepository(
     /** Get category tree by type (IO context). */suspend fun getCategoryTree(type: Int): List<CategoryNode> =
         buildCategoryTree(categoryDao.getCategoriesListByType(type))
 
-    suspend fun findCategoryByDisplayName(type: Int, displayName: String): Category? {
-        val parts = displayName
-            .replace(" > ", "/::/")
-            .replace(" - ", "/::/")
-            .replace("·", "/::/")
-            .split("/::/")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-        if (parts.isEmpty()) return null
-
-        val categories = categoryDao.getCategoriesListByType(type)
-        val leafName = parts.last()
-        val parentName = parts.getOrNull(parts.size - 2)
-        val parent = if (parentName.isNullOrBlank()) {
-            null
-        } else {
-            categories.firstOrNull { it.parentId == null && it.name == parentName }
-        }
-
-        return when {
-            parent != null -> categories.firstOrNull { it.parentId == parent.id && it.name == leafName }
-            else -> categories.firstOrNull { it.parentId == null && it.name == leafName }
-                ?: categories.firstOrNull { it.name == leafName }
-        }
-    }
+    suspend fun findCategoryByDisplayName(type: Int, displayName: String): Category? =
+        CategoryPathResolver.resolve(categoryDao.getCategoriesListByType(type), type, displayName)
 
     suspend fun addCategory(category: Category): Long {
         val maxOrder = categoryDao.getMaxSortOrder(category.type, category.parentId) ?: 0

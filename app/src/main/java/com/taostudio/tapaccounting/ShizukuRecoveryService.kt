@@ -3,6 +3,16 @@ package com.taostudio.tapaccounting
 import android.content.Context
 import android.util.Log
 
+/**
+ * Shizuku 常驻守护（root shell 脚本，10 秒轮询拉起进程）。
+ *
+ * 安全约定（2026-11-12 事故后加）：
+ *  PID 文件里的号会被系统复用。11-12 09:25 关闭开关时，stop() 直接 `kill` 了 PID 文件里的
+ *  1255，而当时 1255 已经是 `/system/bin/servicemanager`，结果服务管理器被杀、系统连环崩溃
+ *  并重启（bootreason=reboot,checkpoint_commit_failed）。因此：
+ *   1. stop() 只删 marker，让守护循环自行退出，绝不 kill；
+ *   2. 任何 "这个 pid 还活着吗" 的判断，都必须再校验 /proc/<pid>/cmdline 是不是本脚本。
+ */
 object ShizukuRecoveryService {
     private const val TAG = "ShizukuRecovery"
     private const val SCRIPT = "/data/local/tmp/tapaccounting_shizuku_recovery.sh"
@@ -33,14 +43,9 @@ object ShizukuRecoveryService {
 
         val output = ShizukuShell.exec(
             """
+            # 只删 marker，守护循环会在一个 CHECK_INTERVAL 内自行退出并清掉自己的 PID 文件。
+            # 绝不按 PID 文件 kill：陈旧 PID 可能已被系统复用给别的进程（曾误杀 servicemanager）。
             rm -f $MARKER
-            if [ -f $PID_FILE ]; then
-              pid="${'$'}(cat $PID_FILE 2>/dev/null)"
-              if [ -n "${'$'}pid" ]; then
-                kill "${'$'}pid" >/dev/null 2>&1
-              fi
-              rm -f $PID_FILE
-            fi
             echo stopped
             """.trimIndent()
         )
@@ -59,7 +64,8 @@ object ShizukuRecoveryService {
             alive=no
             if [ -f $PID_FILE ]; then
               pid="${'$'}(cat $PID_FILE 2>/dev/null)"
-              if [ -n "${'$'}pid" ] && kill -0 "${'$'}pid" >/dev/null 2>&1; then
+              if [ -n "${'$'}pid" ] && kill -0 "${'$'}pid" >/dev/null 2>&1 \
+                 && tr '\0' ' ' < "/proc/${'$'}pid/cmdline" 2>/dev/null | grep -q tapaccounting_shizuku_recovery; then
                 alive=yes
               fi
             fi
@@ -122,6 +128,7 @@ object ShizukuRecoveryService {
             }
 
             recover_if_needed() {
+              [ -f "__D__MARKER" ] || return 0
               package_exists || return 0
               apply_allowlists
               has_process && return 0
@@ -154,12 +161,17 @@ object ShizukuRecoveryService {
             TAPACCOUNTING_RECOVERY
             chmod 700 $SCRIPT
             touch $MARKER
+            # PID 文件可能残留且 pid 会被系统复用（曾误杀 servicemanager 导致重启）：
+            # 只有 kill -0 通过 且 /proc/<pid>/cmdline 命中本脚本名，才算守护真的在跑。
             if [ -f $PID_FILE ]; then
               old_pid="${'$'}(cat $PID_FILE 2>/dev/null)"
-              if [ -n "${'$'}old_pid" ] && kill -0 "${'$'}old_pid" >/dev/null 2>&1; then
+              if [ -n "${'$'}old_pid" ] && kill -0 "${'$'}old_pid" >/dev/null 2>&1 \
+                 && tr '\0' ' ' < "/proc/${'$'}old_pid/cmdline" 2>/dev/null | grep -q tapaccounting_shizuku_recovery; then
                 echo already-running pid="${'$'}old_pid"
                 exit 0
               fi
+              # 陈旧 PID 文件（pid 已被复用）：直接清掉，重新拉起守护
+              rm -f $PID_FILE
             fi
             nohup sh $SCRIPT >/dev/null 2>&1 &
             sleep 1

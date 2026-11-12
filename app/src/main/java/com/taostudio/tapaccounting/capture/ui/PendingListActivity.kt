@@ -94,6 +94,14 @@ class PendingListActivity : Activity() {
     private val ruleViews by lazy {
         RuleMappingViews(this, scope) { load() }.apply {
             onSyncDataRules = { dataRuleViews.syncFromLocal() }
+            onAssetRulesMutated = { updatedRules ->
+                latestSnapshot = latestSnapshot?.copy(assetRules = updatedRules)
+                pendingTabNeedsReload = true
+            }
+            onCategoryRulesMutated = { updatedRules ->
+                latestSnapshot = latestSnapshot?.copy(accountingRules = updatedRules)
+                pendingTabNeedsReload = true
+            }
         }
     }
     private val dataRuleViews by lazy {
@@ -103,7 +111,12 @@ class PendingListActivity : Activity() {
             onDataChanged = { load() },
             onExport = { exportRuleBundle() },
             onImport = { importRuleBundle() },
-        )
+        ).apply {
+            onRuleBundleMutated = { updatedBundle ->
+                latestSnapshot = latestSnapshot?.copy(ruleBundle = updatedBundle)
+                pendingTabNeedsReload = true
+            }
+        }
     }
     private val rowTimeFormat = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
     private val prefillTimeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
@@ -112,6 +125,7 @@ class PendingListActivity : Activity() {
     /** 规则页内分段：0 数据规则 / 1 分类规则 / 2 资产映射。 */
     private var rulesSection = 0
     private var latestSnapshot: Snapshot? = null
+    private var pendingTabNeedsReload = false
     private var isAiBusy = false
     private var ignoredExpanded = false
     /** null=全部；否则是 CaptureStatus.RECORDED / IGNORED / DUPLICATE。 */
@@ -309,7 +323,12 @@ class PendingListActivity : Activity() {
                         savedSettingsScrollY = 0
                         currentTab = index
                         updateTabSelection()
-                        latestSnapshot?.let { renderCurrentTab(it) }
+                        if (index == 0 && pendingTabNeedsReload) {
+                            pendingTabNeedsReload = false
+                            load()
+                        } else {
+                            latestSnapshot?.let { renderCurrentTab(it) }
+                        }
                     }
                 }
             }.also { segmentTrack.addView(it) }
@@ -391,6 +410,11 @@ class PendingListActivity : Activity() {
                     }
                     val ping = bridge.pingDetail()
                     val accountingCtx = if (ping.ok) bridge.getAccountingContext() else null
+                    val archivedAssets = db.assetDao().getAllAssetsList()
+                        .asSequence()
+                        .filter { it.isArchived }
+                        .map { it.name }
+                        .toList()
                     Snapshot(
                         pendingItems = pendingItems,
                         ignoredItems = repository.listIgnored(50),
@@ -401,6 +425,7 @@ class PendingListActivity : Activity() {
                         accountingRules = db.accountingRuleDao().listAll(),
                         ruleBundle = RuleBundleStore.load(this@PendingListActivity),
                         accountingContext = accountingCtx,
+                        archivedAssets = archivedAssets,
                         bridgeAvailable = ping.ok,
                         aiEnabled = ping.aiEnabled,
                     )
@@ -522,7 +547,11 @@ class PendingListActivity : Activity() {
             content.addView(
                 when (rulesSection) {
                     1 -> ruleViews.buildCategoryRuleTab(snapshot.accountingRules, snapshot.accountingContext)
-                    2 -> ruleViews.buildAssetMappingTab(snapshot.assetRules, snapshot.accountingContext)
+                    2 -> ruleViews.buildAssetMappingTab(
+                        snapshot.assetRules,
+                        snapshot.accountingContext,
+                        snapshot.archivedAssets,
+                    )
                     else -> dataRuleViews.buildDataRuleTab(snapshot.ruleBundle)
                 },
             )
@@ -1185,6 +1214,20 @@ class PendingListActivity : Activity() {
         )
     }
 
+    /**
+     * 卡片里改完资产后同步内存快照：汇总「一键入账」读的是 latestSnapshot，
+     * 不同步会继续用旧资产名去入账。
+     */
+    private fun applyPendingAssetUpdate(itemId: String, assetName: String?) {
+        val snapshot = latestSnapshot ?: return
+        latestSnapshot = snapshot.copy(
+            pendingItems = snapshot.pendingItems.map { item ->
+                if (item.id == itemId) item.copy(assetName = assetName) else item
+            }
+        )
+        updateSummaryStatsOnly()
+    }
+
     private fun updatePendingBook(itemId: String, book: String) {
         val chip = pendingBookChips[itemId] ?: return
         chip.text = "账本 · $book"
@@ -1819,6 +1862,8 @@ class PendingListActivity : Activity() {
         }
 
         val mappedAsset = item.assetName
+        // 卡片是渲染快照：资产 chip 改选后要立刻反映到「直接入账 / 悬浮窗细改」的草稿里。
+        var currentAsset = item.assetName
         val rawChannel = item.paymentMethodRaw
         val hasAsset = !mappedAsset.isNullOrBlank()
         val neutralRefundAsset = isRefund && rawChannel.isNullOrBlank()
@@ -1838,7 +1883,9 @@ class PendingListActivity : Activity() {
             trailingIconRes = R.drawable.ic_chevron_down,
             trailingIconTint = if (okAssetStyle) CaptureUi.TEXT_SECONDARY else CaptureUi.WARNING,
         ) {
-            showAssetPicker(item, ctx)
+            showAssetPicker(item, ctx) { picked ->
+                currentAsset = picked.takeIf { it.isNotBlank() }
+            }
         }.apply {
             maxWidth = dp(190)
         }
@@ -2708,6 +2755,8 @@ class PendingListActivity : Activity() {
             val draft = item.copy(
                 note = draftNote.ifBlank { item.note },
                 categoryName = currentCategory ?: item.categoryName,
+                // 账户 chip 是本地选择，落库是异步的；入账必须用当前选择，否则会一直用渲染时的旧资产。
+                assetName = currentAsset,
                 splitRequested = splitRequested,
                 // 账本 chip 是本地选择，可能还没等到 load() 刷新 Snapshot；入账必须用当前选择。
                 bookName = currentBook,
@@ -2770,6 +2819,7 @@ class PendingListActivity : Activity() {
                 item.copy(
                     note = draftNote.ifBlank { item.note },
                     categoryName = currentCategory ?: item.categoryName,
+                    assetName = currentAsset,
                     bookName = currentBook,
                 )
             )
@@ -2995,6 +3045,7 @@ class PendingListActivity : Activity() {
                     rawChannel = rawChannel,
                     isRefund = CaptureTypeRules.isRefundLike(item.subType, item.needsRefundLink),
                 )
+                applyPendingAssetUpdate(item.id, chosenAsset.takeIf { it.isNotBlank() })
                 onPicked?.invoke(chosenAsset)
             }
         }
@@ -4579,6 +4630,7 @@ class PendingListActivity : Activity() {
         val accountingRules: List<AccountingRule>,
         val ruleBundle: RuleBundleCodec.Bundle,
         val accountingContext: AccountingContext?,
+        val archivedAssets: List<String> = emptyList(),
         val bridgeAvailable: Boolean,
         val aiEnabled: Boolean,
     )

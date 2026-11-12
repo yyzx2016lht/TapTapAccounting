@@ -528,7 +528,8 @@ class CalendarActivity : AppCompatActivity() {
             actions = object : BillDetailSheetActions(
                 context = this,
                 scope = lifecycleScope,
-                onDataChanged = { loadDataForMonth() },
+                // 删除/恢复账单会写 bills 表，loadDataForMonth() 订阅的 Room Flow 会自动推送更新；
+                // 这里再重跑一次只会取消并重建 Flow 订阅，造成额外闪烁。
                 undoAnchor = { findViewById(android.R.id.content) }
             ) {
                 override fun onRefund(bill: Bill) {

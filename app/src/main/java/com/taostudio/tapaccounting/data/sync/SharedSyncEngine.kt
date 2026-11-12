@@ -13,6 +13,7 @@ import com.taostudio.tapaccounting.data.local.entity.SyncOperation
 import com.taostudio.tapaccounting.data.local.entity.SyncState
 import com.taostudio.tapaccounting.data.sync.protocol.Operation
 import com.taostudio.tapaccounting.data.sync.protocol.ManifestValidator
+import com.taostudio.tapaccounting.logic.CategoryPathResolver
 import com.taostudio.tapaccounting.widget.ExpenseWidgetUpdater
 import kotlinx.coroutines.delay
 import java.security.MessageDigest
@@ -234,6 +235,7 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
         val localMemberId = db.sharedLedgerDao().getById(ledgerId)?.localMemberId ?: return
         db.withTransaction {
             val incomingById = snapshot.bills.associateBy { it.sharedId!! }
+            val allCategories = db.categoryDao().getAllCategoriesList()
             val current = db.billDao().getAllByBookName(bookName)
                 .filter { it.isShared && it.memberId == snapshot.memberId && it.sharedId != null }
 
@@ -246,8 +248,10 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
             incomingById.forEach { (sharedId, remote) ->
                 if (!snapshotCovers(ledgerId, sharedId, snapshot.generatedAt)) return@forEach
                 val existing = db.billDao().getBySharedId(sharedId)
+                // 按整条「父 - 子」路径挂回本地分类：同名二级分类（宠物 - 药品 / 医疗 - 药品）
+                // 只看叶子名会挂到第一个同名分类上，同步一次就错一笔。
                 val localCategoryId = remote.categoryName.takeIf { it.isNotBlank() }
-                    ?.let { db.categoryDao().getCategoryByNameAndType(it.substringAfterLast(" - "), remote.type)?.id }
+                    ?.let { CategoryPathResolver.resolve(allCategories, remote.type, it)?.id }
                 val incoming = SharedBillAssetBindingPolicy.merge(existing, remote.copy(
                     id = existing?.id ?: 0,
                     bookName = bookName,
@@ -368,7 +372,13 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
         }
         val decoded = gson.fromJson(op.payload, Bill::class.java)
         val localCategoryId = decoded.categoryName.takeIf { it.isNotBlank() }
-            ?.let { db.categoryDao().getCategoryByNameAndType(it.substringAfterLast(" - "), decoded.type)?.id }
+            ?.let {
+                CategoryPathResolver.resolve(
+                    db.categoryDao().getAllCategoriesList(),
+                    decoded.type,
+                    it
+                )?.id
+            }
         val incoming = SharedBillAssetBindingPolicy.merge(existing, decoded.copy(
             id = existing?.id ?: 0, bookName = bookName, sharedId = op.entityId,
             memberId = op.memberId, isShared = true, sharedRevision = op.revision, categoryId = localCategoryId,
@@ -390,7 +400,13 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
         }
         val decoded = SharedBudgetPayloadCodec.decode(op.payload) ?: return
         val localCategoryId = decoded.categoryName?.takeIf { it.isNotBlank() }
-            ?.let { db.categoryDao().getCategoryByNameAndType(it.substringAfterLast(" - "), Bill.TYPE_EXPENSE)?.id }
+            ?.let {
+                CategoryPathResolver.resolve(
+                    db.categoryDao().getAllCategoriesList(),
+                    Bill.TYPE_EXPENSE,
+                    it
+                )?.id
+            }
         val localCategoryKey = when {
             decoded.categoryKey == Budget.TOTAL_CATEGORY_KEY -> Budget.TOTAL_CATEGORY_KEY
             localCategoryId != null -> localCategoryId

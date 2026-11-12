@@ -214,12 +214,7 @@ class AssetStatsActivity : AppCompatActivity() {
             refundedAmountInBillCurrency = ::refundedAmountInBillCurrency,
             baseOriginalAmount = ::baseOriginalAmount,
             buildAssetDetailFormula = ::buildAssetDetailFormula,
-            onDataChanged = {
-                filteredBillsCache.clear()
-                billRowsCache.clear()
-                categoryBreakdownCache.clear()
-                loadAssetAndBills()
-            },
+            onDataChanged = { refreshAssetAndBillsPreservingSelection() },
             getRecyclerView = { rvBillList }
         )
     }
@@ -269,11 +264,8 @@ class AssetStatsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (hasResumedOnce) {
-            // 独立账单详情页返回后，刷新账单列表和统计缓存。
-            filteredBillsCache.clear()
-            billRowsCache.clear()
-            categoryBreakdownCache.clear()
-            loadAssetAndBills()
+            // 独立账单详情页返回后，刷新账单列表和统计缓存，保留当前年月筛选。
+            refreshAssetAndBillsPreservingSelection()
         } else {
             hasResumedOnce = true
         }
@@ -449,22 +441,16 @@ class AssetStatsActivity : AppCompatActivity() {
                     withContext(Dispatchers.Main) {
                         // 删除完成：退出多选（底栏滑出），撤销条等底栏走完再出来。
                         billAdapter.clearSelection()
-                        filteredBillsCache.clear()
-                        billRowsCache.clear()
-                        categoryBreakdownCache.clear()
-                        loadAssetAndBills()
+                        refreshAssetAndBillsPreservingSelection()
                         BillUndoController.showAfterSelectionExit(
                             anchor = findViewById(android.R.id.content),
                             message = getString(R.string.deleted_bills_fmt, targets.size),
                             rows = rows,
                             onRestored = {
-                                filteredBillsCache.clear()
-                                billRowsCache.clear()
-                                categoryBreakdownCache.clear()
                                 BillRowAnimator.restoreThen(
                                     rvBillList,
                                     rows.map { it.originalBillId }
-                                ) { loadAssetAndBills() }
+                                ) { refreshAssetAndBillsPreservingSelection() }
                             }
                         )
                     }
@@ -521,10 +507,7 @@ class AssetStatsActivity : AppCompatActivity() {
 
                         else -> {
                             if (movedCount > 0) {
-                                filteredBillsCache.clear()
-                                billRowsCache.clear()
-                                categoryBreakdownCache.clear()
-                                loadAssetAndBills()
+                                refreshAssetAndBillsPreservingSelection()
                             }
                             Toast.makeText(
                                 this@AssetStatsActivity,
@@ -546,10 +529,7 @@ class AssetStatsActivity : AppCompatActivity() {
             ) {
                 // 保留多选模式，只清空勾选，方便连续处理多批。
                 billAdapter.deselectAll()
-                filteredBillsCache.clear()
-                billRowsCache.clear()
-                categoryBreakdownCache.clear()
-                loadAssetAndBills()
+                refreshAssetAndBillsPreservingSelection()
             }
         }
         updateStatsMultiSelectUi(0)
@@ -669,7 +649,15 @@ class AssetStatsActivity : AppCompatActivity() {
         updatePieToggleState()
     }
 
-    private fun loadAssetAndBills() {
+    private fun refreshAssetAndBillsPreservingSelection() {
+        filteredBillsCache.clear()
+        billRowsCache.clear()
+        categoryBreakdownCache.clear()
+        assetStatsCacheByAssetId.remove(assetId)
+        loadAssetAndBills(resetSelection = false)
+    }
+
+    private fun loadAssetAndBills(resetSelection: Boolean = true) {
         val requestSeq = ++loadSequence
         fullBillsLoadJob?.cancel()
         billListProgressJob?.cancel()
@@ -679,7 +667,7 @@ class AssetStatsActivity : AppCompatActivity() {
             currentAsset = cached.asset
             allAssetBills = cached.bills
             filteredBillsCache.clear()
-            initDateChips(resetSelection = true)
+            initDateChips(resetSelection = resetSelection)
             renderAll()
         }
 
@@ -707,14 +695,15 @@ class AssetStatsActivity : AppCompatActivity() {
             val previewAsset = previewResult.first
             val previewBills = previewResult.second
                 .sortedWith(compareByDescending<Bill> { it.time }.thenByDescending { it.id })
-            val shouldRenderPreview = cached == null || cached.asset.id != previewAsset.id
+            val shouldRenderPreview = (resetSelection || currentAsset?.id != previewAsset.id) &&
+                (cached == null || cached.asset.id != previewAsset.id)
             if (shouldRenderPreview) {
                 currentAsset = previewAsset
                 allAssetBills = previewBills
                 filteredBillsCache.clear()
                 billRowsCache.clear()
                 categoryBreakdownCache.clear()
-                initDateChips(resetSelection = true)
+                initDateChips(resetSelection = resetSelection)
                 renderAll()
             }
 
@@ -724,8 +713,7 @@ class AssetStatsActivity : AppCompatActivity() {
                 }.sortedWith(compareByDescending<Bill> { it.time }.thenByDescending { it.id })
                 if (requestSeq != loadSequence) return@launch
 
-                val changed = fullBills.size != allAssetBills.size ||
-                    fullBills.firstOrNull()?.id != allAssetBills.firstOrNull()?.id
+                val changed = currentAsset != previewAsset || fullBills != allAssetBills
 
                 currentAsset = previewAsset
                 allAssetBills = fullBills

@@ -18,6 +18,7 @@ import com.taostudio.tapaccounting.data.backup.BackupInitHelper
 import com.taostudio.tapaccounting.data.backup.BackupCacheCleaner
 import com.taostudio.tapaccounting.data.sync.SharedSyncScheduler
 import com.taostudio.tapaccounting.data.sync.SharedMutationHooks
+import com.taostudio.tapaccounting.capture.notify.CaptureNotificationSync
 import com.taostudio.tapaccounting.capture.notify.CaptureNotifier
 import com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine
 import com.taostudio.tapaccounting.capture.rule.CaptureLegacyImporter
@@ -65,6 +66,8 @@ class TapApplication : Application() {
         // 主 APK 不内置 GPL 规则包，首次从已安装插件导出到 filesDir/rule_bundle.json；
         // 插件没装/导出失败时规则引擎只跑本地备注/资产规则。
         CaptureNotifier.ensureChannel(this)
+        // 待记状态任何变化都重算通知栏（敲击悬浮窗、批量入账、拆单、图片记账等路径以前会漏刷）。
+        CaptureNotificationSync.start(this)
         CoroutineScope(Dispatchers.IO).launch {
             CaptureRuleBundleBootstrap.ensureImported(this@TapApplication)
             CaptureLegacyImporter.importIfNeeded(this@TapApplication)

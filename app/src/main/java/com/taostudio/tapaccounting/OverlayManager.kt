@@ -755,7 +755,11 @@ class OverlayManager(private val ctx: Context) {
             screenCaptureForPendingSplit = false
             pendingScreenCaptureFile = screenCaptureFileFromUri(uri)
             finishScreenCaptureFlow(restoreOverlay = true)
-            pendingCaptureController?.splitCurrentItemWithImage(uri)
+            // 与普通截屏记账保持一致：先给成功反馈，再进识图拆单，避免点完像什么都没发生
+            Utils.toast(ctx, ctx.getString(R.string.toast_screenshot_success))
+            playCaptureDoneHint {
+                pendingCaptureController?.splitCurrentItemWithImage(uri)
+            }
             return
         }
         pendingScreenCaptureFile = screenCaptureFileFromUri(uri)

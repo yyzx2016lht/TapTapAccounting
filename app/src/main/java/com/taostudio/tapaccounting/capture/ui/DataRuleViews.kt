@@ -52,13 +52,18 @@ internal class DataRuleViews(
     private val onExport: () -> Unit = {},
     private val onImport: () -> Unit = {},
 ) {
+    /** 当规则包结构发生增删改同步时通知宿主更新快照，避免整页重刷。 */
+    var onRuleBundleMutated: ((RuleBundleCodec.Bundle) -> Unit)? = null
     private val density = activity.resources.displayMetrics.density
     private val dateFormat = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
     private var visibleLimit = 50
-    /** 本页当前的规则包副本：启停只改这里，不整页 reload。 */
+    /** 本页当前的规则包副本：启停/增删改同步只改这里，不整页 reload。 */
     private var currentBundle: RuleBundleCodec.Bundle? = null
     /** 局部更新回调：只刷新页头/分类计数，不重建整页。 */
     private var onLocalBundleChanged: (() -> Unit)? = null
+    /** 规则增删改/同步后的局部更新回调：刷新页头、分类计数与当前筛选列表。 */
+    private var onLocalBundleStructureChanged: (() -> Unit)? = null
+    private var isBundleViewAttached: () -> Boolean = { false }
 
     private fun dp(value: Int): Int = (value * density + 0.5f).toInt()
 
@@ -308,9 +313,15 @@ internal class DataRuleViews(
             }
         }
         updateChips()
+        isBundleViewAttached = { scroll.isAttachedToWindow }
         onLocalBundleChanged = {
             refreshHeader()
             updateChips()
+        }
+        onLocalBundleStructureChanged = {
+            refreshHeader()
+            updateChips()
+            renderList(searchBox.text?.toString().orEmpty())
         }
 
         searchBox.addTextChangedListener(object : TextWatcher {
@@ -460,11 +471,13 @@ internal class DataRuleViews(
 
     private fun updateLocalRuleEnabled(rule: RuleBundleCodec.Rule, enabled: Boolean) {
         val bundle = currentBundle ?: return
-        currentBundle = bundle.copy(
+        val updated = bundle.copy(
             rules = bundle.rules.map {
                 if (it.systemRuleName == rule.systemRuleName) it.copy(enabled = enabled) else it
             },
         )
+        currentBundle = updated
+        onRuleBundleMutated?.invoke(updated)
         onLocalBundleChanged?.invoke()
     }
 
@@ -726,7 +739,7 @@ internal class DataRuleViews(
                     )
                     .setPositiveButton("好的", null)
                     .show()
-                onDataChanged()
+                reloadBundleAndRefreshInPlace()
             } else {
                 AlertDialog.Builder(activity)
                     .setTitle("同步失败")
@@ -922,7 +935,7 @@ internal class DataRuleViews(
                     RuleBundleStore.delete(activity, rule)
                 }
                 toast("已删除「${rule.name}」")
-                onDataChanged()
+                reloadBundleAndRefreshInPlace()
             } catch (t: Throwable) {
                 toast("删除失败：${t.message ?: t.javaClass.simpleName}")
             }
@@ -1779,10 +1792,23 @@ internal class DataRuleViews(
                 }
                 toast(successMessage)
                 onSaved?.invoke()
-                onDataChanged()
+                reloadBundleAndRefreshInPlace()
             } catch (t: Throwable) {
                 toast("保存失败：${t.message ?: t.javaClass.simpleName}")
             }
+        }
+    }
+
+    private suspend fun reloadBundleAndRefreshInPlace() {
+        val updatedBundle = withContext(Dispatchers.IO) {
+            RuleBundleStore.load(activity)
+        }
+        currentBundle = updatedBundle
+        onRuleBundleMutated?.invoke(updatedBundle)
+        if (isBundleViewAttached()) {
+            onLocalBundleStructureChanged?.invoke()
+        } else if (onRuleBundleMutated == null) {
+            onDataChanged()
         }
     }
 

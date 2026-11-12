@@ -22,6 +22,7 @@ import com.taostudio.tapaccounting.data.local.entity.ExternalImport
 import com.taostudio.tapaccounting.logic.AssetNameResolver
 import com.taostudio.tapaccounting.logic.BillMutationService
 import com.taostudio.tapaccounting.logic.CategoryNameResolver
+import com.taostudio.tapaccounting.logic.CategoryPathResolver
 import com.taostudio.tapaccounting.logic.DuplicateCaptureException
 import com.taostudio.tapaccounting.logic.PaymentGroups
 import com.taostudio.tapaccounting.logic.RefundImportAction
@@ -333,7 +334,8 @@ internal object CaptureImportService {
             type == Bill.TYPE_TRANSFER && subType == Bill.SUBTYPE_REPAYMENT ->
                 "还款到${toAsset?.name.orEmpty()}"
             type == Bill.TYPE_TRANSFER -> "转账到${toAsset?.name.orEmpty()}"
-            else -> resolvedCategory?.name.orEmpty()
+            // 存完整展示路径（「宠物 - 药品」），否则后续任何按名字反查都会丢掉父级。
+            else -> resolvedCategory?.let { CategoryPathResolver.displayPath(allCategories, it) }.orEmpty()
         }
 
         val effectiveFeeCents = when {
@@ -916,7 +918,7 @@ internal object CaptureImportService {
                         currency = currency,
                         exchangeRate = 1.0,
                         categoryId = category.id,
-                        categoryName = category.name,
+                        categoryName = CategoryPathResolver.displayPath(categories, category),
                         accountId = asset?.id,
                         accountName = asset?.name.orEmpty(),
                         time = paidAt,

@@ -73,6 +73,7 @@ class AccountingFormController(
     fun updateCaptureContext(captureId: String?, requestId: String?) {
         this.captureId = captureId
         this.requestId = requestId
+        this.userPickedAccount1 = false
         updateCategoryBadge()
         updateSaveButtonState()
     }
@@ -105,7 +106,10 @@ class AccountingFormController(
         val customCurrencyRate: Double? = null,
         val customCurrencyTargetAmount: Double? = null,
         val hasConfirmedCurrencyRate: Boolean = false,
+        val userPickedAccount1: Boolean = false,
     )
+
+    private var userPickedAccount1 = false
 
     private var onRemarkChanged: ((String) -> Unit)? = null
     private var suppressRemarkCallback = false
@@ -150,6 +154,7 @@ class AccountingFormController(
         customCurrencyRate = customCurrencyRate,
         customCurrencyTargetAmount = customCurrencyTargetAmount,
         hasConfirmedCurrencyRate = hasConfirmedCurrencyRate,
+        userPickedAccount1 = userPickedAccount1,
     )
 
     /** 恢复表单内容；传 null 表示回到普通空白新账。 */
@@ -190,6 +195,7 @@ class AccountingFormController(
             customCurrencyRate = snapshot.customCurrencyRate
             customCurrencyTargetAmount = snapshot.customCurrencyTargetAmount
             hasConfirmedCurrencyRate = snapshot.hasConfirmedCurrencyRate
+            userPickedAccount1 = snapshot.userPickedAccount1
             if (snapshot.isRefundMode) {
                 enterRefundMode()
             } else if (isRefundMode) {
@@ -220,6 +226,7 @@ class AccountingFormController(
             clearAiSuggestionState()
             resetTransientRateState()
             hideAiConfirmBar()
+            userPickedAccount1 = false
             if (isRefundMode) exitRefundMode()
             editingBillId = null
             selectedFormBook = BookAccountManager.resolveWritableBook(
@@ -620,11 +627,11 @@ class AccountingFormController(
             val bill = db.billDao().getBillById(info.billId)
             if (bill != null) {
                 val type = if (bill.type == 1) 1 else 0
-                val leaf = clean.substringAfterLast(" - ").substringAfterLast(" > ").trim()
-                val categories = db.categoryDao().getAllCategoriesList()
-                val categoryId = categories.firstOrNull { it.type == type && it.name == leaf }?.id
-                    ?: categories.firstOrNull { it.name == leaf }?.id
-                    ?: bill.categoryId
+                val categoryId = CategoryPathResolver.resolve(
+                    categories = db.categoryDao().getCategoriesListByType(type),
+                    type = type,
+                    rawPath = clean
+                )?.id ?: bill.categoryId
                 if (categoryId != null) {
                     runCatching { db.billDao().updateBillCategory(info.billId, clean, categoryId) }
                 }
@@ -1362,6 +1369,7 @@ class AccountingFormController(
                             if (selectableAssets.isNotEmpty()) {
                                 OverlayDialogs.showGridAssetPicker(ctx, tvAccount.text.toString(), title, assetFilter) { selectedName ->
                                     if (selectedName.isBlank()) {
+                                        userPickedAccount1 = false
                                         // 清空资产：恢复占位文案，重置图标与汇率状态
                                         tvAccount.text = if (isRepaymentMode || spType.selectedItemPosition == 2) {
                                             ctx.getString(R.string.from_account)
@@ -1380,6 +1388,7 @@ class AccountingFormController(
                                         hasCheckedInvestmentSchedulePrompt = false
                                         return@showGridAssetPicker
                                     }
+                                    userPickedAccount1 = true
                                     tvAccount.text = selectedName
                                     refreshAccountIconForName(selectedName)
                                     customTransferRate = null
@@ -2661,9 +2670,13 @@ class AccountingFormController(
                 null
             } else {
                 val categoryDbType = if (type == 1) 1 else 0
-                db.categoryDao().getCategoriesListByType(categoryDbType)
-                    .firstOrNull { it.name == finalCategory.substringAfterLast(" - ").substringAfterLast(" > ").trim() }
-                    ?.id
+                // 必须按「父 - 子」整条路径反查：二级分类名不唯一（宠物 - 药品 / 医疗 - 药品），
+                // 只看叶子名会把宠物用药挂到医疗的「药品」上。
+                CategoryPathResolver.resolve(
+                    categories = db.categoryDao().getCategoriesListByType(categoryDbType),
+                    type = categoryDbType,
+                    rawPath = finalCategory
+                )?.id
             }
 
             var rBill = Bill(
@@ -2809,6 +2822,16 @@ class AccountingFormController(
                             requestId = requestId
                         )
                     }
+                    if (isAssetFeatureEnabled && userPickedAccount1 && asset1 != null) {
+                        runCatching {
+                            CapturePluginClient.updateCaptureDraft(
+                                context = ctx,
+                                captureId = pendingCaptureId,
+                                assetName = asset1.name,
+                                rememberAsset = true,
+                            )
+                        }
+                    }
                 }
                 // 所有新账单/编辑账单都记录分类来源；手动新账默认“用户自选”。
                 if (rBill.id > 0L && rBill.type in 0..1 && rBill.categoryName.isNotBlank()) {
@@ -2833,6 +2856,7 @@ class AccountingFormController(
                 // 本次捕获已消费：表单可能继续留着记下一笔，不能复用同一个 captureId。
                 captureId = null
                 requestId = null
+                userPickedAccount1 = false
             }
 
             withContext(Dispatchers.Main) {
@@ -3560,6 +3584,7 @@ class AccountingFormController(
         }
         
         val assetNameFromJson = json.optString("asset_name", json.optString("account", ""))
+        userPickedAccount1 = false
         if (isAssetFeatureEnabled) {
             if (assetNameFromJson.isNotEmpty()) {
                 tvAccount.text = assetNameFromJson

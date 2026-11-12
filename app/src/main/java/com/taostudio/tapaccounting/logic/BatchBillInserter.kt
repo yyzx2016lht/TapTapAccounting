@@ -106,9 +106,12 @@ object BatchBillInserter {
                 null
             } else {
                 val categoryDbType = if (typeIndex == 1) 1 else 0
-                val leaf = cat.substringAfterLast(" - ").substringAfterLast(" > ").trim()
-                db.categoryDao().getCategoriesListByType(categoryDbType)
-                    .firstOrNull { it.name == leaf }?.id
+                // 按整条「父 - 子」路径反查；只看叶子名会把同名二级分类（药品）挂错父级。
+                CategoryPathResolver.resolve(
+                    categories = db.categoryDao().getCategoriesListByType(categoryDbType),
+                    type = categoryDbType,
+                    rawPath = cat
+                )?.id
             }
 
             val bill = Bill(

@@ -386,14 +386,17 @@ internal fun findBestMatch(input: String, candidates: List<String>): String? {
     if (candidates.contains(rawInput)) return rawInput
 
     val normalizedInput = normalizeCategoryPath(rawInput)
-    candidates.firstOrNull { normalizeCategoryPath(it) == normalizedInput }?.let { return it }
+    val exact = candidates.filter { normalizeCategoryPath(it) == normalizedInput }
+    if (exact.size == 1) return exact.single()
 
+    // 叶子名兜底：同名二级分类可能挂在不同的父级下（宠物 - 药品 / 医疗 - 药品），
+    // 只有唯一命中才算数，多条命中一律判不了——猜错就是静默错账。
     val leafToken = categoryLeafToken(normalizedInput)
-    candidates.firstOrNull { categoryLeafToken(it) == leafToken }?.let { return it }
+    val byLeaf = candidates.filter { categoryLeafToken(it) == leafToken }
+    if (byLeaf.size == 1) return byLeaf.single()
 
     val compactInput = categoryCompactToken(normalizedInput)
-    candidates.firstOrNull { categoryCompactToken(it) == compactInput }?.let { return it }
-    return null
+    return candidates.filter { categoryCompactToken(it) == compactInput }.singleOrNull()
 }
 
 internal fun resolveOtherCategory(candidates: List<String>): String? =

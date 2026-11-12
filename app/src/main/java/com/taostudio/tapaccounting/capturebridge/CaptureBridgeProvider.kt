@@ -23,6 +23,7 @@ import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.logic.AssetNameResolver
 import com.taostudio.tapaccounting.logic.CategoryNameResolver
+import com.taostudio.tapaccounting.logic.CategoryPathResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -436,7 +437,8 @@ class CaptureBridgeProvider : ContentProvider() {
             val type = out.optInt("type", 0).coerceIn(0, 1)
             val category = CategoryNameResolver.resolve(categories, rawCategory, type)
             if (category != null) {
-                out.put("category_name", category.name)
+                // 预填也要带父级（「宠物 - 药品」）；只给叶子名，保存时又会退化成按名字猜。
+                out.put("category_name", CategoryPathResolver.displayPath(categories, category))
             } else {
                 // 陌生分类不硬塞进本地分类；让用户在悬浮窗自己选。
                 out.remove("category_name")

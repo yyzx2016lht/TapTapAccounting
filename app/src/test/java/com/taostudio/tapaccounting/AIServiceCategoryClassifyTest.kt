@@ -14,6 +14,12 @@ class AIServiceCategoryClassifyTest {
     private val salary = Category(id = 5, name = "工资", type = 1)
     private val categories = listOf(food, fruit, drink, drinkLeaf, salary)
 
+    private val pet = Category(id = 6, name = "宠物", type = 0)
+    private val petDrug = Category(id = 7, name = "药品", type = 0, parentId = 6)
+    private val medical = Category(id = 8, name = "医疗", type = 0)
+    private val medicalDrug = Category(id = 9, name = "药品", type = 0, parentId = 8)
+    private val duplicateLeafCategories = categories + listOf(pet, petDrug, medical, medicalDrug)
+
     @Test
     fun `exact leaf name resolves`() {
         assertEquals(fruit, resolveClassifiedCategory("水果", categories, 0))
@@ -41,6 +47,14 @@ class AIServiceCategoryClassifyTest {
     fun `type mismatch is rejected`() {
         assertNull(resolveClassifiedCategory("工资", categories, 0))
         assertNull(resolveClassifiedCategory("水果", categories, 1))
+    }
+
+    @Test
+    fun `duplicate leaf from different parents must carry parent`() {
+        // 模型只回「药品」时不能猜：宠物/医疗下各有一个药品。
+        assertNull(resolveClassifiedCategory("药品", duplicateLeafCategories, 0))
+        assertEquals(petDrug, resolveClassifiedCategory("宠物 - 药品", duplicateLeafCategories, 0))
+        assertEquals(medicalDrug, resolveClassifiedCategory("医疗 - 药品", duplicateLeafCategories, 0))
     }
 
     @Test

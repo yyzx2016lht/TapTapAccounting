@@ -57,6 +57,130 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
+internal data class AssetMappingSection(
+    val assetName: String,
+    val rules: List<AssetMappingRule>,
+)
+
+internal data class AssetMappingLayout(
+    val hasAppAssets: Boolean,
+    val activeSections: List<AssetMappingSection>,
+    val archivedSections: List<AssetMappingSection>,
+    val unmatchedRules: List<AssetMappingRule>,
+    val fallbackSections: List<AssetMappingSection>,
+)
+
+internal fun buildAssetMappingLayout(
+    rules: List<AssetMappingRule>,
+    activeAssetNames: List<String>,
+    archivedAssetNames: List<String>,
+    query: String,
+): AssetMappingLayout {
+    val activeAssets = ArrayList<String>()
+    val seenLower = HashSet<String>()
+    activeAssetNames.forEach { raw ->
+        val name = raw.trim()
+        if (name.isNotEmpty() && seenLower.add(name.lowercase())) {
+            activeAssets.add(name)
+        }
+    }
+    val archivedAssets = ArrayList<String>()
+    archivedAssetNames.forEach { raw ->
+        val name = raw.trim()
+        if (name.isNotEmpty() && seenLower.add(name.lowercase())) {
+            archivedAssets.add(name)
+        }
+    }
+
+    val hasAppAssets = activeAssets.isNotEmpty() || archivedAssets.isNotEmpty()
+    val q = query.trim()
+
+    if (!hasAppAssets) {
+        val filtered = if (q.isEmpty()) {
+            rules
+        } else {
+            rules.filter {
+                it.pattern.contains(q, ignoreCase = true) ||
+                    it.targetAssetName.contains(q, ignoreCase = true)
+            }
+        }
+        val fallback = filtered
+            .groupBy { it.targetAssetName.trim().ifBlank { "未命名账户" } }
+            .map { (name, groupRules) -> AssetMappingSection(name, groupRules) }
+        return AssetMappingLayout(
+            hasAppAssets = false,
+            activeSections = emptyList(),
+            archivedSections = emptyList(),
+            unmatchedRules = emptyList(),
+            fallbackSections = fallback,
+        )
+    }
+
+    val activeLookup = activeAssets.associateBy { it.lowercase() }
+    val archivedLookup = archivedAssets.associateBy { it.lowercase() }
+    val activeBuckets = LinkedHashMap<String, MutableList<AssetMappingRule>>()
+    activeAssets.forEach { activeBuckets[it] = ArrayList() }
+    val archivedBuckets = LinkedHashMap<String, MutableList<AssetMappingRule>>()
+    archivedAssets.forEach { archivedBuckets[it] = ArrayList() }
+    val unmatched = ArrayList<AssetMappingRule>()
+
+    rules.forEach { rule ->
+        val key = rule.targetAssetName.trim().lowercase()
+        val activeCanonical = activeLookup[key]
+        if (activeCanonical != null) {
+            activeBuckets.getValue(activeCanonical).add(rule)
+            return@forEach
+        }
+        val archivedCanonical = archivedLookup[key]
+        if (archivedCanonical != null) {
+            archivedBuckets.getValue(archivedCanonical).add(rule)
+            return@forEach
+        }
+        unmatched.add(rule)
+    }
+
+    fun filterSections(
+        orderedNames: List<String>,
+        buckets: Map<String, List<AssetMappingRule>>,
+    ): List<AssetMappingSection> {
+        val result = ArrayList<AssetMappingSection>()
+        orderedNames.forEach { name ->
+            val groupRules = buckets[name].orEmpty()
+            if (q.isEmpty()) {
+                result.add(AssetMappingSection(name, groupRules))
+            } else if (name.contains(q, ignoreCase = true)) {
+                result.add(AssetMappingSection(name, groupRules))
+            } else {
+                val matchedRules = groupRules.filter {
+                    it.pattern.contains(q, ignoreCase = true) ||
+                        it.targetAssetName.contains(q, ignoreCase = true)
+                }
+                if (matchedRules.isNotEmpty()) {
+                    result.add(AssetMappingSection(name, matchedRules))
+                }
+            }
+        }
+        return result
+    }
+
+    val filteredUnmatched = if (q.isEmpty()) {
+        unmatched
+    } else {
+        unmatched.filter {
+            it.pattern.contains(q, ignoreCase = true) ||
+                it.targetAssetName.contains(q, ignoreCase = true)
+        }
+    }
+
+    return AssetMappingLayout(
+        hasAppAssets = true,
+        activeSections = filterSections(activeAssets, activeBuckets),
+        archivedSections = filterSections(archivedAssets, archivedBuckets),
+        unmatchedRules = filteredUnmatched,
+        fallbackSections = emptyList(),
+    )
+}
+
 /**
  * 插件工作台 Tab 1（资产映射）、Tab 2（分类规则）、Tab 3（设置与调试）视图构建器。
  */
@@ -66,16 +190,19 @@ internal class RuleMappingViews(
     private val onDataChanged: () -> Unit,
 ) {
     var onSyncDataRules: (() -> Unit)? = null
+    var onAssetRulesMutated: ((List<AssetMappingRule>) -> Unit)? = null
+    var onCategoryRulesMutated: ((List<AccountingRule>) -> Unit)? = null
     private val density = activity.resources.displayMetrics.density
     private fun dp(v: Int): Int = (v * density + 0.5f).toInt()
 
     // ════════════════════════════════════════════════════════
-    //  Tab 1: 资产映射页（按目标账户分组折叠 + 搜索过滤）
+    //  Tab 1: 资产映射页（按记账账户分组 + 归档/未匹配折叠 + 原地无跳顶更新）
     // ════════════════════════════════════════════════════════
 
     fun buildAssetMappingTab(
         rules: List<AssetMappingRule>,
         accountingContext: AccountingContext?,
+        archivedAssetNames: List<String> = emptyList(),
     ): View {
         val scroll = ScrollView(activity).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -89,7 +216,41 @@ internal class RuleMappingViews(
         }
         scroll.addView(container)
 
-        val appAssets = accountingContext?.assets?.map { it.name }.orEmpty()
+        val activeAssets = accountingContext?.assets?.map { it.name }.orEmpty()
+        val archivedAssets = archivedAssetNames
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && activeAssets.none { a -> a.equals(it, ignoreCase = true) } }
+            .distinctBy { it.lowercase() }
+        val allAppAssets = (activeAssets + archivedAssets).distinctBy { it.lowercase() }
+        val hasAppAssets = allAppAssets.isNotEmpty()
+
+        val activeRules = rules.toMutableList()
+        var currentQuery = ""
+        var archivedExpanded = false
+        var unmatchedExpanded = false
+
+        val summaryTv = TextView(activity).apply {
+            textSize = 12.5f
+            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setLineSpacing(0f, 1.2f)
+            setPadding(0, dp(4), 0, if (hasAppAssets) 0 else dp(12))
+        }
+
+        fun updateSummary() {
+            summaryTv.text = if (hasAppAssets) {
+                buildString {
+                    append("已同步 ${activeAssets.size} 个在用账户")
+                    if (archivedAssets.isNotEmpty()) {
+                        append("（另有 ${archivedAssets.size} 个已归档）")
+                    }
+                    append("，当前共 ${activeRules.size} 条映射规则；点账户旁「+」即可直接添加。")
+                }
+            } else {
+                "暂未连上敲敲记账资产列表，仍可手动配置 ${activeRules.size} 条映射规则。"
+            }
+        }
+        updateSummary()
+
         val infoCard = CaptureUi.card(activity).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -102,34 +263,27 @@ internal class RuleMappingViews(
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(CaptureUi.TEXT_PRIMARY)
             })
-            addView(TextView(activity).apply {
-                text = if (appAssets.isNotEmpty()) {
-                    "已同步敲敲记账 ${appAssets.size} 个账户（${appAssets.take(5).joinToString("、")}" +
-                        (if (appAssets.size > 5) " 等" else "") + "），当前配置 ${rules.size} 条映射规则。"
-                } else {
-                    "暂未连上敲敲记账资产列表，仍可手动配置 ${rules.size} 条映射规则。"
-                }
-                textSize = 12.5f
-                setTextColor(CaptureUi.TEXT_SECONDARY)
-                setLineSpacing(0f, 1.2f)
-                setPadding(0, dp(4), 0, dp(12))
-            })
+            addView(summaryTv)
 
-            val btnRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
-            btnRow.addView(
-                CaptureUi.button(
-                    activity = activity,
-                    text = "+ 新增映射",
-                    textColor = Color.WHITE,
-                    bgColor = CaptureUi.BRAND,
-                ) { showEditAssetMappingDialog(null, appAssets) },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-            )
-            addView(btnRow)
+            if (!hasAppAssets) {
+                val btnRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+                btnRow.addView(
+                    CaptureUi.button(
+                        activity = activity,
+                        text = "+ 新增映射",
+                        textColor = Color.WHITE,
+                        bgColor = CaptureUi.BRAND,
+                    ) {
+                        // 仅在未连上 App 资产列表时作为兜底入口
+                    },
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+                )
+                addView(btnRow)
+            }
         }
         container.addView(infoCard)
 
-        val searchBox = buildSearchBox("搜索渠道名或目标账户（如：招商、零钱、花呗）")
+        val searchBox = buildSearchBox("搜索账户或支付渠道（如：建设银行、3529、零钱）")
         container.addView(searchBox)
 
         val listHost = LinearLayout(activity).apply {
@@ -137,80 +291,345 @@ internal class RuleMappingViews(
         }
         container.addView(listHost)
 
-        fun renderFiltered(query: String) {
-            listHost.removeAllViews()
-            val q = query.trim()
-            val filtered = if (q.isEmpty()) {
-                rules
-            } else {
-                rules.filter {
-                    it.pattern.contains(q, ignoreCase = true) ||
-                        it.targetAssetName.contains(q, ignoreCase = true)
-                }
-            }
-            if (filtered.isEmpty()) {
-                listHost.addView(buildEmptyHint("没有匹配的资产映射规则"))
-                return
-            }
-            // 按目标资产分组展示，一目了然
-            val grouped = filtered.groupBy { it.targetAssetName.ifBlank { "未命名账户" } }
-            grouped.forEach { (targetAsset, groupRules) ->
-                val existsInApp = appAssets.isEmpty() || appAssets.any { it.equals(targetAsset, ignoreCase = true) }
-                val groupCard = CaptureUi.card(activity, paddingH = 14, paddingV = 12, radiusDp = 14).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ).apply { bottomMargin = dp(10) }
-                }
+        lateinit var renderFiltered: (String) -> Unit
 
-                val header = LinearLayout(activity).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, 0, 0, dp(8))
-                }
-                header.addView(TextView(activity).apply {
-                    text = targetAsset
-                    textSize = 15f
-                    setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(CaptureUi.TEXT_PRIMARY)
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                })
-                if (!existsInApp) {
-                    header.addView(
-                        CaptureUi.chip(
-                            activity = activity,
-                            text = "App中未建此账户",
-                            textColor = CaptureUi.WARNING,
-                            bgColor = CaptureUi.WARNING_SOFT,
-                            strokeColor = CaptureUi.WARNING_BORDER,
-                        ).apply {
-                            layoutParams = LinearLayout.LayoutParams(
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                                ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ).apply { marginEnd = dp(6) }
+        fun applyLocalRulesUpdate(updatedRules: List<AssetMappingRule>) {
+            activeRules.clear()
+            activeRules.addAll(updatedRules)
+            updateSummary()
+            onAssetRulesMutated?.invoke(updatedRules)
+            renderFiltered(currentQuery)
+        }
+
+        fun openDialog(existing: AssetMappingRule?, fixedTargetAsset: String?) {
+            showEditAssetMappingDialog(
+                existing = existing,
+                fixedTargetAsset = fixedTargetAsset,
+                appAssets = allAppAssets,
+            ) { updatedRules ->
+                applyLocalRulesUpdate(updatedRules)
+            }
+        }
+
+        if (!hasAppAssets) {
+            val btnRow = infoCard.getChildAt(infoCard.childCount - 1) as? LinearLayout
+            btnRow?.getChildAt(0)?.setOnClickListener {
+                openDialog(existing = null, fixedTargetAsset = null)
+            }
+        }
+
+        fun buildRuleRow(
+            rule: AssetMappingRule,
+            showTargetSubtitle: Boolean,
+        ): View {
+            return buildAssetRuleRow(
+                rule = rule,
+                showTargetSubtitle = showTargetSubtitle,
+                onToggle = { checked ->
+                    val idx = activeRules.indexOfFirst { it.id == rule.id }
+                    if (idx >= 0) {
+                        activeRules[idx] = activeRules[idx].copy(enabled = checked)
+                        onAssetRulesMutated?.invoke(activeRules.toList())
+                    }
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            CaptureApp.from(activity).database.assetMappingDao()
+                                .update(rule.copy(enabled = checked))
                         }
-                    )
-                }
+                    }
+                },
+                onEdit = {
+                    openDialog(existing = rule, fixedTargetAsset = null)
+                },
+                onDelete = {
+                    val savedY = scroll.scrollY
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            CaptureApp.from(activity).database.assetMappingDao().deleteById(rule.id)
+                        }
+                        val next = activeRules.filterNot { it.id == rule.id }
+                        applyLocalRulesUpdate(next)
+                        scroll.post { scroll.scrollTo(0, savedY) }
+                    }
+                },
+            )
+        }
+
+        fun buildAssetSectionCard(
+            section: AssetMappingSection,
+            canQuickAdd: Boolean,
+            showUnlinkedChip: Boolean = false,
+            bottomMarginDp: Int = 10,
+        ): View {
+            val groupCard = CaptureUi.card(activity, paddingH = 14, paddingV = 12, radiusDp = 14).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(bottomMarginDp) }
+            }
+
+            val header = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, dp(8))
+            }
+            header.addView(TextView(activity).apply {
+                text = section.assetName
+                textSize = 15f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(CaptureUi.TEXT_PRIMARY)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            if (showUnlinkedChip) {
                 header.addView(
                     CaptureUi.chip(
                         activity = activity,
-                        text = "${groupRules.size} 个渠道",
+                        text = "App中未建此账户",
+                        textColor = CaptureUi.WARNING,
+                        bgColor = CaptureUi.WARNING_SOFT,
+                        strokeColor = CaptureUi.WARNING_BORDER,
+                    ).apply {
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ).apply { marginEnd = dp(6) }
+                    },
+                )
+            }
+            header.addView(
+                CaptureUi.chip(
+                    activity = activity,
+                    text = "${section.rules.size} 个渠道",
+                    textColor = if (section.rules.isEmpty()) CaptureUi.TEXT_MUTED else CaptureUi.BRAND_DARK,
+                    bgColor = if (section.rules.isEmpty()) CaptureUi.BG_SUBTLE else CaptureUi.BRAND_SOFT,
+                ).apply {
+                    if (canQuickAdd) {
+                        layoutParams = LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ).apply { marginEnd = dp(6) }
+                    }
+                },
+            )
+            if (canQuickAdd) {
+                header.addView(
+                    CaptureUi.chip(
+                        activity = activity,
+                        text = "+",
                         textColor = CaptureUi.BRAND_DARK,
                         bgColor = CaptureUi.BRAND_SOFT,
-                    )
+                        strokeColor = CaptureUi.BRAND_BORDER,
+                    ) {
+                        openDialog(existing = null, fixedTargetAsset = section.assetName)
+                    }.apply {
+                        contentDescription = "为${section.assetName}添加映射"
+                        setPadding(dp(11), dp(4), dp(11), dp(4))
+                    },
                 )
-                groupCard.addView(header)
+            }
+            groupCard.addView(header)
 
-                groupRules.forEachIndexed { idx, rule ->
+            if (section.rules.isEmpty()) {
+                groupCard.addView(TextView(activity).apply {
+                    text = "暂无映射规则，点右侧 + 添加"
+                    textSize = 12f
+                    setTextColor(CaptureUi.TEXT_MUTED)
+                    setPadding(dp(2), dp(2), dp(2), dp(2))
+                })
+            } else {
+                section.rules.forEachIndexed { idx, rule ->
                     if (idx > 0) {
                         groupCard.addView(View(activity).apply {
                             setBackgroundColor(CaptureUi.DIVIDER)
                             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
                         })
                     }
-                    groupCard.addView(buildAssetRuleRow(rule, appAssets))
+                    groupCard.addView(buildRuleRow(rule, showTargetSubtitle = false))
                 }
-                listHost.addView(groupCard)
+            }
+            return groupCard
+        }
+
+        fun buildCollapsibleHeader(
+            title: String,
+            countText: String,
+            countColor: Int,
+            countBg: Int,
+            countBorder: Int = Color.TRANSPARENT,
+            expanded: Boolean,
+            onToggle: () -> Unit,
+        ): View {
+            val header = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setOnClickListener { onToggle() }
+            }
+            header.addView(TextView(activity).apply {
+                text = title
+                textSize = 14f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(CaptureUi.TEXT_SECONDARY)
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            header.addView(
+                CaptureUi.chip(
+                    activity = activity,
+                    text = countText,
+                    textColor = countColor,
+                    bgColor = countBg,
+                    strokeColor = countBorder,
+                ).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { marginEnd = dp(6) }
+                },
+            )
+            header.addView(TextView(activity).apply {
+                text = if (expanded) "收起" else "展开"
+                textSize = 12f
+                setTextColor(CaptureUi.BRAND_DARK)
+                setPadding(dp(6), dp(4), 0, dp(4))
+                CaptureUi.applyTrailingIcon(
+                    this,
+                    activity,
+                    if (expanded) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down,
+                    CaptureUi.BRAND_DARK,
+                    10,
+                )
+            })
+            return header
+        }
+
+        renderFiltered = { query ->
+            val prevScrollY = scroll.scrollY
+            currentQuery = query
+            listHost.removeAllViews()
+            val layout = buildAssetMappingLayout(
+                rules = activeRules,
+                activeAssetNames = activeAssets,
+                archivedAssetNames = archivedAssets,
+                query = query,
+            )
+
+            if (!layout.hasAppAssets) {
+                if (layout.fallbackSections.isEmpty()) {
+                    listHost.addView(buildEmptyHint("没有匹配的资产映射规则"))
+                } else {
+                    layout.fallbackSections.forEach { section ->
+                        listHost.addView(
+                            buildAssetSectionCard(
+                                section = section,
+                                canQuickAdd = false,
+                                showUnlinkedChip = false,
+                            )
+                        )
+                    }
+                }
+                if (prevScrollY > 0) scroll.post { scroll.scrollTo(0, prevScrollY) }
+            } else {
+                val q = query.trim()
+                val nothingMatched = layout.activeSections.isEmpty() &&
+                    layout.archivedSections.isEmpty() &&
+                    layout.unmatchedRules.isEmpty()
+                if (nothingMatched) {
+                    listHost.addView(buildEmptyHint("没有匹配的账户或映射规则"))
+                } else {
+                    layout.activeSections.forEach { section ->
+                        listHost.addView(buildAssetSectionCard(section, canQuickAdd = true))
+                    }
+
+                    if (layout.archivedSections.isNotEmpty()) {
+                        val showArchivedBody = archivedExpanded || q.isNotEmpty()
+                        val archivedCard = CaptureUi.card(activity, paddingH = 14, paddingV = 12, radiusDp = 14).apply {
+                            layoutParams = LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ).apply { bottomMargin = dp(10) }
+                        }
+                        val archivedRuleCount = layout.archivedSections.sumOf { it.rules.size }
+                        archivedCard.addView(
+                            buildCollapsibleHeader(
+                                title = "已归档资产",
+                                countText = "${layout.archivedSections.size} 个 · ${archivedRuleCount} 条",
+                                countColor = CaptureUi.TEXT_MUTED,
+                                countBg = CaptureUi.BG_SUBTLE,
+                                expanded = showArchivedBody,
+                            ) {
+                                archivedExpanded = !archivedExpanded
+                                renderFiltered(currentQuery)
+                            }
+                        )
+                        if (showArchivedBody) {
+                            archivedCard.addView(View(activity).apply {
+                                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8))
+                            })
+                            layout.archivedSections.forEachIndexed { idx, section ->
+                                archivedCard.addView(
+                                    buildAssetSectionCard(
+                                        section = section,
+                                        canQuickAdd = true,
+                                        bottomMarginDp = if (idx == layout.archivedSections.lastIndex) 0 else 8,
+                                    )
+                                )
+                            }
+                        }
+                        listHost.addView(archivedCard)
+                    }
+
+                    if (layout.unmatchedRules.isNotEmpty()) {
+                        val showUnmatchedBody = unmatchedExpanded || q.isNotEmpty()
+                        val unmatchedCard = CaptureUi.card(
+                            activity = activity,
+                            paddingH = 14,
+                            paddingV = 12,
+                            radiusDp = 14,
+                            fillColor = CaptureUi.BG_SURFACE,
+                            strokeColor = CaptureUi.WARNING_BORDER,
+                        ).apply {
+                            layoutParams = LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ).apply { bottomMargin = dp(10) }
+                        }
+                        unmatchedCard.addView(
+                            buildCollapsibleHeader(
+                                title = "未匹配到 App 账户的规则",
+                                countText = "${layout.unmatchedRules.size} 条",
+                                countColor = CaptureUi.WARNING,
+                                countBg = CaptureUi.WARNING_SOFT,
+                                countBorder = CaptureUi.WARNING_BORDER,
+                                expanded = showUnmatchedBody,
+                            ) {
+                                unmatchedExpanded = !unmatchedExpanded
+                                renderFiltered(currentQuery)
+                            }
+                        )
+                        if (showUnmatchedBody) {
+                            unmatchedCard.addView(TextView(activity).apply {
+                                text = "这些规则指向的账户在敲敲记账中不存在（可能来自历史导入）。点「编辑」可改绑到现有账户，或点「删除」清理。"
+                                textSize = 11.5f
+                                setTextColor(CaptureUi.TEXT_SECONDARY)
+                                setLineSpacing(0f, 1.2f)
+                                setPadding(0, dp(8), 0, dp(6))
+                            })
+                            layout.unmatchedRules.forEachIndexed { idx, rule ->
+                                if (idx > 0) {
+                                    unmatchedCard.addView(View(activity).apply {
+                                        setBackgroundColor(CaptureUi.DIVIDER)
+                                        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+                                    })
+                                }
+                                unmatchedCard.addView(buildRuleRow(rule, showTargetSubtitle = true))
+                            }
+                        }
+                        listHost.addView(unmatchedCard)
+                    }
+
+                    if (prevScrollY > 0) {
+                        scroll.post { scroll.scrollTo(0, prevScrollY) }
+                    }
+                }
             }
         }
 
@@ -226,7 +645,13 @@ internal class RuleMappingViews(
         return scroll
     }
 
-    private fun buildAssetRuleRow(rule: AssetMappingRule, appAssets: List<String>): View {
+    private fun buildAssetRuleRow(
+        rule: AssetMappingRule,
+        showTargetSubtitle: Boolean,
+        onToggle: (Boolean) -> Unit,
+        onEdit: () -> Unit,
+        onDelete: () -> Unit,
+    ): View {
         val row = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -245,8 +670,14 @@ internal class RuleMappingViews(
             setTextColor(if (rule.enabled) CaptureUi.TEXT_PRIMARY else CaptureUi.TEXT_MUTED)
         }
         textCol.addView(tvPattern)
+        val modeLabel = if (rule.isRegex) "正则匹配" else "包含/精确匹配"
+        val subLabel = if (showTargetSubtitle) {
+            "原目标：${rule.targetAssetName.ifBlank { "未命名账户" }} · $modeLabel"
+        } else {
+            modeLabel
+        }
         textCol.addView(TextView(activity).apply {
-            text = if (rule.isRegex) "正则匹配" else "包含/精确匹配"
+            text = subLabel
             textSize = 11f
             setTextColor(CaptureUi.TEXT_MUTED)
         })
@@ -256,12 +687,7 @@ internal class RuleMappingViews(
             isChecked = rule.enabled
             setOnCheckedChangeListener { _, checked ->
                 tvPattern.setTextColor(if (checked) CaptureUi.TEXT_PRIMARY else CaptureUi.TEXT_MUTED)
-                scope.launch {
-                    withContext(Dispatchers.IO) {
-                        CaptureApp.from(activity).database.assetMappingDao()
-                            .update(rule.copy(enabled = checked))
-                    }
-                }
+                onToggle(checked)
             }
         }
         row.addView(sw)
@@ -271,7 +697,7 @@ internal class RuleMappingViews(
             textSize = 12f
             setTextColor(CaptureUi.BRAND_DARK)
             setPadding(dp(8), dp(6), dp(6), dp(6))
-            setOnClickListener { showEditAssetMappingDialog(rule, appAssets) }
+            setOnClickListener { onEdit() }
         })
 
         row.addView(TextView(activity).apply {
@@ -279,71 +705,97 @@ internal class RuleMappingViews(
             textSize = 12f
             setTextColor(CaptureUi.DANGER)
             setPadding(dp(6), dp(6), dp(4), dp(6))
-            setOnClickListener {
-                scope.launch {
-                    withContext(Dispatchers.IO) {
-                        CaptureApp.from(activity).database.assetMappingDao().deleteById(rule.id)
-                    }
-                    onDataChanged()
-                }
-            }
+            setOnClickListener { onDelete() }
         })
 
         row.setOnClickListener { sw.toggle() }
         return row
     }
 
-    private fun showEditAssetMappingDialog(existing: AssetMappingRule?, appAssets: List<String>) {
+    private fun showEditAssetMappingDialog(
+        existing: AssetMappingRule?,
+        fixedTargetAsset: String?,
+        appAssets: List<String>,
+        onSaved: (List<AssetMappingRule>) -> Unit,
+    ) {
         val layout = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(14), dp(20), dp(8))
         }
+        val lockedTarget = fixedTargetAsset?.trim()?.takeIf { it.isNotEmpty() }
         val etPattern = buildDialogInput(
-            hint = "支付渠道原始名（如：招商银行储蓄卡(4852)）",
+            hint = if (lockedTarget != null) {
+                "支付渠道原始名（如：${lockedTarget}储蓄卡(3529)）"
+            } else {
+                "支付渠道原始名（如：招商银行储蓄卡(4852)）"
+            },
             initial = existing?.pattern.orEmpty(),
         )
-        val etTarget = buildDialogInput(
-            hint = "对应敲敲记账账户名（如：招商银行）",
-            initial = existing?.targetAssetName.orEmpty(),
-        ).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(10) }
-        }
         layout.addView(etPattern)
-        layout.addView(etTarget)
 
-        val pickBtn = CaptureUi.button(
-            activity = activity,
-            text = "从敲敲记账账户列表中点选",
-            textColor = CaptureUi.BRAND_DARK,
-            bgColor = CaptureUi.BRAND_SOFT,
-            strokeColor = CaptureUi.BRAND_BORDER,
-            paddingV = 9,
-        ) {
-            OverlayDialogs.showGridAssetPicker(
-                ctx = activity,
-                currentSelectionText = etTarget.text?.toString().orEmpty(),
-                title = "选择敲敲记账账户",
-                allowClear = false,
-            ) { selected ->
-                etTarget.setText(selected)
+        var etTarget: EditText? = null
+        if (lockedTarget != null) {
+            layout.addView(TextView(activity).apply {
+                text = "目标账户：$lockedTarget"
+                textSize = 13f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(CaptureUi.BRAND_DARK)
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+                background = CaptureUi.roundedBg(
+                    CaptureUi.BRAND_SOFT,
+                    dp(10),
+                    dp(1),
+                    CaptureUi.BRAND_BORDER,
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(10) }
+            })
+        } else {
+            val targetInput = buildDialogInput(
+                hint = "对应敲敲记账账户名（如：招商银行）",
+                initial = existing?.targetAssetName.orEmpty(),
+            ).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(10) }
             }
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(10) }
-            CaptureUi.applyTrailingIcon(
-                this,
-                activity,
-                R.drawable.ic_chevron_down,
-                CaptureUi.BRAND_DARK,
-                11,
-            )
+            etTarget = targetInput
+            layout.addView(targetInput)
+
+            val pickBtn = CaptureUi.button(
+                activity = activity,
+                text = "从敲敲记账账户列表中点选",
+                textColor = CaptureUi.BRAND_DARK,
+                bgColor = CaptureUi.BRAND_SOFT,
+                strokeColor = CaptureUi.BRAND_BORDER,
+                paddingV = 9,
+            ) {
+                OverlayDialogs.showGridAssetPicker(
+                    ctx = activity,
+                    currentSelectionText = targetInput.text?.toString().orEmpty(),
+                    title = "选择敲敲记账账户",
+                    allowClear = false,
+                ) { selected ->
+                    targetInput.setText(selected)
+                }
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(10) }
+                CaptureUi.applyTrailingIcon(
+                    this,
+                    activity,
+                    R.drawable.ic_chevron_down,
+                    CaptureUi.BRAND_DARK,
+                    11,
+                )
+            }
+            layout.addView(pickBtn)
         }
-        layout.addView(pickBtn)
 
         val cbRegex = CheckBox(activity).apply {
             text = "使用正则表达式匹配"
@@ -353,30 +805,40 @@ internal class RuleMappingViews(
         layout.addView(cbRegex)
 
         AlertDialog.Builder(activity)
-            .setTitle(if (existing == null) "新增资产映射" else "编辑资产映射")
+            .setTitle(
+                when {
+                    existing != null -> "编辑资产映射"
+                    lockedTarget != null -> "添加到「$lockedTarget」"
+                    else -> "新增资产映射"
+                }
+            )
             .setView(layout)
             .setPositiveButton("保存") { _, _ ->
                 val p = etPattern.text?.toString()?.trim().orEmpty()
-                val t = etTarget.text?.toString()?.trim().orEmpty()
+                val t = lockedTarget ?: etTarget?.text?.toString()?.trim().orEmpty()
                 if (p.isEmpty() || t.isEmpty()) {
                     toast("支付渠道名与目标账户名不能为空")
                     return@setPositiveButton
                 }
                 scope.launch {
-                    val updatedCount = withContext(Dispatchers.IO) {
+                    val (updatedCount, latestRules) = withContext(Dispatchers.IO) {
+                        val app = CaptureApp.from(activity)
+                        val dao = app.database.assetMappingDao()
+                        val matchedExisting = existing ?: dao.findByPattern(p)
                         val rule = AssetMappingRule(
-                            id = existing?.id ?: 0L,
+                            id = matchedExisting?.id ?: 0L,
                             pattern = p,
                             targetAssetName = t,
                             isRegex = cbRegex.isChecked,
-                            sort = existing?.sort ?: 0,
-                            enabled = existing?.enabled ?: true,
+                            sort = matchedExisting?.sort ?: 0,
+                            enabled = matchedExisting?.enabled ?: true,
                         )
-                        CaptureApp.from(activity).database.assetMappingDao().upsert(rule)
-                        CaptureApp.from(activity).repository.reapplyAssetMappingForRule(rule)
+                        dao.upsert(rule)
+                        val updated = app.repository.reapplyAssetMappingForRule(rule)
+                        updated to dao.listAll()
                     }
                     toast("已更新 ${updatedCount} 笔待记资产")
-                    onDataChanged()
+                    onSaved(latestRules)
                 }
             }
             .setNegativeButton("取消", null)
@@ -405,12 +867,13 @@ internal class RuleMappingViews(
 
         val categoryPaths = buildCategoryDisplayList(accountingContext)
         val activeRules = rules.toMutableList()
-        val conflictKeywords = activeRules
-            .groupBy { it.keyword.trim().lowercase() }
-            .filterValues { list ->
-                list.map { it.targetCategory?.trim().orEmpty() }.distinct().size > 1
-            }
-            .keys
+        fun computeConflictKeywords(list: List<AccountingRule>): Set<String> =
+            list.groupBy { it.keyword.trim().lowercase() }
+                .filterValues { grouped ->
+                    grouped.map { it.targetCategory?.trim().orEmpty() }.distinct().size > 1
+                }
+                .keys
+        var conflictKeywords = computeConflictKeywords(activeRules)
 
         // 命中统计（只读）：null = 加载中；加载完后按 ruleId 取数，取不到按“从未命中”。
         var hitStats: Map<Long, RuleHitInfo>? = null
@@ -418,11 +881,15 @@ internal class RuleMappingViews(
         // 来源筛选："ALL"、"USER"、"SEED"、"AI"
         var currentSourceFilter = "ALL"
         var currentQuery = ""
+        lateinit var applyLocalCategoryRulesUpdate: (List<AccountingRule>) -> Unit
 
-        val totalCount = activeRules.size
-        val userCount = activeRules.count { it.source == AccountingRule.Source.USER }
-        val seedCount = activeRules.count { it.source == AccountingRule.Source.SEED || it.source == AccountingRule.Source.IMPORT }
-        val aiCount = activeRules.count { it.source == AccountingRule.Source.AI }
+        val titleTv = TextView(activity).apply {
+            text = "本地分类规则（${activeRules.size} 条）"
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(CaptureUi.TEXT_PRIMARY)
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
 
         val infoCard = CaptureUi.card(activity).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -434,13 +901,7 @@ internal class RuleMappingViews(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            titleRow.addView(TextView(activity).apply {
-                text = "本地分类规则（${totalCount} 条）"
-                textSize = 16f
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            })
+            titleRow.addView(titleTv)
             addView(titleRow)
 
             addView(TextView(activity).apply {
@@ -462,7 +923,9 @@ internal class RuleMappingViews(
                     textColor = Color.WHITE,
                     bgColor = CaptureUi.BRAND,
                 ) {
-                    showEditCategoryRuleDialog(null, categoryPaths)
+                    showEditCategoryRuleDialog(null, categoryPaths) { updated ->
+                        applyLocalCategoryRulesUpdate(updated)
+                    }
                 },
                 LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
             )
@@ -540,11 +1003,16 @@ internal class RuleMappingViews(
         container.addView(testCard)
 
         // 最近学习：AI 学到的规则，支持一键撤销
-        val recentRules = activeRules
-            .filter { it.source == AccountingRule.Source.AI && (it.learnedAt ?: 0L) > 0L }
-            .sortedByDescending { it.learnedAt }
-            .take(5)
-        if (recentRules.isNotEmpty()) {
+        val recentHost = FrameLayout(activity)
+        container.addView(recentHost)
+
+        fun renderRecentCard() {
+            recentHost.removeAllViews()
+            val recentRules = activeRules
+                .filter { it.source == AccountingRule.Source.AI && (it.learnedAt ?: 0L) > 0L }
+                .sortedByDescending { it.learnedAt }
+                .take(5)
+            if (recentRules.isEmpty()) return
             val recentCard = CaptureUi.card(activity, paddingH = 14, paddingV = 12, radiusDp = 14).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -585,31 +1053,38 @@ internal class RuleMappingViews(
                             bgColor = CaptureUi.DANGER_SOFT,
                         ) {
                             scope.launch {
-                                withContext(Dispatchers.IO) {
+                                val latestRules = withContext(Dispatchers.IO) {
+                                    val dao = CaptureApp.from(activity).database.accountingRuleDao()
                                     runCatching {
-                                        com.taostudio.tapaccounting.capture.CaptureApp.from(activity)
-                                            .database.accountingRuleDao()
-                                            .deleteById(rule.id)
+                                        dao.deleteById(rule.id)
+                                        AccountingRuleEngine.invalidateCache()
                                     }
+                                    dao.listAll()
                                 }
-                                onDataChanged()
+                                applyLocalCategoryRulesUpdate(latestRules)
                             }
                         },
                     )
                     addView(row)
                 }
             }
-            container.addView(recentCard)
+            recentHost.addView(recentCard)
         }
+        renderRecentCard()
 
         // 短关键词体检：1–2 字 AI 规则如果还是“包含匹配”，容易误伤“苹果电脑”这类复合词。
-        val shortKeywordRules = activeRules.filter {
-            it.source == AccountingRule.Source.AI &&
-                !it.isRegex &&
-                it.keyword.trim().length <= 2 &&
-                it.matchMode != AccountingRule.MatchMode.EXACT
-        }
-        if (shortKeywordRules.isNotEmpty()) {
+        val shortHealthHost = FrameLayout(activity)
+        container.addView(shortHealthHost)
+
+        fun renderShortHealthCard() {
+            shortHealthHost.removeAllViews()
+            val shortKeywordRules = activeRules.filter {
+                it.source == AccountingRule.Source.AI &&
+                    !it.isRegex &&
+                    it.keyword.trim().length <= 2 &&
+                    it.matchMode != AccountingRule.MatchMode.EXACT
+            }
+            if (shortKeywordRules.isEmpty()) return
             val healthCard = CaptureUi.card(activity, paddingH = 14, paddingV = 12, radiusDp = 14).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -648,10 +1123,9 @@ internal class RuleMappingViews(
                             bgColor = CaptureUi.BRAND_SOFT,
                         ) {
                             scope.launch {
-                                withContext(Dispatchers.IO) {
+                                val latestRules = withContext(Dispatchers.IO) {
+                                    val dao = CaptureApp.from(activity).database.accountingRuleDao()
                                     runCatching {
-                                        val dao = com.taostudio.tapaccounting.capture.CaptureApp.from(activity)
-                                            .database.accountingRuleDao()
                                         dao.upsert(
                                             rule.copy(
                                                 matchMode = AccountingRule.MatchMode.EXACT,
@@ -660,17 +1134,19 @@ internal class RuleMappingViews(
                                         )
                                         AccountingRuleEngine.invalidateCache()
                                     }
+                                    dao.listAll()
                                 }
                                 toast("已改为完全一致：${rule.keyword}")
-                                onDataChanged()
+                                applyLocalCategoryRulesUpdate(latestRules)
                             }
                         },
                     )
                     addView(row)
                 }
             }
-            container.addView(healthCard)
+            shortHealthHost.addView(healthCard)
         }
+        renderShortHealthCard()
 
         // 完整「规则体检」（只读统计，不改规则引擎）：
         // 短关键词误伤风险数 / 冲突规则数 / 从未命中过的规则数 / 最近命中过的规则数。
@@ -769,12 +1245,12 @@ internal class RuleMappingViews(
             ).apply { bottomMargin = dp(10) }
         }
 
-        data class FilterOption(val id: String, val title: String, val count: Int)
+        data class FilterOption(val id: String, val title: String, val countProvider: () -> Int)
         val filterOptions = listOf(
-            FilterOption("ALL", "全部", totalCount),
-            FilterOption("USER", "手动", userCount),
-            FilterOption("SEED", "预置", seedCount),
-            FilterOption("AI", "AI 学习", aiCount),
+            FilterOption("ALL", "全部") { activeRules.size },
+            FilterOption("USER", "手动") { activeRules.count { it.source == AccountingRule.Source.USER } },
+            FilterOption("SEED", "预置") { activeRules.count { it.source == AccountingRule.Source.SEED || it.source == AccountingRule.Source.IMPORT } },
+            FilterOption("AI", "AI 学习") { activeRules.count { it.source == AccountingRule.Source.AI } },
         )
 
         val filterViews = ArrayList<TextView>()
@@ -867,7 +1343,9 @@ internal class RuleMappingViews(
                                 targetCategory = targetCat,
                             ),
                             categoryPaths = categoryPaths,
-                        )
+                        ) { updated ->
+                            applyLocalCategoryRulesUpdate(updated)
+                        }
                     }
                 )
                 groupCard.addView(header)
@@ -891,6 +1369,7 @@ internal class RuleMappingViews(
                             activeRules,
                             hitInfo = stats?.get(rule.id),
                             statsLoading = stats == null,
+                            onMutated = { updated -> applyLocalCategoryRulesUpdate(updated) },
                         )
                     )
                 }
@@ -904,7 +1383,7 @@ internal class RuleMappingViews(
             filterOptions.forEachIndexed { index, opt ->
                 val tv = filterViews.getOrNull(index) ?: return@forEachIndexed
                 val selected = opt.id == currentSourceFilter
-                tv.text = "${opt.title} ${opt.count}"
+                tv.text = "${opt.title} ${opt.countProvider()}"
                 if (selected) {
                     tv.setTextColor(CaptureUi.BRAND_DARK)
                     tv.setTypeface(null, Typeface.BOLD)
@@ -940,6 +1419,19 @@ internal class RuleMappingViews(
 
         updateSegmentUI()
 
+        applyLocalCategoryRulesUpdate = { updatedRules ->
+            activeRules.clear()
+            activeRules.addAll(updatedRules)
+            conflictKeywords = computeConflictKeywords(activeRules)
+            titleTv.text = "本地分类规则（${activeRules.size} 条）"
+            renderRecentCard()
+            renderShortHealthCard()
+            updateFullHealth()
+            updateSegmentUI()
+            onCategoryRulesMutated?.invoke(updatedRules)
+            renderList()
+        }
+
         searchBox.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -970,6 +1462,7 @@ internal class RuleMappingViews(
         activeRules: MutableList<AccountingRule>,
         hitInfo: RuleHitInfo? = null,
         statsLoading: Boolean = false,
+        onMutated: ((List<AccountingRule>) -> Unit)? = null,
     ): View {
         var currentRule = initialRule
         val tv = TextView(activity).apply {
@@ -1061,19 +1554,26 @@ internal class RuleMappingViews(
                     AppDatabase.getDatabase(activity).accountingRuleDao().updateEnabled(currentRule.id, nextEnabled)
                     AccountingRuleEngine.invalidateCache()
                 }
+                onCategoryRulesMutated?.invoke(activeRules.toList())
             }
         }
 
         // 长按关键词胶囊：唤起规则编辑对话框
         tv.setOnLongClickListener {
-            showEditCategoryRuleDialog(currentRule, categoryPaths)
+            showEditCategoryRuleDialog(currentRule, categoryPaths) { updated ->
+                onMutated?.invoke(updated)
+            }
             true
         }
 
         return tv
     }
 
-    private fun showEditCategoryRuleDialog(existing: AccountingRule?, categoryPaths: List<String>) {
+    private fun showEditCategoryRuleDialog(
+        existing: AccountingRule?,
+        categoryPaths: List<String>,
+        onMutated: ((List<AccountingRule>) -> Unit)? = null,
+    ) {
         val isNew = existing == null || existing.id == 0L
         val layout = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -1268,12 +1768,14 @@ internal class RuleMappingViews(
                 )
 
                 scope.launch {
-                    withContext(Dispatchers.IO) {
-                        AppDatabase.getDatabase(activity).accountingRuleDao().upsert(ruleToSave)
+                    val latestRules = withContext(Dispatchers.IO) {
+                        val dao = AppDatabase.getDatabase(activity).accountingRuleDao()
+                        dao.upsert(ruleToSave)
                         AccountingRuleEngine.invalidateCache()
+                        dao.listAll()
                     }
                     toast("已保存「$kw」规则")
-                    onDataChanged()
+                    if (onMutated != null) onMutated(latestRules) else onDataChanged()
                 }
             }
             .setNegativeButton("取消", null)
@@ -1287,14 +1789,16 @@ internal class RuleMappingViews(
                         .setPositiveButton("我知道了", null)
                         .setNegativeButton("一键停用") { _, _ ->
                             scope.launch {
-                                withContext(Dispatchers.IO) {
-                                    AppDatabase.getDatabase(activity).accountingRuleDao().update(
+                                val latestRules = withContext(Dispatchers.IO) {
+                                    val dao = AppDatabase.getDatabase(activity).accountingRuleDao()
+                                    dao.update(
                                         existing.copy(enabled = false, updatedAt = System.currentTimeMillis())
                                     )
                                     AccountingRuleEngine.invalidateCache()
+                                    dao.listAll()
                                 }
                                 toast("已停用「${existing.keyword}」规则")
-                                onDataChanged()
+                                if (onMutated != null) onMutated(latestRules) else onDataChanged()
                             }
                         }
                         .show()
@@ -1304,12 +1808,14 @@ internal class RuleMappingViews(
                         .setMessage("确定要删除「${existing.keyword}」规则吗？")
                         .setPositiveButton("删除") { _, _ ->
                             scope.launch {
-                                withContext(Dispatchers.IO) {
-                                    AppDatabase.getDatabase(activity).accountingRuleDao().deleteById(existing.id)
+                                val latestRules = withContext(Dispatchers.IO) {
+                                    val dao = AppDatabase.getDatabase(activity).accountingRuleDao()
+                                    dao.deleteById(existing.id)
                                     AccountingRuleEngine.invalidateCache()
+                                    dao.listAll()
                                 }
                                 toast("已删除「${existing.keyword}」规则")
-                                onDataChanged()
+                                if (onMutated != null) onMutated(latestRules) else onDataChanged()
                             }
                         }
                         .setNegativeButton("取消", null)

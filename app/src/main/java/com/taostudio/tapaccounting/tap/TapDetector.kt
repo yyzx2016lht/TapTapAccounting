@@ -29,7 +29,11 @@ class TapDetector(
         private const val SAMPLING_INTERVAL_NS = 2500000L
         // Columbus/TapTap 原始实现：0 = 最快可用率，Resample3C 插值到 2.5ms 固定间隔
         private const val SENSOR_SAMPLING_PERIOD_US = 0
-        private const val SENSOR_BATCHING_PERIOD_US = 0
+        // 20ms 批处理：样本仍是 400Hz（数据不变，ML 输入不受影响），
+        // 但把 AP 唤醒从 ~800 次/秒降到 ~50 次/秒，避免被 ColorOS 的
+        // power-check（5 分钟一次、25% CPU 阈值）判成高耗电后强停。
+        // 代价：最大 20ms 额外延迟。
+        private const val SENSOR_BATCHING_PERIOD_US = 20_000
         private const val TAP_THROTTLE_MS = 500L
         /**
          * 启发式档"负面峰值检测器"的噪声阈值。

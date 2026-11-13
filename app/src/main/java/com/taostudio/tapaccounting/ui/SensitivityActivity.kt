@@ -65,7 +65,6 @@ class SensitivityActivity : AppCompatActivity() {
     private lateinit var btnTapAdvancedToggle: View
     private lateinit var btnTapModel: View
     private lateinit var layoutTapNnapi: View
-    private lateinit var layoutTapLowPower: View
     private lateinit var groupLandscapeDisable: View
     private lateinit var groupHideRecents: View
     private lateinit var groupVibrationFeedback: View
@@ -73,7 +72,6 @@ class SensitivityActivity : AppCompatActivity() {
     private lateinit var groupTapAdvancedToggle: View
     private lateinit var groupTapModel: View
     private lateinit var groupTapNnapi: View
-    private lateinit var groupTapLowPower: View
     private lateinit var groupNotificationPermission: View
     private lateinit var tvTapAdvancedSummary: TextView
     private lateinit var ivTapAdvancedChevron: ImageView
@@ -83,14 +81,10 @@ class SensitivityActivity : AppCompatActivity() {
     private lateinit var tvFlipActionName: TextView
     private lateinit var seekBarTap: SeekBar
     private lateinit var tvTapCurrentValue: TextView
-    private lateinit var groupTapHeOptions: View
-    private lateinit var switchTapHeTest: SwitchMaterial
-    private lateinit var layoutTapHeTest: View
     private lateinit var tvTapModelName: TextView
     private lateinit var tvTapActionDoubleName: TextView
     private lateinit var tvTapActionTripleName: TextView
     private lateinit var switchTapNnapi: SwitchMaterial
-    private lateinit var switchTapLowPower: SwitchMaterial
     private lateinit var switchTapTriple: SwitchMaterial
     private lateinit var groupTapActionTriple: View
     private var isUpdatingUi = false
@@ -145,8 +139,6 @@ class SensitivityActivity : AppCompatActivity() {
         btnTapAdvancedToggle = findViewById(R.id.btn_tap_advanced_toggle)
         btnTapModel = findViewById(R.id.btn_tap_model)
         layoutTapNnapi = findViewById(R.id.layout_tap_nnapi)
-        layoutTapLowPower = findViewById(R.id.layout_tap_low_power)
-        groupTapHeOptions = findViewById(R.id.group_tap_he_options)
         groupLandscapeDisable = findViewById(R.id.group_landscape_disable)
         groupHideRecents = findViewById(R.id.group_hide_recents)
         groupVibrationFeedback = findViewById(R.id.group_vibration_feedback)
@@ -154,7 +146,6 @@ class SensitivityActivity : AppCompatActivity() {
         groupTapAdvancedToggle = findViewById(R.id.group_tap_advanced_toggle)
         groupTapModel = findViewById(R.id.group_tap_model)
         groupTapNnapi = findViewById(R.id.group_tap_nnapi)
-        groupTapLowPower = findViewById(R.id.group_tap_low_power)
         groupNotificationPermission = findViewById(R.id.group_notification_permission)
         tvTapAdvancedSummary = findViewById(R.id.tv_tap_advanced_summary)
         ivTapAdvancedChevron = findViewById(R.id.iv_tap_advanced_chevron)
@@ -169,9 +160,9 @@ class SensitivityActivity : AppCompatActivity() {
         initWhitelistSettings()
         initKeepAliveSettings()
 
-        // 依赖 initTapOptions() 里绑定的 groupTapHeSensitivity / switchTapTriple 等视图，
+        // 依赖 initTapOptions() 里绑定的 switchTapTriple 等视图，
         // 所以必须排在它后面。
-        updateLowPowerDependencies()
+        updateTripleDependencies()
 
         // 让包含开关的整行都可点击
         makeSwitchRowsClickable()
@@ -355,17 +346,6 @@ class SensitivityActivity : AppCompatActivity() {
                 }
             }
         })
-
-        // 省电敲击测试模式：敲中只震动+提示，不执行动作。
-        // 这样调灵敏度可以立刻连续验证，不用真的把记账动作触发出来。
-        switchTapHeTest = findViewById(R.id.switch_tap_he_test)
-        layoutTapHeTest = findViewById(R.id.layout_tap_he_test)
-        layoutTapHeTest.setOnClickListener { switchTapHeTest.performClick() }
-        switchTapHeTest.isChecked = Prefs.isTapHeTestModeEnabled(this)
-        switchTapHeTest.setOnCheckedChangeListener { _, isChecked ->
-            Prefs.setTapHeTestModeEnabled(this@SensitivityActivity, isChecked)
-            restartTapDetection()
-        }
     }
 
     private fun initTapOptions() {
@@ -373,14 +353,12 @@ class SensitivityActivity : AppCompatActivity() {
         tvTapActionDoubleName = findViewById(R.id.tv_tap_action_double_name)
         tvTapActionTripleName = findViewById(R.id.tv_tap_action_triple_name)
         switchTapNnapi = findViewById(R.id.switch_tap_nnapi)
-        switchTapLowPower = findViewById(R.id.switch_tap_low_power)
         switchTapTriple = findViewById(R.id.switch_tap_triple)
         groupTapActionTriple = findViewById(R.id.group_tap_action_triple)
         val layoutTapTriple = findViewById<View>(R.id.layout_tap_triple)
 
         layoutTapNnapi.setOnClickListener { if (switchTapNnapi.isEnabled) switchTapNnapi.performClick() }
         layoutTapTriple.setOnClickListener { if (switchTapTriple.isEnabled) switchTapTriple.performClick() }
-        layoutTapLowPower.setOnClickListener { switchTapLowPower.performClick() }
         btnTapAdvancedToggle.setOnClickListener {
             tapAdvancedExpanded = !tapAdvancedExpanded
             updateTapAdvancedVisibility()
@@ -409,16 +387,6 @@ class SensitivityActivity : AppCompatActivity() {
             restartTapDetection()
         }
 
-        // 敲击检测省电：开关 ON = 省电（静止约 3 分钟后切启发式待机），OFF = 全程 ML。
-        // 注意这个 switch 的 id 是 switch_tap_low_power，绑定的是 tap_power_saving，
-        // 不要再把它当成"全程 ML 开关"来写标签（历史上正因为文案相反误导过一次）。
-        switchTapLowPower.isChecked = Prefs.isTapPowerSavingEnabled(this)
-        switchTapLowPower.setOnCheckedChangeListener { _, isChecked ->
-            Prefs.setTapPowerSavingEnabled(this, isChecked)
-            updateLowPowerDependencies()
-            restartTapDetection()
-        }
-
         // 三击模式
         switchTapTriple.isChecked = Prefs.isTapTripleEnabled(this)
         groupTapActionTriple.visibility = if (Prefs.isTapTripleEnabled(this)) View.VISIBLE else View.GONE
@@ -434,7 +402,7 @@ class SensitivityActivity : AppCompatActivity() {
         }
 
         // 初始同步
-        updateLowPowerDependencies()
+        updateTripleDependencies()
         updateTapAdvancedVisibility()
 
         // 双击动作
@@ -801,20 +769,16 @@ class SensitivityActivity : AppCompatActivity() {
         else -> getString(R.string.level_medium)
     }
 
-    private fun updateLowPowerDependencies() {
+    private fun updateTripleDependencies() {
         switchTapNnapi.isEnabled = true
         switchTapTriple.isEnabled = true
         groupTapActionTriple.visibility = if (Prefs.isTapTripleEnabled(this)) View.VISIBLE else View.GONE
-        // 省电敲击测试模式只在省电敲击开启时才有意义
-        groupTapHeOptions.visibility =
-            if (Prefs.isTapPowerSavingEnabled(this)) View.VISIBLE else View.GONE
     }
 
     private fun updateTapAdvancedVisibility() {
         val visibility = if (tapAdvancedExpanded) View.VISIBLE else View.GONE
         groupTapModel.visibility = visibility
         groupTapNnapi.visibility = visibility
-        groupTapLowPower.visibility = visibility
         tvTapAdvancedSummary.text = if (tapAdvancedExpanded) {
             getString(R.string.advanced_expanded)
         } else {

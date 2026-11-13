@@ -65,13 +65,9 @@
     <string name="ai_accounting_entry_desc">在传统记账弹窗底部显示切换入口。</string>
 
     <!-- 手势设置 -->
-    <string name="tap_always_on_desc">开启后全程用启发式检测（更省电，但不如 ML 灵敏）；关闭则全程用 ML</string>
     <string name="tap_triple_desc">连敲三次触发单独动作，开启后双击响应会变慢</string>
     <string name="flip_sensitivity_hint">灵敏度越高越容易触发，过高可能误触</string>
-    <string name="tap_sensitivity_hint">灵敏度越高越容易触发，过高可能误触；这个滑块同时控制 ML 和省电敲击</string>
-    <string name="tap_he_test_mode">省电敲击测试模式</string>
-    <string name="tap_he_test_mode_desc">敲中只震动提示、不执行动作，方便连续试灵敏度</string>
-    <string name="tap_he_test_hit_fmt">省电敲击检出：%1$d 击</string>
+    <string name="tap_sensitivity_hint">灵敏度越高越容易触发，过高可能误触</string>
     <string name="whitelist_desc">只在指定应用内触发手势记账</string>
     <string name="keep_alive_minimal_desc">无常驻通知时，仅录音等临时场景使用</string>
 
@@ -1101,10 +1097,6 @@
     <string name="default_model">默认模型</string>
     <string name="low_power_inference">低功耗推理</string>
     <string name="npu_hint">使用 NPU 加速，更省电</string>
-    <!-- 该开关直接对应 tap_power_saving：打开 = 省电（启发式待机，敲一下仅震动唤醒并进入
-         1 分钟精确检测，期间不做任何用户动作），关闭 = 全程 ML。旧的
-         "full_ml_mode / 全程 ML 高灵敏模式" 文案与绑定语义相反，已废弃并改名，避免再次被误用。 -->
-    <string name="tap_low_power_mode">省电敲击</string>
     <string name="triple_tap_mode">三击模式</string>
     <string name="double_tap_action">双击动作</string>
     <string name="show_accounting_overlay">弹出记账悬浮窗</string>
@@ -2120,8 +2112,6 @@
     <!-- OverlayService 通知文本 -->
     <string name="notif_quick_gesture_running">快速手势运行中</string>
     <!-- 前台通知按检测状态显示，让用户知道现在敲下去会不会记账 -->
-    <string name="notif_tap_standby">省电敲击 · 启发式检测中</string>
-    <string name="notif_tap_he_test">省电敲击测试模式 · 只检测不记账</string>
     <string name="notif_tap_always_ml">全程 ML 识别中</string>
     <!-- 检测器被系统原因暂停（息屏/横屏屏蔽）；翻转和敲击会一起停，所以不特指某一种手势 -->
     <string name="notif_detection_paused">检测已暂停 · 亮屏后恢复</string>

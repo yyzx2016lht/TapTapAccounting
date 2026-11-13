@@ -771,15 +771,12 @@ class OverlayService : Service() {
     /**
      * 通知正文由当前检测状态推导，而不是写死一句"双击检测运行中"。
      *
-     * 省电模式下档位会自己来回切（启发式待机 ⇄ 精确窗口），
      * 用户看通知就能知道现在敲下去会不会记账。
      */
     private fun currentNotificationText(): String {
         val detector = tapDetector
         if (isDoubleTapEnabled && detector != null) {
             return when (detector.currentDetectionState()) {
-                TapDetectionState.HeuristicStandby -> getString(R.string.notif_tap_standby)
-                TapDetectionState.HeuristicTest -> getString(R.string.notif_tap_he_test)
                 TapDetectionState.AlwaysMl -> getString(R.string.notif_tap_always_ml)
                 // 只在 stop() 到字段置空的间隙出现，照样按真实暂停原因显示
                 TapDetectionState.Off -> pausedDetectionText()

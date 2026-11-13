@@ -495,16 +495,8 @@ object Prefs {
     fun getTapSensitivityLevel(ctx: Context): Int = PrefsGeneralSupport.getTapSensitivityLevel(ctx)
     fun setTapSensitivityLevel(ctx: Context, level: Int) = PrefsGeneralSupport.setTapSensitivityLevel(ctx, level)
 
-    /** 省电敲击测试模式：敲中只提示不执行动作，用于试灵敏度。 */
-    fun isTapHeTestModeEnabled(ctx: Context): Boolean = PrefsGeneralSupport.isTapHeTestModeEnabled(ctx)
-    fun setTapHeTestModeEnabled(ctx: Context, enabled: Boolean) = PrefsGeneralSupport.setTapHeTestModeEnabled(ctx, enabled)
     fun isTapNnapiLowPower(ctx: Context): Boolean = PrefsGeneralSupport.isTapNnapiLowPower(ctx)
     fun setTapNnapiLowPower(ctx: Context, enabled: Boolean) = PrefsGeneralSupport.setTapNnapiLowPower(ctx, enabled)
-    fun isTapPowerSavingEnabled(ctx: Context): Boolean = PrefsGeneralSupport.isTapPowerSavingEnabled(ctx)
-    fun setTapPowerSavingEnabled(ctx: Context, enabled: Boolean) =
-        PrefsGeneralSupport.setTapPowerSavingEnabled(ctx, enabled)
-    fun isTapForceFullMl(ctx: Context): Boolean = PrefsGeneralSupport.isTapForceFullMl(ctx)
-    fun setTapForceFullMl(ctx: Context, enabled: Boolean) = PrefsGeneralSupport.setTapForceFullMl(ctx, enabled)
     fun isTapTripleEnabled(ctx: Context): Boolean = PrefsGeneralSupport.isTapTripleEnabled(ctx)
     fun setTapTripleEnabled(ctx: Context, enabled: Boolean) = PrefsGeneralSupport.setTapTripleEnabled(ctx, enabled)
     fun getTapActionDouble(ctx: Context): String = PrefsGeneralSupport.getTapActionDouble(ctx)

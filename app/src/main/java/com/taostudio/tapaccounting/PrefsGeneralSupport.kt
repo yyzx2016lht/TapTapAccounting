@@ -37,13 +37,8 @@ object PrefsGeneralSupport {
     private const val KEY_GESTURE_PERMISSION_PROMPT_DEFER_UNTIL_MS = "gesture_permission_prompt_defer_until_ms_v1"
     private const val KEY_TAP_MODEL = "tap_model"
     private const val KEY_TAP_SENSITIVITY_LEVEL = "tap_sensitivity_level"
-    private const val KEY_TAP_HE_TEST_MODE = "tap_he_test_mode"
     private const val KEY_TAP_NNAPI_LOW_POWER = "tap_nnapi_low_power"
     private const val KEY_TAP_TRIPLE_ENABLED = "tap_triple_enabled"
-    private const val KEY_TAP_LOW_POWER = "tap_low_power"
-    private const val KEY_TAP_FORCE_FULL_ML_MIGRATED = "tap_force_full_ml_migrated_v1"
-    private const val KEY_TAP_POWER_SAVING = "tap_power_saving"
-    private const val KEY_TAP_POWER_SAVING_MIGRATED = "tap_power_saving_migrated_v1"
     private const val KEY_FLIP_ACTION = "flip_action"
     private const val KEY_TAP_ACTION_DOUBLE = "tap_action_double"
     private const val KEY_TAP_ACTION_TRIPLE = "tap_action_triple"
@@ -340,49 +335,10 @@ object PrefsGeneralSupport {
     fun setTapSensitivityLevel(ctx: Context, level: Int) =
         prefs(ctx).edit().putInt(KEY_TAP_SENSITIVITY_LEVEL, level).apply()
 
-    /**
-     * 省电敲击测试模式：全程启发式，敲中只给震动+提示、不执行动作。
-     * 用来快速试出灵敏度该调多少。
-     *
-     * 只在省电敲击开启时生效。
-     */
-    fun isTapHeTestModeEnabled(ctx: Context): Boolean =
-        prefs(ctx).getBoolean(KEY_TAP_HE_TEST_MODE, false)
-    fun setTapHeTestModeEnabled(ctx: Context, enabled: Boolean) =
-        prefs(ctx).edit().putBoolean(KEY_TAP_HE_TEST_MODE, enabled).apply()
-
     fun isTapNnapiLowPower(ctx: Context): Boolean =
         prefs(ctx).getBoolean(KEY_TAP_NNAPI_LOW_POWER, false)
     fun setTapNnapiLowPower(ctx: Context, enabled: Boolean) =
         prefs(ctx).edit().putBoolean(KEY_TAP_NNAPI_LOW_POWER, enabled).apply()
-
-    /**
-     * 敲击检测省电：开启后长时间无敲击会切到启发式待机；默认关闭（全程 ML）。
-     */
-    fun isTapPowerSavingEnabled(ctx: Context): Boolean {
-        val prefs = prefs(ctx)
-        if (!prefs.getBoolean(KEY_TAP_POWER_SAVING_MIGRATED, false)) {
-            prefs.edit()
-                .putBoolean(KEY_TAP_POWER_SAVING, false)
-                .putBoolean(KEY_TAP_POWER_SAVING_MIGRATED, true)
-                .putBoolean(KEY_TAP_FORCE_FULL_ML_MIGRATED, true)
-                .apply()
-        }
-        return prefs.getBoolean(KEY_TAP_POWER_SAVING, false)
-    }
-
-    fun setTapPowerSavingEnabled(ctx: Context, enabled: Boolean) =
-        prefs(ctx).edit()
-            .putBoolean(KEY_TAP_POWER_SAVING, enabled)
-            .putBoolean(KEY_TAP_POWER_SAVING_MIGRATED, true)
-            .apply()
-
-    /** @deprecated 语义已反转，请用 [isTapPowerSavingEnabled] */
-    fun isTapForceFullMl(ctx: Context): Boolean = !isTapPowerSavingEnabled(ctx)
-
-    /** @deprecated 语义已反转，请用 [setTapPowerSavingEnabled] */
-    fun setTapForceFullMl(ctx: Context, enabled: Boolean) =
-        setTapPowerSavingEnabled(ctx, !enabled)
 
     fun isTapTripleEnabled(ctx: Context): Boolean =
         prefs(ctx).getBoolean(KEY_TAP_TRIPLE_ENABLED, false)

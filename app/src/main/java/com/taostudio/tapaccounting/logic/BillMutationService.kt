@@ -430,6 +430,17 @@ object BillMutationService {
             val bookChanged = normalizedBill.bookName.isNotBlank() &&
                 freshOldBill.bookName.isNotBlank() &&
                 normalizedBill.bookName != freshOldBill.bookName
+            if (bookChanged && freshOldBill.isShared) {
+                // 旧行是共享账单：先对旧实体补 delete tombstone，否则远端快照
+                // 会在下次同步把旧账单“复活”回来。用旧 bookName 定位源账本，
+                // 必须在下面改写 bookName 之前入队。
+                val srcLedger = db.sharedLedgerDao().getByBookName(freshOldBill.bookName)
+                if (srcLedger != null && freshOldBill.sharedId != null &&
+                    freshOldBill.memberId != null && freshOldBill.memberId == srcLedger.localMemberId
+                ) {
+                    SharedMutationHooks.enqueueDelete(db, freshOldBill)
+                }
+            }
             val sharedFields = if (bookChanged) {
                 normalizedBill.copy(
                     sharedId = null,

@@ -3,6 +3,7 @@ package com.taostudio.tapaccounting.capture.dedup
 import com.taostudio.tapaccounting.capture.contract.CaptureStatus
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.data.CaptureMerchant
+import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import org.json.JSONObject
 import kotlin.math.abs
@@ -116,10 +117,7 @@ object DuplicateDetector {
         return a == b
     }
 
-    private fun normalizeAssetName(raw: String?): String = raw.orEmpty()
-        .replace(Regex("""[（(][^）)]*[）)]"""), "")
-        .replace(Regex("""[\s\-_·•/]"""), "")
-        .trim()
+    private fun normalizeAssetName(raw: String?): String = CaptureTypeRules.normalizeAssetKey(raw)
 
     /**
      * 重复裁决规则：
@@ -148,6 +146,10 @@ object DuplicateDetector {
 
         // 银行公众号/动账通知 vs 支付账单（如微信支付凭证 vs 招行公众号），5分钟内、金额一致视为重复
         if (isBankPaymentPair(incoming, existing)) return true
+
+        // 还款 vs 转出账户支出：同一笔资金动作的流出与还款两条报文。
+        // 必须在下面的“类型不同不算重复”之前裁决，否则 2/1 和 0/0 永远合并不了。
+        if (isRepaymentFundingPair(incoming, existing)) return true
 
         // 交易类型不同不属于普通重复（应由转账识别处理）
         if (incoming.billType != null && existing.billType != null && incoming.billType != existing.billType) {
@@ -285,6 +287,44 @@ object DuplicateDetector {
             text.contains("发起") ||
             text.contains("确认收款")
     }
+
+    /**
+     * 还款 ↔ 转出账户支出。
+     *
+     * 真机 2026-11-13：支付宝「花呗还款 57.41（建设银行储蓄卡）」先到，
+     * 20 秒后建设银行动账「支出 57.41」才到。两边类型是 2/1 与 0/0，
+     * 普通判重因类型不同放过、银行配对也被类型冲突否决，最后只能手动「已不计」。
+     *
+     * 判定条件（金额/币种/时间窗已在 [isDuplicate] 校验）：
+     * 1. 恰好一侧是还款（2/1 或历史 3），另一侧是普通支出（非退款）；
+     * 2. 转出账户与支出账户映射后一致，两侧都必须有资产名；
+     * 3. 已入账的父单只能是还款侧 —— 不能把新还款吞进已入账的支出。
+     */
+    private fun isRepaymentFundingPair(incoming: PaymentCapture, existing: PaymentCapture): Boolean {
+        val incomingRepayment = isRepaymentCapture(incoming)
+        val existingRepayment = isRepaymentCapture(existing)
+        if (incomingRepayment == existingRepayment) return false
+
+        val repayment = if (incomingRepayment) incoming else existing
+        val expense = if (incomingRepayment) existing else incoming
+        if (!isPlainExpense(expense)) return false
+        if (repayment.toAssetName.isNullOrBlank()) return false
+        if (existing.status == CaptureStatus.RECORDED && !existingRepayment) return false
+
+        val from = normalizeAssetName(repayment.assetName ?: repayment.paymentMethodRaw)
+        val paidFrom = normalizeAssetName(expense.assetName ?: expense.paymentMethodRaw)
+        if (from.isEmpty() || paidFrom.isEmpty()) return false
+        return from == paidFrom
+    }
+
+    private fun isRepaymentCapture(capture: PaymentCapture): Boolean =
+        capture.billType == LocalBillType.TYPE_REPAYMENT ||
+            CaptureTypeRules.isRepayment(capture.billType, capture.subType)
+
+    private fun isPlainExpense(capture: PaymentCapture): Boolean =
+        capture.billType == LocalBillType.TYPE_EXPENSE &&
+            capture.subType != LocalBillType.SUBTYPE_REFUND &&
+            !capture.needsRefundLink
 
     /**
      * 将两笔重复账单智能合并为一笔更完善的主账单：

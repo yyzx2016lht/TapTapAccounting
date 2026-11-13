@@ -197,6 +197,7 @@ object BookAccountManager {
         context: Context,
         explicitBook: String?,
         availableBooks: List<String>? = null,
+        preferDefaultBook: Boolean = false,
     ): String {
         val available = (availableBooks ?: getBookAccounts(context))
             .map { normalizeBookName(it) }
@@ -210,11 +211,35 @@ object BookAccountManager {
         ) {
             return explicit
         }
-        val selected = resolveWritableBook(context, getSelectedBook(context, availableBooks))
-        return when {
-            available.isEmpty() -> selected
-            available.contains(selected) -> selected
-            else -> getDefaultBook(context, available)
+        val defaultBook = getDefaultBook(context, availableBooks)
+        val selectedBook = resolveWritableBook(context, getSelectedBook(context, availableBooks))
+        return chooseImportBookName(
+            availableBooks = available,
+            defaultBook = defaultBook,
+            selectedBook = selectedBook,
+            preferDefaultBook = preferDefaultBook,
+        )
+    }
+
+    /**
+     * 无 Context 的账本选择规则，便于单测。
+     *
+     * 默认跟当前选中账本；`preferDefaultBook = true` 时改用默认账本
+     * （还款场景：用户正在看别的账本，还款仍应落到默认账本）。
+     * 用户显式指定的账本在 [resolveImportBook] 里已优先返回，不会走到这里。
+     */
+    internal fun chooseImportBookName(
+        availableBooks: List<String>,
+        defaultBook: String,
+        selectedBook: String,
+        preferDefaultBook: Boolean,
+    ): String = if (preferDefaultBook) {
+        defaultBook
+    } else {
+        when {
+            availableBooks.isEmpty() -> selectedBook
+            availableBooks.contains(selectedBook) -> selectedBook
+            else -> defaultBook
         }
     }
 

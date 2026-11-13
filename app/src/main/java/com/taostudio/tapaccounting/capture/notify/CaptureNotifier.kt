@@ -18,6 +18,7 @@ import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.data.CaptureMerchant
 import com.taostudio.tapaccounting.capture.data.CapturePrefs
 import com.taostudio.tapaccounting.capture.data.CaptureRepository
+import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.capture.contract.CaptureSources
@@ -229,7 +230,12 @@ object CaptureNotifier {
         val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
         val books = BookAccountManager.getBookAccounts(context)
         fun bookOf(item: PaymentCapture): String =
-            BookAccountManager.resolveImportBook(context, item.bookName, books)
+            BookAccountManager.resolveImportBook(
+                context,
+                item.bookName,
+                books,
+                preferDefaultBook = CaptureTypeRules.isRepayment(item.billType, item.subType),
+            )
         val latest = items.firstOrNull()
         val subtitle = if (latest != null) {
             formatItemLine(latest, timeFmt)

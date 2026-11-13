@@ -12,6 +12,7 @@ import com.taostudio.tapaccounting.capture.data.CaptureEventRepository
 import com.taostudio.tapaccounting.capture.data.CaptureMerchant
 import com.taostudio.tapaccounting.capture.data.CapturePrefs
 import com.taostudio.tapaccounting.capture.data.CaptureRepository
+import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import com.taostudio.tapaccounting.capture.notify.CaptureNotifier
 import com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine
@@ -19,6 +20,7 @@ import com.taostudio.tapaccounting.capture.parse.CaptureRuleMatcher
 import com.taostudio.tapaccounting.capture.refund.RefundSignalDetector
 import com.taostudio.tapaccounting.capture.rule.CaptureRuleBundleBootstrap
 import com.taostudio.tapaccounting.data.local.AppDatabase
+import com.taostudio.tapaccounting.data.local.entity.Asset
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +86,12 @@ internal object CaptureIngestCoordinator {
                 CaptureRuleBundleBootstrap.ensureImported(app)
 
                 val analysis = enrichWithRules(payload)
+                val db = AppDatabase.getDatabase(app)
+                val creditCardNames = runCatching {
+                    db.assetDao().getAllAssetsList()
+                        .filter { it.assetCategory == Asset.CATEGORY_CREDIT_CARD }
+                        .map { it.name }
+                }.getOrDefault(emptyList())
                 val enriched = analysis.payload?.let { item ->
                     val mappedAsset = item.assetName
                         ?: CaptureRuleMatcher.resolveAssetName(app, item.paymentMethodRaw)
@@ -94,13 +102,20 @@ internal object CaptureIngestCoordinator {
                     item.copy(
                         assetName = mappedAsset,
                         toAssetName = mappedToAsset,
+                        // 转入花呗/白条/月付等信用卡账户的“转账”就是还款：
+                        // 规则或气泡只给 2/0 时在这里纠正，避免落成普通转账。
+                        subType = CaptureTypeRules.correctedSubTypeForCreditCardTarget(
+                            billType = item.billType,
+                            subType = item.subType,
+                            toAssetName = mappedToAsset,
+                            creditCardNames = creditCardNames,
+                        ),
                         categoryName = null,
                         status = CaptureStatus.PENDING,
                         channel = item.channel ?: analysis.channel,
                     )
                 }
 
-                val db = AppDatabase.getDatabase(app)
                 val repository = CaptureRepository(db.paymentCaptureDao())
                 val eventRepository = CaptureEventRepository(db.captureEventDao())
 

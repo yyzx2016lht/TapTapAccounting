@@ -71,6 +71,43 @@ object CaptureTypeRules {
     }
 
     /**
+     * 转入资产是信用卡时，普通转账按还款处理。
+     *
+     * 花呗/白条/月付这类信用账户，转到它就是还款；规则和气泡常有只给
+     * `2/0` 的情况（真机 2026-11-13：支付宝「还款到花呗」被存成普通转账），
+     * 入库时统一纠正，避免还款被当成转账，也让默认账本/合并规则认得出它。
+     *
+     * 只改 `2/0`：已是还款、非转账、目标为空或不是信用卡都保持原样。
+     */
+    fun correctedSubTypeForCreditCardTarget(
+        billType: Int?,
+        subType: Int?,
+        toAssetName: String?,
+        creditCardNames: Collection<String>,
+    ): Int? {
+        if (billType != LocalBillType.TYPE_TRANSFER) return subType
+        if (subType != null && subType != LocalBillType.SUBTYPE_NORMAL) return subType
+        return if (isCreditCardTarget(toAssetName, creditCardNames)) {
+            LocalBillType.SUBTYPE_REPAYMENT
+        } else {
+            subType
+        }
+    }
+
+    /** 资产名归一化：去掉卡号后缀与分隔符，用于跨报文/跨资产比较。 */
+    fun normalizeAssetKey(raw: String?): String = raw.orEmpty()
+        .replace(Regex("""[（(][^）)]*[）)]"""), "")
+        .replace(Regex("""[\s\-_·•/]"""), "")
+        .trim()
+
+    /** 目标资产是否命中信用卡名单（两侧都先归一化）。 */
+    fun isCreditCardTarget(toAssetName: String?, creditCardNames: Collection<String>): Boolean {
+        val key = normalizeAssetKey(toAssetName)
+        if (key.isEmpty()) return false
+        return creditCardNames.any { normalizeAssetKey(it) == key }
+    }
+
+    /**
      * 归一化历史主类型（返回 `(billType, subType)`）：
      * `null -> null`；`3 -> (2, 1)`；`0/1/2 -> (billType, subType ?: 0)`；
      * 其他 -> null。

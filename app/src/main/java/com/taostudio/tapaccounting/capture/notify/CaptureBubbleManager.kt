@@ -47,6 +47,7 @@ import com.taostudio.tapaccounting.capture.contract.ImportBill
 import com.taostudio.tapaccounting.capture.contract.ImportItemStatus
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.data.CaptureMerchant
+import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
 import com.taostudio.tapaccounting.capture.data.CategorySource
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import com.taostudio.tapaccounting.capture.ui.TransferConfirmSheet
@@ -431,9 +432,13 @@ object CaptureBubbleManager {
         }
         root.addView(tvStatus)
 
-        // 账本 chip：默认跟 App 当前选中；点开可改，改完写回这条待记。
+        // 账本 chip：默认跟 App 当前选中；还款优先默认账本。点开可改，改完写回这条待记。
         var currentBook = com.taostudio.tapaccounting.BookAccountManager
-            .resolveImportBook(app, capture.bookName)
+            .resolveImportBook(
+                app,
+                capture.bookName,
+                preferDefaultBook = CaptureTypeRules.isRepayment(capture.billType, capture.subType),
+            )
         val bookRow = LinearLayout(app).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -950,7 +955,7 @@ object CaptureBubbleManager {
             CaptureNotifier.refreshAll(app)
             val accepted = runCatching {
                 CaptureBridgeClient(app).openQuickRecord(
-                    buildPrefill(latest),
+                    buildPrefill(latest, app),
                     latest.id,
                     UUID.randomUUID().toString(),
                 )
@@ -970,7 +975,7 @@ object CaptureBubbleManager {
             val latest = persistNote(noteText) ?: s.capture
             s.capture = latest
             CaptureNotifier.refreshAll(app)
-            val prefill = buildPrefill(latest).apply {
+            val prefill = buildPrefill(latest, app).apply {
                 put("type", LocalBillType.TYPE_INCOME)
                 put("subType", LocalBillType.SUBTYPE_NORMAL)
                 remove("refund_mode")
@@ -1577,6 +1582,33 @@ object CaptureBubbleManager {
                         }
                     }
                 },
+                onPickBook = {
+                    val books = runCatching {
+                        com.taostudio.tapaccounting.BookAccountManager.getBookAccounts(app)
+                    }.getOrDefault(emptyList())
+                        .filter { it != com.taostudio.tapaccounting.BookAccountManager.ALL_BOOK }
+                    OverlayDialogs.showBookPickerDialog(
+                        ctx = app,
+                        books = (books + currentBook).distinct(),
+                        currentBook = currentBook,
+                    ) { chosen ->
+                        runBusy {
+                            val repository = CaptureApp.from(app).repository
+                            val resolved = com.taostudio.tapaccounting.BookAccountManager
+                                .resolveImportBook(app, chosen)
+                            withContext(Dispatchers.IO) {
+                                repository.updateBookName(s.capture.id, resolved)
+                            }
+                            if (!isActive()) return@runBusy
+                            currentBook = resolved
+                            styleBookChip(resolved)
+                            s.capture = s.capture.copy(bookName = resolved)
+                            s.renderSummary()
+                            toast("账本已切换：$resolved")
+                            showTransferSheet(s.capture)
+                        }
+                    }
+                },
             )
         }
 
@@ -1706,7 +1738,7 @@ object CaptureBubbleManager {
         }
     }
 
-    private fun buildPrefill(item: PaymentCapture): JSONObject {
+    private fun buildPrefill(item: PaymentCapture, context: Context): JSONObject {
         val timeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
         return JSONObject().apply {
             put("type", item.billType ?: LocalBillType.TYPE_EXPENSE)
@@ -1718,7 +1750,13 @@ object CaptureBubbleManager {
             item.categoryName?.let { put("category_name", it) }
             put("time", timeFormat.format(Date(item.paidAt)))
             put("remarks", item.note?.takeIf { it.isNotBlank() } ?: "")
-            item.bookName?.let { put("book_name", it) }
+            val prefillBook = item.bookName?.takeIf { it.isNotBlank() }
+                ?: if (CaptureTypeRules.isRepayment(item.billType, item.subType)) {
+                    com.taostudio.tapaccounting.BookAccountManager.getDefaultBook(context)
+                } else {
+                    null
+                }
+            prefillBook?.let { put("book_name", it) }
             put("exclude_from_stats", item.excludeFromStats)
             val feeCents = com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine.extractFeeCents(item)
             if (feeCents > 0L) {

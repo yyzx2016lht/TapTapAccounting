@@ -102,6 +102,81 @@ class CaptureTypeRulesTest {
     }
 
     @Test
+    fun `transfer to credit card asset becomes repayment`() {
+        assertEquals(
+            1,
+            CaptureTypeRules.correctedSubTypeForCreditCardTarget(
+                billType = 2,
+                subType = 0,
+                toAssetName = "花呗",
+                creditCardNames = listOf("花呗", "美团月付"),
+            ),
+        )
+        // 卡号后缀不影响匹配
+        assertEquals(
+            1,
+            CaptureTypeRules.correctedSubTypeForCreditCardTarget(
+                billType = 2,
+                subType = 0,
+                toAssetName = "花呗(3529)",
+                creditCardNames = listOf("花呗"),
+            ),
+        )
+        // 规则没给 subType 时同样按还款
+        assertEquals(
+            1,
+            CaptureTypeRules.correctedSubTypeForCreditCardTarget(
+                billType = 2,
+                subType = null,
+                toAssetName = "花呗",
+                creditCardNames = listOf("花呗"),
+            ),
+        )
+    }
+
+    @Test
+    fun `normal transfer and non credit target keep subType`() {
+        assertEquals(
+            0,
+            CaptureTypeRules.correctedSubTypeForCreditCardTarget(
+                billType = 2,
+                subType = 0,
+                toAssetName = "张三",
+                creditCardNames = listOf("花呗"),
+            ),
+        )
+        assertEquals(
+            0,
+            CaptureTypeRules.correctedSubTypeForCreditCardTarget(
+                billType = 2,
+                subType = 0,
+                toAssetName = "支付宝",
+                creditCardNames = listOf("花呗"),
+            ),
+        )
+        // 非转账不改
+        assertEquals(
+            0,
+            CaptureTypeRules.correctedSubTypeForCreditCardTarget(
+                billType = 0,
+                subType = 0,
+                toAssetName = "花呗",
+                creditCardNames = listOf("花呗"),
+            ),
+        )
+        // 已是还款不改
+        assertEquals(
+            1,
+            CaptureTypeRules.correctedSubTypeForCreditCardTarget(
+                billType = 2,
+                subType = 1,
+                toAssetName = "花呗",
+                creditCardNames = listOf("花呗"),
+            ),
+        )
+    }
+
+    @Test
     fun `canReclassifyByNote only allows ordinary expense and income`() {
         // 转账：不允许
         assertFalse(CaptureTypeRules.canReclassifyByNote(billType = 2, subType = 0, needsRefundLink = false))

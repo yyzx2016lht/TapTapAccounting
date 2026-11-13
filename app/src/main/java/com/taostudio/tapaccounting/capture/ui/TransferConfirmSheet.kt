@@ -37,6 +37,7 @@ object TransferConfirmSheet {
         onConfirm: () -> Unit,
         onPickToAsset: () -> Unit,
         bookName: String? = null,
+        onPickBook: (() -> Unit)? = null,
     ) {
         val ctx = context
         val density = ctx.resources.displayMetrics.density
@@ -68,19 +69,24 @@ object TransferConfirmSheet {
         // 先建「到」行占位变量，后面单独处理可点击，避免其它行可点误触。
         var toRow: LinearLayout? = null
         var toValueView: TextView? = null
-        fun addRow(label: String, value: String, isToRow: Boolean = false) {
+        fun addRow(
+            label: String,
+            value: String,
+            isToRow: Boolean = false,
+            onClick: (() -> Unit)? = null,
+        ) {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(8), dp(6), dp(8), dp(6))
-                if (isToRow) {
+                if (isToRow || onClick != null) {
                     isClickable = true
                     isFocusable = true
                     background = CaptureUi.rippleBg(
-                        fillColor = if (missingToAsset) CaptureUi.WARNING_SOFT else CaptureUi.BG_SUBTLE,
+                        fillColor = if (isToRow && missingToAsset) CaptureUi.WARNING_SOFT else CaptureUi.BG_SUBTLE,
                         radiusPx = dp(8),
                         strokeWidthPx = dp(1),
-                        strokeColor = if (missingToAsset) CaptureUi.WARNING_BORDER else CaptureUi.BORDER,
+                        strokeColor = if (isToRow && missingToAsset) CaptureUi.WARNING_BORDER else CaptureUi.BORDER,
                     )
                 }
             }
@@ -105,13 +111,25 @@ object TransferConfirmSheet {
                 toRow = row
                 toValueView = valueView
             }
+            if (onClick != null) {
+                row.setOnClickListener { onClick() }
+            }
             container.addView(row)
         }
         addRow("从", item.assetName ?: item.paymentMethodRaw ?: "未指定")
         addRow(toLabel, item.toAssetName ?: "未选择", isToRow = true)
         addRow("金额", amount)
         addRow("时间", time)
-        addRow("账本", bookName ?: item.bookName?.takeIf { it.isNotBlank() } ?: "日常账本")
+        addRow(
+            "账本",
+            bookName ?: item.bookName?.takeIf { it.isNotBlank() } ?: "日常账本",
+            onClick = onPickBook?.let { pick ->
+                {
+                    dialogRef0[0]?.dismiss()
+                    pick()
+                }
+            },
+        )
         addRow("备注", item.note?.takeIf { it.isNotBlank() } ?: "—")
         // 「到」行可点击：复用现有资产网格选择器（调用方打开），选完回到本面板核对。
         toRow?.setOnClickListener {

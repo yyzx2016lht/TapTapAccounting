@@ -2072,11 +2072,7 @@ class PendingListActivity : Activity() {
             setPadding(0, dp(2), 0, dp(8))
         }
 
-        var currentBook = com.taostudio.tapaccounting.BookAccountManager.resolveImportBook(
-            this,
-            item.bookName,
-            ctx?.books?.map { it.name },
-        )
+        var currentBook = resolveCaptureBook(item, ctx)
         fun styleBookChip(tv: TextView, book: String) {
             tv.text = "账本 · $book"
             tv.setTextColor(CaptureUi.TEXT_SECONDARY)
@@ -2985,6 +2981,23 @@ class PendingListActivity : Activity() {
         }
     }
 
+    /**
+     * 待记入账/展示用的账本。
+     *
+     * 还款优先默认账本（用户正在看别的账本也一样），其他类型跟当前选中；
+     * 用户手动改过 [PaymentCapture.bookName] 时两种都优先用用户的选择。
+     */
+    private fun resolveCaptureBook(
+        item: PaymentCapture,
+        ctx: com.taostudio.tapaccounting.capture.contract.AccountingContext? =
+            latestSnapshot?.accountingContext,
+    ): String = com.taostudio.tapaccounting.BookAccountManager.resolveImportBook(
+        this,
+        item.bookName,
+        ctx?.books?.map { it.name },
+        preferDefaultBook = CaptureTypeRules.isRepayment(item.billType, item.subType),
+    )
+
     private fun showBookPicker(
         item: PaymentCapture,
         ctx: AccountingContext?,
@@ -2994,11 +3007,7 @@ class PendingListActivity : Activity() {
         val availableBooks = (if (bookNames.isNotEmpty()) bookNames
         else com.taostudio.tapaccounting.BookAccountManager.getBookAccounts(this))
             .filter { it != com.taostudio.tapaccounting.BookAccountManager.ALL_BOOK }
-        val currentBook = com.taostudio.tapaccounting.BookAccountManager.resolveImportBook(
-            this,
-            item.bookName,
-            availableBooks,
-        )
+        val currentBook = resolveCaptureBook(item, ctx)
 
         OverlayDialogs.showBookPickerDialog(
             ctx = this,
@@ -3246,8 +3255,19 @@ class PendingListActivity : Activity() {
                     }
                 }
             },
-            bookName = item.bookName ?: latestSnapshot?.accountingContext?.currentBookName
-                ?: latestSnapshot?.accountingContext?.defaultBookName,
+            onPickBook = {
+                showBookPicker(item, latestSnapshot?.accountingContext) { chosen ->
+                    if (chosen.isNotBlank()) {
+                        showTransferConfirmSheet(
+                            item = item.copy(bookName = chosen),
+                            asNormalIncome = asNormalIncome,
+                            skipDuplicateConfirm = skipDuplicateConfirm,
+                            skipInvestmentConfirm = skipInvestmentConfirm,
+                        )
+                    }
+                }
+            },
+            bookName = resolveCaptureBook(item),
         )
     }
 
@@ -3543,9 +3563,7 @@ class PendingListActivity : Activity() {
                             categoryName = item.categoryName,
                             remarks = item.note?.takeIf { it.isNotBlank() }.orEmpty(),
                             note = item.note,
-                            bookName = item.bookName?.takeIf { it.isNotBlank() }
-                                ?: latestSnapshot?.accountingContext?.currentBookName
-                                ?: latestSnapshot?.accountingContext?.defaultBookName,
+                            bookName = resolveCaptureBook(item),
                             relatedBillId = item.refundSourceBillId,
                             excludeFromStats = item.excludeFromStats,
                         )
@@ -4032,9 +4050,7 @@ class PendingListActivity : Activity() {
         item: PaymentCapture,
         items: List<CaptureBridgeClient.SplitItem>,
     ) {
-        val effectiveBookName = item.bookName?.takeIf { it.isNotBlank() }
-            ?: latestSnapshot?.accountingContext?.currentBookName
-            ?: latestSnapshot?.accountingContext?.defaultBookName
+        val effectiveBookName = resolveCaptureBook(item)
         val captureWithBook = item.copy(bookName = effectiveBookName)
         val result = bridge.importBillGroup(captureWithBook, items, UUID.randomUUID().toString())
         if (result == null) {
@@ -4334,9 +4350,7 @@ class PendingListActivity : Activity() {
                 categoryName = corrected.categoryName,
                 remarks = corrected.note?.takeIf { it.isNotBlank() }.orEmpty(),
                 note = corrected.note,
-                bookName = corrected.bookName?.takeIf { it.isNotBlank() }
-                    ?: latestSnapshot?.accountingContext?.currentBookName
-                    ?: latestSnapshot?.accountingContext?.defaultBookName,
+                bookName = resolveCaptureBook(corrected),
                 relatedBillId = refundSourceBillId,
                 asNormalIncome = asNormalIncome,
                 excludeFromStats = corrected.excludeFromStats,
@@ -4425,9 +4439,7 @@ class PendingListActivity : Activity() {
     }
 
     private fun openQuickRecord(item: PaymentCapture) {
-        val effectiveBook = item.bookName?.takeIf { it.isNotBlank() }
-            ?: latestSnapshot?.accountingContext?.currentBookName
-            ?: latestSnapshot?.accountingContext?.defaultBookName
+        val effectiveBook = resolveCaptureBook(item)
         val (prefillType, prefillSubType) = CaptureTypeRules.normalizeType(item.billType, item.subType)
             ?: (LocalBillType.TYPE_EXPENSE to LocalBillType.SUBTYPE_NORMAL)
         val prefill = JSONObject().apply {
@@ -4440,7 +4452,7 @@ class PendingListActivity : Activity() {
             item.categoryName?.let { put("category_name", it) }
             put("time", prefillTimeFormat.format(Date(item.paidAt)))
             put("remarks", item.note?.takeIf { it.isNotBlank() }.orEmpty())
-            effectiveBook?.let { put("book_name", it) }
+            put("book_name", effectiveBook)
             put("exclude_from_stats", item.excludeFromStats)
             val feeCents = com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine.extractFeeCents(item)
             if (feeCents > 0L) {

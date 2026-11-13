@@ -26,4 +26,43 @@ class BookAccountManagerTest {
 
         assertEquals(listOf("日常账本", "默认账本", "全部账本"), books)
     }
+
+    @Test
+    fun chooseImportBookName_usesSelectedBookByDefault() {
+        assertEquals(
+            "伙食账本",
+            BookAccountManager.chooseImportBookName(
+                availableBooks = listOf("默认账本", "伙食账本"),
+                defaultBook = "默认账本",
+                selectedBook = "伙食账本",
+                preferDefaultBook = false,
+            ),
+        )
+    }
+
+    @Test
+    fun chooseImportBookName_repaymentPrefersDefaultBook() {
+        assertEquals(
+            "默认账本",
+            BookAccountManager.chooseImportBookName(
+                availableBooks = listOf("默认账本", "伙食账本"),
+                defaultBook = "默认账本",
+                selectedBook = "伙食账本",
+                preferDefaultBook = true,
+            ),
+        )
+    }
+
+    @Test
+    fun chooseImportBookName_fallsBackWhenSelectedBookIsUnavailable() {
+        assertEquals(
+            "默认账本",
+            BookAccountManager.chooseImportBookName(
+                availableBooks = listOf("默认账本"),
+                defaultBook = "默认账本",
+                selectedBook = "已删除账本",
+                preferDefaultBook = false,
+            ),
+        )
+    }
 }

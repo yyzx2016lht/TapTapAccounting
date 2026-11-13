@@ -14,6 +14,7 @@ import com.taostudio.tapaccounting.capture.bridge.RuleLearningManager
 import com.taostudio.tapaccounting.capture.contract.ImportBill
 import com.taostudio.tapaccounting.capture.contract.ImportItemStatus
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
+import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Asset
@@ -375,7 +376,11 @@ internal object CaptureImportService {
             time = normalizeMillis(import.paidAt),
             remark = import.remarks,
             fee = effectiveFeeCents / 100.0,
-            bookName = BookAccountManager.resolveImportBook(ctx, import.bookName),
+            bookName = BookAccountManager.resolveImportBook(
+                ctx,
+                import.bookName,
+                preferDefaultBook = CaptureTypeRules.isRepayment(type, subType),
+            ),
             relatedBillId = import.relatedBillId,
             excludeFromStats = import.excludeFromStats,
         )

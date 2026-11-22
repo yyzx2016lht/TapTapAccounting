@@ -790,25 +790,29 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                     else -> R.drawable.bg_circle_soft
                 }
             )
+            val ctx = itemView.context
+            val normalTextColor = ctx.getColor(R.color.text_primary)
+            val detailTextColor = ctx.getColor(R.color.text_secondary)
+            val mutedTextColor = ctx.getColor(R.color.text_tertiary)
             tvCategory.setTextColor(
                 when {
                     isDeprecated -> textColorRefund
                     isRefund -> textColorRefund
-                    else -> textColorNormal
+                    else -> normalTextColor
                 }
             )
             tvDetail.setTextColor(
                 when {
                     isDeprecated -> textColorRefund
                     isRefund -> textColorDetailRefund
-                    else -> textColorDetailNormal
+                    else -> detailTextColor
                 }
             )
             tvAsset.setTextColor(
                 when {
                     isDeprecated -> textColorRefund
                     isRefund -> textColorDetailRefund
-                    else -> textColorDetailNormal
+                    else -> mutedTextColor
                 }
             )
 
@@ -831,7 +835,7 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                     bill.type == Bill.TYPE_INCOME -> "+"
                     else -> ""
                 }
-                "$sign$symbol${String.format(Locale.getDefault(), "%.2f", bill.amount)}"
+                "$sign$symbol${AmountFormatHelper.formatAmount(bill.amount)}"
             }
 
             if (isDeprecated) {
@@ -845,7 +849,7 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             } else if (bill.type == Bill.TYPE_INCOME) {
                 tvAmount.setTextColor(amountColorIncome)
             } else {
-                tvAmount.setTextColor(amountColorOther)
+                tvAmount.setTextColor(normalTextColor)
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -856,7 +860,7 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 isRefund -> textColorRefund
                 bill.type == Bill.TYPE_EXPENSE -> amountColorExpense
                 bill.type == Bill.TYPE_INCOME -> amountColorIncome
-                else -> iconColorOther
+                else -> mutedTextColor
             }
             ivIcon.setColorFilter(tintColor)
 

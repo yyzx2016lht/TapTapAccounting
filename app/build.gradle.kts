@@ -30,6 +30,7 @@ android {
 
     defaultConfig {
         applicationId = "com.taostudio.tapaccounting"
+        applicationIdSuffix = ".ui_b"
         minSdk = 24
         targetSdk = 34
         versionCode = 2

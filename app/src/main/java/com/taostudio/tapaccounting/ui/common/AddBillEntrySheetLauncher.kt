@@ -1,11 +1,12 @@
 package com.taostudio.tapaccounting.ui.common
 
 import android.content.Intent
+import android.graphics.Color
 import android.view.KeyEvent
+import android.view.View
 import android.widget.ImageView
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import org.json.JSONObject
 import com.taostudio.tapaccounting.AiAssistant
@@ -77,7 +78,17 @@ object AddBillEntrySheetLauncher {
             aiAssistant.showInputPanel(hideStreamText = true, onResult = handleAiResult)
         }
 
-        bottomSheet.setOnShowListener { onShow?.invoke() }
+        bottomSheet.setOnShowListener {
+            bottomSheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
+                sheet.setBackgroundColor(Color.TRANSPARENT)
+                BottomSheetBehavior.from(sheet).apply {
+                    state = BottomSheetBehavior.STATE_EXPANDED
+                    skipCollapsed = true
+                }
+            }
+            EdgeToEdgeInsets.prepareBottomSheetWindow(bottomSheet.window, view)
+            onShow?.invoke()
+        }
         bottomSheet.setOnKeyListener { _, keyCode, event ->
             if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
                 formController.handleBackPressed()
@@ -91,6 +102,7 @@ object AddBillEntrySheetLauncher {
             aiAssistant.shutdown()
             onDismiss?.invoke()
         }
+        EdgeToEdgeInsets.applyBottomNavInsets(view)
         bottomSheet.setContentView(view)
         bottomSheet.show()
     }

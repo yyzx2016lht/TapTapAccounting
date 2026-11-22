@@ -1,251 +1,270 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Legacy (kept for backward compatibility) -->
-    <color name="colorPrimary">#3F51B5</color>
-    <color name="colorPrimaryDark">#303F9F</color>
-    <color name="colorAccent">#FF4081</color>
-    <color name="colorBackground">#FFFFFF</color>
-    <color name="colorOnBackground">#212121</color>
+    <!-- Legacy aliases mapped to Design System B -->
+    <color name="colorPrimary">@color/brand_primary</color>
+    <color name="colorPrimaryDark">@color/brand_primary_dark</color>
+    <color name="colorAccent">@color/ai_accent</color>
+    <color name="colorBackground">@color/page_background</color>
+    <color name="colorOnBackground">@color/text_primary</color>
 
-    <!-- ==================== Semantic Colors ==================== -->
+    <!-- ==================== Design System B: Warm Paper × Obsidian Ink ==================== -->
 
     <!-- Surfaces -->
-    <color name="page_background">#F5F5F5</color>
+    <color name="page_background">#F6F5F1</color>
     <color name="surface_card">#FFFFFF</color>
     <color name="surface_elevated">#FFFFFF</color>
+    <color name="surface_slot">#EFECE5</color>
+    <color name="surface_slot_pressed">#E5E0D5</color>
 
     <!-- Text hierarchy -->
-    <color name="text_primary">#DE000000</color>
-    <color name="text_secondary">#8A000000</color>
-    <color name="text_tertiary">#61000000</color>
+    <color name="text_primary">#18181B</color>
+    <color name="text_secondary">#71717A</color>
+    <color name="text_tertiary">#A1A1AA</color>
 
     <!-- Dividers & outlines -->
-    <color name="divider_soft">#1F000000</color>
+    <color name="divider_soft">#EAE6DD</color>
+    <color name="card_stroke">#EAE6DD</color>
 
-    <!-- Brand palette (aligned with existing indigo primary) -->
-    <color name="brand_primary">#5C6BC0</color>
-    <color name="brand_primary_soft">#EDEFFA</color>
-    <color name="brand_primary_dark">#3F51B5</color>
-    <color name="brand_primary_border">#C5CAE9</color>
-    <color name="brand_secondary">#FF4081</color>
+    <!-- Brand primary: Obsidian Ink Black -->
+    <color name="brand_primary">#18181B</color>
+    <color name="brand_primary_soft">#EFECE5</color>
+    <color name="brand_primary_dark">#09090B</color>
+    <color name="brand_primary_border">#D6D1C6</color>
+    <color name="on_brand_primary">#FFFFFF</color>
+    <color name="brand_secondary">@color/ai_accent</color>
 
-    <!-- Domain: accounting -->
-    <color name="expense_color">#FF5252</color>
-    <color name="income_color">#4CAF50</color>
-    <!-- Semantic: feedback -->
-    <color name="warning_color">#FB8C00</color>
-    <color name="success_color">#43A047</color>
-    <color name="danger_color">#E53935</color>
+    <!-- AI / Smart accent: Sage Teal -->
+    <color name="ai_accent">#0D9488</color>
+    <color name="ai_accent_soft">#E6F7F5</color>
+    <color name="ai_accent_border">#99E2DA</color>
 
-    <!-- AI accent -->
-    <color name="ai_accent">#7C4DFF</color>
+    <!-- Domain: accounting semantic colors -->
+    <color name="expense_color">#DC4C3E</color>
+    <color name="expense_soft">#FDF0EE</color>
+    <color name="income_color">#15803D</color>
+    <color name="income_soft">#ECFDF3</color>
 
-    <!-- Form: accounting overlay -->
-    <color name="form_row_press">#0A000000</color>
-    <color name="form_row_divider">#1F000000</color>
-    <color name="form_tag_bg">#F5F8FE</color>
-    <color name="form_tag_stroke">#DEE7F3</color>
-    <color name="keypad_panel_bg">#FFFFFF</color>
+    <!-- Semantic feedback -->
+    <color name="warning_color">#D97706</color>
+    <color name="warning_soft">#FFFBEB</color>
+    <color name="warning_border">#FDE68A</color>
+    <color name="success_color">#15803D</color>
+    <color name="danger_color">#DC4C3E</color>
+
+    <!-- Switch tokens -->
+    <color name="switch_thumb_checked">#FFFFFF</color>
+    <color name="switch_thumb_unchecked">#FFFFFF</color>
+    <color name="switch_track_checked">#18181B</color>
+    <color name="switch_track_unchecked">#D6D1C6</color>
+
+    <!-- Form: accounting workbench -->
+    <color name="form_row_press">#0A18181B</color>
+    <color name="form_row_divider">#EAE6DD</color>
+    <color name="form_tag_bg">#EFECE5</color>
+    <color name="form_tag_stroke">#E2DDD2</color>
+    <color name="keypad_panel_bg">#F6F5F1</color>
+    <color name="key_bg">#FFFFFF</color>
+    <color name="key_stroke">#EAE6DD</color>
+    <color name="key_text">#18181B</color>
     <color name="key_confirm_ripple">#40FFFFFF</color>
-    <color name="key_operator_bg">#EFF6FF</color>
-    <color name="key_operator_stroke">#BFDBFE</color>
-    <color name="key_delete_bg">#FEF2F2</color>
-    <color name="key_delete_stroke">#FECACA</color>
+    <color name="key_operator_bg">#EFECE5</color>
+    <color name="key_operator_stroke">#E2DDD2</color>
+    <color name="key_delete_bg">#FDF0EE</color>
+    <color name="key_delete_stroke">#F9D4D0</color>
 
-    <!-- Navigation -->
+    <!-- Navigation: Floating capsule + Obsidian FAB -->
+    <color name="nav_capsule_bg">#F7FFFFFF</color>
+    <color name="nav_capsule_stroke">#EAE6DD</color>
+    <color name="nav_pill_active_bg">#EFECE5</color>
     <color name="nav_item_selected">@color/brand_primary</color>
-    <color name="nav_item_unselected">@color/text_tertiary</color>
+    <color name="nav_item_unselected">#71717A</color>
+
+    <!-- Obsidian financial card -->
+    <color name="obsidian_card_start">#18181B</color>
+    <color name="obsidian_card_end">#27272A</color>
+    <color name="obsidian_card_stroke">#3F3F46</color>
+    <color name="obsidian_card_label">#A1A1AA</color>
+    <color name="obsidian_card_text">#FFFFFF</color>
+    <color name="obsidian_card_pill_bg">#24FFFFFF</color>
+    <color name="obsidian_card_divider">#29FFFFFF</color>
+    <color name="obsidian_debt_text">#FCA5A5</color>
 
     <!-- ==================== Chat Page ==================== -->
-    <color name="chat_page_bg">#FFFFFF</color>
-    <color name="chat_toolbar_bg">#FFFFFF</color>
-    <color name="chat_input_bar_bg">#FFFFFF</color>
+    <color name="chat_page_bg">#F6F5F1</color>
+    <color name="chat_toolbar_bg">#F6F5F1</color>
+    <color name="chat_input_bar_bg">#F6F5F1</color>
     <color name="chat_input_field_bg">@android:color/transparent</color>
-    <color name="chat_input_field_stroke">#E5E7EB</color>
-    <color name="chat_input_hint">#9CA3AF</color>
-    <color name="chat_input_shell_bg">#F4F4F5</color>
-    <color name="chat_input_shell_stroke">#E5E7EB</color>
-    <color name="chat_ai_bubble_bg">#FAFAFA</color>
-    <color name="chat_ai_bubble_stroke">#E8E8E8</color>
-    <color name="chat_ai_bubble_text">#1A1A1A</color>
-    <color name="chat_markdown_link">#2563EB</color>
-    <color name="chat_user_bubble">#F4F4F5</color>
-    <color name="chat_user_bubble_text">#1A1A1A</color>
-    <color name="chat_user_bubble_stroke">#E5E7EB</color>
-    <color name="chat_time_chip_text">#9CA3AF</color>
-    <color name="chat_loading_text">#999999</color>
-    <color name="chat_loading_progress">#AAAAAA</color>
-    <color name="chat_interrupt_bg">#F4F6F8</color>
-    <color name="chat_interrupt_stroke">#D8DEE6</color>
-    <color name="chat_send_btn">#1A1A1A</color>
-    <color name="chat_send_btn_pressed">#374151</color>
+    <color name="chat_input_field_stroke">#EAE6DD</color>
+    <color name="chat_input_hint">#A1A1AA</color>
+    <color name="chat_input_shell_bg">#FFFFFF</color>
+    <color name="chat_input_shell_stroke">#EAE6DD</color>
+    <color name="chat_ai_bubble_bg">#FFFFFF</color>
+    <color name="chat_ai_bubble_stroke">#EAE6DD</color>
+    <color name="chat_ai_bubble_text">#18181B</color>
+    <color name="chat_markdown_link">#0D9488</color>
+    <color name="chat_user_bubble">#EFECE5</color>
+    <color name="chat_user_bubble_text">#18181B</color>
+    <color name="chat_user_bubble_stroke">#E2DDD2</color>
+    <color name="chat_time_chip_text">#A1A1AA</color>
+    <color name="chat_loading_text">#71717A</color>
+    <color name="chat_loading_progress">#0D9488</color>
+    <color name="chat_interrupt_bg">#EFECE5</color>
+    <color name="chat_interrupt_stroke">#D6D1C6</color>
+    <color name="chat_send_btn">#18181B</color>
+    <color name="chat_send_btn_pressed">#27272A</color>
     <color name="chat_send_btn_stroke">@android:color/transparent</color>
     <color name="chat_icon_btn_bg">@android:color/transparent</color>
     <color name="chat_icon_btn_stroke">@android:color/transparent</color>
-    <color name="chat_icon_btn_tint">#6B7280</color>
+    <color name="chat_icon_btn_tint">#71717A</color>
     <color name="chat_session_item_bg">#FFFFFF</color>
-    <color name="chat_session_item_stroke">#E8ECF2</color>
-    <color name="chat_session_item_selected_bg">#EEF4FF</color>
-    <color name="chat_session_item_selected_stroke">#C7DAFF</color>
-    <color name="chat_session_actions_track">#F3F6FB</color>
-    <color name="chat_icon_btn_pressed_bg">#E8EEF7</color>
-    <color name="chat_icon_btn_pressed_stroke">#C9D3E2</color>
+    <color name="chat_session_item_stroke">#EAE6DD</color>
+    <color name="chat_session_item_selected_bg">#EFECE5</color>
+    <color name="chat_session_item_selected_stroke">#D6D1C6</color>
+    <color name="chat_session_actions_track">#EFECE5</color>
+    <color name="chat_icon_btn_pressed_bg">#EFECE5</color>
+    <color name="chat_icon_btn_pressed_stroke">#D6D1C6</color>
     <color name="chat_bill_card_bg">#FFFFFF</color>
-    <color name="chat_bill_card_stroke">#E8EDF5</color>
-    <color name="chat_bill_category_text">#25344C</color>
-    <color name="chat_bill_detail_text">#7A8598</color>
-    <color name="chat_bill_time_text">#8C97AA</color>
-    <color name="chat_bill_action_primary_bg">#F2F7FF</color>
-    <color name="chat_bill_action_primary_stroke">#B7CEF3</color>
-    <color name="chat_bill_action_primary_pressed">#E7F0FF</color>
-    <color name="chat_bill_action_primary_text">#1F5FC8</color>
-    <color name="chat_bill_action_danger_bg">#FFF7F8</color>
-    <color name="chat_bill_action_danger_stroke">#F0C6CB</color>
-    <color name="chat_bill_action_danger_pressed">#FFF0F2</color>
-    <color name="chat_bill_action_danger_text">#C13E4A</color>
-    <color name="chat_bill_hint_bg">#F5F8FE</color>
-    <color name="chat_bill_hint_text">#223248</color>
-    <color name="chat_voice_overlay_bg">#F0283037</color>
+    <color name="chat_bill_card_stroke">#EAE6DD</color>
+    <color name="chat_bill_category_text">#18181B</color>
+    <color name="chat_bill_detail_text">#71717A</color>
+    <color name="chat_bill_time_text">#A1A1AA</color>
+    <color name="chat_bill_action_primary_bg">#E6F7F5</color>
+    <color name="chat_bill_action_primary_stroke">#99E2DA</color>
+    <color name="chat_bill_action_primary_pressed">#CCFBF1</color>
+    <color name="chat_bill_action_primary_text">#0D9488</color>
+    <color name="chat_bill_action_danger_bg">#FDF0EE</color>
+    <color name="chat_bill_action_danger_stroke">#F9D4D0</color>
+    <color name="chat_bill_action_danger_pressed">#FDE2DF</color>
+    <color name="chat_bill_action_danger_text">#DC4C3E</color>
+    <color name="chat_bill_hint_bg">#EFECE5</color>
+    <color name="chat_bill_hint_text">#18181B</color>
+    <color name="chat_voice_overlay_bg">#F018181B</color>
     <color name="chat_voice_overlay_stroke">#33FFFFFF</color>
-    <color name="chat_voice_overlay_cancel_bg">#F03D2024</color>
-    <color name="chat_voice_overlay_cancel_stroke">#66FF8A8A</color>
+    <color name="chat_voice_overlay_cancel_bg">#F0451B1A</color>
+    <color name="chat_voice_overlay_cancel_stroke">#66F87171</color>
     <color name="chat_voice_record_icon_bg">#33FFFFFF</color>
     <color name="chat_voice_record_icon_stroke">#4DFFFFFF</color>
-    <color name="chat_voice_record_icon_cancel_bg">#40FF6B6B</color>
-    <color name="chat_voice_record_icon_cancel_stroke">#80FF9A9A</color>
+    <color name="chat_voice_record_icon_cancel_bg">#40DC4C3E</color>
+    <color name="chat_voice_record_icon_cancel_stroke">#80F87171</color>
     <color name="chat_voice_hold_btn_bg">#FFFFFF</color>
-    <color name="chat_voice_hold_btn_stroke">#E5E7EB</color>
-    <color name="chat_voice_hold_btn_recording_bg">#F3F4F6</color>
-    <color name="chat_divider">#E5E7EB</color>
+    <color name="chat_voice_hold_btn_stroke">#EAE6DD</color>
+    <color name="chat_voice_hold_btn_recording_bg">#EFECE5</color>
+    <color name="chat_divider">#EAE6DD</color>
     <color name="chat_voice_bubble">@color/chat_user_bubble</color>
     <color name="chat_voice_bubble_text">@color/chat_user_bubble_text</color>
-    <color name="chat_voice_wave_bar">#64748B</color>
-    <color name="chat_code_block_bg">#EEF2F6</color>
+    <color name="chat_voice_wave_bar">#71717A</color>
+    <color name="chat_code_block_bg">#EFECE5</color>
 
     <!-- ==================== Home Page ==================== -->
-    <color name="home_empty_subtitle">#9CA8BA</color>
-    <color name="home_empty_title">#5C6B82</color>
-    <color name="home_sticky_topbar_bg">#CCFFFFFF</color>
-    <color name="home_header_label">#D7E3FF</color>
-    <color name="home_header_value">#F0F4FF</color>
-    <color name="home_item_press_bg">#0A000000</color>
-    <color name="home_date_header_text">#3D4F6F</color>
-    <color name="home_date_summary_text">#6D7B92</color>
+    <color name="home_empty_subtitle">#71717A</color>
+    <color name="home_empty_title">#3F3F46</color>
+    <color name="home_sticky_topbar_bg">#F6F5F1</color>
+    <color name="home_header_label">#D4D4D8</color>
+    <color name="home_header_value">#FFFFFF</color>
+    <color name="home_item_press_bg">#0A18181B</color>
+    <color name="home_date_header_text">#52525B</color>
+    <color name="home_date_summary_text">#71717A</color>
 
     <!-- ==================== Assets Page ==================== -->
-    <color name="asset_page_bg">#F7F8FA</color>
-    <color name="asset_overview_label">#8A94A6</color>
-    <color name="asset_overview_amount">#1A2744</color>
-    <color name="asset_summary_label">#8E98A6</color>
-    <color name="asset_summary_amount">#2B2F36</color>
-    <color name="asset_category_header_total">#333333</color>
-    <color name="asset_divider">#EEF1F5</color>
-    <color name="asset_excluded_text">#8A94A6</color>
-    <color name="asset_rate_status_text">#9E9E9E</color>
-    <color name="asset_fab_tint">#2196F3</color>
-    <color name="asset_empty_icon_tint">#D0D5DD</color>
-    <color name="asset_row_name">#333333</color>
-    <color name="asset_row_balance">#333333</color>
-    <color name="asset_row_remark">#999999</color>
+    <color name="asset_page_bg">@color/page_background</color>
+    <color name="asset_overview_label">#A1A1AA</color>
+    <color name="asset_overview_amount">#FFFFFF</color>
+    <color name="asset_summary_label">#A1A1AA</color>
+    <color name="asset_summary_amount">#FFFFFF</color>
+    <color name="asset_category_header_total">#18181B</color>
+    <color name="asset_divider">#EAE6DD</color>
+    <color name="asset_excluded_text">#71717A</color>
+    <color name="asset_rate_status_text">#71717A</color>
+    <color name="asset_fab_tint">#18181B</color>
+    <color name="asset_empty_icon_tint">#D4D4D8</color>
+    <color name="asset_row_name">#18181B</color>
+    <color name="asset_row_balance">#18181B</color>
+    <color name="asset_row_remark">#71717A</color>
 
-    <!-- ==================== 列表徽章色板 ====================
-         多彩风格保留（这是产品观感），但补上三条规则：
-         1) 全部 11 色进 token，可统一微调（原先散在 11 个 drawable 里）
-         2) 白色图标对比度全部 >= 4:1。原先 11 色中有 6 色低于 3:1
-            （teal 1.66、amber 1.79、green 1.93、cyan 2.61、sky 2.26、
-              orange 2.36），图标实际看不清
-         3) 色相沿用原设计，HSL 明度收在 0.29..0.44，避免个别色在列表里"跳"
-         注：原 bg_icon_badge_gray 实为天蓝 #00A8FF，已更名为 badge_azure。 -->
+    <!-- ==================== 列表徽章色板 ==================== -->
     <color name="badge_blue">#166FF3</color>
     <color name="badge_azure">#0A94C7</color>
     <color name="badge_cyan">#0998A8</color>
-    <color name="badge_teal">#089B87</color>
-    <color name="badge_green">#089F4A</color>
-    <color name="badge_amber">#BE7C0A</color>
+    <color name="badge_teal">#0D9488</color>
+    <color name="badge_green">#15803D</color>
+    <color name="badge_amber">#D97706</color>
     <color name="badge_orange">#E5630C</color>
-    <color name="badge_coral">#F2240D</color>
-    <color name="badge_pink">#F20D70</color>
-    <color name="badge_purple">#CC0DF2</color>
-    <color name="badge_indigo">#2B0DF2</color>
+    <color name="badge_coral">#DC4C3E</color>
+    <color name="badge_pink">#DB2777</color>
+    <color name="badge_purple">#7C3AED</color>
+    <color name="badge_indigo">#4F46E5</color>
 
-    <!-- 列表文字层级：strong 标题 / muted 说明。
-         muted 原为 #9AA4B2，对白底仅 2.52:1，未达 WCAG AA；
-         现为 #6B7684，4.62:1。 -->
-    <color name="text_strong">#1A2744</color>
-    <color name="text_body">#3D4A5C</color>
-    <color name="text_muted">#6B7684</color>
-    <color name="text_disabled">#A7B1BD</color>
+    <!-- 列表文字层级 -->
+    <color name="text_strong">#18181B</color>
+    <color name="text_body">#3F3F46</color>
+    <color name="text_muted">#71717A</color>
+    <color name="text_disabled">#A1A1AA</color>
 
-    <!-- ==================== 备份页 ====================
-         此前备份/存储/云备份三个页面各自维护一套私有色板
-         （activity_backup_new.xml 单文件内即有 23 种色值、123 处硬编码），
-         现已全部收敛到全局 token。
-         原本保留的一组 backup_accent_* 私有强调色也已并入 brand_primary：
-         「选中」即「强调」，不必再引入第三个蓝。 -->
-    <color name="backup_panel_bg">#EAF0FB</color>
-    <color name="backup_danger_stroke">#F0C0C0</color>
+    <!-- ==================== 备份页 ==================== -->
+    <color name="backup_panel_bg">#EFECE5</color>
+    <color name="backup_danger_stroke">#F9D4D0</color>
 
     <!-- ==================== Settings Page ==================== -->
-    <color name="settings_page_bg">#F7F8FA</color>
-    <color name="settings_card_bg">#FFFFFF</color>
-    <color name="settings_section_title">@color/text_strong</color>
-    <color name="settings_item_title">@color/text_strong</color>
-    <color name="settings_item_subtitle">@color/text_muted</color>
-    <color name="settings_divider">#F0F2F5</color>
-    <color name="settings_chevron">@color/text_disabled</color>
-    <color name="settings_icon_badge_blue">#5B8DEF</color>
-    <color name="settings_danger_text">#B42318</color>
-    <color name="settings_danger_bg">#FFF1F0</color>
+    <color name="settings_page_bg">@color/page_background</color>
+    <color name="settings_card_bg">@color/surface_card</color>
+    <color name="settings_section_title">@color/text_secondary</color>
+    <color name="settings_item_title">@color/text_primary</color>
+    <color name="settings_item_subtitle">@color/text_secondary</color>
+    <color name="settings_divider">#EFECE5</color>
+    <color name="settings_chevron">@color/text_tertiary</color>
+    <color name="settings_icon_badge_blue">@color/surface_slot</color>
+    <color name="settings_danger_text">#DC4C3E</color>
+    <color name="settings_danger_bg">#FDF0EE</color>
 
     <!-- ==================== Stats Page ==================== -->
-    <color name="stats_segmented_bg">#F0F2F5</color>
+    <color name="stats_segmented_bg">#EFECE5</color>
     <color name="stats_segmented_selected">#FFFFFF</color>
-    <color name="stats_segmented_text_active">#111827</color>
-    <color name="stats_segmented_text_inactive">#6B7280</color>
-    <color name="stats_card_stroke">#E5E7EB</color>
+    <color name="stats_segmented_text_active">#18181B</color>
+    <color name="stats_segmented_text_inactive">#71717A</color>
+    <color name="stats_card_stroke">#EAE6DD</color>
     <color name="stats_card_bg">#FFFFFF</color>
-    <color name="stats_empty_bg">#F5F7FA</color>
-    <color name="stats_empty_text">#9CA3AF</color>
-    <color name="stats_header_label">#9CA3AF</color>
-    <color name="stats_daily_header_bg">#F8FAFC</color>
-    <color name="stats_daily_header_text">#64748B</color>
-    <color name="stats_member_card_bg">#F8FAFC</color>
-    <color name="stats_member_card_stroke">#E8EDF5</color>
-    <color name="stats_member_avatar_local">#4F7DF3</color>
-    <color name="stats_member_avatar_remote">#8B6FD6</color>
+    <color name="stats_empty_bg">#F6F5F1</color>
+    <color name="stats_empty_text">#71717A</color>
+    <color name="stats_header_label">#A1A1AA</color>
+    <color name="stats_daily_header_bg">#EFECE5</color>
+    <color name="stats_daily_header_text">#52525B</color>
+    <color name="stats_member_card_bg">#EFECE5</color>
+    <color name="stats_member_card_stroke">#E2DDD2</color>
+    <color name="stats_member_avatar_local">#18181B</color>
+    <color name="stats_member_avatar_remote">#0D9488</color>
 
     <!-- ==================== Dialog / BottomSheet / Picker ==================== -->
     <color name="dialog_title">@color/text_primary</color>
     <color name="dialog_subtitle">@color/text_secondary</color>
     <color name="dialog_divider">@color/divider_soft</color>
     <color name="dialog_button_primary_bg">@color/brand_primary</color>
-    <color name="dialog_button_primary_text">#FFFFFF</color>
-    <color name="dialog_button_cancel_bg">#F0F2F5</color>
-    <color name="dialog_button_cancel_text">#61000000</color>
+    <color name="dialog_button_primary_text">@color/on_brand_primary</color>
+    <color name="dialog_button_cancel_bg">#EFECE5</color>
+    <color name="dialog_button_cancel_text">#52525B</color>
     <color name="dialog_button_danger_bg">@color/danger_color</color>
     <color name="dialog_button_danger_text">#FFFFFF</color>
-    <color name="dialog_picker_selected_bg">@color/brand_primary</color>
-    <color name="dialog_picker_selected_text">#FFFFFF</color>
-    <color name="dialog_picker_normal_text">#333333</color>
-    <color name="dialog_picker_item_bg">#F5F7FA</color>
+    <color name="dialog_picker_selected_bg">@color/brand_primary_soft</color>
+    <color name="dialog_picker_selected_text">@color/brand_primary</color>
+    <color name="dialog_picker_normal_text">@color/text_body</color>
+    <color name="dialog_picker_item_bg">#F6F5F1</color>
     <color name="dialog_picker_item_selected_stroke">@color/brand_primary</color>
 
     <!-- ==================== 桌面小组件 ==================== -->
     <color name="widget_card_bg">#FFFFFFFF</color>
-    <color name="widget_text_primary">#FF1A2744</color>
-    <color name="widget_text_secondary">#FF8A94A6</color>
-    <color name="widget_accent">#FF1A56CC</color>
-    <color name="widget_danger">#FFE53935</color>
-    <color name="widget_progress_track">#1A1A56CC</color>
+    <color name="widget_text_primary">#FF18181B</color>
+    <color name="widget_text_secondary">#FF71717A</color>
+    <color name="widget_accent">#FF0D9488</color>
+    <color name="widget_danger">#FFDC4C3E</color>
+    <color name="widget_progress_track">#1A0D9488</color>
 
     <!-- Shared book dialogs -->
-    <color name="shared_dialog_section_title">#6F7E95</color>
-    <color name="shared_dialog_input_bg">#F9FBFF</color>
-    <color name="shared_dialog_input_stroke">#DCE6F5</color>
-    <color name="shared_dialog_success">#2E8B57</color>
-    <color name="shared_dialog_success_bg">#EAF7EF</color>
-    <color name="shared_dialog_summary_bg">#F9FBFF</color>
-    <color name="shared_dialog_summary_stroke">#E7EDF8</color>
-    <color name="shared_dialog_summary_divider">#E7EDF8</color>
-    <color name="shared_dialog_note">#8C97AA</color>
+    <color name="shared_dialog_section_title">#71717A</color>
+    <color name="shared_dialog_input_bg">#F6F5F1</color>
+    <color name="shared_dialog_input_stroke">#EAE6DD</color>
+    <color name="shared_dialog_success">#15803D</color>
+    <color name="shared_dialog_success_bg">#ECFDF3</color>
+    <color name="shared_dialog_summary_bg">#F6F5F1</color>
+    <color name="shared_dialog_summary_stroke">#EAE6DD</color>
+    <color name="shared_dialog_summary_divider">#EAE6DD</color>
+    <color name="shared_dialog_note">#71717A</color>
 </resources>

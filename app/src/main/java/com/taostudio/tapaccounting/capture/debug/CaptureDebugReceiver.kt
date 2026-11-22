@@ -186,17 +186,17 @@ class CaptureDebugReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_SET_PROMPT_MODE =
-            "com.taostudio.tapaccounting.action.CAPTURE_SET_PROMPT_MODE"
+            "${BuildConfig.APPLICATION_ID}.action.CAPTURE_SET_PROMPT_MODE"
         const val ACTION_RELOAD_RULES =
-            "com.taostudio.tapaccounting.action.CAPTURE_RELOAD_RULES"
+            "${BuildConfig.APPLICATION_ID}.action.CAPTURE_RELOAD_RULES"
         const val ACTION_IMPORT_RULES =
-            "com.taostudio.tapaccounting.action.CAPTURE_IMPORT_RULES"
+            "${BuildConfig.APPLICATION_ID}.action.CAPTURE_IMPORT_RULES"
         const val ACTION_IMPORT_LEGACY =
-            "com.taostudio.tapaccounting.action.CAPTURE_IMPORT_LEGACY"
+            "${BuildConfig.APPLICATION_ID}.action.CAPTURE_IMPORT_LEGACY"
         const val ACTION_PING =
-            "com.taostudio.tapaccounting.action.CAPTURE_PING"
+            "${BuildConfig.APPLICATION_ID}.action.CAPTURE_PING"
         const val ACTION_SIMULATE =
-            "com.taostudio.tapaccounting.action.CAPTURE_SIMULATE"
+            "${BuildConfig.APPLICATION_ID}.action.CAPTURE_SIMULATE"
 
         const val EXTRA_MODE = "mode"
         const val EXTRA_FORCE = "force"

@@ -81,19 +81,13 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
     private fun setupProfileInsets(root: View) {
         val statusSpacer = root.findViewById<View>(R.id.view_profile_status_spacer)
         val scroll = findProfileScrollContainer(root)
-        val baseScrollBottom = scroll?.paddingBottom ?: 0
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-            val statusTop = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
-            val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            statusSpacer?.let { spacer ->
-                spacer.layoutParams = spacer.layoutParams.apply {
-                    height = statusTop.coerceAtLeast((24f * resources.displayMetrics.density).toInt())
-                }
-            }
-            scroll?.updatePadding(bottom = baseScrollBottom + navBottom)
-            insets
+        statusSpacer?.let { com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.bindStatusBarSpacer(it) }
+        scroll?.let {
+            com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(
+                it,
+                extraBottomPx = (92f * resources.displayMetrics.density).toInt()
+            )
         }
-        ViewCompat.requestApplyInsets(root)
     }
 
     override fun onResume() {
@@ -198,9 +192,8 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
 
     private fun applyProfileStatusBarStyle() {
         if (!isAdded) return
-        StatusBarStyle.applyByColor(
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applySurfaceStatusBar(
             window = requireActivity().window,
-            statusBarColor = Color.WHITE,
             decorFitsSystemWindows = false
         )
     }

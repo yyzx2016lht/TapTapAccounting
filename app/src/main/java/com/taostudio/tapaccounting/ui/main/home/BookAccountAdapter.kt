@@ -173,6 +173,7 @@ class BookAccountAdapter(
 
     inner class BookViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val foreground: View = itemView.findViewById(R.id.layout_foreground)
+        private val vColorDot: View? = itemView.findViewById(R.id.v_book_item_dot)
         private val layoutText: View = itemView.findViewById(R.id.layout_book_text)
         private val tvName: TextView = itemView.findViewById(R.id.tv_book_name)
         private val tvSummary: TextView = itemView.findViewById(R.id.tv_book_summary)
@@ -298,12 +299,9 @@ class BookAccountAdapter(
                     if (!dragging) {
                         when {
                             abs(dx) > slop && abs(dx) > abs(dy) -> {
-                                if (!isManageablePosition(pos)) {
-                                    requestAncestorsDisallowIntercept(false)
-                                    return false
-                                }
-                                // 确认横向拖动
-                                dragging = true
+                                // 管理钮已常驻在卡片右侧，不再左滑露底
+                                requestAncestorsDisallowIntercept(false)
+                                return false
                             }
                             abs(dy) > slop -> {
                                 // 确认纵向滚动，释放拦截权，让 RecyclerView/NestedScrollView 接管
@@ -418,7 +416,7 @@ class BookAccountAdapter(
             foreground.animate().cancel()
             tvName.text = when {
                 isAllBook -> BookAccountManager.ALL_BOOK
-                isCollapsedGroup -> "${if (collapsedGroupExpanded) "▾" else "▸"} ${BookAccountManager.COLLAPSED_BOOK_GROUP}  ${collapsedBooks.size}"
+                isCollapsedGroup -> "${BookAccountManager.COLLAPSED_BOOK_GROUP} · ${collapsedBooks.size}${if (collapsedGroupExpanded) "（展开）" else ""}"
                 isDefaultBook -> defaultBook
                 else -> name
             }
@@ -428,17 +426,26 @@ class BookAccountAdapter(
                 foreground.paddingRight,
                 foreground.paddingBottom
             )
-            foreground.translationX = if (opened) -actionsWidthPx else 0f
+            foreground.translationX = 0f
             foreground.setBackgroundResource(if (selected) R.drawable.bg_book_item_selected else R.drawable.bg_book_item_normal)
             ivSelected.visibility = if (selected) View.VISIBLE else View.GONE
 
+            val ctx = itemView.context
             if (isAllBook || isCollapsedGroup) {
-                tvName.setTextColor(android.graphics.Color.parseColor("#8E9CAF"))
-                btnManage.isEnabled = false
-                btnManage.alpha = 0.35f
+                vColorDot?.visibility = View.GONE
+                tvName.setTextColor(ctx.getColor(R.color.text_secondary))
+                btnManage.visibility = View.GONE
             } else {
-                tvName.setTextColor(android.graphics.Color.parseColor(if (isCollapsedBook) "#6E7D94" else "#333333"))
-                btnManage.isEnabled = true
+                vColorDot?.visibility = View.VISIBLE
+                vColorDot?.background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(BookAccountManager.getBookColor(ctx, normalized))
+                }
+                tvName.setTextColor(
+                    ctx.getColor(if (isCollapsedBook) R.color.text_secondary else R.color.text_primary)
+                )
+                btnManage.visibility = if (editing) View.GONE else View.VISIBLE
+                btnManage.isEnabled = !editing
                 btnManage.alpha = 1f
             }
             btnManage.contentDescription = "manage"

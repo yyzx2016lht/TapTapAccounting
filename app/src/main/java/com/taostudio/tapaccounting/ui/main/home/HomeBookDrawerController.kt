@@ -38,6 +38,7 @@ import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.SharedLedger
 import com.taostudio.tapaccounting.data.local.entity.SharedMember
 import com.taostudio.tapaccounting.data.local.entity.SyncState
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.data.sync.InviteCodec
 import com.taostudio.tapaccounting.data.sync.SharedLedgerService
 import com.taostudio.tapaccounting.data.sync.SharedSyncScheduler
@@ -235,6 +236,9 @@ internal class HomeBookDrawerController(
             }
 
             override fun onDrawerOpened(drawerView: View) {
+                if (fragment.isAdded) {
+                    EdgeToEdgeInsets.applySurfaceStatusBar(fragment.requireActivity().window, decorFitsSystemWindows = false)
+                }
                 bookAccountAdapter.closeSwipeActions()
                 updateHomeFabVisibilityByDrawerState()
                 adjustBookListBottomPaddingForWholeRows()
@@ -242,6 +246,9 @@ internal class HomeBookDrawerController(
             }
 
             override fun onDrawerClosed(drawerView: View) {
+                if (fragment.isAdded) {
+                    EdgeToEdgeInsets.applySurfaceStatusBar(fragment.requireActivity().window, decorFitsSystemWindows = false)
+                }
                 bookSummariesRefreshedThisOpen = false
                 hideInlineAddBookInput(clearText = true)
                 bookAccountAdapter.closeSwipeActions()
@@ -328,11 +335,16 @@ internal class HomeBookDrawerController(
     }
 
     fun setupBookDrawerImeInsets() {
+        val basePaddingTop = layoutBookDrawer.paddingTop
         ViewCompat.setOnApplyWindowInsetsListener(layoutBookDrawer) { v, insets ->
+            val sysTop = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
             val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            val imeExtra = max(0, imeBottom - navBottom)
-            v.updatePadding(bottom = bookDrawerBasePaddingBottom + imeExtra)
+            val bottomExtra = max(navBottom, imeBottom)
+            v.updatePadding(
+                top = basePaddingTop + sysTop,
+                bottom = bookDrawerBasePaddingBottom + bottomExtra
+            )
             rvBookAccounts.post { adjustBookListBottomPaddingForWholeRows() }
             insets
         }

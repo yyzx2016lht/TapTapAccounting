@@ -6,6 +6,6 @@
   现统一为品牌主色 @color/brand_primary。
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_checked="true" android:color="@color/brand_primary" />
-    <item android:color="#C8D4F2" />
+    <item android:state_checked="true" android:color="@color/switch_track_checked" />
+    <item android:color="@color/switch_track_unchecked" />
 </selector>

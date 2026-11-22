@@ -12,17 +12,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.activity.OnBackPressedCallback
-import androidx.core.view.GravityCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.addTextChangedListener
 import androidx.core.widget.NestedScrollView
-import androidx.cardview.widget.CardView
-import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -30,9 +25,9 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.bitmap.CircleCrop
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.floatingactionbutton.FloatingActionButton
-import com.google.android.material.shape.CornerFamily
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import com.taostudio.tapaccounting.AddAssetActivity
@@ -45,34 +40,17 @@ import com.taostudio.tapaccounting.data.local.entity.Asset
 import com.taostudio.tapaccounting.logic.CurrencyManager
 import com.taostudio.tapaccounting.logic.CurrencyUtils
 import com.taostudio.tapaccounting.logic.InvestmentInterestService
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.common.UiMotion
-import com.taostudio.tapaccounting.ui.common.UiMotion.FabScrollBehavior
 import com.taostudio.tapaccounting.ui.common.UiMotion.applyItemPressFeedback
 import com.taostudio.tapaccounting.ui.common.UiMotion.crossfadeText
 
 class AssetsFragment : Fragment() {
-    private companion object {
-        const val DRAWER_WIDTH_MAX_DP = 312f
-        const val DRAWER_SIDE_GAP_DP = 48f
-        const val DRAWER_WIDTH_MIN_DP = 272f
-
-        // 极简商务风：低对比、少描边、选中用浅底 + 品牌色字
-        const val DRAWER_SHELL_BG = "#FAFBFC"
-        const val DRAWER_PANEL_BG = "#FFFFFF"
-        const val DRAWER_MUTED_BG = "#F3F5F8"
-        const val DRAWER_DIVIDER = "#E8ECF2"
-        const val DRAWER_STROKE = "#E4E9F0"
-        const val DRAWER_TEXT_PRIMARY = "#1F2937"
-        const val DRAWER_TEXT_SECONDARY = "#6B7280"
-        const val DRAWER_TEXT_HINT = "#9CA3AF"
-        const val DRAWER_ACCENT = "#5C6BC0"
-        const val DRAWER_ACCENT_SOFT = "#EEF0F8"
-        const val DRAWER_CHIP_STROKE = "#E5E9F0"
-    }
-
     private lateinit var tvNetAsset: TextView
     private lateinit var tvAssetAmountMode: TextView
     private lateinit var btnAssetDisplayFilter: ImageView
+    private lateinit var btnAddAssetTop: ImageView
+    private lateinit var btnAssetPrivacyToggle: ImageView
     private lateinit var layoutAssetsSummaryRow: View
     private lateinit var tvRateStatus: TextView
     private lateinit var tvTotalAsset: TextView
@@ -81,19 +59,12 @@ class AssetsFragment : Fragment() {
     private lateinit var tvAssetEmptySubtitle: TextView
     private lateinit var containerCategoryCards: LinearLayout
     private lateinit var nsvAssets: NestedScrollView
-    private lateinit var fabAddAsset: FloatingActionButton
     private lateinit var layoutEmptyState: View
-    private lateinit var drawerAssets: DrawerLayout
-    private lateinit var layoutAssetDrawer: View
-    private lateinit var assetDrawerContentContainer: ViewGroup
+    private var assetFilterSheet: BottomSheetDialog? = null
+    private var assetFilterSheetContainer: FrameLayout? = null
 
     private val db by lazy { AppDatabase.getDatabase(requireContext()) }
     private var hasTriggeredInitialRateRefresh = false
-    /** FAB 显隐规则与账单首页、资产详情共用同一份（见 [FabScrollBehavior]）。 */
-    private val fabScrollBehavior = FabScrollBehavior(
-        hide = { hideAssetFab() },
-        show = { showAssetFab() },
-    )
     private var dragAutoScrollActive = false
     private var dragAutoScrollDirection = 0
     private var dragAutoScrollSpeedPx = 0
@@ -103,9 +74,7 @@ class AssetsFragment : Fragment() {
     private var targetSearchQuery: String = ""
     private var sourceSearchExpanded: Boolean = false
     private var targetSearchExpanded: Boolean = false
-    private var savedWindowSoftInputMode: Int? = null
-    private var assetDrawerBasePaddingTop = 0
-    private var assetDrawerBasePaddingBottom = 0
+    private var isPrivacyMasked: Boolean = false
     private val collapsedCategories = mutableSetOf<String>()
     private val expandedArchivedAssetCategories = mutableSetOf<String>()
     private var isFirstLoad = true
@@ -128,30 +97,29 @@ class AssetsFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        if (isAdded && !isHidden) {
+            EdgeToEdgeInsets.applySurfaceStatusBar(requireActivity().window, decorFitsSystemWindows = false)
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             InvestmentInterestService.settleDueInterest(db)
         }
     }
 
     override fun onDestroyView() {
-        savedWindowSoftInputMode?.let { mode ->
-            activity?.window?.setSoftInputMode(mode)
-        }
-        savedWindowSoftInputMode = null
+        assetFilterSheet?.dismiss()
+        assetFilterSheet = null
+        assetFilterSheetContainer = null
         super.onDestroyView()
     }
 
     private fun initViews(view: View) {
-        drawerAssets = view.findViewById(R.id.drawerAssets)
-        layoutAssetDrawer = view.findViewById(R.id.layoutAssetDrawer)
-        assetDrawerContentContainer = view.findViewById(R.id.assetDrawerContentContainer)
-        applyAssetDrawerAdaptiveWidth()
-        setupAssetDrawerInsets()
-        setupAssetDrawer()
+        EdgeToEdgeInsets.bindStatusBarSpacer(view.findViewById(R.id.view_assets_status_spacer))
 
         tvNetAsset = view.findViewById(R.id.tv_net_asset)
         tvAssetAmountMode = view.findViewById(R.id.tv_asset_amount_mode)
         btnAssetDisplayFilter = view.findViewById(R.id.btn_asset_display_filter)
+        btnAddAssetTop = view.findViewById(R.id.btn_add_asset_top)
+        btnAssetPrivacyToggle = view.findViewById(R.id.btn_asset_privacy_toggle)
         layoutAssetsSummaryRow = view.findViewById(R.id.layout_assets_summary_row)
         tvRateStatus = view.findViewById(R.id.tv_rate_status)
         tvTotalAsset = view.findViewById(R.id.tv_total_asset)
@@ -162,184 +130,59 @@ class AssetsFragment : Fragment() {
         tvAssetEmptyTitle = view.findViewById(R.id.tv_asset_empty_title)
         tvAssetEmptySubtitle = view.findViewById(R.id.tv_asset_empty_subtitle)
 
+        EdgeToEdgeInsets.applyBottomNavInsets(nsvAssets)
+
+        isPrivacyMasked = Prefs.isAssetPrivacyMasked(requireContext())
+        updatePrivacyToggleUi()
+        btnAssetPrivacyToggle.setOnClickListener {
+            isPrivacyMasked = !isPrivacyMasked
+            Prefs.setAssetPrivacyMasked(requireContext(), isPrivacyMasked)
+            updatePrivacyToggleUi()
+            refreshCurrentAssetDisplay()
+        }
+
         amountDisplayMode = readValidatedDisplayMode()
         updateAmountModeChip()
         btnAssetDisplayFilter.setOnClickListener {
             showAssetDisplayDrawer()
         }
-
-        fabAddAsset = view.findViewById(R.id.fab_add_asset)
-        fabAddAsset.setOnClickListener {
+        btnAddAssetTop.setOnClickListener {
             startActivity(Intent(requireContext(), AddAssetActivity::class.java))
         }
-        fabAddAsset.post { showAssetFab() }
-
-        nsvAssets.setOnScrollChangeListener { _, _, scrollY, _, oldScrollY ->
-            val dy = scrollY - oldScrollY
-            applyFabScrollBehavior(dy, scrollY)
-        }
     }
 
-    private fun setupAssetDrawer() {
-        refreshAssetDrawerContent()
-        drawerAssets.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
-            override fun onDrawerSlide(drawerView: View, slideOffset: Float) {
-                if (slideOffset > 0f) {
-                    drawerAssets.getChildAt(0)?.let { content ->
-                        val cancel = android.view.MotionEvent.obtain(
-                            0, 0, android.view.MotionEvent.ACTION_CANCEL, 0f, 0f, 0
-                        )
-                        content.dispatchTouchEvent(cancel)
-                        cancel.recycle()
-                    }
-                }
-                fabAddAsset.animate()
-                    .alpha(1f - slideOffset)
-                    .setDuration(0L)
-                    .start()
-            }
-
-            override fun onDrawerOpened(drawerView: View) {
-                applyDrawerImePolicy(drawerOpen = true)
-                btnAssetDisplayFilter.animate()
-                    .rotation(90f)
-                    .setDuration(180L)
-                    .setInterpolator(UiMotion.STANDARD_EASING)
-                    .start()
-            }
-
-            override fun onDrawerClosed(drawerView: View) {
-                applyDrawerImePolicy(drawerOpen = false)
-                btnAssetDisplayFilter.animate()
-                    .rotation(0f)
-                    .setDuration(160L)
-                    .setInterpolator(UiMotion.STANDARD_EASING)
-                    .start()
-                fabAddAsset.alpha = 1f
-            }
-        })
-        requireActivity().onBackPressedDispatcher.addCallback(
-            viewLifecycleOwner,
-            object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    if (drawerAssets.isDrawerOpen(GravityCompat.END)) {
-                        drawerAssets.closeDrawer(GravityCompat.END)
-                        return
-                    }
-                    isEnabled = false
-                    requireActivity().onBackPressed()
-                    isEnabled = true
-                }
-            }
+    private fun updatePrivacyToggleUi() {
+        if (!::btnAssetPrivacyToggle.isInitialized) return
+        btnAssetPrivacyToggle.setImageResource(
+            if (isPrivacyMasked) R.drawable.ic_eye_off else R.drawable.ic_eye_open
         )
-    }
-
-    private fun setupAssetDrawerInsets() {
-        assetDrawerBasePaddingTop = layoutAssetDrawer.paddingTop
-        assetDrawerBasePaddingBottom = layoutAssetDrawer.paddingBottom
-        ViewCompat.setOnApplyWindowInsetsListener(layoutAssetDrawer) { view, insets ->
-            // 仅处理系统栏，忽略 IME，避免键盘顶起/收起时抽屉跳动
-            val statusTop = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
-            val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            view.setPadding(
-                view.paddingLeft,
-                assetDrawerBasePaddingTop + statusTop,
-                view.paddingRight,
-                assetDrawerBasePaddingBottom + navBottom
-            )
-            insets
-        }
-        ViewCompat.requestApplyInsets(layoutAssetDrawer)
-    }
-
-    private fun applyDrawerImePolicy(drawerOpen: Boolean) {
-        val window = activity?.window ?: return
-        if (drawerOpen) {
-            if (savedWindowSoftInputMode == null) {
-                savedWindowSoftInputMode = window.attributes.softInputMode
-            }
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
-            return
-        }
-
-        hideAssetDrawerKeyboard()
-        savedWindowSoftInputMode?.let { window.setSoftInputMode(it) }
-        savedWindowSoftInputMode = null
-
-        val hadSearchState = sourceSearchExpanded || targetSearchExpanded ||
-            sourceSearchQuery.isNotBlank() || targetSearchQuery.isNotBlank()
-        sourceSearchExpanded = false
-        targetSearchExpanded = false
-        sourceSearchQuery = ""
-        targetSearchQuery = ""
-        if (hadSearchState) {
-            refreshAssetDrawerContent()
-        }
-    }
-
-    private fun hideAssetDrawerKeyboard() {
-        val focused = activity?.currentFocus
-        focused?.clearFocus()
-        val token = focused?.windowToken ?: layoutAssetDrawer.windowToken
-        val imm = requireContext().getSystemService(InputMethodManager::class.java) ?: return
-        imm.hideSoftInputFromWindow(token, 0)
-    }
-
-    private fun applyAssetDrawerAdaptiveWidth() {
-        val density = resources.displayMetrics.density
-        val screenWidth = resources.displayMetrics.widthPixels
-        val maxWidth = (DRAWER_WIDTH_MAX_DP * density).toInt()
-        val sideGap = (DRAWER_SIDE_GAP_DP * density).toInt()
-        val minWidth = (DRAWER_WIDTH_MIN_DP * density).toInt()
-        val targetWidth =
-            minOf(maxWidth, screenWidth - sideGap).coerceAtLeast(minOf(minWidth, screenWidth))
-        val lp = layoutAssetDrawer.layoutParams ?: return
-        if (lp.width != targetWidth) {
-            lp.width = targetWidth
-            layoutAssetDrawer.layoutParams = lp
-        }
     }
 
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
-        if (!::fabAddAsset.isInitialized) return
-        if (hidden) {
-            hideAssetFab()
-        } else {
-            fabAddAsset.post { showAssetFab() }
+        if (!hidden && isAdded) {
+            EdgeToEdgeInsets.applySurfaceStatusBar(requireActivity().window, decorFitsSystemWindows = false)
         }
     }
 
     fun showAssetFab() {
-        if (!isAdded || !::fabAddAsset.isInitialized) return
-        fabScrollBehavior.markVisible()
-        fabAddAsset.show()
+        // 方案 B 已将添加入口移至顶栏右上角“+”圆钮，保留此方法兼容宿主生命周期调用
     }
 
     fun hideAssetFab() {
-        if (!::fabAddAsset.isInitialized) return
-        fabScrollBehavior.markHidden()
-        fabAddAsset.hide()
+        // 方案 B 已将添加入口移至顶栏右上角“+”圆钮，保留此方法兼容宿主生命周期调用
     }
 
     fun isAssetDrawerOpen(): Boolean {
-        return ::drawerAssets.isInitialized && drawerAssets.isDrawerOpen(GravityCompat.END)
+        return assetFilterSheet?.isShowing == true
     }
 
     fun openAssetDrawerFromHost() {
-        if (::drawerAssets.isInitialized && !drawerAssets.isDrawerOpen(GravityCompat.END)) {
-            drawerAssets.openDrawer(GravityCompat.END)
-        }
+        showAssetDisplayDrawer()
     }
 
     fun closeAssetDrawerFromHost() {
-        if (::drawerAssets.isInitialized && drawerAssets.isDrawerOpen(GravityCompat.END)) {
-            drawerAssets.closeDrawer(GravityCompat.END)
-        }
-    }
-
-    private fun applyFabScrollBehavior(dy: Int, scrollY: Int) {
-        fabScrollBehavior.onScroll(dy, atTop = scrollY <= 0)
+        closeAssetDisplayDrawer()
     }
 
     private fun observeData() {
@@ -460,74 +303,74 @@ class AssetsFragment : Fragment() {
     }
 
     private fun showAssetDisplayDrawer() {
-        if (::drawerAssets.isInitialized && !drawerAssets.isDrawerOpen(GravityCompat.END)) {
-            // Source/target options depend on live assets and enabled currencies;
-            // rebuild before opening to avoid stale drawer content.
-            refreshAssetDrawerContent()
-            drawerAssets.openDrawer(GravityCompat.END)
+        if (!isAdded) return
+        if (assetFilterSheet?.isShowing == true) return
+        val ctx = requireContext()
+        val sheet = BottomSheetDialog(ctx)
+        val container = FrameLayout(ctx).apply {
+            setBackgroundResource(R.drawable.bg_bottom_sheet)
         }
+        assetFilterSheetContainer = container
+        assetFilterSheet = sheet
+        refreshAssetDrawerContent()
+
+        EdgeToEdgeInsets.applyBottomNavInsets(container)
+        sheet.setContentView(container)
+        sheet.setOnShowListener {
+            sheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { bs ->
+                bs.setBackgroundColor(Color.TRANSPARENT)
+                BottomSheetBehavior.from(bs).apply {
+                    state = BottomSheetBehavior.STATE_EXPANDED
+                    skipCollapsed = true
+                }
+            }
+            EdgeToEdgeInsets.prepareBottomSheetWindow(sheet.window, container)
+        }
+        sheet.setOnDismissListener {
+            sourceSearchExpanded = false
+            targetSearchExpanded = false
+            sourceSearchQuery = ""
+            targetSearchQuery = ""
+            assetFilterSheet = null
+            assetFilterSheetContainer = null
+        }
+        sheet.show()
     }
 
     private fun closeAssetDisplayDrawer() {
-        if (::drawerAssets.isInitialized && drawerAssets.isDrawerOpen(GravityCompat.END)) {
-            drawerAssets.closeDrawer(GravityCompat.END)
-        }
+        assetFilterSheet?.dismiss()
     }
 
     private fun refreshAssetDrawerContent() {
-        if (!::assetDrawerContentContainer.isInitialized) return
-        assetDrawerContentContainer.removeAllViews()
-        assetDrawerContentContainer.addView(
+        val container = assetFilterSheetContainer ?: return
+        container.removeAllViews()
+        container.addView(
             buildAssetDisplayDrawer(),
             ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
         )
     }
 
-    // ── Build drawer content: always-visible, scrollable sections ──
+    // ── Build ModalBottomSheet content: 28dp warm-paper rounded sheet ──
     private fun buildAssetDisplayDrawer(): View {
         val ctx = requireContext()
 
         val contentRoot = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(20))
+            setPadding(dp(20), dp(10), dp(20), dp(20))
         }
-        val contentScroll = NestedScrollView(ctx).apply {
-            isFillViewport = true
-            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-            isNestedScrollingEnabled = true
-            addView(
-                contentRoot,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                )
-            )
-        }
-        val shell = MaterialCardView(ctx).apply {
-            cardElevation = 0f
-            setCardBackgroundColor(Color.parseColor(DRAWER_SHELL_BG))
-            strokeWidth = 0
-            shapeAppearanceModel = shapeAppearanceModel
-                .toBuilder()
-                .setTopLeftCorner(CornerFamily.ROUNDED, dp(20).toFloat())
-                .setBottomLeftCorner(CornerFamily.ROUNDED, dp(20).toFloat())
-                .setTopRightCorner(CornerFamily.ROUNDED, 0f)
-                .setBottomRightCorner(CornerFamily.ROUNDED, 0f)
-                .build()
-            addView(
-                contentScroll,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            )
-        }
+        contentRoot.addView(View(ctx).apply {
+            setBackgroundResource(R.drawable.bg_drag_handle)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(4)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = dp(12)
+            }
+        })
 
         contentRoot.addView(drawerHeader("资产显示", "筛选范围与折算币种", onClose = { closeAssetDisplayDrawer() }))
-        contentRoot.addView(selectedScopeSummary(topMargin = dp(16)))
+        contentRoot.addView(selectedScopeSummary(topMargin = dp(14)))
 
         val filteredSourceItems =
             sourceCurrencyCandidates().filter { currencyMatches(it, sourceSearchQuery) }
@@ -604,13 +447,23 @@ class AssetsFragment : Fragment() {
 
         contentRoot.addView(TextView(ctx).apply {
             text = "范围决定统计哪些资产，折算币种决定金额单位。"
-            setTextColor(Color.parseColor(DRAWER_TEXT_HINT))
+            setTextColor(ctx.getColor(R.color.text_tertiary))
             textSize = 11f
             setLineSpacing(dp(2).toFloat(), 1f)
             setPadding(0, dp(14), 0, 0)
         })
 
-        return shell
+        return NestedScrollView(ctx).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(
+                contentRoot,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
     }
 
     private fun LinearLayout.addCurrencyPickerBlock(
@@ -657,7 +510,7 @@ class AssetsFragment : Fragment() {
         val ctx = requireContext()
         return LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = roundedBackground(Color.parseColor(DRAWER_MUTED_BG), dp(10))
+            background = roundedBackground(ctx.getColor(R.color.surface_slot), dp(12))
             setPadding(dp(14), dp(12), dp(14), dp(12))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -667,13 +520,13 @@ class AssetsFragment : Fragment() {
             }
             addView(TextView(ctx).apply {
                 text = "已选"
-                setTextColor(Color.parseColor(DRAWER_TEXT_HINT))
+                setTextColor(ctx.getColor(R.color.text_tertiary))
                 textSize = 11f
                 letterSpacing = 0.02f
             })
             addView(TextView(ctx).apply {
                 text = "${sourceSelectorSubtitle()}  →  ${targetSelectorSubtitle()}"
-                setTextColor(Color.parseColor(DRAWER_TEXT_PRIMARY))
+                setTextColor(ctx.getColor(R.color.text_primary))
                 textSize = 13f
                 setPadding(0, dp(6), 0, 0)
             })
@@ -683,7 +536,7 @@ class AssetsFragment : Fragment() {
     private fun drawerDivider(): View {
         val ctx = requireContext()
         return View(ctx).apply {
-            setBackgroundColor(Color.parseColor(DRAWER_DIVIDER))
+            setBackgroundColor(ctx.getColor(R.color.divider_soft))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(1)
@@ -709,7 +562,7 @@ class AssetsFragment : Fragment() {
         val ctx = requireContext()
         return TextView(ctx).apply {
             text = message
-            setTextColor(Color.parseColor(DRAWER_TEXT_HINT))
+            setTextColor(ctx.getColor(R.color.text_tertiary))
             textSize = 12f
             gravity = Gravity.CENTER
             setPadding(0, dp(10), 0, dp(4))
@@ -766,10 +619,10 @@ class AssetsFragment : Fragment() {
         return TextView(ctx).apply {
             gravity = Gravity.CENTER
             background = roundedBackground(
-                color = if (selected) Color.parseColor(DRAWER_ACCENT_SOFT) else Color.parseColor(DRAWER_PANEL_BG),
-                radius = dp(8),
-                strokeColor = if (selected) Color.parseColor(DRAWER_ACCENT) else Color.parseColor(DRAWER_CHIP_STROKE),
-                strokeWidth = if (selected) dp(1) else dp(1)
+                color = if (selected) ctx.getColor(R.color.brand_primary) else ctx.getColor(R.color.surface_card),
+                radius = dp(10),
+                strokeColor = if (selected) ctx.getColor(R.color.brand_primary) else ctx.getColor(R.color.divider_soft),
+                strokeWidth = dp(1)
             )
             minHeight = dp(40)
             setPadding(dp(8), dp(9), dp(8), dp(9))
@@ -778,8 +631,8 @@ class AssetsFragment : Fragment() {
             setOnClickListener { onClick() }
             this.text = text
             setTextColor(
-                if (selected) Color.parseColor(DRAWER_ACCENT)
-                else Color.parseColor(DRAWER_TEXT_PRIMARY)
+                if (selected) ctx.getColor(R.color.on_brand_primary)
+                else ctx.getColor(R.color.text_primary)
             )
             textSize = 13f
             setTypeface(null, if (selected) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
@@ -789,10 +642,10 @@ class AssetsFragment : Fragment() {
     private fun cardSection(topMargin: Int = 0, content: LinearLayout.() -> Unit = {}): View {
         val ctx = requireContext()
         return MaterialCardView(ctx).apply {
-            radius = dp(12).toFloat()
+            radius = dp(16).toFloat()
             cardElevation = 0f
-            setCardBackgroundColor(Color.parseColor(DRAWER_PANEL_BG))
-            strokeColor = Color.parseColor(DRAWER_STROKE)
+            setCardBackgroundColor(ctx.getColor(R.color.surface_card))
+            strokeColor = ctx.getColor(R.color.divider_soft)
             strokeWidth = dp(1)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -846,13 +699,13 @@ class AssetsFragment : Fragment() {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 addView(TextView(ctx).apply {
                     text = title
-                    setTextColor(Color.parseColor(DRAWER_TEXT_PRIMARY))
-                    textSize = 17f
+                    setTextColor(ctx.getColor(R.color.text_primary))
+                    textSize = 18f
                     setTypeface(null, android.graphics.Typeface.BOLD)
                 })
                 addView(TextView(ctx).apply {
                     text = subtitle
-                    setTextColor(Color.parseColor(DRAWER_TEXT_SECONDARY))
+                    setTextColor(ctx.getColor(R.color.text_secondary))
                     textSize = 12f
                     setPadding(0, dp(2), 0, 0)
                 })
@@ -861,7 +714,7 @@ class AssetsFragment : Fragment() {
             addView(ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_close)
                 imageTintList = android.content.res.ColorStateList.valueOf(
-                    Color.parseColor(DRAWER_TEXT_HINT)
+                    ctx.getColor(R.color.text_tertiary)
                 )
                 setPadding(dp(8), dp(8), dp(8), dp(8))
                 isClickable = true
@@ -889,14 +742,15 @@ class AssetsFragment : Fragment() {
             }
             addView(TextView(ctx).apply {
                 text = title
-                setTextColor(Color.parseColor(DRAWER_TEXT_PRIMARY))
+                setTextColor(ctx.getColor(R.color.text_primary))
                 textSize = 13f
+                setTypeface(null, android.graphics.Typeface.BOLD)
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             addView(ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_search_outline)
                 imageTintList = android.content.res.ColorStateList.valueOf(
-                    Color.parseColor(if (showSearch) DRAWER_ACCENT else DRAWER_TEXT_HINT)
+                    ctx.getColor(if (showSearch) R.color.brand_primary else R.color.text_tertiary)
                 )
                 setPadding(dp(4), dp(4), dp(4), dp(4))
                 isClickable = true
@@ -918,8 +772,8 @@ class AssetsFragment : Fragment() {
             addView(EditText(ctx).apply {
                 setBackgroundColor(Color.TRANSPARENT)
                 hint = "搜索"
-                setHintTextColor(Color.parseColor(DRAWER_TEXT_HINT))
-                setTextColor(Color.parseColor(DRAWER_TEXT_PRIMARY))
+                setHintTextColor(ctx.getColor(R.color.text_tertiary))
+                setTextColor(ctx.getColor(R.color.text_primary))
                 textSize = 13f
                 inputType = InputType.TYPE_CLASS_TEXT
                 imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
@@ -938,7 +792,7 @@ class AssetsFragment : Fragment() {
             if (query.isNotBlank()) {
                 addView(TextView(ctx).apply {
                     text = "清空"
-                    setTextColor(Color.parseColor(DRAWER_ACCENT))
+                    setTextColor(ctx.getColor(R.color.brand_primary))
                     textSize = 12f
                     setPadding(dp(8), 0, 0, 0)
                     isClickable = true
@@ -951,7 +805,7 @@ class AssetsFragment : Fragment() {
             orientation = LinearLayout.VERTICAL
             addView(inputRow)
             addView(View(ctx).apply {
-                setBackgroundColor(Color.parseColor(DRAWER_DIVIDER))
+                setBackgroundColor(ctx.getColor(R.color.divider_soft))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     dp(1)
@@ -1054,14 +908,23 @@ class AssetsFragment : Fragment() {
         }
 
         val currency = displayCurrency()
-        val netText = CurrencyUtils.formatAmount(netAsset, currency)
-        val totalText = CurrencyUtils.formatAmount(totalAsset, currency)
-        val debtDisplay = if (creditCardDebt == 0.0) "暂无"
-        else CurrencyUtils.formatAmount(creditCardDebt, currency)
+        val netText = if (isPrivacyMasked) "****" else CurrencyUtils.formatAmount(netAsset, currency)
+        val totalText = if (isPrivacyMasked) "****" else CurrencyUtils.formatAmount(totalAsset, currency)
+        val debtDisplay = when {
+            isPrivacyMasked -> "****"
+            creditCardDebt == 0.0 -> "暂无"
+            else -> CurrencyUtils.formatAmount(creditCardDebt, currency)
+        }
 
         tvNetAsset.crossfadeText(netText)
         tvTotalAsset.crossfadeText(totalText)
         tvTotalDebt.crossfadeText(debtDisplay)
+        tvTotalDebt.setTextColor(
+            when {
+                isPrivacyMasked || creditCardDebt == 0.0 -> Color.parseColor("#A1A1AA")
+                else -> Color.parseColor("#F87171")
+            }
+        )
 
         updateRateStatus(needsRates, hasMissingIncludedRates, hasSyncedRates)
     }
@@ -1145,7 +1008,7 @@ class AssetsFragment : Fragment() {
     private fun buildCategoryCard(
         category: String,
         group: List<Asset>
-    ): CardView {
+    ): MaterialCardView {
         val ctx = requireContext()
         val density = resources.displayMetrics.density
 
@@ -1164,10 +1027,12 @@ class AssetsFragment : Fragment() {
             .filter { !it.isNaN() }
             .sum()
 
-        val card = CardView(ctx).apply {
+        val card = MaterialCardView(ctx).apply {
             radius = resources.getDimension(R.dimen.asset_category_card_radius)
             cardElevation = 0f
             setCardBackgroundColor(ctx.getColor(R.color.surface_card))
+            strokeWidth = dp(1)
+            strokeColor = ctx.getColor(R.color.divider_soft)
         }
 
         val cardContent = LinearLayout(ctx).apply {
@@ -1201,8 +1066,10 @@ class AssetsFragment : Fragment() {
         val tvTotal = TextView(ctx).apply {
             text = when {
                 hasMissingRate -> "需要网络更新"
+                isPrivacyMasked -> "****"
                 else -> CurrencyUtils.formatAmount(total, currency)
             }
+            fontFeatureSettings = "tnum"
             setTextColor(if (hasMissingRate) android.graphics.Color.parseColor("#E65100") else ctx.getColor(R.color.asset_category_header_total))
             textSize = resources.getDimension(R.dimen.asset_category_total_size) / density
             setTypeface(null, android.graphics.Typeface.BOLD)
@@ -1238,7 +1105,7 @@ class AssetsFragment : Fragment() {
         val activeAssets = group.filterNot { it.isArchived }
         val archivedAssets = group.filter { it.isArchived }
         val assetList = activeAssets.toMutableList()
-        val adapter = AssetRowAdapter(assetList) { asset ->
+        val adapter = AssetRowAdapter(assetList, isPrivacyMasked = { isPrivacyMasked }) { asset ->
             val intent = Intent(requireContext(), AssetDetailActivity::class.java)
             intent.putExtra("ASSET_ID", asset.id)
             startActivity(intent)
@@ -1351,7 +1218,7 @@ class AssetsFragment : Fragment() {
         }
         val archivedRecycler = RecyclerView(ctx).apply {
             layoutManager = LinearLayoutManager(ctx)
-            this.adapter = AssetRowAdapter(archivedAssets) { asset ->
+            this.adapter = AssetRowAdapter(archivedAssets, isPrivacyMasked = { isPrivacyMasked }) { asset ->
                 val intent = Intent(requireContext(), AssetDetailActivity::class.java)
                 intent.putExtra("ASSET_ID", asset.id)
                 startActivity(intent)
@@ -1366,10 +1233,14 @@ class AssetsFragment : Fragment() {
             cardContent.addView(archivedRecycler)
         }
         val tvExcludedSummary = TextView(ctx).apply {
+            val hasExcluded = hasMissingRate || kotlin.math.abs(excludedTotal) >= 0.005
             text = when {
                 hasMissingRate -> "不计入总资产：汇率未加载"
+                isPrivacyMasked -> "不计入总资产：****"
                 else -> "不计入总资产：${CurrencyUtils.formatAmount(excludedTotal, currency)}"
             }
+            fontFeatureSettings = "tnum"
+            visibility = if (hasExcluded) View.VISIBLE else View.GONE
             setTextColor(ctx.getColor(R.color.asset_excluded_text))
             textSize = resources.getDimension(R.dimen.text_size_12) / density
             setPadding(
@@ -1559,6 +1430,7 @@ class AssetsFragment : Fragment() {
 
     private class AssetRowAdapter(
         private val assets: List<Asset>,
+        private val isPrivacyMasked: () -> Boolean,
         private val onClick: (Asset) -> Unit
     ) : RecyclerView.Adapter<AssetRowAdapter.AssetVH>() {
 
@@ -1580,8 +1452,17 @@ class AssetsFragment : Fragment() {
 
         override fun onBindViewHolder(holder: AssetVH, position: Int) {
             val asset = assets[position]
+            val ctx = holder.itemView.context
             holder.tvName.text = asset.name
-            holder.tvBalance.text = CurrencyUtils.formatAmount(asset.balance, asset.currency)
+            val masked = isPrivacyMasked()
+            holder.tvBalance.text = if (masked) "****" else CurrencyUtils.formatAmount(asset.balance, asset.currency)
+            holder.tvBalance.setTextColor(
+                when {
+                    masked -> ctx.getColor(R.color.text_secondary)
+                    asset.balance < 0 -> ctx.getColor(R.color.expense_color)
+                    else -> ctx.getColor(R.color.asset_row_balance)
+                }
+            )
 
             val remarkTexts = mutableListOf<String>()
             if (asset.isArchived) remarkTexts.add("已收纳")

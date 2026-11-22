@@ -7,22 +7,17 @@
     android:layout_marginBottom="0dp"
     android:background="@drawable/bg_bill_group_single"
     android:gravity="center_vertical"
-    android:minHeight="68dp"
+    android:minHeight="66dp"
     android:orientation="horizontal"
-    android:paddingHorizontal="14dp"
-    android:paddingVertical="12dp">
+    android:paddingHorizontal="16dp"
+    android:paddingVertical="11dp">
 
-    <!--
-        高度固定为 44dp（= 图标容器高度），并且把 minHeight/minWidth 清零：
-        这样勾选框的 VISIBLE/GONE 不会改变行高。若保留 wrap_content，MaterialCheckBox
-        自身最小高度会把每行撑高 ~12px，退出多选时整表瞬间变矮，列表会“跳一下”。
-        勾选框的 button drawable 是固定尺寸并在视图内居中绘制，视觉大小不受影响。
-    -->
     <CheckBox
         android:id="@+id/cb_bill_select"
         android:layout_width="wrap_content"
         android:layout_height="44dp"
         android:layout_marginEnd="8dp"
+        android:buttonTint="@color/brand_primary"
         android:clickable="false"
         android:focusable="false"
         android:gravity="center_vertical|start"
@@ -33,24 +28,25 @@
 
     <LinearLayout
         android:id="@+id/layout_icon_container"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        android:background="@drawable/bg_home_transaction_icon_refined"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:background="@drawable/bg_circle_soft"
         android:gravity="center"
         android:orientation="vertical">
 
         <ImageView
             android:id="@+id/iv_bill_category_icon"
-            android:layout_width="21dp"
-            android:layout_height="21dp"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
             android:scaleType="fitCenter"
-            app:tint="#444444" />
+            app:tint="@color/text_primary" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="13dp"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="8dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -58,9 +54,12 @@
             android:id="@+id/tv_bill_category"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="Category"
-            android:textColor="#283548"
-            android:textSize="@dimen/text_size_15" />
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/text_size_15"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tv_bill_detail"
@@ -70,7 +69,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="Account | Remark"
-            android:textColor="#7B8BA3"
+            android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_size_12" />
 
         <TextView
@@ -78,8 +77,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
+            android:fontFeatureSettings="tnum"
             android:text="2026-02-15 14:30"
-            android:textColor="#A2AEC0"
+            android:textColor="@color/text_tertiary"
             android:textSize="@dimen/text_size_11"
             android:visibility="gone" />
     </LinearLayout>
@@ -94,9 +94,11 @@
             android:id="@+id/tv_bill_amount"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="-50.00"
-            android:textColor="#C62828"
-            android:textSize="@dimen/text_size_17" />
+            android:fontFeatureSettings="tnum"
+            android:text="-¥50.00"
+            android:textColor="@color/expense_color"
+            android:textSize="@dimen/text_size_16"
+            android:textStyle="bold" />
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -110,7 +112,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="4dp"
-                android:textColor="#9E9E9E"
+                android:textColor="@color/text_tertiary"
                 android:textSize="@dimen/text_size_11"
                 android:visibility="gone"
                 tools:text="成员1" />
@@ -121,7 +123,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="4dp"
                 android:text="@string/exclude_from_stats_short"
-                android:textColor="#9AA1AA"
+                android:textColor="@color/text_tertiary"
                 android:textSize="@dimen/text_size_11"
                 android:visibility="gone"
                 tools:visibility="visible" />
@@ -132,9 +134,9 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="#7B8BA3"
+                android:textColor="@color/text_secondary"
                 android:textSize="@dimen/text_size_12"
-                tools:text="招商银行(退款￥40)" />
+                tools:text="招商银行" />
         </LinearLayout>
     </LinearLayout>
 

@@ -179,6 +179,9 @@ class HomeFragment : Fragment() {
     private lateinit var tvMonthIncome: TextView
     private lateinit var tvMonthBalanceLabel: TextView
     private lateinit var tvMonthBalance: TextView
+    private var tvMonthThirdLabel: TextView? = null
+    private var tvMonthThirdValue: TextView? = null
+    private var tvBudgetPercentBadge: TextView? = null
     private lateinit var progressBudgetBar: com.google.android.material.progressindicator.LinearProgressIndicator
     private lateinit var tvMonthSelector: TextView
     private lateinit var tvChartTotal: TextView
@@ -192,6 +195,11 @@ class HomeFragment : Fragment() {
     private lateinit var layoutSyncError: View
     private lateinit var tvSyncError: TextView
     private lateinit var ivBookSwitcher: ImageView
+    private var layoutBookPill: View? = null
+    private var vBookColorDot: View? = null
+    private var tvCurrentBookName: TextView? = null
+    private var btnBannerAppearance: View? = null
+    private var ivBannerAppearanceIcon: ImageView? = null
     private lateinit var drawerBooks: DrawerLayout
     private lateinit var layoutBookDrawer: View
     private lateinit var rvBookAccounts: RecyclerView
@@ -290,7 +298,6 @@ class HomeFragment : Fragment() {
             }
         })
 
-        barChart = view.findViewById(R.id.barChart)
         // cvChartContainer 现在通过独立布局动态 inflate，不再通过 fragment_home.xml 的 findViewById
         cvChartContainer = layoutInflater.inflate(R.layout.item_home_chart, null, false)
         barChart = cvChartContainer.findViewById(R.id.barChart)
@@ -334,6 +341,9 @@ class HomeFragment : Fragment() {
         tvMonthIncome = view.findViewById(R.id.tvMonthIncome)
         tvMonthBalanceLabel = view.findViewById(R.id.tvMonthBalanceLabel)
         tvMonthBalance = view.findViewById(R.id.tvMonthBalance)
+        tvMonthThirdLabel = view.findViewById(R.id.tvMonthThirdLabel)
+        tvMonthThirdValue = view.findViewById(R.id.tvMonthThirdValue)
+        tvBudgetPercentBadge = view.findViewById(R.id.tvBudgetPercentBadge)
         progressBudgetBar = view.findViewById(R.id.progressBudgetBar)
         tvMonthSelector = view.findViewById(R.id.tvMonthSelector)
         ivCalendarView = view.findViewById(R.id.ivCalendarView)
@@ -341,6 +351,11 @@ class HomeFragment : Fragment() {
         layoutSyncError = view.findViewById(R.id.layoutSyncError)
         tvSyncError = view.findViewById(R.id.tvSyncError)
         ivBookSwitcher = view.findViewById(R.id.ivBookSwitcher)
+        layoutBookPill = view.findViewById(R.id.layoutBookPill)
+        vBookColorDot = view.findViewById(R.id.vBookColorDot)
+        tvCurrentBookName = view.findViewById(R.id.tvCurrentBookName)
+        btnBannerAppearance = view.findViewById(R.id.btnBannerAppearance)
+        ivBannerAppearanceIcon = view.findViewById(R.id.ivBannerAppearanceIcon)
         // tvChartTotal / tvChartTitle 已在 cvChartContainer inflate 时绑定，此处不再重复
         vBannerTopScrim = view.findViewById(R.id.vBannerTopScrim)
         vBannerGradient = view.findViewById(R.id.vBannerGradient)
@@ -448,8 +463,15 @@ class HomeFragment : Fragment() {
             tvMonthIncome = tvMonthIncome,
             tvMonthBalanceLabel = tvMonthBalanceLabel,
             tvMonthBalance = tvMonthBalance,
+            tvMonthThirdLabel = tvMonthThirdLabel,
+            tvMonthThirdValue = tvMonthThirdValue,
+            tvBudgetPercentBadge = tvBudgetPercentBadge,
             progressBudgetBar = progressBudgetBar,
             ivBookSwitcher = ivBookSwitcher,
+            vBookColorDot = vBookColorDot,
+            tvCurrentBookName = tvCurrentBookName,
+            btnBannerAppearance = btnBannerAppearance,
+            ivBannerAppearanceIcon = ivBannerAppearanceIcon,
             ivCalendarView = ivCalendarView,
             ivSearchBill = ivSearchBill,
             getSelectedBookName = { selectedBookName },
@@ -458,33 +480,10 @@ class HomeFragment : Fragment() {
             configureDialogWindow = { dialog, width, dim -> configureDialogWindow(dialog, width, dim) },
         )
 
-        // 监听 AppBarLayout 折叠偏移，用于：
-        //   1. 保护下拉刷新（完全展开才允许触发）
-        //   2. 月份统计区渐隐（layoutHeaderSummary alpha）
-        //   3. 折叠后半段 banner 区渐变为纯白背景
-    homeAppBar = view.findViewById(R.id.homeAppBar)
-        homeAppBar?.addOnOffsetChangedListener(com.google.android.material.appbar.AppBarLayout.OnOffsetChangedListener { appBar, verticalOffset ->
+        // 监听 AppBarLayout 折叠偏移，仅用于下拉刷新守卫（完全展开才允许触发）
+        homeAppBar = view.findViewById(R.id.homeAppBar)
+        homeAppBar?.addOnOffsetChangedListener(com.google.android.material.appbar.AppBarLayout.OnOffsetChangedListener { _, verticalOffset ->
             appBarVerticalOffset = verticalOffset
-            val totalScrollRange = appBar.totalScrollRange
-            if (totalScrollRange == 0) return@OnOffsetChangedListener
-            // verticalOffset 在 [−totalScrollRange, 0] 之间，fraction: 0=完全展开, 1=完全折叠
-            val fraction = (-verticalOffset).toFloat() / totalScrollRange.toFloat()
-
-            // 月份统计摘要区：前 50% 折叠内渐隐完
-            val summaryAlpha = (1f - fraction * 2f).coerceIn(0f, 1f)
-            layoutHeaderSummary.alpha = summaryAlpha
-
-            // Banner 区白色遮罩：后 50% 折叠进度内从透明渐变为纯白
-            // 使 banner 图片/颜色在折叠完成时呈现为白底，和账单列表背景融合
-            val whiteAlpha = ((fraction - 0.5f) * 2f).coerceIn(0f, 1f)
-            val whiteOverlay = (whiteAlpha * 255).toInt()
-            headerBannerLayout.foreground = android.graphics.drawable.ColorDrawable(
-                android.graphics.Color.argb(whiteOverlay, 255, 255, 255)
-            )
-            // 同步状态栏：根据当前顶部背景明暗统一更新图标颜色。
-            syncHomeStatusBarByWhiteOverlay(whiteAlpha)
-            // 同步固定顶栏图标/文字颜色，避免白底白字。
-            syncBannerTopBarTextColorByWhiteOverlay(whiteAlpha)
         })
         uiListController = HomeUiListController(
             fragment = this,
@@ -541,9 +540,9 @@ class HomeFragment : Fragment() {
         setupBookDrawerImeInsets()
         setupBannerLongPress()
 
-        // 空状态"记一笔"按钮：复用 FAB 的添加账单入口
+        // 空状态"记一笔"按钮：复用宿主统一记账入口
         btnEmptyAddBill.setOnClickListener {
-            (activity as? MainActivity)?.findViewById<com.google.android.material.floatingactionbutton.FloatingActionButton>(R.id.fab_add)?.performClick()
+            (activity as? MainActivity)?.triggerAddEntry()
         }
 
         updateMonthSelectorText()
@@ -551,9 +550,11 @@ class HomeFragment : Fragment() {
             showMonthYearPicker()
         }
 
-        ivBookSwitcher.setOnClickListener {
+        val openBookDrawer = View.OnClickListener {
             drawerBooks.openDrawer(GravityCompat.START)
         }
+        ivBookSwitcher.setOnClickListener(openBookDrawer)
+        layoutBookPill?.setOnClickListener(openBookDrawer)
 
         ivCalendarView.setOnClickListener {
             // open calendar with selected year/month
@@ -713,12 +714,8 @@ class HomeFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        if (view == null || !::uiListController.isInitialized) return
         applyStatusBarForHome()
-        view?.post {
-            if (isAdded && !isHidden) {
-                syncHomeStatusBarByWhiteOverlay(getCurrentHomeWhiteOverlayAlpha())
-            }
-        }
         updateChartTitleLabel()
         refreshTrendCardVisibility(forceResubmit = true)
         refreshHomePendingChip()
@@ -748,7 +745,7 @@ class HomeFragment : Fragment() {
 
     override fun onPause() {
         super.onPause()
-        if (isMultiSelectModeActive) {
+        if (isMultiSelectModeActive && ::homeAdapter.isInitialized) {
             homeAdapter.clearSelection()
         }
         // 注意：不要在 onPause 里切换 decorFitsSystemWindows。
@@ -785,8 +782,9 @@ class HomeFragment : Fragment() {
      */
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
+        if (!isAdded || view == null || !::uiListController.isInitialized) return
         if (hidden) {
-            if (isMultiSelectModeActive) {
+            if (isMultiSelectModeActive && ::homeAdapter.isInitialized) {
                 homeAdapter.clearSelection()
             }
             // 切离账单 Tab：仅更新状态栏颜色/图标，不切换 decorFits，
@@ -797,11 +795,6 @@ class HomeFragment : Fragment() {
         if (!hidden) {
             // hide/show 切回账单页时不会触发 onResume，这里补一次 Home 状态栏样式。
             applyStatusBarForHome()
-            view?.post {
-                if (isAdded && !isHidden) {
-                    syncHomeStatusBarByWhiteOverlay(getCurrentHomeWhiteOverlayAlpha())
-                }
-            }
             updateChartTitleLabel()
             refreshTrendCardVisibility(forceResubmit = true)
             syncDateFromSessionIfNeeded()
@@ -851,10 +844,7 @@ class HomeFragment : Fragment() {
     }
 
     fun shouldShowHomeFab(): Boolean {
-        return ::layoutEmptyView.isInitialized &&
-            layoutEmptyView.visibility != View.VISIBLE &&
-            !isBookDrawerOpen() &&
-            !isMultiSelectModeActive
+        return !isBookDrawerOpen() && !isMultiSelectModeActive
     }
 
     /** 多选进行中：宿主据此屏蔽左右滑切 Tab（操作栏在 Activity 层，不会跟随页面平移）。 */
@@ -975,9 +965,8 @@ class HomeFragment : Fragment() {
 
     /** 根据当前账本刷新顶部横幅：有图片则显示图片，否则用账本专属颜色 */
     fun updateHeaderBanner() {
+        if (!::bannerController.isInitialized) return
         bannerController.updateHeaderBanner()
-        // 防止在已折叠白底状态下被 updateHeaderBanner 重置成浅色文字。
-        syncBannerTopBarTextColorByWhiteOverlay(getCurrentHomeWhiteOverlayAlpha())
     }
 
     /**
@@ -990,29 +979,19 @@ class HomeFragment : Fragment() {
     }
 
     private fun syncBannerTopBarTextColorByWhiteOverlay(whiteAlpha: Float) {
-        // 使用略低阈值，减少临界值抖动；白底阶段强制深色文字和图标。
-        if (whiteAlpha > 0.4f) {
-            applyBannerTextColor(useLightText = false)
-            return
-        }
-        val bannerPath = BookAccountManager.getBookBannerPath(requireContext(), selectedBookName)
-        val useLightText = !bannerPath.isNullOrEmpty() || run {
-            val c = BookAccountManager.getBookColor(requireContext(), selectedBookName)
-            val lum = 0.299 * android.graphics.Color.red(c) +
-                0.587 * android.graphics.Color.green(c) +
-                0.114 * android.graphics.Color.blue(c)
-            lum < 160
-        }
-        applyBannerTextColor(useLightText = useLightText)
+        if (!::bannerController.isInitialized) return
+        bannerController.updateHeaderBanner()
     }
 
     // ──────────────────────────────────────────────────────────────────────────
 
     private fun updateHomeFabVisibilityByDrawerState() {
+        if (!::uiListController.isInitialized) return
         uiListController.updateHomeFabVisibilityByDrawerState()
     }
 
     private fun applyHomeFabDrawerProgress(slideOffset: Float) {
+        if (!::uiListController.isInitialized) return
         uiListController.applyHomeFabDrawerProgress(slideOffset)
     }
 
@@ -1119,35 +1098,20 @@ class HomeFragment : Fragment() {
     }
 
     private fun applyStatusBarForHome() {
+        if (!::uiListController.isInitialized) return
         uiListController.applyStatusBarForHome()
-        syncHomeStatusBarByWhiteOverlay(getCurrentHomeWhiteOverlayAlpha())
     }
 
     private fun restoreDefaultStatusBarForOtherTabs() {
+        if (!::uiListController.isInitialized) return
         uiListController.restoreDefaultStatusBarForOtherTabs()
     }
 
-    private fun getCurrentHomeWhiteOverlayAlpha(): Float {
-        val overlayAlpha = (headerBannerLayout.foreground as? ColorDrawable)?.alpha
-        if (overlayAlpha != null) {
-            return (overlayAlpha / 255f).coerceIn(0f, 1f)
-        }
-        val appBar = homeAppBar ?: return 0f
-        val totalScrollRange = appBar.totalScrollRange
-        if (totalScrollRange <= 0) return 0f
-        val fraction = (-appBarVerticalOffset).toFloat() / totalScrollRange.toFloat()
-        return ((fraction - 0.5f) * 2f).coerceIn(0f, 1f)
-    }
+    private fun getCurrentHomeWhiteOverlayAlpha(): Float = 0f
 
     private fun syncHomeStatusBarByWhiteOverlay(whiteAlpha: Float) {
-        if (!isAdded) return
-        val useDarkStatusBarContent = whiteAlpha > 0.5f
-        val window = requireActivity().window
-        StatusBarStyle.apply(
-            window = window,
-            statusBarColor = if (useDarkStatusBarContent) Color.WHITE else Color.TRANSPARENT,
-            isLightBackground = useDarkStatusBarContent
-        )
+        if (!isAdded || !::uiListController.isInitialized) return
+        uiListController.applyStatusBarForHome()
     }
 
     private fun ensureChartController(): HomeChartController {
@@ -1285,6 +1249,13 @@ class HomeFragment : Fragment() {
             incomeOverride = budgetAmounts?.amount,
             balanceOverride = budgetAmounts?.let { it.amount - it.used }
         )
+        updateThirdSummaryMetric(
+            transactions = transactions,
+            displayMode = displayMode,
+            useBudget = useBudget,
+            year = year,
+            month = month
+        )
         val newExpense = tvMonthExpense.text?.toString()
         val newIncome = tvMonthIncome.text?.toString()
         val newBalance = tvMonthBalance.text?.toString()
@@ -1325,19 +1296,72 @@ class HomeFragment : Fragment() {
         if (!::progressBudgetBar.isInitialized) return
         if (progress == null) {
             progressBudgetBar.visibility = View.GONE
+            tvBudgetPercentBadge?.visibility = View.GONE
             return
         }
         progressBudgetBar.visibility = View.VISIBLE
+        val pctInt = (progress.percent * 100).toInt().coerceAtLeast(0)
         progressBudgetBar.setProgressCompat(
             progress.percent.coerceIn(0.0, 1.0).times(100).toInt(),
             false
         )
+        tvBudgetPercentBadge?.visibility = View.VISIBLE
+        tvBudgetPercentBadge?.text = "已用 ${pctInt}%"
         val status = progress.status
         tvMonthBalanceLabel.text = when (status) {
             BudgetService.BudgetStatus.EXCEEDED -> getString(R.string.home_month_budget_exceeded)
             BudgetService.BudgetStatus.WARNING -> getString(R.string.home_month_budget_warning)
             BudgetService.BudgetStatus.NORMAL ->
                 getString(R.string.home_month_budget_remaining)
+        }
+    }
+
+    private fun updateThirdSummaryMetric(
+        transactions: List<Bill>,
+        displayMode: YearMonthPickerDialog.DisplayMode,
+        useBudget: Boolean,
+        year: Int,
+        month: Int
+    ) {
+        val labelView = tvMonthThirdLabel ?: return
+        val valueView = tvMonthThirdValue ?: return
+        var expenseTotal = 0.0
+        var incomeTotal = 0.0
+        var countedBills = 0
+        transactions.forEach {
+            if (it.subType == Bill.SUBTYPE_REFUND) return@forEach
+            if (!com.taostudio.tapaccounting.logic.BillStatsContribution.countsInStats(it)) return@forEach
+            countedBills++
+            val cny = it.amount * it.exchangeRate
+            if (it.type == Bill.TYPE_EXPENSE) expenseTotal += cny
+            else if (it.type == Bill.TYPE_INCOME) incomeTotal += cny
+        }
+        if (useBudget) {
+            labelView.text = getString(R.string.home_month_income)
+            valueView.text = com.taostudio.tapaccounting.AmountFormatHelper.formatMoney(incomeTotal)
+            return
+        }
+        when (displayMode) {
+            YearMonthPickerDialog.DisplayMode.MONTH -> {
+                val now = Calendar.getInstance()
+                val daysInMonth = Calendar.getInstance().apply {
+                    set(Calendar.YEAR, year)
+                    set(Calendar.MONTH, month - 1)
+                    set(Calendar.DAY_OF_MONTH, 1)
+                }.getActualMaximum(Calendar.DAY_OF_MONTH).coerceAtLeast(1)
+                val divisor = if (year == now.get(Calendar.YEAR) && month == now.get(Calendar.MONTH) + 1) {
+                    now.get(Calendar.DAY_OF_MONTH).coerceAtLeast(1)
+                } else {
+                    daysInMonth
+                }
+                labelView.text = "日均支出"
+                valueView.text = com.taostudio.tapaccounting.AmountFormatHelper.formatMoney(expenseTotal / divisor)
+            }
+            YearMonthPickerDialog.DisplayMode.YEAR,
+            YearMonthPickerDialog.DisplayMode.ALL -> {
+                labelView.text = "计入笔数"
+                valueView.text = "${countedBills} 笔"
+            }
         }
     }
 
@@ -1384,7 +1408,9 @@ class HomeFragment : Fragment() {
             }
         }
         capturePendingObserver = null
-        refreshController.onDestroyView()
+        if (::refreshController.isInitialized) {
+            refreshController.onDestroyView()
+        }
         super.onDestroyView()
     }
 

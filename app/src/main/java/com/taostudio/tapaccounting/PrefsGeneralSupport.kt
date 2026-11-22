@@ -53,6 +53,7 @@ object PrefsGeneralSupport {
     private const val KEY_MULTI_SELECT_MORE_TIP_COUNT = "multi_select_more_tip_count_v1"
     private const val KEY_AI_PANEL_BUBBLE_SIDE = "ai_panel_bubble_side_v1"
     private const val KEY_AI_PANEL_BUBBLE_Y = "ai_panel_bubble_y_v1"
+    private const val KEY_ASSET_PRIVACY_MASKED = "asset_privacy_masked_v1"
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -60,6 +61,11 @@ object PrefsGeneralSupport {
         prefs(ctx).getBoolean(KEY_VIBRATE_FEEDBACK, true)
     fun setVibrateFeedbackEnabled(ctx: Context, enabled: Boolean) =
         prefs(ctx).edit().putBoolean(KEY_VIBRATE_FEEDBACK, enabled).apply()
+
+    fun isAssetPrivacyMasked(ctx: Context): Boolean =
+        prefs(ctx).getBoolean(KEY_ASSET_PRIVACY_MASKED, false)
+    fun setAssetPrivacyMasked(ctx: Context, masked: Boolean) =
+        prefs(ctx).edit().putBoolean(KEY_ASSET_PRIVACY_MASKED, masked).apply()
 
     fun isSaveVibrateEnabled(ctx: Context): Boolean =
         prefs(ctx).getBoolean(KEY_SAVE_VIBRATE, true)

@@ -32,21 +32,21 @@ object BookAccountManager {
      * 增删颜色时两边要同步。
      */
     val BOOK_COLOR_PALETTE = intArrayOf(
-        0xFF4080FF.toInt(), // 蓝
-        0xFF2FA36B.toInt(), // 绿
-        0xFFE05A5A.toInt(), // 红
-        0xFF8A4FD1.toInt(), // 紫
-        0xFFE07A30.toInt(), // 橙
-        0xFF29A8A8.toInt(), // 青
-        0xFF1A56CC.toInt(), // 深蓝
-        0xFF29A8E0.toInt(), // 天蓝
-        0xFF1E7A50.toInt(), // 深绿
-        0xFFC0392B.toInt(), // 深红
-        0xFFE0609A.toInt(), // 粉色
-        0xFF5E3596.toInt(), // 深紫
-        0xFF8D5524.toInt(), // 棕色
-        0xFF555555.toInt(), // 深灰
-        0xFF222222.toInt(), // 炭黑
+        0xFF1E2025.toInt(), // 曜石炭黑
+        0xFF0D9488.toInt(), // 鼠尾草绿
+        0xFF2563EB.toInt(), // 钴蓝
+        0xFFC84B3E.toInt(), // 赤陶红
+        0xFF1F7A53.toInt(), // 松针绿
+        0xFFC96A2B.toInt(), // 暖赭橙
+        0xFF6D4AC9.toInt(), // 暮光紫
+        0xFF1E40AF.toInt(), // 普鲁士蓝
+        0xFF0E7490.toInt(), // 湖水青
+        0xFF9F2D3B.toInt(), // 勃艮第
+        0xFFB84B78.toInt(), // 烟熏粉
+        0xFF4C2C85.toInt(), // 深紫罗兰
+        0xFF7C4D2B.toInt(), // 焦糖棕
+        0xFF4A6B41.toInt(), // 苔藓绿
+        0xFF4B4E54.toInt(), // 暖石板
     )
 
     /** 获取账本封面图路径，null 表示未设置 */

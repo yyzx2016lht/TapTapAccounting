@@ -75,7 +75,9 @@ internal class HomeChartController(
 
             xAxis.position = XAxis.XAxisPosition.BOTTOM
             xAxis.setDrawGridLines(false)
-            xAxis.setDrawAxisLine(false)
+            xAxis.setDrawAxisLine(true)
+            xAxis.axisLineColor = fragment.requireContext().getColor(R.color.divider_soft)
+            xAxis.axisLineWidth = 1f
             xAxis.granularity = 1f
 
             legend.isEnabled = false
@@ -198,16 +200,21 @@ internal class HomeChartController(
         }
 
         tvMonthExpense.text = buildHeadlineAmount(expense)
-        tvMonthIncome.text = "¥${AmountFormatHelper.formatAmount(incomeOverride ?: income)}"
-        tvMonthBalance.text = "¥${AmountFormatHelper.formatAmount(balanceOverride ?: (income - expense))}"
+        tvMonthIncome.text = AmountFormatHelper.formatMoney(incomeOverride ?: income)
+        tvMonthBalance.text = AmountFormatHelper.formatMoney(balanceOverride ?: (income - expense))
     }
 
     private fun buildHeadlineAmount(amount: Double): SpannableString {
-        val raw = "¥${AmountFormatHelper.formatAmount(amount)}"
-        val symbolEnd = raw.indexOfFirst { it.isDigit() || it == ',' || it == '.' }
-            .coerceAtLeast(1)
+        val raw = AmountFormatHelper.formatMoney(amount)
+        val firstDigitIdx = raw.indexOfFirst { it.isDigit() }
+        val dotIdx = raw.lastIndexOf('.')
         return SpannableString(raw).apply {
-            setSpan(RelativeSizeSpan(0.6f), 0, symbolEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (firstDigitIdx > 0) {
+                setSpan(RelativeSizeSpan(0.58f), 0, firstDigitIdx, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            if (dotIdx > 0 && dotIdx < raw.length - 1) {
+                setSpan(RelativeSizeSpan(0.68f), dotIdx, raw.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
             setSpan(StyleSpan(Typeface.BOLD), 0, raw.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
@@ -297,9 +304,9 @@ internal class HomeChartController(
         }
 
         tvChartTotal.text = when (currentType) {
-            2 -> "收入: ${String.format(Locale.getDefault(), "%,.2f", totalIncome)}, 支出: ${String.format(Locale.getDefault(), "%,.2f", totalExpense)}"
-            1 -> "总计: ${String.format(Locale.getDefault(), "%,.2f", totalIncome)}"
-            else -> "总计: ${String.format(Locale.getDefault(), "%,.2f", totalExpense)}"
+            2 -> "收 ¥${AmountFormatHelper.formatAmount(totalIncome.toDouble())} · 支 ¥${AmountFormatHelper.formatAmount(totalExpense.toDouble())}"
+            1 -> "总计 ¥${AmountFormatHelper.formatAmount(totalIncome.toDouble())}"
+            else -> "总计 ¥${AmountFormatHelper.formatAmount(totalExpense.toDouble())}"
         }
         val monthStart = Calendar.getInstance().apply {
             set(Calendar.YEAR, getSelectedYear())
@@ -381,10 +388,10 @@ internal class HomeChartController(
         if (currentType == 1 || currentType == 2) {
             dataSets.add(
                 BarDataSet(incomeEntries, "收入").apply {
-                    color = Color.parseColor("#4CAF50")
+                    color = BillColors.income
                     setDrawValues(shouldDrawValues)
                     valueTextSize = chartValueTextSize
-                    valueTextColor = Color.parseColor("#4CAF50")
+                    valueTextColor = BillColors.income
                     valueFormatter = chartValueFormatter
                 }
             )

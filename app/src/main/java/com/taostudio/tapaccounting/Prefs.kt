@@ -97,6 +97,10 @@ object Prefs {
         PrefsGeneralSupport.isAssetFeatureEnabled(ctx)
     fun setAssetFeatureEnabled(ctx: Context, enabled: Boolean) =
         PrefsGeneralSupport.setAssetFeatureEnabled(ctx, enabled)
+    fun isAssetPrivacyMasked(ctx: Context): Boolean =
+        PrefsGeneralSupport.isAssetPrivacyMasked(ctx)
+    fun setAssetPrivacyMasked(ctx: Context, masked: Boolean) =
+        PrefsGeneralSupport.setAssetPrivacyMasked(ctx, masked)
     fun isRecurringAutoDetectEnabled(ctx: Context): Boolean =
         PrefsGeneralSupport.isRecurringAutoDetectEnabled(ctx)
     fun setRecurringAutoDetectEnabled(ctx: Context, enabled: Boolean) =

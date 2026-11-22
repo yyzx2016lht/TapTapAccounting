@@ -308,20 +308,25 @@ class OverlayManager(private val ctx: Context) {
         }
         overlayView = LayoutInflater.from(themeContext).inflate(R.layout.layout_floating_window, null)
         overlayHiddenForPicker = false
+        val density = ctx.resources.displayMetrics.density
         overlayView?.background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(android.graphics.Color.WHITE)
-            cornerRadius = ctx.resources.displayMetrics.density * 16
+            setColor(ctx.getColor(R.color.surface_card))
+            cornerRadius = density * 24f
+            setStroke((density * 1f).toInt().coerceAtLeast(1), ctx.getColor(R.color.divider_soft))
         }
 
         overlayParams = WindowManager.LayoutParams().apply {
-            width = (ctx.resources.displayMetrics.widthPixels * 0.9f).toInt()
+            width = (ctx.resources.displayMetrics.widthPixels * 0.92f).toInt()
             height = WindowManager.LayoutParams.WRAP_CONTENT
             type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
                 WindowManager.LayoutParams.TYPE_PHONE
             }
-            flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+            flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+                WindowManager.LayoutParams.FLAG_DIM_BEHIND
+            dimAmount = 0.28f
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
             format = PixelFormat.TRANSLUCENT
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL

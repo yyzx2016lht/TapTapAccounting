@@ -41,13 +41,17 @@
 
     <!-- ==================== Corner radius ==================== -->
     <dimen name="radius_8">8dp</dimen>
+    <dimen name="radius_10">10dp</dimen>
     <dimen name="radius_12">12dp</dimen>
     <dimen name="radius_16">16dp</dimen>
     <dimen name="radius_20">20dp</dimen>
+    <dimen name="radius_28">28dp</dimen>
+    <dimen name="radius_pill">999dp</dimen>
 
     <!-- ==================== Component dimensions ==================== -->
     <dimen name="toolbar_height">56dp</dimen>
-    <dimen name="bottom_nav_height">56dp</dimen>
+    <dimen name="bottom_nav_height">72dp</dimen>
+    <dimen name="floating_nav_bottom_clearance">104dp</dimen>
     <dimen name="card_padding">16dp</dimen>
     <dimen name="list_item_min_height">56dp</dimen>
     <dimen name="button_height">48dp</dimen>
@@ -102,11 +106,11 @@
     <dimen name="asset_row_name_size">15sp</dimen>
     <dimen name="asset_row_balance_size">15sp</dimen>
     <dimen name="asset_row_remark_size">11sp</dimen>
-    <dimen name="asset_overview_card_radius">16dp</dimen>
-    <dimen name="asset_overview_card_padding_h">16dp</dimen>
-    <dimen name="asset_overview_card_padding_top">18dp</dimen>
-    <dimen name="asset_overview_card_padding_bottom">14dp</dimen>
-    <dimen name="asset_category_card_radius">14dp</dimen>
+    <dimen name="asset_overview_card_radius">20dp</dimen>
+    <dimen name="asset_overview_card_padding_h">20dp</dimen>
+    <dimen name="asset_overview_card_padding_top">20dp</dimen>
+    <dimen name="asset_overview_card_padding_bottom">18dp</dimen>
+    <dimen name="asset_category_card_radius">20dp</dimen>
     <dimen name="asset_category_header_height">48dp</dimen>
     <dimen name="asset_fab_margin_end">24dp</dimen>
     <dimen name="asset_fab_margin_bottom">80dp</dimen>
@@ -128,7 +132,7 @@
     <dimen name="dialog_corner_radius">20dp</dimen>
     <dimen name="chat_session_item_radius">14dp</dimen>
     <dimen name="chat_session_item_spacing">8dp</dimen>
-    <dimen name="dialog_bottom_sheet_top_radius">20dp</dimen>
+    <dimen name="dialog_bottom_sheet_top_radius">28dp</dimen>
     <dimen name="dialog_title_size">16sp</dimen>
     <dimen name="dialog_subtitle_size">12sp</dimen>
     <dimen name="dialog_button_height">44dp</dimen>
@@ -138,16 +142,15 @@
     <dimen name="dialog_picker_check_size">18dp</dimen>
 
     <!-- ==================== Settings Page ==================== -->
-    <dimen name="settings_card_radius">16dp</dimen>
+    <dimen name="settings_card_radius">20dp</dimen>
     <dimen name="settings_card_margin_bottom">16dp</dimen>
-    <dimen name="settings_item_padding_h">18dp</dimen>
-    <dimen name="settings_item_min_height">60dp</dimen>
-    <dimen name="settings_icon_badge_size">40dp</dimen>
+    <dimen name="settings_item_padding_h">16dp</dimen>
+    <dimen name="settings_item_min_height">58dp</dimen>
+    <dimen name="settings_icon_badge_size">36dp</dimen>
     <dimen name="settings_title_size">15sp</dimen>
     <dimen name="settings_subtitle_size">12sp</dimen>
-    <dimen name="settings_section_title_size">13sp</dimen>
+    <dimen name="settings_section_title_size">12sp</dimen>
     <dimen name="settings_chevron_size">18dp</dimen>
-    <!-- 列表文字左边缘 = 18(内边距) + 40(徽章) + 14(间距) = 72dp
-         原先分隔线用 68dp，与文字左边缘差 4dp，肉眼可见未对齐。 -->
-    <dimen name="settings_item_text_inset">72dp</dimen>
+    <!-- 列表文字左边缘 = 16(内边距) + 36(圆底图标) + 14(间距) = 66dp -->
+    <dimen name="settings_item_text_inset">66dp</dimen>
 </resources>

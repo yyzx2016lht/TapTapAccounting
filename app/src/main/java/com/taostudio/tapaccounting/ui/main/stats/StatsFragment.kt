@@ -65,6 +65,7 @@ import com.taostudio.tapaccounting.logic.insight.InsightAction
 import com.taostudio.tapaccounting.logic.insight.InsightCardModel
 import com.taostudio.tapaccounting.logic.insight.InsightReport
 import com.taostudio.tapaccounting.logic.CurrencyManager
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.common.UiMotion
 import com.taostudio.tapaccounting.ui.common.UiMotion.crossfadeText
 import com.taostudio.tapaccounting.ui.common.UiMotion.fadeIn
@@ -396,11 +397,8 @@ class StatsFragment : Fragment() {
     }
 
     private fun applyStatusBarInset(root: View) {
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-            // Top area uses a fixed 56dp status spacer in XML, so no runtime offset is needed.
-            insets
-        }
-        ViewCompat.requestApplyInsets(root)
+        val clearance = resources.getDimensionPixelSize(R.dimen.floating_nav_bottom_clearance)
+        EdgeToEdgeInsets.applyBottomNavInsets(nsvStats, extraBottomPx = clearance)
     }
 
     private fun setupListeners(root: View) {

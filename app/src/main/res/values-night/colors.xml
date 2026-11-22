@@ -1,36 +1,217 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Chat (dark) -->
-    <color name="chat_page_bg">#121212</color>
-    <color name="chat_toolbar_bg">#121212</color>
-    <color name="chat_input_bar_bg">#121212</color>
-    <color name="chat_input_shell_bg">#1E1E1E</color>
-    <color name="chat_input_shell_stroke">#333333</color>
-    <color name="chat_input_hint">#9CA3AF</color>
-    <color name="chat_ai_bubble_bg">#1E1E1E</color>
-    <color name="chat_ai_bubble_stroke">#333333</color>
-    <color name="chat_ai_bubble_text">#ECECEC</color>
-    <color name="chat_user_bubble">#2A2A2A</color>
-    <color name="chat_user_bubble_text">#ECECEC</color>
-    <color name="chat_user_bubble_stroke">#333333</color>
-    <color name="chat_markdown_link">#60A5FA</color>
-    <color name="chat_time_chip_text">#9CA3AF</color>
-    <color name="chat_loading_text">#B0B0B0</color>
-    <color name="chat_loading_progress">#9CA3AF</color>
-    <color name="chat_send_btn">#ECECEC</color>
-    <color name="chat_send_btn_pressed">#D1D5DB</color>
-    <color name="chat_icon_btn_tint">#9CA3AF</color>
-    <color name="chat_divider">#2A2A2A</color>
-    <color name="chat_code_block_bg">#2A2A2A</color>
-    <color name="chat_interrupt_bg">#2A2A2A</color>
-    <color name="chat_interrupt_stroke">#404040</color>
-    <color name="chat_bill_card_bg">#1E1E1E</color>
-    <color name="chat_bill_card_stroke">#333333</color>
-    <color name="chat_bill_category_text">#ECECEC</color>
-    <color name="chat_bill_detail_text">#9CA3AF</color>
-    <color name="chat_bill_hint_bg">#1E1E1E</color>
-    <color name="chat_bill_hint_text">#ECECEC</color>
-    <color name="chat_voice_overlay_bg">#F01A1A1A</color>
+    <!-- ==================== Design System B (Dark): Warm Charcoal × Ivory Ink ==================== -->
+
+    <!-- Surfaces -->
+    <color name="page_background">#131312</color>
+    <color name="surface_card">#1D1D1B</color>
+    <color name="surface_elevated">#242320</color>
+    <color name="surface_slot">#272623</color>
+    <color name="surface_slot_pressed">#32312D</color>
+
+    <!-- Text hierarchy -->
+    <color name="text_primary">#F4F3EE</color>
+    <color name="text_secondary">#9C9A93</color>
+    <color name="text_tertiary">#6E6C66</color>
+    <color name="text_strong">#F4F3EE</color>
+    <color name="text_body">#D4D3CE</color>
+    <color name="text_muted">#9C9A93</color>
+    <color name="text_disabled">#6E6C66</color>
+
+    <!-- Dividers & outlines -->
+    <color name="divider_soft">#2E2D29</color>
+    <color name="card_stroke">#2E2D29</color>
+
+    <!-- Brand primary: Warm Ivory in dark mode -->
+    <color name="brand_primary">#F4F3EE</color>
+    <color name="brand_primary_soft">#272623</color>
+    <color name="brand_primary_dark">#E5E3DC</color>
+    <color name="brand_primary_border">#3E3D37</color>
+    <color name="on_brand_primary">#131312</color>
+    <color name="brand_secondary">@color/ai_accent</color>
+
+    <!-- AI / Smart accent: Bright Sage Teal -->
+    <color name="ai_accent">#2DD4BF</color>
+    <color name="ai_accent_soft">#132B28</color>
+    <color name="ai_accent_border">#1F4A45</color>
+
+    <!-- Domain: accounting semantic colors (dark-mode high contrast) -->
+    <color name="expense_color">#F87171</color>
+    <color name="expense_soft">#2D1B1A</color>
+    <color name="income_color">#4ADE80</color>
+    <color name="income_soft">#16291D</color>
+
+    <!-- Semantic feedback -->
+    <color name="warning_color">#FBBF24</color>
+    <color name="warning_soft">#2B2214</color>
+    <color name="warning_border">#5C4318</color>
+    <color name="success_color">#4ADE80</color>
+    <color name="danger_color">#F87171</color>
+
+    <!-- Switch tokens -->
+    <color name="switch_thumb_checked">#131312</color>
+    <color name="switch_thumb_unchecked">#D4D3CE</color>
+    <color name="switch_track_checked">#F4F3EE</color>
+    <color name="switch_track_unchecked">#3E3D37</color>
+
+    <!-- Form: accounting workbench -->
+    <color name="form_row_press">#14FFFFFF</color>
+    <color name="form_row_divider">#2E2D29</color>
+    <color name="form_tag_bg">#272623</color>
+    <color name="form_tag_stroke">#3A3833</color>
+    <color name="keypad_panel_bg">#131312</color>
+    <color name="key_bg">#1D1D1B</color>
+    <color name="key_stroke">#2E2D29</color>
+    <color name="key_text">#F4F3EE</color>
+    <color name="key_confirm_ripple">#40131312</color>
+    <color name="key_operator_bg">#272623</color>
+    <color name="key_operator_stroke">#3A3833</color>
+    <color name="key_delete_bg">#2D1B1A</color>
+    <color name="key_delete_stroke">#4C2826</color>
+
+    <!-- Navigation: Floating capsule + Ivory FAB -->
+    <color name="nav_capsule_bg">#F51D1D1B</color>
+    <color name="nav_capsule_stroke">#2E2D29</color>
+    <color name="nav_pill_active_bg">#272623</color>
+    <color name="nav_item_selected">#F4F3EE</color>
+    <color name="nav_item_unselected">#8E8C85</color>
+
+    <!-- Obsidian financial card -->
+    <color name="obsidian_card_start">#1C1C1A</color>
+    <color name="obsidian_card_end">#2B2B28</color>
+    <color name="obsidian_card_stroke">#3E3D37</color>
+    <color name="obsidian_card_label">#9C9A93</color>
+    <color name="obsidian_card_text">#F4F3EE</color>
+    <color name="obsidian_card_pill_bg">#1FFFFFFF</color>
+    <color name="obsidian_card_divider">#24FFFFFF</color>
+    <color name="obsidian_debt_text">#FCA5A5</color>
+
+    <!-- Home -->
+    <color name="home_empty_subtitle">#9C9A93</color>
+    <color name="home_empty_title">#D4D3CE</color>
+    <color name="home_sticky_topbar_bg">#131312</color>
+    <color name="home_header_label">#D4D3CE</color>
+    <color name="home_header_value">#FFFFFF</color>
+    <color name="home_item_press_bg">#12FFFFFF</color>
+    <color name="home_date_header_text">#D4D3CE</color>
+    <color name="home_date_summary_text">#9C9A93</color>
+
+    <!-- Assets -->
+    <color name="asset_page_bg">@color/page_background</color>
+    <color name="asset_overview_label">#9C9A93</color>
+    <color name="asset_overview_amount">#FFFFFF</color>
+    <color name="asset_summary_label">#9C9A93</color>
+    <color name="asset_summary_amount">#FFFFFF</color>
+    <color name="asset_category_header_total">#F4F3EE</color>
+    <color name="asset_divider">#2E2D29</color>
+    <color name="asset_excluded_text">#9C9A93</color>
+    <color name="asset_rate_status_text">#9C9A93</color>
+    <color name="asset_fab_tint">#F4F3EE</color>
+    <color name="asset_empty_icon_tint">#52504A</color>
+    <color name="asset_row_name">#F4F3EE</color>
+    <color name="asset_row_balance">#F4F3EE</color>
+    <color name="asset_row_remark">#9C9A93</color>
+
+    <!-- Settings -->
+    <color name="settings_page_bg">@color/page_background</color>
+    <color name="settings_card_bg">@color/surface_card</color>
+    <color name="settings_section_title">@color/text_secondary</color>
+    <color name="settings_item_title">@color/text_primary</color>
+    <color name="settings_item_subtitle">@color/text_secondary</color>
+    <color name="settings_divider">#2E2D29</color>
+    <color name="settings_chevron">@color/text_tertiary</color>
+    <color name="settings_icon_badge_blue">@color/surface_slot</color>
+    <color name="settings_danger_text">#F87171</color>
+    <color name="settings_danger_bg">#2D1B1A</color>
+
+    <!-- Stats -->
+    <color name="stats_segmented_bg">#272623</color>
+    <color name="stats_segmented_selected">#1D1D1B</color>
+    <color name="stats_segmented_text_active">#F4F3EE</color>
+    <color name="stats_segmented_text_inactive">#9C9A93</color>
+    <color name="stats_card_stroke">#2E2D29</color>
+    <color name="stats_card_bg">#1D1D1B</color>
+    <color name="stats_empty_bg">#131312</color>
+    <color name="stats_empty_text">#9C9A93</color>
+    <color name="stats_header_label">#6E6C66</color>
+    <color name="stats_daily_header_bg">#272623</color>
+    <color name="stats_daily_header_text">#D4D3CE</color>
+    <color name="stats_member_card_bg">#272623</color>
+    <color name="stats_member_card_stroke">#3A3833</color>
+    <color name="stats_member_avatar_local">#F4F3EE</color>
+    <color name="stats_member_avatar_remote">#2DD4BF</color>
+
+    <!-- Dialog / Picker -->
+    <color name="dialog_title">@color/text_primary</color>
+    <color name="dialog_subtitle">@color/text_secondary</color>
+    <color name="dialog_divider">@color/divider_soft</color>
+    <color name="dialog_button_primary_bg">@color/brand_primary</color>
+    <color name="dialog_button_primary_text">@color/on_brand_primary</color>
+    <color name="dialog_button_cancel_bg">#272623</color>
+    <color name="dialog_button_cancel_text">#D4D3CE</color>
+    <color name="dialog_button_danger_bg">@color/danger_color</color>
+    <color name="dialog_button_danger_text">#131312</color>
+    <color name="dialog_picker_selected_bg">@color/brand_primary_soft</color>
+    <color name="dialog_picker_selected_text">@color/brand_primary</color>
+    <color name="dialog_picker_normal_text">@color/text_body</color>
+    <color name="dialog_picker_item_bg">#272623</color>
+    <color name="dialog_picker_item_selected_stroke">@color/brand_primary</color>
+
+    <!-- Backup -->
+    <color name="backup_panel_bg">#272623</color>
+    <color name="backup_danger_stroke">#4C2826</color>
+
+    <!-- Shared book dialogs -->
+    <color name="shared_dialog_section_title">#9C9A93</color>
+    <color name="shared_dialog_input_bg">#272623</color>
+    <color name="shared_dialog_input_stroke">#3A3833</color>
+    <color name="shared_dialog_success">#4ADE80</color>
+    <color name="shared_dialog_success_bg">#16291D</color>
+    <color name="shared_dialog_summary_bg">#272623</color>
+    <color name="shared_dialog_summary_stroke">#3A3833</color>
+    <color name="shared_dialog_summary_divider">#2E2D29</color>
+    <color name="shared_dialog_note">#9C9A93</color>
+
+    <!-- Chat (dark, warm charcoal aligned) -->
+    <color name="chat_page_bg">#131312</color>
+    <color name="chat_toolbar_bg">#131312</color>
+    <color name="chat_input_bar_bg">#131312</color>
+    <color name="chat_input_shell_bg">#1D1D1B</color>
+    <color name="chat_input_shell_stroke">#2E2D29</color>
+    <color name="chat_input_hint">#9C9A93</color>
+    <color name="chat_ai_bubble_bg">#1D1D1B</color>
+    <color name="chat_ai_bubble_stroke">#2E2D29</color>
+    <color name="chat_ai_bubble_text">#F4F3EE</color>
+    <color name="chat_user_bubble">#272623</color>
+    <color name="chat_user_bubble_text">#F4F3EE</color>
+    <color name="chat_user_bubble_stroke">#3A3833</color>
+    <color name="chat_markdown_link">#2DD4BF</color>
+    <color name="chat_time_chip_text">#9C9A93</color>
+    <color name="chat_loading_text">#B0AEA6</color>
+    <color name="chat_loading_progress">#2DD4BF</color>
+    <color name="chat_send_btn">#F4F3EE</color>
+    <color name="chat_send_btn_pressed">#D4D3CE</color>
+    <color name="chat_icon_btn_tint">#9C9A93</color>
+    <color name="chat_divider">#2E2D29</color>
+    <color name="chat_code_block_bg">#272623</color>
+    <color name="chat_interrupt_bg">#272623</color>
+    <color name="chat_interrupt_stroke">#3E3D37</color>
+    <color name="chat_bill_card_bg">#1D1D1B</color>
+    <color name="chat_bill_card_stroke">#2E2D29</color>
+    <color name="chat_bill_category_text">#F4F3EE</color>
+    <color name="chat_bill_detail_text">#9C9A93</color>
+    <color name="chat_bill_time_text">#6E6C66</color>
+    <color name="chat_bill_action_primary_bg">#132B28</color>
+    <color name="chat_bill_action_primary_stroke">#1F4A45</color>
+    <color name="chat_bill_action_primary_pressed">#193A36</color>
+    <color name="chat_bill_action_primary_text">#2DD4BF</color>
+    <color name="chat_bill_action_danger_bg">#2D1B1A</color>
+    <color name="chat_bill_action_danger_stroke">#4C2826</color>
+    <color name="chat_bill_action_danger_pressed">#3A2220</color>
+    <color name="chat_bill_action_danger_text">#F87171</color>
+    <color name="chat_bill_hint_bg">#272623</color>
+    <color name="chat_bill_hint_text">#F4F3EE</color>
+    <color name="chat_voice_overlay_bg">#F0181818</color>
     <color name="chat_voice_overlay_stroke">#33FFFFFF</color>
     <color name="chat_voice_overlay_cancel_bg">#F04A1515</color>
     <color name="chat_voice_overlay_cancel_stroke">#66FF8A8A</color>
@@ -38,18 +219,18 @@
     <color name="chat_voice_record_icon_stroke">#4DFFFFFF</color>
     <color name="chat_voice_record_icon_cancel_bg">#40FF5252</color>
     <color name="chat_voice_record_icon_cancel_stroke">#80FF8A80</color>
-    <color name="chat_voice_hold_btn_bg">#2A2A2A</color>
-    <color name="chat_voice_hold_btn_stroke">#404040</color>
-    <color name="chat_voice_hold_btn_recording_bg">#333333</color>
+    <color name="chat_voice_hold_btn_bg">#272623</color>
+    <color name="chat_voice_hold_btn_stroke">#3E3D37</color>
+    <color name="chat_voice_hold_btn_recording_bg">#32312D</color>
     <color name="chat_voice_bubble">@color/chat_user_bubble</color>
     <color name="chat_voice_bubble_text">@color/chat_user_bubble_text</color>
-    <color name="chat_voice_wave_bar">#94A3B8</color>
+    <color name="chat_voice_wave_bar">#9C9A93</color>
 
     <!-- 桌面小组件（暗色） -->
-    <color name="widget_card_bg">#FF1E1E1E</color>
-    <color name="widget_text_primary">#FFECECEC</color>
-    <color name="widget_text_secondary">#FF9CA3AF</color>
-    <color name="widget_accent">#FF60A5FA</color>
-    <color name="widget_danger">#FFFF6B6B</color>
-    <color name="widget_progress_track">#3360A5FA</color>
+    <color name="widget_card_bg">#FF1D1D1B</color>
+    <color name="widget_text_primary">#FFF4F3EE</color>
+    <color name="widget_text_secondary">#FF9C9A93</color>
+    <color name="widget_accent">#FF2DD4BF</color>
+    <color name="widget_danger">#FFF87171</color>
+    <color name="widget_progress_track">#332DD4BF</color>
 </resources>

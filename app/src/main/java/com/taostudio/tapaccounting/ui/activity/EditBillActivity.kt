@@ -1,9 +1,12 @@
 package com.taostudio.tapaccounting.ui.activity
 
+import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -13,6 +16,7 @@ import com.taostudio.tapaccounting.TapApplication
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.logic.AccountingFormController
 import com.taostudio.tapaccounting.logic.RuleCorrectionCoordinator
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -47,10 +51,23 @@ class EditBillActivity : AppCompatActivity() {
                 }
                 bottomSheet?.dismiss()
             }
-        )
+        ).apply {
+            setEditModeUi(!isCopy)
+        }
 
         if (billId != -1L) {
             loadBillData()
+        }
+
+        bottomSheet?.setOnShowListener {
+            bottomSheet?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
+                sheet.setBackgroundColor(Color.TRANSPARENT)
+                BottomSheetBehavior.from(sheet).apply {
+                    state = BottomSheetBehavior.STATE_EXPANDED
+                    skipCollapsed = true
+                }
+            }
+            EdgeToEdgeInsets.prepareBottomSheetWindow(bottomSheet?.window, view)
         }
 
         bottomSheet?.setOnKeyListener { _, keyCode, event ->
@@ -65,6 +82,7 @@ class EditBillActivity : AppCompatActivity() {
             finish()
         }
 
+        EdgeToEdgeInsets.applyBottomNavInsets(view)
         bottomSheet?.setContentView(view)
         bottomSheet?.show()
     }

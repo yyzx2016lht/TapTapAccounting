@@ -2,6 +2,8 @@ package com.taostudio.tapaccounting.ui.dialog
 
 import android.app.Dialog
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -11,6 +13,7 @@ import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.logic.AmountExpression
 import com.taostudio.tapaccounting.logic.AmountKeypad
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 
 class AmountKeypadDialog(
     context: Context,
@@ -26,9 +29,14 @@ class AmountKeypadDialog(
         setContentView(R.layout.dialog_amount_keypad)
 
         window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             setGravity(Gravity.BOTTOM)
             setWindowAnimations(R.style.Animation_TapAccounting_BottomDialogSoft)
+        }
+        findViewById<View>(R.id.root_amount_keypad_dialog)?.let { root ->
+            EdgeToEdgeInsets.prepareBottomSheetWindow(window, root)
+            EdgeToEdgeInsets.applyBottomNavInsets(root)
         }
 
         initViews()

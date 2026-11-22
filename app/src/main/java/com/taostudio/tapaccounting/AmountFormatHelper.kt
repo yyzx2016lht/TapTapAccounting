@@ -75,6 +75,23 @@ object AmountFormatHelper {
     }
 
     /**
+     * 金融展示统一出口：负号始终前置在货币符号之前（`-¥19.81`），固定两位小数与千位分隔。
+     */
+    fun formatMoney(
+        amount: Double,
+        symbol: String = "¥",
+        includePlus: Boolean = false,
+        useGrouping: Boolean = isGroupingEnabledByDefault()
+    ): String {
+        val absText = formatAmount(abs(amount), useGrouping)
+        return when {
+            amount < 0 -> "-$symbol$absText"
+            includePlus && amount > 0 -> "+$symbol$absText"
+            else -> "$symbol$absText"
+        }
+    }
+
+    /**
      * 比率（年化利率、收益率等）的紧凑显示，最多保留 4 位有效小数。
      *
      * 与 [formatCompact] 分开是因为比率的有效精度远高于金额：

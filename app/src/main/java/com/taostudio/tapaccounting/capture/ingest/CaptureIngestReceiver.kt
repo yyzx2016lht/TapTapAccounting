@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.taostudio.tapaccounting.BuildConfig
 import com.taostudio.tapaccounting.capture.contract.CaptureContract
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +22,8 @@ class CaptureIngestReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context?, intent: Intent?) {
         val app = context?.applicationContext ?: return
-        if (intent?.action != CaptureContract.APP_INGEST_ACTION) return
+        val expectedAction = "${BuildConfig.APPLICATION_ID}.action.CAPTURE_INGEST"
+        if (intent?.action != expectedAction && intent?.action != CaptureContract.APP_INGEST_ACTION) return
         val token = intent.getStringExtra(CaptureContract.EXTRA_TOKEN)
         val payload = intent.getStringExtra(CaptureContract.EXTRA_PAYLOAD) ?: return
 

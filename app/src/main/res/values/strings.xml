@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">敲敲记账</string>
+    <string name="app_name">敲敲记账·重构</string>
 
     <!-- 无障碍服务描述 -->
     <string name="accessibility_service_description">敲敲记账助手需要无障碍权限来实现截屏记账功能和后台保活</string>
@@ -597,7 +597,7 @@
     <string name="search_bills">搜索账单</string>
     <string name="book">账本</string>
     <string name="manage_book_space">管理与切换记账空间</string>
-    <string name="overview">📊 总览</string>
+    <string name="overview">总览</string>
     <string name="my_books">我的账本</string>
     <string name="quick_create">快速创建</string>
     <string name="add_new_book">+ 新增账本</string>

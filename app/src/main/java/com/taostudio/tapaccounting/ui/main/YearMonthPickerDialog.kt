@@ -181,8 +181,10 @@ object YearMonthPickerDialog {
 
         rvYearList.post {
             val index = supportedYears.indexOf(selectedYear).coerceAtLeast(0)
+            // 默认锚定在历史年份区间（选中年靠下可见），避免一打开全显示未来年份
+            val anchorTopIndex = (index - 4).coerceAtLeast(0)
             (rvYearList.layoutManager as? LinearLayoutManager)
-                ?.scrollToPositionWithOffset(index, 0)
+                ?.scrollToPositionWithOffset(anchorTopIndex, 0)
         }
         fun alignSelectedYearToTopRight() {
             val reversed = supportedYears.reversed()

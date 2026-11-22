@@ -13,16 +13,18 @@
         android:background="@color/page_background"
         android:orientation="vertical">
 
-        <!-- 浅色暖白沉浸顶栏：永远高对比，状态栏零反色事故 -->
-        <RelativeLayout
+        <!-- 浅色暖白沉浸顶栏：外层承接状态栏 paddingTop，内层 52dp RelativeLayout 垂直居中防顶栏被状态栏裁切 -->
+        <LinearLayout
             android:id="@+id/layoutStickyTopBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/home_sticky_topbar_bg"
-            android:minHeight="54dp"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp">
+            android:orientation="vertical">
+
+            <RelativeLayout
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:paddingHorizontal="16dp">
 
             <!-- 左上：账本色点 + 账本名 ▾ 药丸按钮 -->
             <LinearLayout
@@ -117,7 +119,8 @@
                 android:padding="9dp"
                 android:src="@drawable/ic_search_outline"
                 app:tint="@color/text_primary" />
-        </RelativeLayout>
+            </RelativeLayout>
+        </LinearLayout>
 
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
             android:id="@+id/swipeRefreshLayout"

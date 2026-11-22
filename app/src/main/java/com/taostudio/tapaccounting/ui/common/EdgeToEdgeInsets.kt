@@ -14,6 +14,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import com.taostudio.tapaccounting.R
+import java.util.WeakHashMap
 
 /**
  * 全面屏 Edge-to-Edge 与系统栏 Insets 统一底座。
@@ -24,6 +25,9 @@ import com.taostudio.tapaccounting.R
  * - 底部手势导航条与 IME 避让（BottomSheet / Dialog / 贴底多选栏）
  */
 object EdgeToEdgeInsets {
+
+    private val baseTopPaddings = WeakHashMap<View, Int>()
+    private val baseBottomPaddings = WeakHashMap<View, Int>()
 
     fun isNightMode(view: View): Boolean {
         val uiMode = view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
@@ -51,7 +55,7 @@ object EdgeToEdgeInsets {
      * 为顶部栏或根容器追加状态栏高度到 paddingTop，避免与状态栏重叠。
      */
     fun applyStatusBarTopPadding(view: View, extraTopPx: Int = 0) {
-        val baseTop = view.paddingTop
+        val baseTop = baseTopPaddings.getOrPut(view) { view.paddingTop }
         ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
             val top = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
             val target = baseTop + top + extraTopPx
@@ -89,7 +93,7 @@ object EdgeToEdgeInsets {
         includeIme: Boolean = false,
         extraBottomPx: Int = 0
     ) {
-        val baseBottom = view.paddingBottom
+        val baseBottom = baseBottomPaddings.getOrPut(view) { view.paddingBottom }
         ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
             val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
             val imeBottom = if (includeIme) insets.getInsets(WindowInsetsCompat.Type.ime()).bottom else 0

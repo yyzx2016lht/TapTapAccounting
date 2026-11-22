@@ -7,16 +7,16 @@
     android:viewportHeight="24">
     <!-- 空心方框 -->
     <path
-        android:strokeWidth="2"
-        android:strokeColor="#4080FF"
         android:fillColor="@android:color/transparent"
-        android:pathData="M3,3 L21,3 L21,21 L3,21 Z" />
+        android:pathData="M3,3 L21,3 L21,21 L3,21 Z"
+        android:strokeWidth="2"
+        android:strokeColor="@color/brand_primary" />
     <!-- 对勾 -->
     <path
-        android:strokeWidth="2.2"
-        android:strokeColor="#4080FF"
         android:fillColor="@android:color/transparent"
+        android:pathData="M6,12 L10,16 L18,8"
+        android:strokeWidth="2.2"
+        android:strokeColor="@color/brand_primary"
         android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:pathData="M6,12 L10,16 L18,8" />
+        android:strokeLineJoin="round" />
 </vector>

@@ -29,11 +29,23 @@
         android:layout_height="200dp"
         android:layout_marginTop="16dp" />
 
+    <TextView
+        android:id="@+id/tv_sub_category_tip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="4dp"
+        android:text="@string/stats_category_chart_hint"
+        android:textColor="@color/text_tertiary"
+        android:textSize="@dimen/text_size_12" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rv_sub_categories"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:layout_marginTop="16dp" />
+        android:layout_marginTop="12dp"
+        android:clipToPadding="false"
+        android:paddingBottom="8dp" />
 
 </LinearLayout>

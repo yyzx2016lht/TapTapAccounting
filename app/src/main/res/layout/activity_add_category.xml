@@ -3,82 +3,33 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F4F7FB"
-    android:fitsSystemWindows="true"
+    android:background="@color/page_background"
     android:orientation="vertical">
+
+    <com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
+        android:id="@+id/secondary_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:headerActionText="@string/multi_select"
+        app:headerSubtitle="@string/category_add"
+        app:headerTitle="@string/category_edit" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@android:color/white"
-        android:elevation="3dp"
+        android:background="@color/surface_card"
         android:orientation="vertical"
         android:paddingHorizontal="18dp"
-        android:paddingTop="16dp"
-        android:paddingBottom="18dp">
-
-        <RelativeLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <ImageView
-                android:id="@+id/btn_back"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_centerVertical="true"
-                android:background="@drawable/bg_segmented_container"
-                android:padding="8dp"
-                android:src="@drawable/ic_chevron_left" />
-
-            <TextView
-                android:id="@+id/btn_multi_select"
-                android:layout_width="wrap_content"
-                android:layout_height="40dp"
-                android:layout_alignParentEnd="true"
-                android:layout_centerVertical="true"
-                android:gravity="center"
-                android:minWidth="48dp"
-                android:paddingHorizontal="8dp"
-                android:text="@string/multi_select"
-                android:textColor="@color/brand_primary"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_centerInParent="true"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/category_edit"
-                    android:textColor="#142033"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tv_parent_info"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="@string/category_add"
-                    android:textColor="#7B8698"
-                    android:textSize="12sp" />
-            </LinearLayout>
-        </RelativeLayout>
+        android:paddingTop="12dp"
+        android:paddingBottom="14dp">
 
         <LinearLayout
             android:id="@+id/layout_category_editor"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingTop="4dp"
-            android:paddingBottom="10dp">
+            android:paddingBottom="12dp">
 
             <FrameLayout
                 android:layout_width="58dp"
@@ -105,7 +56,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/category_name"
-                    android:textColor="#7B8698"
+                    android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
                 <EditText
@@ -119,47 +70,33 @@
                     android:inputType="text"
                     android:maxLines="1"
                     android:padding="0dp"
-                    android:textColor="#203047"
-                    android:textColorHint="#A1ABBA"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_hint"
                     android:textSize="18sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#E8EDF5" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="@string/search_icon"
-            android:textColor="#7B8698"
-            android:textSize="12sp" />
-
         <EditText
             android:id="@+id/et_search"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:background="@null"
+            android:layout_height="44dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_segmented_container"
             android:drawableStart="@drawable/ic_search_outline"
             android:drawablePadding="8dp"
             android:hint="@string/hint_search_icon"
             android:maxLines="1"
-            android:padding="0dp"
-            android:textColor="#22324A"
-            android:textColorHint="#97A0AE"
-            android:textSize="15sp" />
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginTop="8dp"
-            android:background="#E8EDF5" />
+            android:paddingHorizontal="14dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_hint"
+            android:textSize="14sp" />
     </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/card_stroke" />
 
     <TextView
         android:id="@+id/tv_icon_section_title"
@@ -169,7 +106,7 @@
         android:layout_marginTop="14dp"
         android:layout_marginBottom="8dp"
         android:text="@string/select_icon"
-        android:textColor="#5A6880"
+        android:textColor="@color/text_secondary"
         android:textSize="13sp"
         android:textStyle="bold" />
 
@@ -180,28 +117,33 @@
         android:layout_weight="1"
         android:clipToPadding="false"
         android:paddingHorizontal="12dp"
-        android:paddingBottom="18dp" />
+        android:paddingBottom="24dp" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/card_stroke" />
 
     <LinearLayout
+        android:id="@+id/layout_bottom_save_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@android:color/white"
-        android:elevation="8dp"
+        android:background="@color/surface_card"
         android:orientation="horizontal"
         android:paddingHorizontal="16dp"
         android:paddingTop="12dp"
-        android:paddingBottom="20dp">
+        android:paddingBottom="16dp">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_create_category"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
+            android:layout_height="48dp"
             android:text="@string/save_category"
             android:textColor="@android:color/white"
-            android:textSize="16sp"
+            android:textSize="15sp"
             android:textStyle="bold"
             app:backgroundTint="@color/brand_primary"
-            app:cornerRadius="26dp" />
+            app:cornerRadius="12dp" />
     </LinearLayout>
 
 </LinearLayout>

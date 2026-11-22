@@ -17,8 +17,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingHorizontal="16dp"
-        android:paddingTop="4dp"
-        android:paddingBottom="8dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="6dp"
         android:textColor="@color/text_muted"
         android:textSize="13sp" />
 
@@ -77,7 +77,8 @@
         android:layout_weight="1"
         android:clipToPadding="false"
         android:paddingHorizontal="12dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="16dp" />
+        android:paddingTop="8dp"
+        android:paddingBottom="20dp"
+        android:scrollbars="none" />
 
 </LinearLayout>

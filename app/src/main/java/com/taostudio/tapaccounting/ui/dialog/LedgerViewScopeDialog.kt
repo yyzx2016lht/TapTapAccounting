@@ -57,10 +57,12 @@ object LedgerViewScopeDialog {
             )
         )
         dialog.window?.let { window ->
-            WindowCompat.setDecorFitsSystemWindows(window, true)
-            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.prepareBottomSheetWindow(window, view)
             window.setGravity(Gravity.BOTTOM)
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, windowHeight(context))
+        }
+        view.findViewById<View>(R.id.layout_scope_actions)?.let {
+            com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(it)
         }
         try {
             dialog.show()

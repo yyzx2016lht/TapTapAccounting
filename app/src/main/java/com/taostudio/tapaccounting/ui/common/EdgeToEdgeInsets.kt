@@ -1,14 +1,19 @@
 package com.taostudio.tapaccounting.ui.common
 
+import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
+import com.taostudio.tapaccounting.R
 
 /**
  * 全面屏 Edge-to-Edge 与系统栏 Insets 统一底座。
@@ -98,27 +103,6 @@ object EdgeToEdgeInsets {
     }
 
     /**
-     * 为悬浮底栏追加 navigationBars 底部外边距。
-     */
-    fun applyBottomNavMargin(view: View) {
-        val lp = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-        val baseBottomMargin = lp.bottomMargin
-        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
-            val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            val currentLp = v.layoutParams as? ViewGroup.MarginLayoutParams
-            if (currentLp != null) {
-                val target = baseBottomMargin + navBottom
-                if (currentLp.bottomMargin != target) {
-                    currentLp.bottomMargin = target
-                    v.layoutParams = currentLp
-                }
-            }
-            insets
-        }
-        ViewCompat.requestApplyInsets(view)
-    }
-
-    /**
      * 让 BottomSheetDialog 的内部容器透明，从而完美呈现自定义 28dp 顶部双圆角，
      * 并开启 Edge-to-Edge，使底部导航栏 insets 正确下发到内容视图。
      */
@@ -128,5 +112,66 @@ object EdgeToEdgeInsets {
             it.navigationBarColor = Color.TRANSPARENT
         }
         applyBottomNavInsets(contentView)
+    }
+
+    fun isNightMode(context: Context): Boolean {
+        val uiMode = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return uiMode == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    fun applyBottomNavPadding(view: View, extraBottomPx: Int = 0, includeIme: Boolean = false) =
+        applyBottomNavInsets(view, includeIme, extraBottomPx)
+
+    fun applyBottomNavMargin(view: View, extraBottomPx: Int = 0) {
+        val baseMargin = (view.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
+        ViewCompat.setOnApplyWindowInsetsListener(view) { target, insets ->
+            val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            val desired = baseMargin + navBottom + extraBottomPx
+            val lp = target.layoutParams as? ViewGroup.MarginLayoutParams
+            if (lp != null && lp.bottomMargin != desired) {
+                target.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = desired }
+            }
+            insets
+        }
+        ViewCompat.requestApplyInsets(view)
+    }
+
+    fun applyStatusSpacerHeight(spacer: View, minHeightPx: Int = 0) {
+        ViewCompat.setOnApplyWindowInsetsListener(spacer) { target, insets ->
+            val desired = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top.coerceAtLeast(minHeightPx)
+            if (target.layoutParams?.height != desired) {
+                target.layoutParams = target.layoutParams.apply { height = desired }
+            }
+            insets
+        }
+        ViewCompat.requestApplyInsets(spacer)
+    }
+
+    fun applyTopStatusPadding(view: View) {
+        val baseTop = view.paddingTop
+        ViewCompat.setOnApplyWindowInsetsListener(view) { target, insets ->
+            val desired = baseTop + insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            if (target.paddingTop != desired) target.updatePadding(top = desired)
+            insets
+        }
+        ViewCompat.requestApplyInsets(view)
+    }
+
+    fun prepareBottomSheetDialog(window: Window?, contentView: View, extraBottomPx: Int = 0) {
+        window?.let { win ->
+            WindowCompat.setDecorFitsSystemWindows(win, false)
+            WindowInsetsControllerCompat(win, win.decorView).isAppearanceLightNavigationBars =
+                !isNightMode(contentView.context)
+        }
+        applyBottomNavPadding(contentView, extraBottomPx = extraBottomPx, includeIme = true)
+    }
+
+    fun applyDefaultSurfaceStatusBar(window: Window, context: Context, decorFitsSystemWindows: Boolean? = false) {
+        StatusBarStyle.apply(
+            window = window,
+            statusBarColor = ContextCompat.getColor(context, R.color.surface_card),
+            isLightBackground = !isNightMode(context),
+            decorFitsSystemWindows = decorFitsSystemWindows
+        )
     }
 }

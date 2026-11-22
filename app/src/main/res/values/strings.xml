@@ -704,7 +704,7 @@
     <string name="search_cap_filter">筛选</string>
     <string name="search_filter_none">未筛选</string>
     <string name="search_books_empty_hint">全不选 = 全部账本</string>
-    <string name="search_other">其它</string>
+    <string name="search_other">其他</string>
     <string name="search_excluded_only">只看不计收支</string>
     <string name="search_all_time">全部时间</string>
     <string name="search_active_books">未收纳账本</string>
@@ -1228,7 +1228,7 @@
     <string name="settings_display_legacy">显示设置（旧版整组）</string>
     <string name="settings_advanced_legacy">高级设置（旧版整组）</string>
     <string name="trash_empty">回收站为空</string>
-    <string name="trash_hint">这些账单已经删除，不计入统计。分组日期是删除时间，每条下面是原来的账单日期。</string>
+    <string name="trash_hint">已删除账单不计入统计；分组为删除日，条下为原账单日</string>
     <string name="trash_deleted_on_fmt">删除于 %1$s</string>
     <string name="trash_bill_date_fmt">账单 %1$s</string>
     <string name="trash_deleted_mark">已删除</string>
@@ -1901,7 +1901,7 @@
     <string name="investment_lot_split_remaining">还剩 %1$s 未分配</string>
     <string name="investment_lot_split_over_allocated">已超出 %1$s</string>
     <string name="investment_lot_split_row_title">第 %1$d 笔本金</string>
-    <string name="investment_lot_split_annual_rate">年利率（%%）</string>
+    <string name="investment_lot_split_annual_rate">年利率（%）</string>
     <string name="investment_lot_split_rate_optional">留空仅跟踪本金</string>
     <string name="investment_lot_split_amount_required">必填</string>
     <string name="investment_lot_split_sum_mismatch">各笔金额合计需等于当前余额</string>
@@ -2518,4 +2518,8 @@
     <string name="toast_ai_classifying">AI 智能归类中…</string>
     <string name="toast_ai_classify_failed">AI 归类失败，请手动选择分类</string>
     <string name="toast_ai_no_key">未配置 AI API Key，请手动选择分类</string>
+    <string name="original_currency_amount">原币金额</string>
+    <string name="converted_entry_amount">入账折算金额</string>
+    <string name="converted_to_account_currency">按汇率折算为入账账户币种</string>
+    <string name="refresh">刷新</string>
 </resources>

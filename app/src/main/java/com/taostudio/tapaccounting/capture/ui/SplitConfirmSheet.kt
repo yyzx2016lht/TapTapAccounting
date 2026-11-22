@@ -274,19 +274,19 @@ internal object SplitConfirmSheet {
                 }
 
                 diff > 0L -> {
-                    hintText.text = "还差 ${formatCents(diff)}：可补一笔“$adjustCategoryLabel”，或点“改”改备注"
+                    hintText.text = "还差 ${formatCents(diff)}：可补一笔“$adjustCategoryLabel”，或点“改备注”"
                     hintText.setTextColor(CaptureUi.WARNING)
                     hintText.visibility = View.VISIBLE
                 }
 
                 diff < 0L -> {
-                    hintText.text = "明细合计超出付款 ${formatCents(-diff)}，请点“改”改备注"
+                    hintText.text = "明细合计超出付款 ${formatCents(-diff)}，请点“改备注”"
                     hintText.setTextColor(CaptureUi.DANGER)
                     hintText.visibility = View.VISIBLE
                 }
 
                 missingCount > 0 -> {
-                    hintText.text = "有 $missingCount 项未归类，请点“改”改备注或先配置 AI/规则"
+                    hintText.text = "有 $missingCount 项未归类，请点“改备注”或先配置 AI/规则"
                     hintText.setTextColor(CaptureUi.WARNING)
                     hintText.visibility = View.VISIBLE
                 }

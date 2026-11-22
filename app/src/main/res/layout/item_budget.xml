@@ -100,14 +100,15 @@
         <TextView
             android:id="@+id/btn_budget_delete"
             android:layout_width="wrap_content"
-            android:layout_height="28dp"
+            android:layout_height="36dp"
             android:layout_marginStart="8dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:gravity="center"
-            android:minWidth="40dp"
+            android:minWidth="48dp"
+            android:paddingHorizontal="8dp"
             android:text="@string/delete"
-            android:textColor="@color/stats_header_label"
-            android:textSize="@dimen/text_size_11" />
+            android:textColor="@color/text_tertiary"
+            android:textSize="@dimen/text_size_12" />
     </LinearLayout>
 
     <View

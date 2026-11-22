@@ -11,6 +11,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import kotlinx.coroutines.CoroutineScope
@@ -35,9 +36,6 @@ class CategoryStatsAdapter(
 ) : RecyclerView.Adapter<CategoryStatsAdapter.ViewHolder>() {
     companion object {
         private const val TAG = "CategoryStatsAdapter"
-        /** 与普通账单列表一致：支出图标染红、收入图标染绿。 */
-        private const val ICON_TINT_EXPENSE = 0xFFFF5252.toInt()
-        private const val ICON_TINT_INCOME = 0xFF4CAF50.toInt()
     }
 
     private var colorMap: Map<String, Int> = emptyMap()
@@ -131,20 +129,25 @@ class CategoryStatsAdapter(
         holder.pbPercent.progress = stat.percentage.toInt().coerceIn(0, 100)
         holder.tvAmount.text = "$currencySymbol${AmountFormatHelper.formatAmount(stat.amount)}"
 
+        val ctx = holder.itemView.context
         val themeColor = colorMap[stat.categoryName]
             ?: if (chartColors.isNotEmpty()) chartColors[position % chartColors.size] else Color.GRAY
         holder.pbPercent.progressTintList = ColorStateList.valueOf(themeColor)
         // 图标与普通账单保持一致：支出红色、收入绿色；底色用对应的浅色圆。
         // 这里不能用分类图表色给图标染色，否则每行颜色都不一样（历史 bug）。
-        holder.ivIcon.backgroundTintList = null
         holder.ivIcon.setBackgroundResource(
             if (isExpense) R.drawable.bg_circle_expense_soft else R.drawable.bg_circle_income_soft
         )
+        holder.ivIcon.backgroundTintList = ColorStateList.valueOf(
+            ContextCompat.getColor(ctx, if (isExpense) R.color.expense_soft else R.color.income_soft)
+        )
         // 注意：染色必须在 [bindCategoryIcon] 之后设置，因为它在加载前会 clearColorFilter()。
-        val typeTint = if (isExpense) ICON_TINT_EXPENSE else ICON_TINT_INCOME
+        val typeTint = ContextCompat.getColor(
+            ctx,
+            if (isExpense) R.color.expense_color else R.color.income_color
+        )
 
         val type = if (isExpense) 0 else 1
-        val ctx = holder.itemView.context
         val iconKey = iconCacheKey(stat.categoryName, type)
         holder.ivIcon.tag = iconKey
         bindCategoryIcon(holder.ivIcon, ctx, stat.categoryName, type, iconKey)
@@ -154,33 +157,38 @@ class CategoryStatsAdapter(
         holder.itemView.setBackgroundColor(Color.TRANSPARENT)
         holder.itemView.alpha = 1f
 
+        val diff = stat.amountDiffFromLastPeriod
         when {
-            stat.amountDiffFromLastPeriod > 0 -> {
-                holder.comparisonContainer.visibility = View.VISIBLE
-                holder.comparisonContainer.setBackgroundResource(R.drawable.bg_stats_comparison_up)
-                holder.ivArrow.setImageResource(R.drawable.ic_trend_up)
-                holder.ivArrow.setColorFilter(Color.parseColor("#DC2626"))
-                holder.tvComparison.setTextColor(Color.parseColor("#DC2626"))
-                holder.tvComparison.text = String.format(
-                    Locale.getDefault(),
-                    "+%s%.2f",
-                    currencySymbol,
-                    stat.amountDiffFromLastPeriod
+            diff > 0 -> {
+                val isGoodTrend = !isExpense
+                val trendColor = ContextCompat.getColor(
+                    ctx,
+                    if (isGoodTrend) R.color.income_color else R.color.expense_color
                 )
+                holder.comparisonContainer.visibility = View.VISIBLE
+                holder.comparisonContainer.setBackgroundResource(
+                    if (isGoodTrend) R.drawable.bg_stats_comparison_down else R.drawable.bg_stats_comparison_up
+                )
+                holder.ivArrow.setImageResource(R.drawable.ic_trend_up)
+                holder.ivArrow.setColorFilter(trendColor)
+                holder.tvComparison.setTextColor(trendColor)
+                holder.tvComparison.text = "+$currencySymbol${AmountFormatHelper.formatAmount(diff)}"
             }
 
-            stat.amountDiffFromLastPeriod < 0 -> {
-                holder.comparisonContainer.visibility = View.VISIBLE
-                holder.comparisonContainer.setBackgroundResource(R.drawable.bg_stats_comparison_down)
-                holder.ivArrow.setImageResource(R.drawable.ic_trend_down)
-                holder.ivArrow.setColorFilter(Color.parseColor("#059669"))
-                holder.tvComparison.setTextColor(Color.parseColor("#059669"))
-                holder.tvComparison.text = String.format(
-                    Locale.getDefault(),
-                    "-%s%.2f",
-                    currencySymbol,
-                    abs(stat.amountDiffFromLastPeriod)
+            diff < 0 -> {
+                val isGoodTrend = isExpense
+                val trendColor = ContextCompat.getColor(
+                    ctx,
+                    if (isGoodTrend) R.color.income_color else R.color.expense_color
                 )
+                holder.comparisonContainer.visibility = View.VISIBLE
+                holder.comparisonContainer.setBackgroundResource(
+                    if (isGoodTrend) R.drawable.bg_stats_comparison_down else R.drawable.bg_stats_comparison_up
+                )
+                holder.ivArrow.setImageResource(R.drawable.ic_trend_down)
+                holder.ivArrow.setColorFilter(trendColor)
+                holder.tvComparison.setTextColor(trendColor)
+                holder.tvComparison.text = "-$currencySymbol${AmountFormatHelper.formatAmount(abs(diff))}"
             }
 
             else -> {
@@ -238,7 +246,11 @@ class CategoryStatsAdapter(
                     .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
                     .into(imageView)
                 // 图标加载是异步的，颜色可能被加载流程清掉，这里按当前类型补回来。
-                applyIconTint(imageView, iconKey, if (type == 0) ICON_TINT_EXPENSE else ICON_TINT_INCOME)
+                applyIconTint(
+                    imageView,
+                    iconKey,
+                    ContextCompat.getColor(context, if (type == 0) R.color.expense_color else R.color.income_color)
+                )
             }
         }
     }

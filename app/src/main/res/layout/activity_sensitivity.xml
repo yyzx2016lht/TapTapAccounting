@@ -3,39 +3,23 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="#F5F7FA"
-    android:fitsSystemWindows="true">
+    android:background="@color/page_background"
+    android:orientation="vertical">
 
-    <RelativeLayout
+    <com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
+        android:id="@+id/secondary_header"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="#FFFFFF"
-        android:paddingHorizontal="8dp"
-        android:elevation="4dp">
-        <ImageView
-            android:id="@+id/toolbar"
-            android:layout_width="@dimen/icon_size_40"
-            android:layout_height="@dimen/icon_size_40"
-            android:padding="8dp"
-            android:src="@drawable/ic_chevron_left"
-            android:layout_centerVertical="true"
-            app:tint="#333333" />
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:text="@string/gesture_settings"
-            android:textSize="@dimen/text_size_18"
-            android:textStyle="bold"
-            android:textColor="#333333" />
-    </RelativeLayout>
+        android:layout_height="wrap_content"
+        app:headerTitle="@string/gesture_settings" />
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll_sensitivity"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:overScrollMode="never">
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -49,9 +33,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="@color/surface_card"
                 app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:cardBackgroundColor="#FFFFFF">
+                app:cardElevation="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -65,28 +49,27 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
+                        android:layout_marginBottom="8dp"
                         android:gravity="center_vertical"
-                        android:layout_marginBottom="8dp">
+                        android:orientation="horizontal">
                         <View
                             android:layout_width="4dp"
                             android:layout_height="18dp"
-                            android:background="@drawable/bg_section_indicator_teal" />
+                            android:background="@color/brand_primary" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:text="@string/quick_gesture"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_16"
-                            android:textStyle="bold"
-                            android:textColor="#333333" />
+                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="0.5dp"
-                        android:layout_marginStart="0dp"
-                        android:background="#F0F0F0" />
+                        android:background="@color/card_stroke" />
 
                     <!-- group_flip: 翻转唤出 -->
                     <LinearLayout
@@ -111,7 +94,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/flip_phone"
-                                    android:textColor="#1A2744"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -119,7 +102,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:text="@string/flip_phone_desc"
-                                    android:textColor="#9AA4B2"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_11" />
                             </LinearLayout>
 
@@ -135,7 +118,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
                             android:layout_marginStart="0dp"
-                            android:background="#F0F0F0" />
+                            android:background="@color/card_stroke" />
                     </LinearLayout>
 
                     <!-- group_tap: 敲击背板 -->
@@ -161,7 +144,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/tap_back"
-                                    android:textColor="#1A2744"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -169,7 +152,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:text="@string/tap_back_desc"
-                                    android:textColor="#9AA4B2"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_11" />
                             </LinearLayout>
 
@@ -186,7 +169,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
                             android:layout_marginStart="0dp"
-                            android:background="#F0F0F0" />
+                            android:background="@color/card_stroke" />
                     </LinearLayout>
 
                     <!-- group_landscape_disable: 横屏状态不检测 -->
@@ -213,7 +196,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/no_landscape_detect"
-                                    android:textColor="#1A2744"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -221,7 +204,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:text="@string/landscape_hint"
-                                    android:textColor="#9AA4B2"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_11" />
                             </LinearLayout>
 
@@ -238,7 +221,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
                             android:layout_marginStart="0dp"
-                            android:background="#F0F0F0" />
+                            android:background="@color/card_stroke" />
                     </LinearLayout>
 
                     <!-- group_hide_recents: 隐藏后台卡片 -->
@@ -265,7 +248,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/hide_bg_card"
-                                    android:textColor="#1A2744"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -273,7 +256,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:text="@string/hide_bg_card_hint"
-                                    android:textColor="#9AA4B2"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_11" />
                             </LinearLayout>
 
@@ -290,7 +273,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
                             android:layout_marginStart="0dp"
-                            android:background="#F0F0F0" />
+                            android:background="@color/card_stroke" />
                     </LinearLayout>
 
                     <!-- group_vibration_feedback: 弹窗震动反馈 -->
@@ -317,7 +300,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/popup_vibration"
-                                    android:textColor="#1A2744"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -325,7 +308,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:text="@string/popup_vibration_desc"
-                                    android:textColor="#9AA4B2"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_11" />
                             </LinearLayout>
 
@@ -342,7 +325,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
                             android:layout_marginStart="0dp"
-                            android:background="#F0F0F0" />
+                            android:background="@color/card_stroke" />
                     </LinearLayout>
 
                     <!-- group_save_vibrate: 记账成功震动 -->
@@ -369,7 +352,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/accounting_vibration"
-                                    android:textColor="#1A2744"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -377,7 +360,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:text="@string/accounting_vibration_desc"
-                                    android:textColor="#9AA4B2"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_11" />
                             </LinearLayout>
 
@@ -394,7 +377,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
                             android:layout_marginStart="0dp"
-                            android:background="#F0F0F0" />
+                            android:background="@color/card_stroke" />
                     </LinearLayout>
 
                     <!-- group_whitelist: 白名单模式（LAST in card, no divider, visibility moved to group） -->
@@ -423,7 +406,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/whitelist_mode"
-                                    android:textColor="#1A2744"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
 
@@ -432,7 +415,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:text="@string/whitelist_desc"
-                                    android:textColor="#9AA4B2"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_11" />
                             </LinearLayout>
 
@@ -454,7 +437,7 @@
                             <View
                                 android:layout_width="match_parent"
                                 android:layout_height="0.5dp"
-                                android:background="#F0F0F0" />
+                                android:background="@color/card_stroke" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btn_manage_whitelist"
@@ -464,7 +447,7 @@
                                 android:layout_marginBottom="2dp"
                                 android:layout_marginStart="8dp"
                                 android:text="@string/manage_whitelist"
-                                android:textColor="#5C6BC0"
+                                android:textColor="@color/brand_primary"
                                 android:textSize="@dimen/text_size_12" />
                         </LinearLayout>
                     </LinearLayout>
@@ -477,9 +460,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="@color/surface_card"
                 app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:cardBackgroundColor="#FFFFFF">
+                app:cardElevation="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -492,82 +475,88 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
+                        android:layout_marginBottom="12dp"
                         android:gravity="center_vertical"
-                        android:layout_marginBottom="12dp">
+                        android:orientation="horizontal">
                         <View
                             android:layout_width="4dp"
                             android:layout_height="18dp"
-                            android:background="@drawable/bg_section_indicator_orange" />
+                            android:background="@color/brand_primary" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:text="@string/flip_sensitivity"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_16"
-                            android:textStyle="bold"
-                            android:textColor="#333333" />
+                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <TextView
                         android:id="@+id/tvFlipCurrentValue"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center"
                         android:layout_marginTop="8dp"
                         android:layout_marginBottom="4dp"
-                        android:text="@string/current_level_medium"
-                        android:textColor="#FF9800"
-                        android:textSize="@dimen/text_size_15"
-                        android:textStyle="bold"
-                        android:background="#FFF3E0"
+                        android:background="@drawable/bg_segmented_container"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
                         android:paddingVertical="8dp"
-                        android:paddingHorizontal="12dp" />
+                        android:text="@string/current_level_medium"
+                        android:textColor="@color/brand_primary"
+                        android:textSize="@dimen/text_size_15"
+                        android:textStyle="bold" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
+                        android:layout_marginTop="14dp"
                         android:gravity="center_vertical"
-                        android:layout_marginTop="14dp">
+                        android:orientation="horizontal">
                         <TextView
-                            android:layout_width="48dp"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:maxLines="1"
+                            android:minWidth="56dp"
+                            android:singleLine="true"
                             android:text="@string/more_stable"
-                            android:textSize="@dimen/text_size_11"
-                            android:textColor="#999999"
-                            android:gravity="center" />
+                            android:textColor="@color/text_tertiary"
+                            android:textSize="@dimen/text_size_11" />
                         <SeekBar
                             android:id="@+id/seekBarFlipSensitivity"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="6dp"
                             android:layout_weight="1"
-                            android:layout_marginHorizontal="4dp"
                             android:max="100"
                             android:progress="50" />
                         <TextView
-                            android:layout_width="48dp"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:maxLines="1"
+                            android:minWidth="56dp"
+                            android:singleLine="true"
                             android:text="@string/more_sensitive"
-                            android:textSize="@dimen/text_size_11"
-                            android:textColor="#999999"
-                            android:gravity="center" />
+                            android:textColor="@color/text_tertiary"
+                            android:textSize="@dimen/text_size_11" />
                     </LinearLayout>
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
+                        android:lineSpacingExtra="4dp"
                         android:text="@string/flip_sensitivity_hint"
-                        android:textSize="@dimen/text_size_12"
-                        android:textColor="#999999"
-                        android:lineSpacingExtra="4dp" />
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="@dimen/text_size_12" />
 
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="0.5dp"
                         android:layout_marginVertical="12dp"
-                        android:background="#F0F0F0" />
+                        android:background="@color/card_stroke" />
 
                     <LinearLayout
                         android:id="@+id/btn_flip_action"
@@ -583,13 +572,13 @@
                         <FrameLayout
                             android:layout_width="40dp"
                             android:layout_height="40dp"
-                            android:background="@drawable/bg_icon_badge_orange">
+                            android:background="@drawable/bg_storage_icon_circle">
                             <ImageView
                                 android:layout_width="20dp"
                                 android:layout_height="20dp"
                                 android:layout_gravity="center"
                                 android:src="@drawable/ic_profile_category_tree"
-                                android:tint="#FFFFFF" />
+                                app:tint="@color/brand_primary" />
                         </FrameLayout>
 
                         <LinearLayout
@@ -602,7 +591,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/flip_action"
-                                android:textColor="#333333"
+                                android:textColor="@color/text_primary"
                                 android:textSize="@dimen/text_size_15"
                                 android:textStyle="bold" />
                             <TextView
@@ -611,7 +600,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="1dp"
                                 android:text="@string/show_overlay"
-                                android:textColor="#999999"
+                                android:textColor="@color/text_tertiary"
                                 android:textSize="@dimen/text_size_12" />
                         </LinearLayout>
 
@@ -619,7 +608,7 @@
                             android:layout_width="20dp"
                             android:layout_height="20dp"
                             android:src="@drawable/ic_chevron_right"
-                            app:tint="#CCCCCC" />
+                            app:tint="@color/settings_chevron" />
                     </LinearLayout>
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
@@ -630,9 +619,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="@color/surface_card"
                 app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:cardBackgroundColor="#FFFFFF">
+                app:cardElevation="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -646,21 +635,21 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
+                        android:layout_marginBottom="12dp"
                         android:gravity="center_vertical"
-                        android:layout_marginBottom="12dp">
+                        android:orientation="horizontal">
                         <View
                             android:layout_width="4dp"
                             android:layout_height="18dp"
-                            android:background="@drawable/bg_section_indicator_orange" />
+                            android:background="@color/brand_primary" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:text="@string/tap_sensitivity"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_16"
-                            android:textStyle="bold"
-                            android:textColor="#333333" />
+                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <!-- 当前值 -->
@@ -668,46 +657,52 @@
                         android:id="@+id/tvTapCurrentValue"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center"
                         android:layout_marginTop="8dp"
                         android:layout_marginBottom="4dp"
-                        android:text="@string/current_level"
-                        android:textColor="#FF9800"
-                        android:textSize="@dimen/text_size_15"
-                        android:textStyle="bold"
-                        android:background="#FFF3E0"
+                        android:background="@drawable/bg_segmented_container"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
                         android:paddingVertical="8dp"
-                        android:paddingHorizontal="12dp" />
+                        android:text="@string/current_level"
+                        android:textColor="@color/brand_primary"
+                        android:textSize="@dimen/text_size_15"
+                        android:textStyle="bold" />
 
                     <!-- SeekBar -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
+                        android:layout_marginTop="14dp"
                         android:gravity="center_vertical"
-                        android:layout_marginTop="14dp">
+                        android:orientation="horizontal">
                         <TextView
-                            android:layout_width="48dp"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:maxLines="1"
+                            android:minWidth="56dp"
+                            android:singleLine="true"
                             android:text="@string/hardest_trigger"
-                            android:textSize="@dimen/text_size_11"
-                            android:textColor="#999999"
-                            android:gravity="center" />
+                            android:textColor="@color/text_tertiary"
+                            android:textSize="@dimen/text_size_11" />
                         <SeekBar
                             android:id="@+id/seekBarTapSensitivity"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="6dp"
                             android:layout_weight="1"
-                            android:layout_marginHorizontal="4dp"
                             android:max="10"
                             android:progress="5" />
                         <TextView
-                            android:layout_width="48dp"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:maxLines="1"
+                            android:minWidth="56dp"
+                            android:singleLine="true"
                             android:text="@string/easiest_trigger"
-                            android:textSize="@dimen/text_size_11"
-                            android:textColor="#999999"
-                            android:gravity="center" />
+                            android:textColor="@color/text_tertiary"
+                            android:textSize="@dimen/text_size_11" />
                     </LinearLayout>
 
                     <!-- 描述 -->
@@ -715,10 +710,10 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
+                        android:lineSpacingExtra="4dp"
                         android:text="@string/tap_sensitivity_hint"
-                        android:textSize="@dimen/text_size_12"
-                        android:textColor="#999999"
-                        android:lineSpacingExtra="4dp" />
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="@dimen/text_size_12" />
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
@@ -728,9 +723,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="@color/surface_card"
                 app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:cardBackgroundColor="#FFFFFF">
+                app:cardElevation="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -744,21 +739,21 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
+                        android:layout_marginBottom="12dp"
                         android:gravity="center_vertical"
-                        android:layout_marginBottom="12dp">
+                        android:orientation="horizontal">
                         <View
                             android:layout_width="4dp"
                             android:layout_height="18dp"
-                            android:background="@drawable/bg_section_indicator_purple" />
+                            android:background="@color/brand_primary" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:text="@string/tap_options"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_16"
-                            android:textStyle="bold"
-                            android:textColor="#333333" />
+                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <!-- group_tap_advanced_toggle: 高级设置入口 -->
@@ -782,13 +777,13 @@
                             <FrameLayout
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:background="@drawable/bg_icon_badge_cyan">
+                                android:background="@drawable/bg_storage_icon_circle">
                                 <ImageView
                                     android:layout_width="20dp"
                                     android:layout_height="20dp"
                                     android:layout_gravity="center"
                                     android:src="@drawable/ic_settings"
-                                    android:tint="#FFFFFF" />
+                                    app:tint="@color/brand_primary" />
                             </FrameLayout>
 
                             <LinearLayout
@@ -801,7 +796,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/advanced_tap_settings"
-                                    android:textColor="#333333"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -810,7 +805,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="1dp"
                                     android:text="@string/advanced_tap_desc"
-                                    android:textColor="#999999"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
@@ -819,15 +814,15 @@
                                 android:layout_width="20dp"
                                 android:layout_height="20dp"
                                 android:src="@drawable/ic_chevron_right"
-                                app:tint="#CCCCCC" />
+                                app:tint="@color/settings_chevron" />
                         </LinearLayout>
 
                         <View
                             android:id="@+id/divider_after_tap_advanced_toggle"
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:background="#F0F0F0"
-                            android:layout_marginVertical="4dp" />
+                            android:layout_marginVertical="4dp"
+                            android:background="@color/card_stroke" />
                     </LinearLayout>
 
                     <!-- group_tap_model: 模型选择 -->
@@ -851,26 +846,26 @@
                             <FrameLayout
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:background="@drawable/bg_icon_badge_indigo">
+                                android:background="@drawable/bg_storage_icon_circle">
                                 <ImageView
                                     android:layout_width="20dp"
                                     android:layout_height="20dp"
                                     android:layout_gravity="center"
                                     android:src="@drawable/ic_ai_net_robot"
-                                    android:tint="#FFFFFF" />
+                                    app:tint="@color/brand_primary" />
                             </FrameLayout>
 
                             <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1"
                                 android:layout_marginStart="14dp"
+                                android:layout_weight="1"
                                 android:orientation="vertical">
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/model_selection"
-                                    android:textColor="#333333"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -879,7 +874,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="1dp"
                                     android:text="@string/default_model"
-                                    android:textColor="#999999"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
@@ -887,15 +882,15 @@
                                 android:layout_width="20dp"
                                 android:layout_height="20dp"
                                 android:src="@drawable/ic_chevron_right"
-                                app:tint="#CCCCCC" />
+                                app:tint="@color/settings_chevron" />
                         </LinearLayout>
 
                         <View
                             android:id="@+id/divider_after_tap_model"
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:background="#F0F0F0"
-                            android:layout_marginVertical="4dp" />
+                            android:layout_marginVertical="4dp"
+                            android:background="@color/card_stroke" />
                     </LinearLayout>
 
                     <!-- group_tap_nnapi: NNAPI 低功耗推理 -->
@@ -916,26 +911,26 @@
                             <FrameLayout
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:background="@drawable/bg_icon_badge_green">
+                                android:background="@drawable/bg_storage_icon_circle">
                                 <ImageView
                                     android:layout_width="20dp"
                                     android:layout_height="20dp"
                                     android:layout_gravity="center"
-                                    android:src="@drawable/ic_profile_exchange"
-                                    android:tint="#FFFFFF" />
+                                    android:src="@drawable/ic_chip_npu"
+                                    app:tint="@color/brand_primary" />
                             </FrameLayout>
 
                             <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1"
                                 android:layout_marginStart="14dp"
+                                android:layout_weight="1"
                                 android:orientation="vertical">
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/low_power_inference"
-                                    android:textColor="#333333"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -943,7 +938,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="1dp"
                                     android:text="@string/npu_hint"
-                                    android:textColor="#999999"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
@@ -959,8 +954,8 @@
                             android:id="@+id/divider_after_tap_nnapi"
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:background="#F0F0F0"
-                            android:layout_marginVertical="4dp" />
+                            android:layout_marginVertical="4dp"
+                            android:background="@color/card_stroke" />
                     </LinearLayout>
 
 
@@ -982,26 +977,26 @@
                             <FrameLayout
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:background="@drawable/bg_icon_badge_purple">
+                                android:background="@drawable/bg_storage_icon_circle">
                                 <ImageView
                                     android:layout_width="20dp"
                                     android:layout_height="20dp"
                                     android:layout_gravity="center"
                                     android:src="@drawable/ic_profile_tap"
-                                    android:tint="#FFFFFF" />
+                                    app:tint="@color/brand_primary" />
                             </FrameLayout>
 
                             <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1"
                                 android:layout_marginStart="14dp"
+                                android:layout_weight="1"
                                 android:orientation="vertical">
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/triple_tap_mode"
-                                    android:textColor="#333333"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -1009,7 +1004,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="1dp"
                                     android:text="@string/tap_triple_desc"
-                                    android:textColor="#999999"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
@@ -1024,8 +1019,8 @@
                         <View
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:background="#F0F0F0"
-                            android:layout_marginVertical="4dp" />
+                            android:layout_marginVertical="4dp"
+                            android:background="@color/card_stroke" />
                     </LinearLayout>
 
                     <!-- group_tap_action_double: 双击动作 -->
@@ -1049,26 +1044,26 @@
                             <FrameLayout
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:background="@drawable/bg_icon_badge_orange">
+                                android:background="@drawable/bg_storage_icon_circle">
                                 <ImageView
                                     android:layout_width="20dp"
                                     android:layout_height="20dp"
                                     android:layout_gravity="center"
                                     android:src="@drawable/ic_profile_category_tree"
-                                    android:tint="#FFFFFF" />
+                                    app:tint="@color/brand_primary" />
                             </FrameLayout>
 
                             <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1"
                                 android:layout_marginStart="14dp"
+                                android:layout_weight="1"
                                 android:orientation="vertical">
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/double_tap_action"
-                                    android:textColor="#333333"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -1077,7 +1072,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="1dp"
                                     android:text="@string/show_accounting_overlay"
-                                    android:textColor="#999999"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
@@ -1085,7 +1080,7 @@
                                 android:layout_width="20dp"
                                 android:layout_height="20dp"
                                 android:src="@drawable/ic_chevron_right"
-                                app:tint="#CCCCCC" />
+                                app:tint="@color/settings_chevron" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -1111,26 +1106,26 @@
                             <FrameLayout
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:background="@drawable/bg_icon_badge_pink">
+                                android:background="@drawable/bg_storage_icon_circle">
                                 <ImageView
                                     android:layout_width="20dp"
                                     android:layout_height="20dp"
                                     android:layout_gravity="center"
                                     android:src="@drawable/ic_profile_category_tree"
-                                    android:tint="#FFFFFF" />
+                                    app:tint="@color/brand_primary" />
                             </FrameLayout>
 
                             <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1"
                                 android:layout_marginStart="14dp"
+                                android:layout_weight="1"
                                 android:orientation="vertical">
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/triple_tap_action"
-                                    android:textColor="#333333"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -1139,7 +1134,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="1dp"
                                     android:text="@string/show_accounting_overlay"
-                                    android:textColor="#999999"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
@@ -1147,7 +1142,7 @@
                                 android:layout_width="20dp"
                                 android:layout_height="20dp"
                                 android:src="@drawable/ic_chevron_right"
-                                app:tint="#CCCCCC" />
+                                app:tint="@color/settings_chevron" />
                         </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>
@@ -1159,9 +1154,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="@color/surface_card"
                 app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:cardBackgroundColor="#FFFFFF">
+                app:cardElevation="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -1175,33 +1170,37 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
+                        android:layout_marginBottom="12dp"
                         android:gravity="center_vertical"
-                        android:layout_marginBottom="12dp">
+                        android:orientation="horizontal">
                         <View
                             android:layout_width="4dp"
                             android:layout_height="18dp"
-                            android:background="@drawable/bg_section_indicator_indigo" />
+                            android:background="@color/brand_primary" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
                             android:text="@string/keepalive_permission"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_16"
-                            android:textStyle="bold"
-                            android:textColor="#333333" />
+                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_gesture_permission_guide"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="match_parent"
-                        android:layout_height="42dp"
+                        android:layout_height="44dp"
                         android:layout_marginBottom="10dp"
                         android:text="@string/view_quick_setup"
-                        android:textColor="#FFFFFF"
+                        android:textColor="@color/brand_primary"
                         android:textSize="@dimen/text_size_13"
-                        app:backgroundTint="#E45649"
-                        app:cornerRadius="10dp" />
+                        android:textStyle="bold"
+                        app:backgroundTint="@color/brand_primary_soft"
+                        app:cornerRadius="12dp"
+                        app:strokeColor="@color/brand_primary_border"
+                        app:strokeWidth="1dp" />
 
                     <!-- group_battery_optimization: 电池优化豁免 -->
                     <LinearLayout
@@ -1221,26 +1220,26 @@
                             <FrameLayout
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:background="@drawable/bg_icon_badge_orange">
+                                android:background="@drawable/bg_storage_icon_circle">
                                 <ImageView
                                     android:layout_width="20dp"
                                     android:layout_height="20dp"
                                     android:layout_gravity="center"
                                     android:src="@drawable/ic_profile_keep_alive"
-                                    android:tint="#FFFFFF" />
+                                    app:tint="@color/brand_primary" />
                             </FrameLayout>
 
                             <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1"
                                 android:layout_marginStart="14dp"
+                                android:layout_weight="1"
                                 android:orientation="vertical">
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/battery_optimization"
-                                    android:textColor="#333333"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -1248,7 +1247,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="1dp"
                                     android:text="@string/battery_opt_hint"
-                                    android:textColor="#999999"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
@@ -1258,15 +1257,15 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="36dp"
                                 android:text="@string/go_settings"
-                                android:textColor="#5C6BC0"
+                                android:textColor="@color/brand_primary"
                                 android:textSize="@dimen/text_size_13" />
                         </LinearLayout>
 
                         <View
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:background="#F0F0F0"
-                            android:layout_marginVertical="4dp" />
+                            android:layout_marginVertical="4dp"
+                            android:background="@color/card_stroke" />
                     </LinearLayout>
 
                     <!-- group_notification_permission: 通知权限 -->
@@ -1287,26 +1286,26 @@
                             <FrameLayout
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:background="@drawable/bg_icon_badge_blue">
+                                android:background="@drawable/bg_storage_icon_circle">
                                 <ImageView
                                     android:layout_width="20dp"
                                     android:layout_height="20dp"
                                     android:layout_gravity="center"
-                                    android:src="@drawable/ic_profile_keep_alive"
-                                    android:tint="#FFFFFF" />
+                                    android:src="@drawable/ic_set_bell"
+                                    app:tint="@color/brand_primary" />
                             </FrameLayout>
 
                             <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1"
                                 android:layout_marginStart="14dp"
+                                android:layout_weight="1"
                                 android:orientation="vertical">
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/notification_permission"
-                                    android:textColor="#333333"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -1315,7 +1314,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="1dp"
                                     android:text="@string/keep_alive_minimal_desc"
-                                    android:textColor="#999999"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
@@ -1330,8 +1329,8 @@
                         <View
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:background="#F0F0F0"
-                            android:layout_marginVertical="4dp" />
+                            android:layout_marginVertical="4dp"
+                            android:background="@color/card_stroke" />
                     </LinearLayout>
 
                     <!-- group_accessibility_service: 无障碍服务 -->
@@ -1352,26 +1351,26 @@
                             <FrameLayout
                                 android:layout_width="40dp"
                                 android:layout_height="40dp"
-                                android:background="@drawable/bg_icon_badge_purple">
+                                android:background="@drawable/bg_storage_icon_circle">
                                 <ImageView
                                     android:layout_width="20dp"
                                     android:layout_height="20dp"
                                     android:layout_gravity="center"
                                     android:src="@drawable/ic_profile_shizuku_guard"
-                                    android:tint="#FFFFFF" />
+                                    app:tint="@color/brand_primary" />
                             </FrameLayout>
 
                             <LinearLayout
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_weight="1"
                                 android:layout_marginStart="14dp"
+                                android:layout_weight="1"
                                 android:orientation="vertical">
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/accessibility_service"
-                                    android:textColor="#333333"
+                                    android:textColor="@color/text_primary"
                                     android:textSize="@dimen/text_size_15"
                                     android:textStyle="bold" />
                                 <TextView
@@ -1380,7 +1379,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="1dp"
                                     android:text="@string/accessibility_desc"
-                                    android:textColor="#999999"
+                                    android:textColor="@color/text_tertiary"
                                     android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
@@ -1390,7 +1389,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="36dp"
                                 android:text="@string/go_enable"
-                                android:textColor="#5C6BC0"
+                                android:textColor="@color/brand_primary"
                                 android:textSize="@dimen/text_size_13" />
                         </LinearLayout>
 
@@ -1398,8 +1397,8 @@
                             android:id="@+id/divider_after_accessibility_service"
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:background="#F0F0F0"
-                            android:layout_marginVertical="4dp" />
+                            android:layout_marginVertical="4dp"
+                            android:background="@color/card_stroke" />
                     </LinearLayout>
 
                     <!-- 隐藏后台卡片 (not wrapped - not in spec) -->
@@ -1414,13 +1413,13 @@
                         <FrameLayout
                             android:layout_width="40dp"
                             android:layout_height="40dp"
-                            android:background="@drawable/bg_icon_badge_cyan">
+                            android:background="@drawable/bg_storage_icon_circle">
                             <ImageView
                                 android:layout_width="20dp"
                                 android:layout_height="20dp"
                                 android:layout_gravity="center"
                                 android:src="@drawable/ic_profile_keep_alive"
-                                android:tint="#FFFFFF" />
+                                app:tint="@color/brand_primary" />
                         </FrameLayout>
 
                         <LinearLayout
@@ -1433,7 +1432,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/hide_bg_card"
-                                android:textColor="#333333"
+                                android:textColor="@color/text_primary"
                                 android:textSize="@dimen/text_size_15"
                                 android:textStyle="bold" />
                             <TextView
@@ -1441,7 +1440,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="1dp"
                                 android:text="@string/hide_bg_card_hint"
-                                android:textColor="#999999"
+                                android:textColor="@color/text_tertiary"
                                 android:textSize="@dimen/text_size_12" />
                         </LinearLayout>
 

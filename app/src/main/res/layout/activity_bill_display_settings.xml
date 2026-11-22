@@ -6,38 +6,20 @@
     android:background="@color/page_background"
     android:orientation="vertical">
 
-    <RelativeLayout
+    <com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
+        android:id="@+id/secondary_header"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="#FFFFFF"
-        android:paddingHorizontal="12dp">
-
-        <ImageView
-            android:id="@+id/btn_back_bill_display"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_centerVertical="true"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="8dp"
-            android:src="@drawable/ic_chevron_left"
-            android:tint="#333333" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:text="@string/bill_display_settings"
-            android:textColor="@color/settings_item_title"
-            android:textSize="@dimen/text_size_18"
-            android:textStyle="bold" />
-    </RelativeLayout>
+        android:layout_height="wrap_content"
+        app:headerTitle="@string/bill_display_settings" />
 
     <ScrollView
+        android:id="@+id/scroll_bill_display"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:fillViewport="true">
+        android:fillViewport="true"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -50,14 +32,14 @@
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
                 android:text="@string/sample_bill"
-                android:textColor="#8F98A6"
-                android:textSize="@dimen/text_size_15" />
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_size_14" />
 
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="14dp"
-                app:cardBackgroundColor="#FFFFFF"
+                app:cardBackgroundColor="@color/surface_card"
                 app:cardCornerRadius="@dimen/settings_card_radius"
                 app:cardElevation="0dp"
                 app:cardUseCompatPadding="false">
@@ -84,7 +66,7 @@
                             android:layout_width="22dp"
                             android:layout_height="22dp"
                             android:src="@drawable/ic_profile_category"
-                            android:tint="@color/expense_color" />
+                            app:tint="@color/expense_color" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -100,7 +82,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/sample_dinner"
-                            android:textColor="#202A39"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_15" />
 
                         <TextView
@@ -111,7 +93,7 @@
                             android:ellipsize="end"
                             android:maxLines="1"
                             android:text="@string/sample_remark"
-                            android:textColor="#7B8696"
+                            android:textColor="@color/text_secondary"
                             android:textSize="@dimen/text_size_11" />
                     </LinearLayout>
 
@@ -128,7 +110,7 @@
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardBackgroundColor="#FFFFFF"
+                app:cardBackgroundColor="@color/surface_card"
                 app:cardCornerRadius="@dimen/settings_card_radius"
                 app:cardElevation="0dp"
                 app:cardUseCompatPadding="false">
@@ -141,22 +123,39 @@
                     <LinearLayout
                         android:id="@+id/row_switch_bill_icon"
                         android:layout_width="match_parent"
-                        android:layout_height="60dp"
+                        android:layout_height="wrap_content"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
+                        android:minHeight="68dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="18dp">
+                        android:paddingHorizontal="18dp"
+                        android:paddingVertical="12dp">
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginEnd="12dp"
                             android:layout_weight="1"
-                            android:text="@string/category_icon"
-                            android:textColor="#1A2744"
-                            android:textSize="@dimen/text_size_15"
-                            android:textStyle="bold" />
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/category_icon"
+                                android:textColor="@color/text_primary"
+                                android:textSize="@dimen/text_size_15"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="在账单列表中显示分类图标与色块"
+                                android:textColor="@color/text_tertiary"
+                                android:textSize="@dimen/text_size_11" />
+                        </LinearLayout>
 
                         <com.google.android.material.switchmaterial.SwitchMaterial
                             android:id="@+id/switch_bill_show_icon"
@@ -169,28 +168,45 @@
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="0.5dp"
-                        android:layout_marginStart="16dp"
-                        android:background="#E7ECF2" />
+                        android:layout_marginStart="18dp"
+                        android:background="@color/card_stroke" />
 
                     <LinearLayout
                         android:id="@+id/row_switch_bill_full_category"
                         android:layout_width="match_parent"
-                        android:layout_height="60dp"
+                        android:layout_height="wrap_content"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
+                        android:minHeight="68dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="18dp">
+                        android:paddingHorizontal="18dp"
+                        android:paddingVertical="12dp">
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginEnd="12dp"
                             android:layout_weight="1"
-                            android:text="@string/full_category"
-                            android:textColor="#1A2744"
-                            android:textSize="@dimen/text_size_15"
-                            android:textStyle="bold" />
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/full_category"
+                                android:textColor="@color/text_primary"
+                                android:textSize="@dimen/text_size_15"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="同时显示一级和二级分类（如：三餐-晚餐）"
+                                android:textColor="@color/text_tertiary"
+                                android:textSize="@dimen/text_size_11" />
+                        </LinearLayout>
 
                         <com.google.android.material.switchmaterial.SwitchMaterial
                             android:id="@+id/switch_bill_show_full_category"
@@ -203,28 +219,45 @@
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="0.5dp"
-                        android:layout_marginStart="16dp"
-                        android:background="#E7ECF2" />
+                        android:layout_marginStart="18dp"
+                        android:background="@color/card_stroke" />
 
                     <LinearLayout
                         android:id="@+id/row_switch_bill_remark_priority"
                         android:layout_width="match_parent"
-                        android:layout_height="60dp"
+                        android:layout_height="wrap_content"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
+                        android:minHeight="68dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="18dp">
+                        android:paddingHorizontal="18dp"
+                        android:paddingVertical="12dp">
 
-                        <TextView
+                        <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginEnd="12dp"
                             android:layout_weight="1"
-                            android:text="@string/remark_first"
-                            android:textColor="#1A2744"
-                            android:textSize="@dimen/text_size_15"
-                            android:textStyle="bold" />
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/remark_first"
+                                android:textColor="@color/text_primary"
+                                android:textSize="@dimen/text_size_15"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="有备注时优先将备注作为账单主标题展示"
+                                android:textColor="@color/text_tertiary"
+                                android:textSize="@dimen/text_size_11" />
+                        </LinearLayout>
 
                         <com.google.android.material.switchmaterial.SwitchMaterial
                             android:id="@+id/switch_bill_remark_priority"
@@ -237,22 +270,26 @@
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="0.5dp"
-                        android:background="#E7ECF2" />
+                        android:layout_marginStart="18dp"
+                        android:background="@color/card_stroke" />
 
                     <LinearLayout
                         android:id="@+id/row_switch_independent_detail"
                         android:layout_width="match_parent"
-                        android:layout_height="60dp"
+                        android:layout_height="wrap_content"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
+                        android:minHeight="68dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="18dp">
+                        android:paddingHorizontal="18dp"
+                        android:paddingVertical="12dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginEnd="12dp"
                             android:layout_weight="1"
                             android:orientation="vertical">
 
@@ -260,7 +297,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/standalone_detail"
-                                android:textColor="#1A2744"
+                                android:textColor="@color/text_primary"
                                 android:textSize="@dimen/text_size_15"
                                 android:textStyle="bold" />
 
@@ -269,7 +306,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:text="@string/standalone_detail_hint"
-                                android:textColor="#9AA4B2"
+                                android:textColor="@color/text_tertiary"
                                 android:textSize="@dimen/text_size_11" />
                         </LinearLayout>
 

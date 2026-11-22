@@ -83,8 +83,10 @@ import com.taostudio.tapaccounting.data.repository.MergeRestoreResult
 import com.taostudio.tapaccounting.logic.CategoryNameNormalizer
 import com.taostudio.tapaccounting.data.sync.SharedMutationHooks
 import com.taostudio.tapaccounting.data.sync.SharedSyncScheduler
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.dialog.ElegantDatePickerSheet
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -171,6 +173,8 @@ class BackupActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_backup_new)
 
+        findViewById<SecondaryPageHeaderView>(R.id.secondary_header).applyEdgeToEdge(window)
+        EdgeToEdgeInsets.applyBottomNavPadding(findViewById(R.id.backup_scroll))
         findViewById<ImageView>(R.id.btn_back).setOnClickListener { finish() }
         setupBackupPresetUi()
         setupAutoBackupUi()
@@ -226,6 +230,11 @@ class BackupActivity : AppCompatActivity() {
         updateBackupProtectionHint()
         updateBackupModeHint()
         handleOpenSectionIntent()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
     }
 
     override fun onDestroy() {
@@ -560,6 +569,14 @@ class BackupActivity : AppCompatActivity() {
     // ── Cleanup bills ──────────────────────────────────────────────
 
     private fun setupCleanupButtons() {
+        val dangerToggle = findViewById<View>(R.id.layout_danger_toggle)
+        val dangerContent = findViewById<View>(R.id.layout_danger_content)
+        val dangerChevron = findViewById<ImageView>(R.id.iv_danger_chevron)
+        dangerToggle?.setOnClickListener {
+            val expand = dangerContent.visibility != View.VISIBLE
+            dangerContent.visibility = if (expand) View.VISIBLE else View.GONE
+            dangerChevron?.animate()?.rotation(if (expand) 90f else 0f)?.setDuration(150)?.start()
+        }
         findViewById<MaterialButton>(R.id.btn_cleanup_by_date).setOnClickListener {
             showDateRangeCleanupDialog()
         }
@@ -838,7 +855,7 @@ class BackupActivity : AppCompatActivity() {
 
     private fun loadCloudSettings() {
         val sp = getSharedPreferences(CLOUD_PREFS, MODE_PRIVATE)
-        findViewById<EditText>(R.id.et_webdav_url).setText(sp.getString(KEY_WEBDAV_URL, "https://dav.jianguoyun.com/dav/") ?: "")
+        findViewById<EditText>(R.id.et_webdav_url).setText(sp.getString(KEY_WEBDAV_URL, "") ?: "")
         findViewById<EditText>(R.id.et_webdav_user).setText(sp.getString(KEY_WEBDAV_USER, "") ?: "")
         findViewById<EditText>(R.id.et_webdav_pass).setText(CloudBackupCredentials.loadPassword(this) ?: "")
         findViewById<EditText>(R.id.et_webdav_dir).setText(sp.getString(KEY_WEBDAV_DIR, "TapAccount") ?: "TapAccount")
@@ -1808,6 +1825,19 @@ class BackupActivity : AppCompatActivity() {
                 .setNegativeButton(R.string.cancel) { _, _ -> tempFile.delete() }
                 .create()
             dialog.setOnShowListener {
+                // 限制内容滚动区最大高度并应用底部导航栏留白，避免按钮贴底或最后一项被裁切
+                val scrollModules = view.findViewById<View>(R.id.scroll_restore_modules)
+                val maxScrollHeight = (resources.displayMetrics.heightPixels * 0.58f).toInt()
+                scrollModules?.post {
+                    if (scrollModules.height > maxScrollHeight) {
+                        scrollModules.layoutParams = scrollModules.layoutParams.apply {
+                            height = maxScrollHeight
+                        }
+                    }
+                }
+                dialog.window?.decorView?.let { decor ->
+                    EdgeToEdgeInsets.applyBottomNavPadding(decor)
+                }
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     val plan = currentPlan()
                     if (!plan.requested.hasAnySelection()) {

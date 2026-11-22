@@ -55,7 +55,7 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:singleLine="true"
-                android:textColor="#1A2744"
+                android:textColor="@color/text_primary"
                 android:textSize="14.5sp"
                 android:textStyle="bold" />
 
@@ -66,7 +66,7 @@
                 android:layout_marginTop="3dp"
                 android:ellipsize="end"
                 android:singleLine="true"
-                android:textColor="#8A94A6"
+                android:textColor="@color/text_secondary"
                 android:textSize="11.5sp" />
         </LinearLayout>
 
@@ -75,7 +75,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:textColor="#1A2744"
+            android:fontFeatureSettings="tnum"
+            android:textColor="@color/text_primary"
             android:textSize="15.5sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -85,7 +86,7 @@
         android:layout_width="match_parent"
         android:layout_height="50dp"
         android:layout_marginTop="18dp"
-        android:background="@drawable/bg_dialog_action_brand"
+        android:background="@drawable/bg_dialog_button_primary"
         android:gravity="center"
         android:orientation="horizontal">
 
@@ -93,14 +94,14 @@
             android:layout_width="19dp"
             android:layout_height="19dp"
             android:src="@drawable/ic_dialog_restore"
-            app:tint="#FFFFFF" />
+            app:tint="@color/dialog_button_primary_text" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:text="@string/restore_bill_title"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/dialog_button_primary_text"
             android:textSize="15sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -118,14 +119,14 @@
             android:layout_width="19dp"
             android:layout_height="19dp"
             android:src="@drawable/ic_set_trash"
-            app:tint="#C13E4A" />
+            app:tint="@color/danger_color" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:text="@string/permanent_delete"
-            android:textColor="#C13E4A"
+            android:textColor="@color/danger_color"
             android:textSize="15sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -135,10 +136,10 @@
         android:layout_width="match_parent"
         android:layout_height="44dp"
         android:layout_marginTop="10dp"
-        android:background="@drawable/bg_dialog_action_cancel"
+        android:background="@drawable/bg_dialog_button_cancel"
         android:gravity="center"
         android:text="@string/cancel"
-        android:textColor="#5A6474"
+        android:textColor="@color/dialog_button_cancel_text"
         android:textSize="15sp" />
 
 </LinearLayout>

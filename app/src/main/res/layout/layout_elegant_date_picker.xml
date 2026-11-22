@@ -8,12 +8,12 @@
     android:paddingBottom="16dp">
 
     <View
-        android:layout_width="42dp"
+        android:layout_width="36dp"
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginTop="10dp"
         android:layout_marginBottom="10dp"
-        android:background="@drawable/bg_stats_sheet_handle" />
+        android:background="@drawable/bg_drag_handle" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -24,28 +24,29 @@
 
         <ImageView
             android:id="@+id/btn_calendar_prev_year"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="6dp"
+            android:padding="7dp"
             android:src="@drawable/ic_chevrons_left"
-            android:tint="#324860" />
+            app:tint="@color/text_primary" />
 
         <ImageView
             android:id="@+id/btn_calendar_prev_month"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="6dp"
+            android:padding="7dp"
             android:src="@drawable/ic_chevron_left"
-            android:tint="#324860" />
+            app:tint="@color/text_primary" />
 
         <TextView
             android:id="@+id/tv_calendar_month_title"
             android:layout_width="0dp"
-            android:layout_height="32dp"
+            android:layout_height="36dp"
             android:layout_weight="1"
             android:background="?attr/selectableItemBackground"
+            android:fontFeatureSettings="tnum"
             android:gravity="center"
             android:textColor="@color/dialog_title"
             android:textSize="@dimen/dialog_title_size"
@@ -53,21 +54,21 @@
 
         <ImageView
             android:id="@+id/btn_calendar_next_month"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="6dp"
+            android:padding="7dp"
             android:src="@drawable/ic_chevron_right"
-            android:tint="#324860" />
+            app:tint="@color/text_primary" />
 
         <ImageView
             android:id="@+id/btn_calendar_next_year"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="6dp"
+            android:padding="7dp"
             android:src="@drawable/ic_chevrons_right"
-            android:tint="#324860" />
+            app:tint="@color/text_primary" />
     </LinearLayout>
 
     <LinearLayout
@@ -152,7 +153,7 @@
     <com.kizitonwose.calendar.view.CalendarView
         android:id="@+id/calendar_picker_view"
         android:layout_width="match_parent"
-        android:layout_height="280dp"
+        android:layout_height="312dp"
         android:layout_marginTop="4dp"
         android:paddingHorizontal="10dp"
         app:cv_dayViewResource="@layout/item_elegant_calendar_day" />

@@ -15,6 +15,8 @@ import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Asset
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -29,10 +31,17 @@ class ImportReviewActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_import_review)
 
+        findViewById<SecondaryPageHeaderView>(R.id.secondary_header).applyEdgeToEdge(window)
+        EdgeToEdgeInsets.applyBottomNavPadding(findViewById(R.id.layout_bottom_review_bar))
         findViewById<View>(R.id.btn_back)?.setOnClickListener { finish() }
 
         setupReviewList()
         setupDoneButton()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
     }
 
     private fun setupReviewList() {

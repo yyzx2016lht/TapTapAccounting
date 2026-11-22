@@ -1,5 +1,6 @@
 package com.taostudio.tapaccounting.ui.main.home
 
+import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.EditText
@@ -18,9 +19,12 @@ import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.logic.BillDisplayFormatter
 import com.taostudio.tapaccounting.logic.BillMutationService
+import com.taostudio.tapaccounting.logic.CurrencyManager
 import com.taostudio.tapaccounting.ui.billdetail.BillDetailSheetActions
 import com.taostudio.tapaccounting.ui.billdetail.BillDetailSheetController
 import com.taostudio.tapaccounting.ui.billdetail.BillDetailSheetRequest
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import com.taostudio.tapaccounting.ui.dialog.AmountKeypadDialog
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -70,10 +74,12 @@ internal class HomeBillSheetsController(
 
     private fun configureRefundBottomSheet(bottomSheet: BottomSheetDialog, contentView: View) {
         bottomSheet.dismissWithAnimation = true
+        EdgeToEdgeInsets.prepareBottomSheetWindow(bottomSheet.window, contentView)
         bottomSheet.setOnShowListener { dialog ->
             val bsDialog = dialog as? BottomSheetDialog ?: return@setOnShowListener
             val bottomSheetView =
                 bsDialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return@setOnShowListener
+            bottomSheetView.setBackgroundColor(Color.TRANSPARENT)
             val behavior = BottomSheetBehavior.from(bottomSheetView)
             val screenHeight = fragment.resources.displayMetrics.heightPixels
             contentView.post {
@@ -103,6 +109,8 @@ internal class HomeBillSheetsController(
         val tvOrigAmount = view.findViewById<TextView>(R.id.tv_orig_amount)
         val tvOrigCategory = view.findViewById<TextView>(R.id.tv_orig_category)
 
+        val tvRefundCurrencyPrefix = view.findViewById<TextView>(R.id.tv_refund_currency_prefix)
+        val layoutRefundAmount = view.findViewById<View>(R.id.layout_refund_amount)
         val etRefundAmount = view.findViewById<EditText>(R.id.et_refund_amount)
         val layoutRefundAccount = view.findViewById<View>(R.id.layout_refund_account)
         val tvRefundAccount = view.findViewById<TextView>(R.id.tv_refund_account)
@@ -113,6 +121,7 @@ internal class HomeBillSheetsController(
         val btnBack = view.findViewById<View>(R.id.btn_back)
 
         tvTitle.text = if (editingRefund == null) "退款" else "编辑退款"
+        tvRefundCurrencyPrefix?.text = "+${CurrencyManager.getSymbol(originalBill.currency)}"
 
         val sourceOriginalAmount = HomeBillFormatHelper.originalAmountOfExpenseBill(originalBill)
         tvOrigAmount.text = HomeBillFormatHelper.formatMoney(sourceOriginalAmount, originalBill.currency)
@@ -121,15 +130,20 @@ internal class HomeBillSheetsController(
         val defaultRefundAmount = editingRefund?.amount ?: originalBill.amount
         etRefundAmount.setText(String.format(Locale.getDefault(), "%.2f", defaultRefundAmount))
 
+        val openRefundKeypad = {
+            AmountKeypadDialog.show(fragment.requireContext(), etRefundAmount.text.toString()) { result ->
+                etRefundAmount.setText(result)
+            }
+        }
+        etRefundAmount.setOnClickListener { openRefundKeypad() }
+        layoutRefundAmount?.setOnClickListener { openRefundKeypad() }
+
         var selectedAccount = editingRefund?.accountName ?: originalBill.accountName
         tvRefundAccount.text = selectedAccount
 
-        var selectedTimeStr = if (editingRefund == null) {
-            dfDetailTime.format(Date())
-        } else {
-            dfDetailTime.format(Date(editingRefund.time))
-        }
-        tvRefundTime.text = selectedTimeStr
+        val initialDate = if (editingRefund == null) Date() else Date(editingRefund.time)
+        var selectedTimeStr = dfDetailTime.format(initialDate)
+        tvRefundTime.text = dfDetailTimeShort.format(initialDate)
 
         if (editingRefund != null) {
             etRefundRemark.setText(editingRefund.remark)
@@ -157,7 +171,12 @@ internal class HomeBillSheetsController(
             }
             OverlayDialogs.showCustomTimePicker(fragment.requireContext(), initialTimeMillis = initialTimeMillis) { timeStr ->
                 selectedTimeStr = timeStr
-                tvRefundTime.text = timeStr
+                val parsed = try {
+                    dfDetailTime.parse(timeStr)
+                } catch (_: Exception) {
+                    null
+                }
+                tvRefundTime.text = if (parsed != null) dfDetailTimeShort.format(parsed) else timeStr
             }
         }
 

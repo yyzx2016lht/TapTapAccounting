@@ -58,6 +58,8 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     /** 列表数据已落到 Adapter 后回调（账本切换 reveal / 首次 stagger）。 */
     var onListDispatched: (() -> Unit)? = null
+    /** 搜索页关键词高亮（空字符串不生效）。 */
+    var highlightKeyword: String = ""
 
     companion object {
         const val TYPE_CHART = 2
@@ -732,6 +734,34 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             }
         }
 
+        private fun highlightText(ctx: android.content.Context, text: String): CharSequence {
+            val kw = highlightKeyword.trim()
+            if (kw.isEmpty()) return text
+            val idx = text.indexOf(kw, ignoreCase = true)
+            if (idx < 0) return text
+            val spannable = android.text.SpannableString(text)
+            val bgColor = ctx.getColor(R.color.ai_accent_soft)
+            val fgColor = ctx.getColor(R.color.ai_accent)
+            var start = idx
+            while (start >= 0 && start < text.length) {
+                val end = (start + kw.length).coerceAtMost(text.length)
+                spannable.setSpan(
+                    android.text.style.BackgroundColorSpan(bgColor),
+                    start,
+                    end,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                spannable.setSpan(
+                    android.text.style.ForegroundColorSpan(fgColor),
+                    start,
+                    end,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                )
+                start = text.indexOf(kw, startIndex = end, ignoreCase = true)
+            }
+            return spannable
+        }
+
         fun updateSelection(isSelected: Boolean) {
             checkBox.isChecked = boundSelectable && isSelected
         }
@@ -923,9 +953,9 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             } else {
                 secondaryBase
             }
-            tvCategory.text = primaryText
+            tvCategory.text = highlightText(ctx, primaryText)
             if (secondaryText.isNotEmpty()) {
-                tvDetail.text = secondaryText
+                tvDetail.text = highlightText(ctx, secondaryText)
                 tvDetail.visibility = View.VISIBLE
             } else {
                 tvDetail.visibility = View.GONE

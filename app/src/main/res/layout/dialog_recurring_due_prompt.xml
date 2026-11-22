@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/page_background"
+    android:background="@drawable/bg_bottom_sheet"
     android:orientation="vertical"
     android:paddingStart="20dp"
     android:paddingTop="12dp"
@@ -15,7 +15,7 @@
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginBottom="14dp"
-        android:background="@drawable/bg_rule_subtle_chip" />
+        android:background="@drawable/bg_stats_sheet_handle" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -29,20 +29,19 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="@string/recurring_due_prompt_title"
-            android:textColor="#111827"
+            android:textColor="@color/text_primary"
             android:textSize="@dimen/text_size_18"
             android:textStyle="bold" />
 
-        <TextView
+        <ImageView
             android:id="@+id/btn_recurring_due_close"
-            android:layout_width="40dp"
+            android:layout_width="36dp"
             android:layout_height="36dp"
             android:background="?attr/selectableItemBackgroundBorderless"
-            android:gravity="center"
-            android:text="X"
-            android:textColor="#6B7280"
-            android:textSize="@dimen/text_size_16"
-            android:textStyle="bold" />
+            android:contentDescription="关闭"
+            android:padding="6dp"
+            android:src="@drawable/ic_close"
+            app:tint="@color/text_secondary" />
     </LinearLayout>
 
     <TextView
@@ -50,7 +49,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:textColor="#4B5563"
+        android:textColor="@color/text_secondary"
         android:textSize="@dimen/text_size_14" />
 
     <TextView
@@ -58,9 +57,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:background="@drawable/bg_stats_metric_tile"
+        android:background="@drawable/bg_stats_field_secondary"
         android:padding="12dp"
-        android:textColor="#6B7280"
+        android:textColor="@color/text_secondary"
         android:textSize="@dimen/text_size_12" />
 
     <TextView
@@ -68,7 +67,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:text="@string/recurring_due_amount_label"
-        android:textColor="#374151"
+        android:textColor="@color/text_secondary"
         android:textSize="@dimen/text_size_14" />
 
     <EditText
@@ -76,10 +75,10 @@
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_marginTop="8dp"
-        android:background="@drawable/bg_stats_filter_field_rect"
+        android:background="@drawable/bg_stats_field_secondary"
         android:inputType="numberDecimal"
         android:paddingHorizontal="12dp"
-        android:textColor="#111827"
+        android:textColor="@color/text_primary"
         android:textSize="@dimen/text_size_16" />
 
     <com.google.android.material.button.MaterialButton
@@ -109,7 +108,7 @@
             android:background="?attr/selectableItemBackground"
             android:gravity="center"
             android:text="@string/recurring_due_skip_today"
-            android:textColor="#6B7280"
+            android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_size_13" />
 
         <TextView

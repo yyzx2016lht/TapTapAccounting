@@ -11,6 +11,8 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.bumptech.glide.Glide
 import com.taostudio.tapaccounting.logic.BillDisplayFormatter
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 
 class BillDisplaySettingsActivity : AppCompatActivity() {
 
@@ -33,7 +35,9 @@ class BillDisplaySettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_bill_display_settings)
 
-        findViewById<View>(R.id.btn_back_bill_display).setOnClickListener { finish() }
+        findViewById<SecondaryPageHeaderView>(R.id.secondary_header).applyEdgeToEdge(window)
+        EdgeToEdgeInsets.applyBottomNavPadding(findViewById(R.id.scroll_bill_display))
+        findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
 
         iconContainer = findViewById(R.id.layout_preview_icon_container)
         iconView = findViewById(R.id.iv_preview_icon)
@@ -77,6 +81,11 @@ class BillDisplaySettingsActivity : AppCompatActivity() {
         }
 
         renderPreview()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
     }
 
     private fun renderPreview() {

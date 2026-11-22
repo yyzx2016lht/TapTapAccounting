@@ -3,14 +3,17 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F4F5F7"
+    android:background="@color/page_background"
     android:orientation="vertical">
 
     <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/layout_bill_detail_header"
         android:layout_width="match_parent"
-        android:layout_height="60dp"
-        android:background="@android:color/white"
-        android:paddingHorizontal="14dp">
+        android:layout_height="wrap_content"
+        android:background="@color/page_background"
+        android:minHeight="56dp"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="8dp">
 
         <ImageView
             android:id="@+id/iv_back"
@@ -19,6 +22,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:padding="8dp"
             android:src="@drawable/ic_chevron_left"
+            app:tint="@color/text_primary"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
@@ -28,7 +32,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/bill_detail"
-            android:textColor="#1A2744"
+            android:textColor="@color/text_primary"
             android:textSize="18sp"
             android:textStyle="bold"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -40,19 +44,25 @@
             android:id="@+id/btn_save"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_pill_obsidian_solid"
             android:gravity="center"
-            android:paddingHorizontal="8dp"
+            android:paddingHorizontal="14dp"
             android:text="@string/save"
-            android:textColor="@color/brand_primary"
-            android:textSize="15sp"
+            android:textColor="@color/on_brand_primary"
+            android:textSize="13.5sp"
             android:textStyle="bold"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider_soft" />
+
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll_bill_detail"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -60,7 +70,7 @@
         android:overScrollMode="never"
         android:paddingHorizontal="16dp"
         android:paddingTop="12dp"
-        android:paddingBottom="20dp">
+        android:paddingBottom="24dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -113,7 +123,7 @@
                     android:layout_marginStart="14dp"
                     android:layout_weight="1"
                     android:text="@string/uncategorized"
-                    android:textColor="#18191B"
+                    android:textColor="@color/text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
@@ -121,7 +131,7 @@
                     android:layout_width="18dp"
                     android:layout_height="18dp"
                     android:src="@drawable/ic_chevron_right"
-                    app:tint="#C7CBD1" />
+                    app:tint="@color/text_tertiary" />
             </LinearLayout>
 
             <LinearLayout
@@ -149,7 +159,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/bill_amount"
-                        android:textColor="#2A2C30"
+                        android:textColor="@color/text_primary"
                         android:textSize="15sp" />
 
                     <LinearLayout
@@ -164,9 +174,10 @@
                             android:id="@+id/tv_amount"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:fontFeatureSettings="tnum"
                             android:text="-¥5.40"
-                            android:textColor="#17181A"
-                            android:textSize="19sp"
+                            android:textColor="@color/text_primary"
+                            android:textSize="22sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -174,7 +185,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="3dp"
-                            android:textColor="#8A8A8E"
+                            android:textColor="@color/text_tertiary"
                             android:textSize="12sp"
                             android:visibility="gone" />
                     </LinearLayout>
@@ -184,14 +195,14 @@
                         android:layout_height="18dp"
                         android:layout_marginStart="8dp"
                         android:src="@drawable/ic_edit"
-                        app:tint="#80858F" />
+                        app:tint="@color/text_secondary" />
                 </LinearLayout>
 
                 <View
                     android:id="@+id/divider_fee_top"
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="#F0F1F4"
+                    android:background="@color/divider_soft"
                     android:visibility="gone" />
 
                 <LinearLayout
@@ -207,7 +218,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/fee"
-                        android:textColor="#2A2C30"
+                        android:textColor="@color/text_primary"
                         android:textSize="15sp" />
 
                     <TextView
@@ -216,8 +227,9 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp"
                         android:layout_weight="1"
+                        android:fontFeatureSettings="tnum"
                         android:gravity="end"
-                        android:textColor="#FF9800"
+                        android:textColor="@color/warning_color"
                         android:textSize="14sp" />
                 </LinearLayout>
 
@@ -225,7 +237,7 @@
                     android:id="@+id/divider_incoming_top"
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="#F0F1F4"
+                    android:background="@color/divider_soft"
                     android:visibility="gone" />
 
                 <LinearLayout
@@ -241,7 +253,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/received_amount"
-                        android:textColor="#2A2C30"
+                        android:textColor="@color/text_primary"
                         android:textSize="15sp" />
 
                     <TextView
@@ -250,8 +262,9 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="12dp"
                         android:layout_weight="1"
+                        android:fontFeatureSettings="tnum"
                         android:gravity="end"
-                        android:textColor="#17181A"
+                        android:textColor="@color/text_primary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -259,7 +272,7 @@
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="#F0F1F4" />
+                    android:background="@color/divider_soft" />
 
                 <LinearLayout
                     android:id="@+id/layout_bill_date"
@@ -275,7 +288,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/bill_date"
-                        android:textColor="#2A2C30"
+                        android:textColor="@color/text_primary"
                         android:textSize="15sp" />
 
                     <TextView
@@ -284,9 +297,10 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="16dp"
                         android:layout_weight="1"
+                        android:fontFeatureSettings="tnum"
                         android:gravity="end"
                         android:text="2026-05-04 20:25"
-                        android:textColor="#6E737D"
+                        android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
 
                     <ImageView
@@ -294,13 +308,13 @@
                         android:layout_height="18dp"
                         android:layout_marginStart="8dp"
                         android:src="@drawable/ic_chevron_right"
-                        app:tint="#C7CBD1" />
+                        app:tint="@color/text_tertiary" />
                 </LinearLayout>
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="#F0F1F4" />
+                    android:background="@color/divider_soft" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -312,7 +326,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/bill_property"
-                        android:textColor="#2A2C30"
+                        android:textColor="@color/text_primary"
                         android:textSize="15sp" />
 
                     <View
@@ -336,7 +350,7 @@
                             android:background="@drawable/bg_bill_detail_type_selected"
                             android:gravity="center"
                             android:text="@string/expense"
-                            android:textColor="#FFFFFF"
+                            android:textColor="@color/on_brand_primary"
                             android:textSize="13sp"
                             android:textStyle="bold" />
 
@@ -346,7 +360,7 @@
                             android:layout_height="match_parent"
                             android:gravity="center"
                             android:text="@string/income"
-                            android:textColor="#6E737D"
+                            android:textColor="@color/text_secondary"
                             android:textSize="13sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -356,7 +370,7 @@
                     android:id="@+id/divider_asset_top"
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="#F0F1F4" />
+                    android:background="@color/divider_soft" />
 
                 <LinearLayout
                     android:id="@+id/layout_asset"
@@ -373,7 +387,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/belonging_asset"
-                        android:textColor="#2A2C30"
+                        android:textColor="@color/text_primary"
                         android:textSize="15sp" />
 
                     <TextView
@@ -384,7 +398,7 @@
                         android:layout_weight="1"
                         android:gravity="end"
                         android:text="@string/not_selected"
-                        android:textColor="#6E737D"
+                        android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
 
                     <ImageView
@@ -392,14 +406,14 @@
                         android:layout_height="18dp"
                         android:layout_marginStart="8dp"
                         android:src="@drawable/ic_chevron_right"
-                        app:tint="#C7CBD1" />
+                        app:tint="@color/text_tertiary" />
                 </LinearLayout>
 
                 <View
                     android:id="@+id/divider_book_top"
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="#F0F1F4" />
+                    android:background="@color/divider_soft" />
 
                 <LinearLayout
                     android:id="@+id/layout_book"
@@ -415,7 +429,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/book"
-                        android:textColor="#2A2C30"
+                        android:textColor="@color/text_primary"
                         android:textSize="15sp" />
 
                     <TextView
@@ -426,7 +440,7 @@
                         android:layout_weight="1"
                         android:gravity="end"
                         android:text="@string/default_book"
-                        android:textColor="#6E737D"
+                        android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
 
                     <ImageView
@@ -434,7 +448,7 @@
                         android:layout_height="18dp"
                         android:layout_marginStart="8dp"
                         android:src="@drawable/ic_chevron_right"
-                        app:tint="#C7CBD1" />
+                        app:tint="@color/text_tertiary" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -456,7 +470,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/remark"
-                        android:textColor="#2A2C30"
+                        android:textColor="@color/text_primary"
                         android:textSize="15sp" />
 
                     <EditText
@@ -471,8 +485,8 @@
                         android:inputType="textCapSentences|textMultiLine"
                         android:maxLines="2"
                         android:padding="0dp"
-                        android:textColor="#2A2C30"
-                        android:textColorHint="#B8BDC6"
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_tertiary"
                         android:textSize="14sp" />
 
                     <ImageView
@@ -480,13 +494,13 @@
                         android:layout_height="18dp"
                         android:layout_marginStart="8dp"
                         android:src="@drawable/ic_edit"
-                        app:tint="#80858F" />
+                        app:tint="@color/text_secondary" />
                 </LinearLayout>
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="#F0F1F4" />
+                    android:background="@color/divider_soft" />
 
                 <LinearLayout
                     android:id="@+id/layout_exclude_stats"
@@ -499,7 +513,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/exclude_stats"
-                        android:textColor="#2A2C30"
+                        android:textColor="@color/text_primary"
                         android:textSize="15sp" />
 
                     <View
@@ -516,7 +530,7 @@
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:background="#F0F1F4" />
+                    android:background="@color/divider_soft" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -528,7 +542,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/record_date"
-                        android:textColor="#2A2C30"
+                        android:textColor="@color/text_primary"
                         android:textSize="15sp" />
 
                     <TextView
@@ -537,9 +551,10 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="16dp"
                         android:layout_weight="1"
+                        android:fontFeatureSettings="tnum"
                         android:gravity="end"
-                        android:text="2026年05月04日 20:25"
-                        android:textColor="#6E737D"
+                        android:text="2026-05-04 20:25"
+                        android:textColor="@color/text_secondary"
                         android:textSize="14sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -559,7 +574,7 @@
                     android:paddingHorizontal="16dp"
                     android:paddingVertical="12dp"
                     android:text="@string/refund_record"
-                    android:textColor="#1A2744"
+                    android:textColor="@color/text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
@@ -585,7 +600,7 @@
                     android:paddingHorizontal="16dp"
                     android:paddingVertical="12dp"
                     android:text="@string/original_bill_refund_source"
-                    android:textColor="#1A2744"
+                    android:textColor="@color/text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 

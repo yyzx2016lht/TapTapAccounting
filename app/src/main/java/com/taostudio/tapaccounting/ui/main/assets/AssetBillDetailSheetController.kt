@@ -32,6 +32,8 @@ import com.taostudio.tapaccounting.logic.BillDisplayFormatter
 import com.taostudio.tapaccounting.logic.CurrencyManager
 import com.taostudio.tapaccounting.logic.BillMutationService
 import com.taostudio.tapaccounting.ui.activity.EditBillActivity
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import com.taostudio.tapaccounting.ui.dialog.AmountKeypadDialog
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import com.taostudio.tapaccounting.ui.billdetail.AssetDisplay
 import com.taostudio.tapaccounting.ui.billdetail.BillDetailSheetActions
@@ -111,6 +113,8 @@ internal class AssetBillDetailSheetController(
             val bsDialog = dialog as? BottomSheetDialog ?: return@setOnShowListener
             val bottomSheetView =
                 bsDialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return@setOnShowListener
+            bottomSheetView.setBackgroundColor(Color.TRANSPARENT)
+            EdgeToEdgeInsets.prepareBottomSheetDialog(bsDialog.window, contentView)
             val behavior = BottomSheetBehavior.from(bottomSheetView)
             val screenHeight = activity.resources.displayMetrics.heightPixels
             contentView.post {
@@ -155,6 +159,17 @@ internal class AssetBillDetailSheetController(
 
         val defaultRefundAmount = editingRefund?.amount ?: originalBill.amount
         etRefundAmount.setText(String.format(Locale.getDefault(), "%.2f", defaultRefundAmount))
+        etRefundAmount.showSoftInputOnFocus = false
+        etRefundAmount.isFocusable = false
+        etRefundAmount.isCursorVisible = false
+        etRefundAmount.setOnClickListener {
+            AmountKeypadDialog.show(
+                context = activity,
+                initialAmount = etRefundAmount.text?.toString().orEmpty()
+            ) { result ->
+                etRefundAmount.setText(result)
+            }
+        }
 
         var selectedAccount = editingRefund?.accountName ?: originalBill.accountName
         tvRefundAccount.text = selectedAccount

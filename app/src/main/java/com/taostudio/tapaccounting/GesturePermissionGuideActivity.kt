@@ -26,7 +26,9 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 
 class GesturePermissionGuideActivity : AppCompatActivity() {
     private companion object {
@@ -61,6 +63,7 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
         renderGuideItems()
     }
 
@@ -75,66 +78,48 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
         }
     }
 
+    private fun color(resId: Int): Int = ContextCompat.getColor(this, resId)
+
     private fun buildContentView(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.parseColor("#F5F7FA"))
+            setBackgroundColor(color(R.color.page_background))
         }
 
-        val header = FrameLayout(this).apply {
-            setBackgroundColor(Color.WHITE)
-            elevation = dp(4).toFloat()
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(56)
-            )
+        val header = SecondaryPageHeaderView(this).apply {
+            setTitle(getString(R.string.quick_accounting_ready))
+            applyEdgeToEdge(window)
         }
-        header.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_chevron_left)
-            setColorFilter(Color.parseColor("#333333"))
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = selectableBorderless()
-            setOnClickListener { finish() }
-        }, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.CENTER_VERTICAL or Gravity.START).apply {
-            marginStart = dp(8)
-        })
-        header.addView(TextView(this).apply {
-            text = getString(R.string.quick_accounting_ready)
-            setTextColor(Color.parseColor("#333333"))
-            textSize = 18f
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-        }, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.CENTER
-        ))
+        header.findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
         root.addView(header)
 
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false
         }
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(24))
         }
+        EdgeToEdgeInsets.applyBottomNavPadding(scroll)
 
         content.addView(CardView(this).apply {
             radius = dp(16).toFloat()
             cardElevation = 0f
-            setCardBackgroundColor(Color.parseColor("#FFFFFF"))
+            setCardBackgroundColor(color(R.color.surface_card))
             useCompatPadding = false
             addView(LinearLayout(this@GesturePermissionGuideActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(16), dp(14), dp(16), dp(14))
                 addView(TextView(this@GesturePermissionGuideActivity).apply {
                     text = getString(R.string.prepare_gesture_action)
-                    setTextColor(Color.parseColor("#1A2744"))
+                    setTextColor(color(R.color.text_primary))
                     textSize = 16f
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
                 })
                 summaryText = TextView(this@GesturePermissionGuideActivity).apply {
-                    setTextColor(Color.parseColor("#6D7785"))
+                    setTextColor(color(R.color.text_secondary))
                     textSize = 12f
                     setLineSpacing(dp(3).toFloat(), 1f)
                     setPadding(0, dp(6), 0, 0)
@@ -176,7 +161,7 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
         summaryText.text = if (missing == 0) {
             getString(R.string.prepared_count_ready_fmt, verifiedRequired, requiredCount)
         } else {
-            getString(R.string.prepared_count_pending_fmt, missing)
+            "还有 $missing 个必要项待开启，建议按顺序优先完成，保障快捷记账稳定触发。"
         }
         val overlayReady = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)
         tryOverlayButton.text = getString(
@@ -198,28 +183,28 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
         return CardView(this).apply {
             radius = dp(16).toFloat()
             cardElevation = 0f
-            setCardBackgroundColor(Color.WHITE)
+            setCardBackgroundColor(color(R.color.surface_card))
             addView(LinearLayout(this@GesturePermissionGuideActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(16), dp(14), dp(16), dp(14))
                 addView(TextView(this@GesturePermissionGuideActivity).apply {
                     text = getString(R.string.overlay_preview_title)
-                    setTextColor(Color.parseColor("#1A2744"))
+                    setTextColor(color(R.color.text_primary))
                     textSize = 16f
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
                 })
                 addView(TextView(this@GesturePermissionGuideActivity).apply {
                     text = getString(R.string.overlay_preview_desc)
-                    setTextColor(Color.parseColor("#6D7785"))
+                    setTextColor(color(R.color.text_secondary))
                     textSize = 12f
                     setPadding(0, dp(4), 0, dp(12))
                 })
                 addView(FrameLayout(this@GesturePermissionGuideActivity).apply {
-                    background = roundedBg(Color.parseColor("#EDEFFA"), dp(14).toFloat())
+                    background = roundedBg(color(R.color.brand_primary_soft), dp(14).toFloat())
                     setPadding(dp(18), dp(16), dp(18), dp(16))
                     addView(LinearLayout(this@GesturePermissionGuideActivity).apply {
                         orientation = LinearLayout.VERTICAL
-                        background = roundedBg(Color.WHITE, dp(16).toFloat())
+                        background = roundedBg(color(R.color.surface_card), dp(16).toFloat())
                         setPadding(dp(16), dp(14), dp(16), dp(14))
                         val amountRow = LinearLayout(this@GesturePermissionGuideActivity).apply {
                             orientation = LinearLayout.HORIZONTAL
@@ -227,21 +212,21 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
                         }
                         amountRow.addView(TextView(this@GesturePermissionGuideActivity).apply {
                             text = "0.00"
-                            setTextColor(Color.parseColor("#1A2744"))
+                            setTextColor(color(R.color.text_primary))
                             textSize = 28f
                             setTypeface(typeface, android.graphics.Typeface.BOLD)
                         }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                         amountRow.addView(TextView(this@GesturePermissionGuideActivity).apply {
                             text = getString(R.string.type_expense)
-                            setTextColor(Color.parseColor("#5C6BC0"))
+                            setTextColor(color(R.color.brand_primary))
                             textSize = 12f
                             setPadding(dp(10), dp(4), dp(10), dp(4))
-                            background = roundedBg(Color.parseColor("#EDEFFA"), dp(12).toFloat())
+                            background = roundedBg(color(R.color.brand_primary_soft), dp(12).toFloat())
                         })
                         addView(amountRow)
                         addView(TextView(this@GesturePermissionGuideActivity).apply {
                             text = "餐饮  ·  微信"
-                            setTextColor(Color.parseColor("#8A98AD"))
+                            setTextColor(color(R.color.text_tertiary))
                             textSize = 13f
                             setPadding(0, dp(10), 0, 0)
                         })
@@ -249,7 +234,7 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
                 })
                 tryOverlayButton = MaterialButton(this@GesturePermissionGuideActivity).apply {
                     textSize = 13f
-                    cornerRadius = dp(10)
+                    cornerRadius = dp(12)
                     isAllCaps = false
                     insetTop = 0
                     insetBottom = 0
@@ -258,7 +243,7 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
                 }
                 addView(tryOverlayButton, LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(40)
+                    dp(44)
                 ).apply { topMargin = dp(12) })
             })
         }
@@ -277,14 +262,14 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
 
     private fun styleGuideButton(button: MaterialButton, emphasize: Boolean) {
         if (emphasize) {
-            button.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#5C6BC0"))
+            button.backgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.brand_primary))
             button.strokeWidth = 0
             button.setTextColor(Color.WHITE)
         } else {
-            button.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-            button.strokeColor = android.content.res.ColorStateList.valueOf(Color.parseColor("#C5CEF0"))
+            button.backgroundTintList = android.content.res.ColorStateList.valueOf(color(R.color.surface_card))
+            button.strokeColor = android.content.res.ColorStateList.valueOf(color(R.color.brand_primary_border))
             button.strokeWidth = dp(1)
-            button.setTextColor(Color.parseColor("#5C6BC0"))
+            button.setTextColor(color(R.color.brand_primary))
         }
     }
 
@@ -343,7 +328,7 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
         return CardView(this).apply {
             radius = dp(16).toFloat()
             cardElevation = 0f
-            setCardBackgroundColor(Color.WHITE)
+            setCardBackgroundColor(color(R.color.surface_card))
             useCompatPadding = false
             addView(LinearLayout(this@GesturePermissionGuideActivity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -355,7 +340,7 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
                 }
                 titleRow.addView(TextView(this@GesturePermissionGuideActivity).apply {
                     text = item.title
-                    setTextColor(Color.parseColor("#1A2744"))
+                    setTextColor(color(R.color.text_primary))
                     textSize = 15f
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -371,7 +356,7 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
 
                 addView(TextView(this@GesturePermissionGuideActivity).apply {
                     text = item.desc
-                    setTextColor(Color.parseColor("#7B8794"))
+                    setTextColor(color(R.color.text_secondary))
                     textSize = 12f
                     setLineSpacing(dp(3).toFloat(), 1f)
                     setPadding(0, dp(6), 0, dp(10))
@@ -381,7 +366,7 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
                 addView(MaterialButton(this@GesturePermissionGuideActivity).apply {
                     text = item.actionText
                     textSize = 13f
-                    cornerRadius = dp(10)
+                    cornerRadius = dp(12)
                     isAllCaps = false
                     insetTop = 0
                     insetBottom = 0
@@ -389,23 +374,23 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
                     setOnClickListener { item.onAction() }
                 }, LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(40)
+                    dp(44)
                 ))
             })
         }
     }
 
     private fun ready(label: String) =
-        StatusStyle(label, Color.parseColor("#1B7F4B"), Color.parseColor("#E8F7EF"), true)
+        StatusStyle(label, color(R.color.success_color), color(R.color.income_soft), true)
 
     private fun actionNeeded(label: String) =
-        StatusStyle(label, Color.parseColor("#C24132"), Color.parseColor("#FDECE9"), false)
+        StatusStyle(label, color(R.color.danger_color), color(R.color.expense_soft), false)
 
     private fun manual(label: String) =
-        StatusStyle(label, Color.parseColor("#9A6500"), Color.parseColor("#FFF5D8"), false)
+        StatusStyle(label, color(R.color.warning_text_strong), color(R.color.warning_soft), false)
 
     private fun optional(label: String) =
-        StatusStyle(label, Color.parseColor("#607D8B"), Color.parseColor("#EDF4F7"), true)
+        StatusStyle(label, color(R.color.text_secondary), color(R.color.surface_secondary), true)
 
     private fun isIgnoringBatteryOptimizations(): Boolean {
         return runCatching {

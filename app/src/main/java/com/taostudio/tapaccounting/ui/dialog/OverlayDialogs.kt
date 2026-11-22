@@ -1658,12 +1658,22 @@ object OverlayDialogs {
         targetCurrency: String,
         initialRate: Double?,
         onConfirm: (Double, Double, Double) -> Unit,
-        onDismissed: (() -> Unit)? = null
+        onDismissed: (() -> Unit)? = null,
+        isTransfer: Boolean = true
     ) {
         fun createDialog(baseCtx: Context): AlertDialog {
             val themeContext = ContextThemeWrapper(baseCtx, R.style.Theme_TapAccounting)
             val view = LayoutInflater.from(themeContext).inflate(R.layout.dialog_exchange_rate, null)
             val dialog = AlertDialog.Builder(themeContext).setView(view).setCancelable(false).create()
+
+            val tvSourceAmountLabel = view.findViewById<TextView>(R.id.tv_source_amount_label)
+            val tvTargetAmountLabel = view.findViewById<TextView>(R.id.tv_target_amount_label)
+            val tvTargetCurrencyHint = view.findViewById<TextView>(R.id.tv_target_currency_hint)
+            if (!isTransfer) {
+                tvSourceAmountLabel?.text = ctx.getString(R.string.original_currency_amount)
+                tvTargetAmountLabel?.text = ctx.getString(R.string.converted_entry_amount)
+                tvTargetCurrencyHint?.text = ctx.getString(R.string.converted_to_account_currency)
+            }
 
             val etSource = view.findViewById<EditText>(R.id.et_source_amount)
             val tvSourceCurrency = view.findViewById<TextView>(R.id.tv_source_currency)
@@ -1685,14 +1695,14 @@ object OverlayDialogs {
                 val rateTarget = com.taostudio.tapaccounting.logic.CurrencyManager.getRate(targetCurrency) ?: 1.0
                 if (rateSource != 0.0) currentRate = rateTarget / rateSource
             }
-            etRate.setText(String.format("%.6f", currentRate))
+            etRate.setText(String.format(java.util.Locale.US, "%.4f", currentRate))
             etTarget.setText(String.format("%.2f", sourceAmount * currentRate))
 
             fun updateFormula() {
                 val sVal = etSource.text.toString().toDoubleOrNull() ?: 0.0
                 val rVal = etRate.text.toString().toDoubleOrNull() ?: 0.0
                 val tVal = etTarget.text.toString().toDoubleOrNull() ?: 0.0
-                tvFormula.text = ctx.getString(R.string.currency_conversion, "${String.format("%.2f", sVal)} $sourceCurrency × ${String.format("%.4f", rVal)} = ${String.format("%.2f", tVal)} $targetCurrency")
+                tvFormula.text = ctx.getString(R.string.currency_conversion, "${String.format("%.2f", sVal)} $sourceCurrency × ${String.format(java.util.Locale.US, "%.4f", rVal)} = ${String.format("%.2f", tVal)} $targetCurrency")
             }
             updateFormula()
 
@@ -1718,7 +1728,7 @@ object OverlayDialogs {
                         val sVal = etSource.text.toString().toDoubleOrNull() ?: 0.0
                         val tVal = etTarget.text.toString().toDoubleOrNull() ?: 0.0
                         if (sVal != 0.0 && !etRate.hasFocus()) {
-                            etRate.setText(String.format("%.6f", tVal / sVal))
+                            etRate.setText(String.format(java.util.Locale.US, "%.4f", tVal / sVal))
                         }
                         updateFormula()
                     }
@@ -1733,7 +1743,7 @@ object OverlayDialogs {
                 val rateTarget = com.taostudio.tapaccounting.logic.CurrencyManager.getRate(targetCurrency) ?: 1.0
                 if (rateSource != 0.0) {
                     val newRate = rateTarget / rateSource
-                    etRate.setText(String.format("%.6f", newRate))
+                    etRate.setText(String.format(java.util.Locale.US, "%.4f", newRate))
                     val sVal = etSource.text.toString().toDoubleOrNull() ?: 0.0
                     etTarget.setText(String.format("%.2f", sVal * newRate))
                     updateFormula()
@@ -1851,11 +1861,11 @@ object OverlayDialogs {
                 val df = java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
                 val dp = ctx.resources.displayMetrics.density
 
-                // —— 外层容器：圆角白卡片 ——
+                // —— 外层容器：暖纸卡片 ——
                 val container = android.widget.LinearLayout(themeContext).apply {
                     orientation = android.widget.LinearLayout.VERTICAL
                     background = androidx.core.content.ContextCompat.getDrawable(
-                        themeContext, com.taostudio.tapaccounting.R.drawable.shape_dialog_bg)
+                        themeContext, R.drawable.bg_overlay_accounting_panel)
                     layoutParams = android.widget.LinearLayout.LayoutParams(
                         android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                         android.widget.LinearLayout.LayoutParams.MATCH_PARENT)
@@ -1866,12 +1876,12 @@ object OverlayDialogs {
                     text = ctx.getString(R.string.refund_source_bill_title)
                     textSize = 16f
                     setTypeface(null, android.graphics.Typeface.BOLD)
-                    setTextColor(android.graphics.Color.parseColor("#1A1A1A"))
+                    setTextColor(themeContext.getColor(R.color.text_primary))
                     gravity = android.view.Gravity.CENTER
                     layoutParams = android.widget.LinearLayout.LayoutParams(
                         android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                         android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).also {
-                        it.setMargins(0, (20 * dp).toInt(), 0, (14 * dp).toInt())
+                        it.setMargins(0, (18 * dp).toInt(), 0, (14 * dp).toInt())
                     }
                 }
                 container.addView(tvTitle)
@@ -1880,7 +1890,7 @@ object OverlayDialogs {
                 container.addView(android.view.View(themeContext).apply {
                     layoutParams = android.widget.LinearLayout.LayoutParams(
                         android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 1)
-                    setBackgroundColor(android.graphics.Color.parseColor("#F0F0F0"))
+                    setBackgroundColor(themeContext.getColor(R.color.divider_soft))
                 })
 
                 // —— 搜索框（带圆角背景） ——
@@ -1893,13 +1903,15 @@ object OverlayDialogs {
                     }
                 }
                 val searchBg = android.graphics.drawable.GradientDrawable().apply {
-                    setColor(android.graphics.Color.parseColor("#F5F5F5"))
-                    cornerRadius = (10 * dp)
+                    setColor(themeContext.getColor(R.color.surface_slot))
+                    cornerRadius = (12 * dp)
                 }
                 val etSearch = android.widget.EditText(themeContext).apply {
                     hint = ctx.getString(R.string.search_category_or_remark)
                     textSize = 13f
                     maxLines = 1
+                    setTextColor(themeContext.getColor(R.color.text_primary))
+                    setHintTextColor(themeContext.getColor(R.color.text_tertiary))
                     inputType = android.text.InputType.TYPE_CLASS_TEXT
                     background = searchBg
                     val dp10 = (10 * dp).toInt()
@@ -1930,7 +1942,7 @@ object OverlayDialogs {
                         text = footerHintText
                         textSize = 11.5f
                         gravity = android.view.Gravity.CENTER
-                        setTextColor(android.graphics.Color.parseColor("#999999"))
+                        setTextColor(themeContext.getColor(R.color.text_tertiary))
                         val dp12 = (12 * dp).toInt()
                         val dp6 = (6 * dp).toInt()
                         setPadding(dp12, dp6, dp12, dp6)
@@ -1945,7 +1957,7 @@ object OverlayDialogs {
                 container.addView(android.view.View(themeContext).apply {
                     layoutParams = android.widget.LinearLayout.LayoutParams(
                         android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 1)
-                    setBackgroundColor(android.graphics.Color.parseColor("#F0F0F0"))
+                    setBackgroundColor(themeContext.getColor(R.color.divider_soft))
                 })
 
                 var selectedBill: com.taostudio.tapaccounting.data.local.entity.Bill? = null
@@ -1987,14 +1999,22 @@ object OverlayDialogs {
                         return
                     }
 
-                    val checkBoxes = mutableListOf<android.widget.CheckBox>()
+                    val radioButtons = mutableListOf<android.widget.RadioButton>()
+                    val brandColor = themeContext.getColor(R.color.brand_primary)
+                    val radioTint = android.content.res.ColorStateList(
+                        arrayOf(
+                            intArrayOf(android.R.attr.state_checked),
+                            intArrayOf()
+                        ),
+                        intArrayOf(brandColor, themeContext.getColor(R.color.text_tertiary))
+                    )
 
                     loadedBills.forEachIndexed { index, bill ->
                         val isSelected = (selectedBill?.id == bill.id)
 
                         // 选中高亮背景
                         val itemBg = if (isSelected)
-                            android.graphics.drawable.ColorDrawable(android.graphics.Color.parseColor("#FFF3F3"))
+                            android.graphics.drawable.ColorDrawable(themeContext.getColor(R.color.brand_primary_soft))
                         else
                             android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)
 
@@ -2009,20 +2029,22 @@ object OverlayDialogs {
                             isFocusable = true
                         }
 
-                        val cb = android.widget.CheckBox(themeContext).apply {
+                        val rb = android.widget.RadioButton(themeContext).apply {
                             id = android.view.View.generateViewId()
                             isChecked = isSelected
+                            buttonTintList = radioTint
                             layoutParams = android.widget.LinearLayout.LayoutParams(
                                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT)
                         }
-                        checkBoxes.add(cb)
+                        radioButtons.add(rb)
 
                         val textLayout = android.widget.LinearLayout(themeContext).apply {
                             orientation = android.widget.LinearLayout.VERTICAL
                             layoutParams = android.widget.LinearLayout.LayoutParams(0,
                                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f).also {
                                 it.marginStart = (10 * dp).toInt()
+                                it.marginEnd = (8 * dp).toInt()
                             }
                         }
 
@@ -2030,17 +2052,19 @@ object OverlayDialogs {
                             text = bill.categoryName.ifEmpty { ctx.getString(R.string.uncategorized) }
                             textSize = 14f
                             setTypeface(null, android.graphics.Typeface.BOLD)
-                            setTextColor(android.graphics.Color.parseColor("#1A1A1A"))
+                            setTextColor(themeContext.getColor(R.color.text_primary))
                         }
 
                         val detailSb = StringBuilder(df.format(java.util.Date(normalizedTimeMillis(bill.time))))
-                        if (bill.bookName.isNotEmpty()) detailSb.append("  ·  ${bill.bookName}")
-                        if (bill.accountName.isNotEmpty()) detailSb.append("  ·  ${bill.accountName}")
-                        if (bill.remark.isNotEmpty())      detailSb.append("  ·  ${bill.remark}")
+                        if (bill.bookName.isNotEmpty()) detailSb.append(" · ${bill.bookName}")
+                        if (bill.accountName.isNotEmpty()) detailSb.append(" · ${bill.accountName}")
+                        if (bill.remark.isNotEmpty())      detailSb.append(" · ${bill.remark}")
                         val tvDetail = android.widget.TextView(themeContext).apply {
                             text = detailSb.toString()
-                            textSize = 11f
-                            setTextColor(android.graphics.Color.parseColor("#AAAAAA"))
+                            textSize = 11.5f
+                            maxLines = 1
+                            ellipsize = android.text.TextUtils.TruncateAt.END
+                            setTextColor(themeContext.getColor(R.color.text_secondary))
                             layoutParams = android.widget.LinearLayout.LayoutParams(
                                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).also {
@@ -2048,13 +2072,15 @@ object OverlayDialogs {
                             }
                         }
 
+                        val formattedAmt = com.taostudio.tapaccounting.AmountFormatHelper.formatAmount(bill.amount)
                         val tvAmount = android.widget.TextView(themeContext).apply {
                             text = if (bill.currency.equals("CNY", ignoreCase = true)) {
-                                "-¥${String.format(java.util.Locale.getDefault(), "%.2f", bill.amount)}"
+                                "-¥$formattedAmt"
                             } else {
-                                "-${String.format(java.util.Locale.getDefault(), "%.2f", bill.amount)} ${bill.currency}"
+                                "-$formattedAmt ${bill.currency}"
                             }
                             textSize = 15f
+                            fontFeatureSettings = "tnum"
                             setTypeface(null, android.graphics.Typeface.BOLD)
                             setTextColor(BillColors.expense)
                             gravity = android.view.Gravity.END
@@ -2062,22 +2088,22 @@ object OverlayDialogs {
 
                         textLayout.addView(tvCat)
                         textLayout.addView(tvDetail)
-                        itemLayout.addView(cb)
+                        itemLayout.addView(rb)
                         itemLayout.addView(textLayout)
                         itemLayout.addView(tvAmount)
 
                         val clickAction = {
-                            val wasChecked = cb.isChecked
-                            checkBoxes.forEach { it.isChecked = false }
-                            cb.isChecked = !wasChecked
-                            selectedBill = if (cb.isChecked) bill else null
+                            val wasChecked = rb.isChecked
+                            radioButtons.forEach { it.isChecked = false }
+                            rb.isChecked = !wasChecked
+                            selectedBill = if (rb.isChecked) bill else null
                             // 刷新高亮
                             renderList()
                         }
                         itemLayout.setOnClickListener { clickAction() }
-                        cb.setOnClickListener {
-                            val isNowChecked = cb.isChecked
-                            checkBoxes.filter { it != cb }.forEach { it.isChecked = false }
+                        rb.setOnClickListener {
+                            val isNowChecked = rb.isChecked
+                            radioButtons.filter { it != rb }.forEach { it.isChecked = false }
                             selectedBill = if (isNowChecked) bill else null
                             renderList()
                         }
@@ -2092,7 +2118,7 @@ object OverlayDialogs {
                                     it.marginStart = (56 * dp).toInt()
                                     it.marginEnd   = (16 * dp).toInt()
                                 }
-                                setBackgroundColor(android.graphics.Color.parseColor("#F0F0F0"))
+                                setBackgroundColor(themeContext.getColor(R.color.divider_soft))
                             })
                         }
                     }
@@ -2177,16 +2203,16 @@ object OverlayDialogs {
                     }
                 })
 
-                // —— 按钮行：固定高度，按钮在上下方向居中 ——
+                // —— 按钮行：完整触控高度与底部安全留白 ——
                 val btnRow = android.widget.LinearLayout(themeContext).apply {
                     orientation = android.widget.LinearLayout.HORIZONTAL
                     gravity = android.view.Gravity.CENTER
                     val dp16 = (16 * dp).toInt()
-                    setPadding(dp16, 0, dp16, 0)
-                    // 固定高度，使按钮在分割线与底部之间完全垂直居中
+                    val dp12 = (12 * dp).toInt()
+                    setPadding(dp16, dp12, dp16, dp16)
                     layoutParams = android.widget.LinearLayout.LayoutParams(
                         android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                        (64 * dp).toInt())
+                        android.widget.LinearLayout.LayoutParams.WRAP_CONTENT)
                 }
 
                 try {
@@ -2197,16 +2223,16 @@ object OverlayDialogs {
                     // 公共按钮背景：填充色圆角，无描边
                     fun makeBtnBg(fillColor: Int) = android.graphics.drawable.GradientDrawable().apply {
                         setColor(fillColor)
-                        cornerRadius = (24 * dp)
+                        cornerRadius = (14 * dp)
                     }
 
                     val btnCancel = android.widget.Button(themeContext).apply {
                         text = ctx.getString(R.string.cancel)
                         textSize = 14f
-                        setTextColor(android.graphics.Color.parseColor("#888888"))
-                        background = makeBtnBg(android.graphics.Color.parseColor("#F2F2F2"))
+                        setTextColor(themeContext.getColor(R.color.dialog_button_cancel_text))
+                        background = makeBtnBg(themeContext.getColor(R.color.surface_slot))
                         layoutParams = android.widget.LinearLayout.LayoutParams(
-                            0, (40 * dp).toInt(), 1f).also {
+                            0, (44 * dp).toInt(), 1f).also {
                             it.marginEnd = (6 * dp).toInt()
                         }
                         setPadding(0, 0, 0, 0)
@@ -2223,10 +2249,10 @@ object OverlayDialogs {
                         val btnUnlink = android.widget.Button(themeContext).apply {
                             text = ctx.getString(R.string.refund_unlink)
                             textSize = 14f
-                            setTextColor(android.graphics.Color.parseColor("#B91C1C"))
-                            background = makeBtnBg(android.graphics.Color.parseColor("#F2F2F2"))
+                            setTextColor(themeContext.getColor(R.color.danger_color))
+                            background = makeBtnBg(themeContext.getColor(R.color.expense_soft))
                             layoutParams = android.widget.LinearLayout.LayoutParams(
-                                0, (40 * dp).toInt(), 1f).also {
+                                0, (44 * dp).toInt(), 1f).also {
                                 it.marginStart = (6 * dp).toInt()
                                 it.marginEnd = (6 * dp).toInt()
                             }
@@ -2243,11 +2269,11 @@ object OverlayDialogs {
                     val btnConfirm = android.widget.Button(themeContext).apply {
                         text = ctx.getString(R.string.confirm)
                         textSize = 14f
-                        setTextColor(android.graphics.Color.parseColor("#FFFFFF"))
+                        setTextColor(themeContext.getColor(R.color.on_brand_primary))
                         setTypeface(null, android.graphics.Typeface.BOLD)
-                        background = makeBtnBg(android.graphics.Color.parseColor("#E53935"))
+                        background = makeBtnBg(themeContext.getColor(R.color.brand_primary))
                         layoutParams = android.widget.LinearLayout.LayoutParams(
-                            0, (40 * dp).toInt(), 1f).also {
+                            0, (44 * dp).toInt(), 1f).also {
                             it.marginStart = (6 * dp).toInt()
                         }
                         setPadding(0, 0, 0, 0)
@@ -2266,8 +2292,9 @@ object OverlayDialogs {
                     btnRow.addView(btnCancel)
                     btnRow.addView(btnConfirm)
                     container.addView(btnRow)
+                    com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(container)
 
-                    val targetHeight = (ctx.resources.displayMetrics.heightPixels * 0.50f).toInt()
+                    val targetHeight = (ctx.resources.displayMetrics.heightPixels * 0.58f).toInt()
                     showStyledDialog(
                         dialog = alertDialog,
                         ctx = ctx,

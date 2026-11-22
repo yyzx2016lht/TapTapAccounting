@@ -7,6 +7,7 @@
     android:orientation="vertical">
 
     <RelativeLayout
+        android:id="@+id/budget_top_bar"
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:background="@color/surface_card"
@@ -77,6 +78,7 @@
     </RelativeLayout>
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/nsv_budget_manage"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -393,7 +395,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:background="@drawable/bg_stats_metric_tile"
+                            android:background="@drawable/bg_stats_entry_tile"
                             android:clickable="true"
                             android:focusable="true"
                             android:foreground="?attr/selectableItemBackground"
@@ -403,6 +405,8 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:maxLines="1"
+                                android:ellipsize="end"
                                 android:text="@string/budget_copy_previous"
                                 android:textColor="@color/stats_segmented_text_active"
                                 android:textSize="@dimen/text_size_13"
@@ -423,7 +427,7 @@
                             android:layout_height="wrap_content"
                             android:layout_marginHorizontal="8dp"
                             android:layout_weight="1"
-                            android:background="@drawable/bg_stats_metric_tile"
+                            android:background="@drawable/bg_stats_entry_tile"
                             android:clickable="true"
                             android:focusable="true"
                             android:foreground="?attr/selectableItemBackground"
@@ -433,6 +437,8 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:maxLines="1"
+                                android:ellipsize="end"
                                 android:text="@string/budget_suggest_advanced"
                                 android:textColor="@color/stats_segmented_text_active"
                                 android:textSize="@dimen/text_size_13"
@@ -452,7 +458,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:background="@drawable/bg_stats_metric_tile"
+                            android:background="@drawable/bg_stats_entry_tile"
                             android:clickable="true"
                             android:focusable="true"
                             android:foreground="?attr/selectableItemBackground"

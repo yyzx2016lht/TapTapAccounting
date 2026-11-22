@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/page_background"
+    android:background="@drawable/bg_bottom_sheet"
     android:orientation="vertical"
     android:paddingStart="20dp"
     android:paddingTop="12dp"
@@ -15,12 +15,12 @@
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginBottom="14dp"
-        android:background="@drawable/bg_rule_subtle_chip" />
+        android:background="@drawable/bg_stats_sheet_handle" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_bill_item_chat"
+        android:background="@drawable/bg_stats_card_inset"
         android:orientation="vertical"
         android:padding="16dp">
 
@@ -54,7 +54,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/recurring_auto_detect_guide_title"
-                    android:textColor="#111827"
+                    android:textColor="@color/text_primary"
                     android:textSize="@dimen/text_size_18"
                     android:textStyle="bold" />
 
@@ -63,7 +63,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
                     android:text="@string/recurring_auto_detect_guide_subtitle"
-                    android:textColor="#7A8598"
+                    android:textColor="@color/text_tertiary"
                     android:textSize="@dimen/text_size_12" />
             </LinearLayout>
         </LinearLayout>
@@ -74,14 +74,14 @@
             android:layout_marginTop="14dp"
             android:lineSpacingExtra="2dp"
             android:text="@string/recurring_auto_detect_guide_message"
-            android:textColor="#4B5563"
+            android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_size_14" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:background="@drawable/bg_stats_metric_tile"
+            android:background="@drawable/bg_stats_field_box"
             android:orientation="vertical"
             android:padding="12dp">
 
@@ -89,7 +89,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/recurring_auto_detect_guide_point_review"
-                android:textColor="#333333"
+                android:textColor="@color/text_primary"
                 android:textSize="@dimen/text_size_13" />
 
             <TextView
@@ -97,7 +97,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text="@string/recurring_auto_detect_guide_point_safe"
-                android:textColor="#333333"
+                android:textColor="@color/text_primary"
                 android:textSize="@dimen/text_size_13" />
         </LinearLayout>
     </LinearLayout>
@@ -122,6 +122,6 @@
         android:background="?attr/selectableItemBackground"
         android:gravity="center"
         android:text="@string/recurring_auto_detect_guide_later"
-        android:textColor="#6B7280"
+        android:textColor="@color/text_secondary"
         android:textSize="@dimen/text_size_13" />
 </LinearLayout>

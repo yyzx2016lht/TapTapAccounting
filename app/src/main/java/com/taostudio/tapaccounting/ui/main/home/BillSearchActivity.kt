@@ -1,12 +1,12 @@
 package com.taostudio.tapaccounting.ui.main.home
 
-import android.app.DatePickerDialog
 import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.util.TypedValue
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -144,7 +144,8 @@ class BillSearchActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_bill_search)
-
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applySurfaceStatusBar(window, decorFitsSystemWindows = false)
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyStatusBarTopPadding(findViewById(R.id.layout_search_header))
 
         pillTime = findViewById(R.id.filter_time_touch)
         pillBook = findViewById(R.id.filter_book_touch)
@@ -160,6 +161,8 @@ class BillSearchActivity : AppCompatActivity() {
         ivFilterBookArrow = findViewById(R.id.iv_filter_book_arrow)
         ivFilterMoreArrow = findViewById(R.id.iv_filter_more_arrow)
         layoutMultiSelectActions = findViewById(R.id.layout_multi_select_actions)
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(rvResults)
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(layoutMultiSelectActions)
         tvMsSummary = findViewById(R.id.tv_ms_summary)
         btnMsDelete = findViewById(R.id.btn_ms_delete)
         btnMsExcludeStats = findViewById(R.id.btn_ms_exclude_stats)
@@ -209,12 +212,16 @@ class BillSearchActivity : AppCompatActivity() {
                 }
             }
         })
-        etSearch.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+        etSearch.setOnEditorActionListener { _, actionId, event ->
+            val isSearchAction = actionId == EditorInfo.IME_ACTION_SEARCH ||
+                actionId == EditorInfo.IME_ACTION_DONE ||
+                (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_UP)
+            if (isSearchAction) {
                 searchJob?.cancel()
                 applyFilter(etSearch.text?.toString().orEmpty().trim())
-                val imm = getSystemService(InputMethodManager::class.java)
-                imm?.hideSoftInputFromWindow(etSearch.windowToken, 0)
+                etSearch.clearFocus()
+                getSystemService(InputMethodManager::class.java)
+                    ?.hideSoftInputFromWindow(etSearch.windowToken, 0)
                 true
             } else false
         }
@@ -315,6 +322,12 @@ class BillSearchActivity : AppCompatActivity() {
             holder.tvSumExpense.text = formatSummaryAmount(expense)
             holder.tvSumIncome.text = formatSummaryAmount(income)
             holder.tvSumBalance.text = formatSummaryAmount(balance)
+            holder.tvSumBalance.setTextColor(
+                getColor(if (balance < -0.005) R.color.expense_color else R.color.text_primary)
+            )
+            holder.tvSumExpense.fontFeatureSettings = "tnum"
+            holder.tvSumIncome.fontFeatureSettings = "tnum"
+            holder.tvSumBalance.fontFeatureSettings = "tnum"
             holder.tvSumTransfer.text = formatSummaryAmount(transfer)
             holder.tvSumRefund.text = formatSummaryAmount(refund)
             holder.tvSumExcluded.text = formatSummaryAmount(excluded)
@@ -439,11 +452,16 @@ class BillSearchActivity : AppCompatActivity() {
         val dialog = BottomSheetDialog(this)
         filterSheet = dialog
         openPanel = panel
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(shell)
         dialog.setContentView(shell)
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        dialog.window?.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
+        )
         dialog.setOnShowListener {
             val bottomSheet = dialog.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
                 ?: return@setOnShowListener
+            com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.prepareBottomSheetWindow(dialog.window, shell)
             val bars = ViewCompat.getRootWindowInsets(window.decorView)
                 ?.getInsets(WindowInsetsCompat.Type.systemBars())
             val availableHeight = resources.displayMetrics.heightPixels - (bars?.top ?: 0) - (bars?.bottom ?: 0)
@@ -660,11 +678,20 @@ class BillSearchActivity : AppCompatActivity() {
         }
 
         fun pickDate(isStart: Boolean) {
-            val cal = Calendar.getInstance()
-            (if (isStart) draftStart else draftEnd)?.let { cal.timeInMillis = it }
-            DatePickerDialog(this, { _, year, month, day ->
+            val initialMillis = if (isStart) draftStart else draftEnd
+            val minMillis = if (!isStart) draftStart else null
+            val maxMillis = if (isStart) draftEnd else null
+            com.taostudio.tapaccounting.ui.dialog.ElegantDatePickerSheet.show(
+                context = this,
+                initialTimeMillis = initialMillis,
+                minTimeMillis = minMillis,
+                maxTimeMillis = maxMillis
+            ) { startOfDayMillis ->
                 val picked = Calendar.getInstance().apply {
-                    set(year, month, day, 0, 0, 0)
+                    timeInMillis = startOfDayMillis
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
                     set(Calendar.MILLISECOND, 0)
                 }
                 val startOfDay = picked.timeInMillis
@@ -680,7 +707,7 @@ class BillSearchActivity : AppCompatActivity() {
                 draftPreset = PRESET_CUSTOM
                 cgDate.clearCheck()
                 refreshDates()
-            }, cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH)).show()
+            }
         }
         btnStart.setOnClickListener { pickDate(true) }
         btnEnd.setOnClickListener { pickDate(false) }
@@ -1150,6 +1177,7 @@ class BillSearchActivity : AppCompatActivity() {
         }.toList()
 
         updateSummary(filtered)
+        adapter.highlightKeyword = keyword
         adapter.groupMode = groupMode
         adapter.sortDescending = sortDesc
         adapter.submitList(filtered)
@@ -1196,17 +1224,17 @@ class BillSearchActivity : AppCompatActivity() {
         }
     }
 
-    /** 汇总大金额缩写：过万用万/亿展示避免三列挤爆，小额保持原样。 */
+    /** 汇总大金额缩写：过万用万/亿展示避免三列挤爆，小额保持 ¥ 标准格式。 */
     private fun formatSummaryAmount(value: Double): String {
-        if (!value.isFinite()) return AmountFormatHelper.formatAmount(0.0)
+        if (!value.isFinite()) return AmountFormatHelper.formatMoney(0.0)
         val abs = kotlin.math.abs(value)
-        if (abs < 10_000.0) return AmountFormatHelper.formatAmount(value)
+        if (abs < 10_000.0) return AmountFormatHelper.formatMoney(value)
         val sign = if (value < 0) "-" else ""
         fun trim2(x: Double): String =
             String.format(Locale.US, "%.2f", x).trimEnd('0').trimEnd('.')
         return when {
-            abs >= 100_000_000.0 -> sign + trim2(abs / 100_000_000.0) + "亿"
-            else -> sign + trim2(abs / 10_000.0) + "万"
+            abs >= 100_000_000.0 -> "${sign}¥${trim2(abs / 100_000_000.0)}亿"
+            else -> "${sign}¥${trim2(abs / 10_000.0)}万"
         }
     }
 

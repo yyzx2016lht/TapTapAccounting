@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
+import android.view.Window
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ImageView
@@ -11,6 +12,7 @@ import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.core.content.res.use
 import com.taostudio.tapaccounting.R
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 
 class SecondaryPageHeaderView @JvmOverloads constructor(
     context: Context,
@@ -112,5 +114,10 @@ class SecondaryPageHeaderView @JvmOverloads constructor(
     val viewModeSwitch: LinearLayout get() = layoutViewModeSwitch
     val viewModeMonthBtn: TextView get() = btnViewModeMonth
     val viewModeYearBtn: TextView get() = btnViewModeYear
+
+    fun applyEdgeToEdge(window: Window) {
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, context)
+        EdgeToEdgeInsets.applyTopStatusPadding(this)
+    }
 }
 

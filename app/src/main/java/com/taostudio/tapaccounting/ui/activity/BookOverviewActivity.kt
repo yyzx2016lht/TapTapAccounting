@@ -64,6 +64,9 @@ class BookOverviewActivity : AppCompatActivity() {
         findViewById<android.view.View>(R.id.btn_back).setOnClickListener { finish() }
 
         bindViews()
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applySurfaceStatusBar(window, decorFitsSystemWindows = false)
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyStatusBarTopPadding(findViewById(R.id.secondary_header))
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(rvBookOverview)
         setupAdapter()
         setupDragDrop()
         setupPeriodControls()
@@ -242,13 +245,23 @@ class BookOverviewActivity : AppCompatActivity() {
     }
 
     private fun updateViewModeStyle() {
-        val activeColor = getColor(R.color.stats_segmented_text_active)
-        val inactiveColor = getColor(R.color.stats_segmented_text_inactive)
-        val transparent = android.graphics.Color.TRANSPARENT
-        btnViewMonth.setTextColor(if (!isYearMode) activeColor else inactiveColor)
-        btnViewYear.setTextColor(if (isYearMode) activeColor else inactiveColor)
-        indicatorViewMonth.setBackgroundColor(if (!isYearMode) activeColor else transparent)
-        indicatorViewYear.setBackgroundColor(if (isYearMode) activeColor else transparent)
+        val activeColor = getColor(R.color.text_primary)
+        val inactiveColor = getColor(R.color.text_secondary)
+        if (!isYearMode) {
+            btnViewMonth.setBackgroundResource(R.drawable.bg_segmented_pill_active)
+            btnViewMonth.setTextColor(activeColor)
+            btnViewMonth.setTypeface(null, android.graphics.Typeface.BOLD)
+            btnViewYear.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            btnViewYear.setTextColor(inactiveColor)
+            btnViewYear.setTypeface(null, android.graphics.Typeface.NORMAL)
+        } else {
+            btnViewYear.setBackgroundResource(R.drawable.bg_segmented_pill_active)
+            btnViewYear.setTextColor(activeColor)
+            btnViewYear.setTypeface(null, android.graphics.Typeface.BOLD)
+            btnViewMonth.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            btnViewMonth.setTextColor(inactiveColor)
+            btnViewMonth.setTypeface(null, android.graphics.Typeface.NORMAL)
+        }
     }
 
     private fun loadData() {
@@ -260,21 +273,16 @@ class BookOverviewActivity : AppCompatActivity() {
 
             adapter.submitList(items)
 
-            tvTotalExpense.text = "¥${AmountFormatHelper.formatAmount(totalExpense)}"
-            tvTotalIncome.text = "¥${AmountFormatHelper.formatAmount(totalIncome)}"
-            tvTotalExpense.setTextColor(amountColor(totalExpense))
-            tvTotalIncome.setTextColor(amountColor(totalIncome))
-            val balanceSign = when {
-                totalBalance > 0 -> "+"
-                totalBalance < 0 -> "-"
-                else -> ""
-            }
-            tvTotalBalance.text = "${balanceSign}¥${AmountFormatHelper.formatAmount(kotlin.math.abs(totalBalance))}"
+            tvTotalExpense.text = AmountFormatHelper.formatMoney(totalExpense)
+            tvTotalIncome.text = AmountFormatHelper.formatMoney(totalIncome)
+            tvTotalExpense.setTextColor(amountColor(this@BookOverviewActivity, totalExpense))
+            tvTotalIncome.setTextColor(amountColor(this@BookOverviewActivity, totalIncome))
+            tvTotalBalance.text = AmountFormatHelper.formatMoney(totalBalance, includePlus = totalBalance > 0)
             tvTotalBalance.setTextColor(
                 when {
-                    totalBalance > 0 -> android.graphics.Color.parseColor("#2FA36B")
-                    totalBalance < 0 -> android.graphics.Color.parseColor("#E05A5A")
-                    else -> amountColor(0.0)
+                    totalBalance > 0 -> getColor(R.color.income_color)
+                    totalBalance < 0 -> getColor(R.color.expense_color)
+                    else -> amountColor(this@BookOverviewActivity, 0.0)
                 }
             )
         }

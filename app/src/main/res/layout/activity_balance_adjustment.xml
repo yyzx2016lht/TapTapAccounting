@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -43,7 +43,7 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <!-- 说明卡片 -->
+            <!-- 璇存槑鍗＄墖 -->
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -87,7 +87,7 @@
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 
-            <!-- 账单内容卡片 -->
+            <!-- 璐﹀崟鍐呭鍗＄墖 -->
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -108,7 +108,7 @@
                         android:textColor="#999999"
                         android:textSize="@dimen/text_size_13"/>
 
-                    <!-- 差额行 -->
+                    <!-- 宸琛?-->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -132,7 +132,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_alignParentEnd="true"
                                 android:layout_centerVertical="true"
-                                android:text="+¥0.00"
+                                android:text="+楼0.00"
                                 android:textSize="@dimen/text_size_18"
                                 android:textStyle="bold"
                                 android:textColor="#333333"/>
@@ -150,7 +150,7 @@
 
                     <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="#F0F0F0"/>
 
-                    <!-- 类型行 -->
+                    <!-- 绫诲瀷琛?-->
                     <RelativeLayout
                         android:layout_width="match_parent"
                         android:layout_height="52dp"
@@ -169,13 +169,13 @@
                             android:layout_alignParentEnd="true"
                             android:layout_centerVertical="true"
                             android:text="@string/income"
-                            android:textColor="#2196F3"
+                            android:textColor="@color/brand_primary"
                             android:textSize="@dimen/text_size_16"/>
                     </RelativeLayout>
 
                     <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="#F0F0F0"/>
 
-                    <!-- 分类行 -->
+                    <!-- 鍒嗙被琛?-->
                     <RelativeLayout
                         android:id="@+id/row_category"
                         android:layout_width="match_parent"
@@ -201,7 +201,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:text="@string/other_category"
-                                android:textColor="#2196F3"
+                                android:textColor="@color/brand_primary"
                                 android:textSize="@dimen/text_size_16"/>
                             <ImageView
                                 android:layout_width="@dimen/icon_size_16"
@@ -214,7 +214,7 @@
 
                     <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="#F0F0F0"/>
 
-                    <!-- 账单标记行 -->
+                    <!-- 璐﹀崟鏍囪琛?-->
                     <RelativeLayout
                         android:id="@+id/row_tag"
                         android:layout_width="match_parent"
@@ -253,7 +253,7 @@
 
                     <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="#F0F0F0"/>
 
-                    <!-- 备注行 -->
+                    <!-- 澶囨敞琛?-->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -272,7 +272,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:background="@null"
-                            android:textColor="#2196F3"
+                            android:textColor="@color/brand_primary"
                             android:textSize="@dimen/text_size_14"
                             android:inputType="textNoSuggestions"
                             android:imeOptions="actionDone|flagNoExtractUi"
@@ -286,7 +286,7 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- 底部按钮 -->
+    <!-- 搴曢儴鎸夐挳 -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

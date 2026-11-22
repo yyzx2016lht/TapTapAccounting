@@ -2019,7 +2019,8 @@ class AccountingFormController(
                     onDismissed = {
                         // 取消时释放锁；确认继续保存时保持锁直至写路径 finally 复位
                         if (!confirmedContinue) isSaving = false
-                    }
+                    },
+                    isTransfer = false
                 )
             }
         }

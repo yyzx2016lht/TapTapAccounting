@@ -801,8 +801,13 @@ class AiAssistant(private val ctx: Context) {
                 else -> "-$amt"
             }
             tvResMoney.setTextColor(
-                android.graphics.Color.parseColor(
-                    if (type == 1) "#E91E63" else "#2E7D32"
+                androidx.core.content.ContextCompat.getColor(
+                    ctx,
+                    when (type) {
+                        1 -> R.color.income_color
+                        2, 3 -> R.color.brand_primary
+                        else -> R.color.expense_color
+                    }
                 )
             )
 

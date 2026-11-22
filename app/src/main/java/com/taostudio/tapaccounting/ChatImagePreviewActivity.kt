@@ -14,14 +14,21 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.AppCompatImageView
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.request.RequestListener
+import com.bumptech.glide.request.target.Target
+import java.io.File
 import kotlin.math.abs
 
 class ChatImagePreviewActivity : AppCompatActivity() {
@@ -32,6 +39,7 @@ class ChatImagePreviewActivity : AppCompatActivity() {
     }
 
     private lateinit var imageView: ZoomableImageView
+    private lateinit var emptyPlaceholderView: LinearLayout
     private lateinit var counterView: TextView
     private var imageUris: List<String> = emptyList()
     private var index: Int = 0
@@ -76,12 +84,28 @@ class ChatImagePreviewActivity : AppCompatActivity() {
                 bottomMargin = 28.dp
             }
         }
+        emptyPlaceholderView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setOnClickListener { finishWithFade() }
+            addView(ImageView(this@ChatImagePreviewActivity).apply {
+                setImageResource(R.drawable.ic_broken_image)
+                layoutParams = LinearLayout.LayoutParams(48.dp, 48.dp)
+            })
+            addView(TextView(this@ChatImagePreviewActivity).apply {
+                text = "图片已失效或已被清理"
+                textSize = 14f
+                setTextColor(Color.parseColor("#CBD5E1"))
+                setPadding(0, 12.dp, 0, 0)
+            })
+        }
         val closeButton = ImageView(this).apply {
             setImageResource(R.drawable.ic_chevron_left)
             setColorFilter(Color.WHITE)
-            alpha = 0.78f
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#33000000"))
+                setColor(Color.parseColor("#80000000"))
+                setStroke(1.dp, Color.parseColor("#40FFFFFF"))
                 shape = android.graphics.drawable.GradientDrawable.OVAL
             }
             contentDescription = "关闭"
@@ -92,8 +116,24 @@ class ChatImagePreviewActivity : AppCompatActivity() {
                 marginStart = 12.dp
             }
         }
+        ViewCompat.setOnApplyWindowInsetsListener(closeButton) { v, insets ->
+            val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            val lp = v.layoutParams as? FrameLayout.LayoutParams
+            if (lp != null) {
+                val desiredTop = maxOf(22.dp, topInset + 10.dp)
+                if (lp.topMargin != desiredTop) {
+                    lp.topMargin = desiredTop
+                    v.layoutParams = lp
+                }
+            }
+            insets
+        }
 
         root.addView(imageView)
+        root.addView(
+            emptyPlaceholderView,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER)
+        )
         root.addView(counterView)
         root.addView(closeButton)
         setContentView(root)
@@ -106,20 +146,59 @@ class ChatImagePreviewActivity : AppCompatActivity() {
         if (hasFocus) hideSystemBars()
     }
 
+    private fun showBrokenPlaceholder() {
+        imageView.setImageDrawable(null)
+        imageView.visibility = View.GONE
+        emptyPlaceholderView.visibility = View.VISIBLE
+    }
+
     private fun bindImage() {
         if (imageUris.isEmpty()) {
             counterView.text = getString(R.string.no_image)
             counterView.visibility = View.VISIBLE
-            imageView.setImageDrawable(null)
+            showBrokenPlaceholder()
             return
         }
         counterView.text = "${index + 1} / ${imageUris.size}"
         counterView.visibility = if (imageUris.size > 1) View.VISIBLE else View.GONE
+        val rawUri = imageUris[index]
+        val parsedUri = runCatching { Uri.parse(rawUri) }.getOrNull()
+        val fileMissing = rawUri.isBlank() || (
+            parsedUri?.scheme == "file" &&
+                !File(parsedUri.path.orEmpty()).let { it.exists() && it.length() > 0L }
+            )
+        if (fileMissing) {
+            showBrokenPlaceholder()
+            return
+        }
+        emptyPlaceholderView.visibility = View.GONE
+        imageView.visibility = View.VISIBLE
         imageView.setImageDrawable(null)
         Glide.with(this)
-            .load(Uri.parse(imageUris[index]))
+            .load(parsedUri)
             .diskCacheStrategy(DiskCacheStrategy.NONE)
             .skipMemoryCache(true)
+            .listener(object : RequestListener<Drawable> {
+                override fun onLoadFailed(
+                    e: GlideException?,
+                    model: Any?,
+                    target: Target<Drawable>,
+                    isFirstResource: Boolean
+                ): Boolean {
+                    runOnUiThread { showBrokenPlaceholder() }
+                    return true
+                }
+
+                override fun onResourceReady(
+                    resource: Drawable,
+                    model: Any,
+                    target: Target<Drawable>?,
+                    dataSource: DataSource,
+                    isFirstResource: Boolean
+                ): Boolean {
+                    return false
+                }
+            })
             .into(imageView)
     }
 

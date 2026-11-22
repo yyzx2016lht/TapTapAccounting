@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_delete_followup_dialog"
+    android:background="@drawable/bg_chat_dialog_panel"
     android:orientation="vertical"
     android:paddingStart="18dp"
     android:paddingTop="18dp"
@@ -14,7 +14,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/image_preview"
-        android:textColor="#1F2937"
+        android:textColor="@color/dialog_title"
         android:textSize="18sp"
         android:textStyle="bold" />
 
@@ -24,7 +24,7 @@
         android:layout_height="220dp"
         android:layout_marginTop="12dp"
         android:adjustViewBounds="true"
-        android:background="@drawable/bg_rule_page_section"
+        android:background="@drawable/bg_chat_image_thumb"
         android:scaleType="centerCrop" />
 
     <TextView
@@ -34,7 +34,7 @@
         android:layout_marginTop="10dp"
         android:lineSpacingExtra="2dp"
         android:text="@string/confirm_to_crop"
-        android:textColor="#6B7280"
+        android:textColor="@color/dialog_subtitle"
         android:textSize="14sp" />
 
     <LinearLayout
@@ -50,10 +50,10 @@
             android:layout_height="44dp"
             android:layout_marginEnd="6dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_delete_dialog_cancel_btn"
+            android:background="@drawable/bg_dialog_button_cancel"
             android:gravity="center"
             android:text="@string/cancel"
-            android:textColor="#5A677C"
+            android:textColor="@color/dialog_button_cancel_text"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -63,10 +63,10 @@
             android:layout_height="44dp"
             android:layout_marginStart="6dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_delete_followup_primary_btn"
+            android:background="@drawable/bg_dialog_button_primary"
             android:gravity="center"
             android:text="@string/confirm"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/dialog_button_primary_text"
             android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>

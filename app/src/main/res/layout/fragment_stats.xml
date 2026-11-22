@@ -20,8 +20,9 @@
             android:paddingHorizontal="@dimen/stats_card_margin_h">
 
             <View
+                android:id="@+id/stats_status_spacer"
                 android:layout_width="match_parent"
-                android:layout_height="56dp" />
+                android:layout_height="0dp" />
 
             <RelativeLayout
                 android:layout_width="match_parent"
@@ -164,10 +165,6 @@
                 android:layout_height="2dp"
                 android:layout_weight="1"
                 android:background="@color/stats_segmented_text_active" />
-
-            <View
-                android:layout_width="14dp"
-                android:layout_height="2dp" />
 
             <View
                 android:id="@+id/indicator_mode_year"

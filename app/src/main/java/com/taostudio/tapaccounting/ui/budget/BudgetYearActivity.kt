@@ -18,6 +18,7 @@ import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.logic.BudgetPeriodSummary
 import com.taostudio.tapaccounting.logic.BudgetService
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,6 +50,8 @@ class BudgetYearActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_budget_year)
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this, decorFitsSystemWindows = false)
+        EdgeToEdgeInsets.applyTopStatusPadding(findViewById(R.id.budget_year_top_bar))
 
         year = intent.getIntExtra(EXTRA_YEAR, Calendar.getInstance().get(Calendar.YEAR))
         bookName = intent.getStringExtra(EXTRA_BOOK_NAME)
@@ -61,6 +64,7 @@ class BudgetYearActivity : AppCompatActivity() {
         findViewById<View>(R.id.btn_next_year).setOnClickListener { year += 1; load() }
 
         findViewById<RecyclerView>(R.id.rv_budget_months).apply {
+            EdgeToEdgeInsets.applyBottomNavPadding(this)
             layoutManager = GridLayoutManager(this@BudgetYearActivity, 2).apply {
                 spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
                     override fun getSpanSize(position: Int): Int = if (position == 0) 2 else 1
@@ -240,7 +244,12 @@ class BudgetYearActivity : AppCompatActivity() {
                         tvRemaining.setTextColor(neutral)
                     }
                     else -> {
-                        val color = BudgetUi.usageColor(context, month.spent, budget)
+                        val isPastAchieved = !isCurrent && !month.isOver
+                        val color = if (isPastAchieved) {
+                            context.getColor(R.color.income_color)
+                        } else {
+                            BudgetUi.usageColor(context, month.spent, budget)
+                        }
                         BudgetUi.bindPill(
                             tvStatus,
                             context.getString(

@@ -6,37 +6,20 @@
     android:background="@color/page_background"
     android:orientation="vertical">
 
-    <RelativeLayout
+    <com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
+        android:id="@+id/secondary_header"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="@color/surface_card"
-        android:paddingHorizontal="12dp">
-
-        <ImageView
-            android:id="@+id/btn_back"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_centerVertical="true"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="8dp"
-            android:src="@drawable/ic_chevron_left"
-            android:tint="#333333" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:text="@string/import_onboarding_title"
-            android:textColor="@color/settings_item_title"
-            android:textSize="@dimen/text_size_18"
-            android:textStyle="bold" />
-    </RelativeLayout>
+        android:layout_height="wrap_content"
+        app:headerTitle="@string/import_onboarding_title" />
 
     <ScrollView
+        android:id="@+id/scroll_import_onboarding"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:clipToPadding="false"
-        android:padding="16dp">
+        android:padding="16dp"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -46,63 +29,75 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="20dp"
+                android:lineSpacingExtra="2dp"
                 android:text="@string/import_onboarding_desc"
-                android:textColor="#666666"
-                android:textSize="@dimen/text_size_14"
-                android:layout_marginBottom="24dp" />
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_size_14" />
 
             <!-- 随手记 -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_source_suishouji"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="match_parent"
-                android:layout_height="56dp"
+                android:layout_height="52dp"
                 android:layout_marginBottom="12dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:text="@string/import_source_suishouji"
-                android:textColor="#4E5A6A"
+                android:textColor="@color/text_primary"
                 android:textSize="@dimen/text_size_14"
-                app:backgroundTint="#FFFFFF"
+                app:backgroundTint="@color/surface_card"
                 app:cornerRadius="12dp"
-                app:strokeColor="#DCE2EA" />
+                app:strokeColor="@color/card_stroke"
+                app:strokeWidth="1dp" />
 
             <!-- 钱迹 -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_source_qianji"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="match_parent"
-                android:layout_height="56dp"
+                android:layout_height="52dp"
                 android:layout_marginBottom="12dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:text="@string/import_source_qianji"
-                android:textColor="#4E5A6A"
+                android:textColor="@color/text_primary"
                 android:textSize="@dimen/text_size_14"
-                app:backgroundTint="#FFFFFF"
+                app:backgroundTint="@color/surface_card"
                 app:cornerRadius="12dp"
-                app:strokeColor="#DCE2EA" />
+                app:strokeColor="@color/card_stroke"
+                app:strokeWidth="1dp" />
 
             <!-- 其他 CSV -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_source_csv"
                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="match_parent"
-                android:layout_height="56dp"
+                android:layout_height="52dp"
                 android:layout_marginBottom="12dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:text="@string/import_source_csv"
-                android:textColor="#4E5A6A"
+                android:textColor="@color/text_primary"
                 android:textSize="@dimen/text_size_14"
-                app:backgroundTint="#FFFFFF"
+                app:backgroundTint="@color/surface_card"
                 app:cornerRadius="12dp"
-                app:strokeColor="#DCE2EA" />
+                app:strokeColor="@color/card_stroke"
+                app:strokeWidth="1dp" />
 
             <!-- 本应用备份 -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_source_backup"
                 android:layout_width="match_parent"
-                android:layout_height="56dp"
+                android:layout_height="52dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:text="@string/import_source_backup"
-                android:textColor="#FFFFFF"
+                android:textColor="@android:color/white"
                 android:textSize="@dimen/text_size_14"
                 android:textStyle="bold"
-                app:backgroundTint="#5C6BC0"
+                app:backgroundTint="@color/brand_primary"
                 app:cornerRadius="12dp" />
         </LinearLayout>
     </ScrollView>

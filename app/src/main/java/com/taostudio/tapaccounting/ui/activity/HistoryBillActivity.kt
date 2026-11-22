@@ -26,9 +26,11 @@ import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.data.local.entity.DeletedBill
+import com.taostudio.tapaccounting.AmountFormatHelper
 import com.taostudio.tapaccounting.logic.BillDisplayFormatter
 import com.taostudio.tapaccounting.logic.BillRestoreHelper
 import com.taostudio.tapaccounting.logic.CurrencyManager
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.common.RowModeMotion
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
@@ -52,12 +54,24 @@ class HistoryBillActivity : AppCompatActivity() {
     private var currentDeletedBills = listOf<DeletedBill>()
     private var isSelectMode = false
 
-    private val headerDateFormat = SimpleDateFormat("MM.dd", Locale.getDefault())
-    private val weekdayFormat = SimpleDateFormat("EEEE", Locale.CHINA)
-    private val billDateFormat = SimpleDateFormat("MM.dd", Locale.getDefault())
+    private val headerDateFormat = SimpleDateFormat("MM-dd", Locale.getDefault())
+    private val headerFullDateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+    private val weekdayFormat = SimpleDateFormat("EEE", Locale.CHINA)
+    private val billDateFormat = SimpleDateFormat("MM-dd", Locale.getDefault())
+
+    private fun formatGroupOrBillDate(timeMillis: Long): String {
+        val nowCal = Calendar.getInstance()
+        val cal = Calendar.getInstance().apply { timeInMillis = timeMillis }
+        return if (cal.get(Calendar.YEAR) == nowCal.get(Calendar.YEAR)) {
+            headerDateFormat.format(Date(timeMillis))
+        } else {
+            headerFullDateFormat.format(Date(timeMillis))
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        EdgeToEdgeInsets.applySurfaceStatusBar(window, decorFitsSystemWindows = false)
         setContentView(R.layout.activity_history_bills)
 
         initViews()
@@ -67,6 +81,7 @@ class HistoryBillActivity : AppCompatActivity() {
 
     private fun initViews() {
         header = findViewById(R.id.secondary_header)
+        EdgeToEdgeInsets.applyStatusBarTopPadding(header)
         btnHeaderActionText = header.findViewById(R.id.btn_header_action_text)
         btnHeaderActionText.setOnClickListener { onHeaderActionClicked() }
         header.findViewById<View>(R.id.btn_back)?.setOnClickListener {
@@ -78,6 +93,8 @@ class HistoryBillActivity : AppCompatActivity() {
         layoutBottomActions = findViewById(R.id.layout_bottom_actions)
         btnRestore = findViewById(R.id.btn_restore)
         btnPermanentDelete = findViewById(R.id.btn_permanent_delete)
+        EdgeToEdgeInsets.applyBottomNavInsets(rvDeletedBills)
+        EdgeToEdgeInsets.applyBottomNavInsets(layoutBottomActions)
 
         rvDeletedBills.layoutManager = LinearLayoutManager(this)
         rvDeletedBills.adapter = adapter
@@ -197,7 +214,7 @@ class HistoryBillActivity : AppCompatActivity() {
         panel.findViewById<TextView>(R.id.tv_trash_action_category).text = categoryNameOf(bill)
         panel.findViewById<TextView>(R.id.tv_trash_action_meta).text = buildList {
             add(bill.accountName.trim())
-            add(getString(R.string.trash_bill_date_fmt, billDateFormat.format(Date(bill.time))))
+            add(getString(R.string.trash_bill_date_fmt, formatGroupOrBillDate(bill.time)))
         }.filter { it.isNotBlank() }.joinToString(" · ")
         panel.findViewById<TextView>(R.id.tv_trash_action_amount).apply {
             text = amountTextOf(bill)
@@ -262,11 +279,12 @@ class HistoryBillActivity : AppCompatActivity() {
 
     private fun amountTextOf(bill: DeletedBill): String {
         val symbol = CurrencyManager.getSymbol(bill.currency)
+        val formatted = AmountFormatHelper.formatAmount(bill.amount)
         return when {
-            bill.subType == Bill.SUBTYPE_REFUND -> "$symbol${String.format("%.2f", bill.amount)}"
-            bill.type == Bill.TYPE_EXPENSE -> "-$symbol${String.format("%.2f", bill.amount)}"
-            bill.type == Bill.TYPE_INCOME -> "+$symbol${String.format("%.2f", bill.amount)}"
-            else -> "$symbol${String.format("%.2f", bill.amount)}"
+            bill.subType == Bill.SUBTYPE_REFUND -> "+$symbol$formatted"
+            bill.type == Bill.TYPE_EXPENSE -> "-$symbol$formatted"
+            bill.type == Bill.TYPE_INCOME -> "+$symbol$formatted"
+            else -> "$symbol$formatted"
         }
     }
 
@@ -375,7 +393,7 @@ class HistoryBillActivity : AppCompatActivity() {
             if (dayBills.isEmpty()) return@forEach
             val firstBill = dayBills.first()
             val deletedAt = firstBill.deletedAt
-            val dateStr = getString(R.string.trash_deleted_on_fmt, headerDateFormat.format(Date(deletedAt)))
+            val dateStr = getString(R.string.trash_deleted_on_fmt, formatGroupOrBillDate(deletedAt))
             val weekdayStr = weekdayFormat.format(Date(deletedAt))
             items.add(
                 ListItem.Header(
@@ -413,7 +431,7 @@ class HistoryBillActivity : AppCompatActivity() {
             layoutBottomActions.visibility = View.VISIBLE
             val hasSelection = selectedDeletedBillIds.isNotEmpty()
             btnRestore.text = getString(R.string.restore_count_fmt, selectedDeletedBillIds.size)
-            btnPermanentDelete.text = getString(R.string.permanent_delete)
+            btnPermanentDelete.text = getString(R.string.permanent_delete_count_fmt, selectedDeletedBillIds.size)
             btnRestore.isEnabled = hasSelection
             btnPermanentDelete.isEnabled = hasSelection
             btnRestore.alpha = if (hasSelection) 1f else 0.45f
@@ -597,7 +615,10 @@ class HistoryBillActivity : AppCompatActivity() {
             when (val item = items[position]) {
                 is ListItem.Note -> Unit
                 is ListItem.Header -> (holder as HeaderViewHolder).bind(item)
-                is ListItem.Item -> (holder as ItemViewHolder).bind(item.bill)
+                is ListItem.Item -> {
+                    val isLastInGroup = position + 1 >= items.size || items[position + 1] !is ListItem.Item
+                    (holder as ItemViewHolder).bind(item.bill, isLastInGroup)
+                }
             }
         }
 
@@ -675,11 +696,13 @@ class HistoryBillActivity : AppCompatActivity() {
                 cbSelect.isChecked = selectedIds.contains(billId)
             }
 
-            fun bind(bill: DeletedBill) {
+            fun bind(bill: DeletedBill, isLastInGroup: Boolean) {
                 val isTransfer = bill.type == Bill.TYPE_TRANSFER
                 val isRefund = bill.subType == Bill.SUBTYPE_REFUND
 
-                itemView.setBackgroundResource(R.drawable.bg_history_bill_item)
+                itemView.setBackgroundResource(
+                    if (isLastInGroup) R.drawable.bg_bill_group_bottom else R.drawable.bg_bill_group_middle
+                )
 
                 val categoryName = when {
                     isTransfer -> itemView.context.getString(R.string.transfer_label)
@@ -691,7 +714,7 @@ class HistoryBillActivity : AppCompatActivity() {
                     )
                 }
                 tvCategory.text = categoryName
-                tvCategory.setTextColor(Color.parseColor("#283548"))
+                tvCategory.setTextColor(itemView.context.getColor(R.color.text_primary))
 
                 val account = displayOrFallback(
                     bill.accountName,
@@ -708,29 +731,14 @@ class HistoryBillActivity : AppCompatActivity() {
                 tvTime.visibility = View.VISIBLE
                 tvTime.text = itemView.context.getString(
                     R.string.trash_bill_date_fmt,
-                    billDateFormat.format(Date(bill.time))
+                    formatGroupOrBillDate(bill.time)
                 )
 
-                val symbol = CurrencyManager.getSymbol(bill.currency)
-                val amountText = when {
-                    isRefund -> "$symbol${String.format("%.2f", bill.amount)}"
-                    bill.type == Bill.TYPE_EXPENSE -> "-$symbol${String.format("%.2f", bill.amount)}"
-                    bill.type == Bill.TYPE_INCOME -> "+$symbol${String.format("%.2f", bill.amount)}"
-                    else -> "$symbol${String.format("%.2f", bill.amount)}"
-                }
-                tvAmount.text = amountText
-                val amountColor = when {
-                    bill.excludeFromStats -> Color.parseColor("#9AA1AA")
-                    isRefund -> Color.parseColor("#9AA1AA")
-                    bill.type == Bill.TYPE_EXPENSE -> BillColors.expense
-                    bill.type == Bill.TYPE_INCOME -> BillColors.income
-                    else -> Color.parseColor("#757575")
-                }
-                tvAmount.setTextColor(amountColor)
+                tvAmount.text = amountTextOf(bill)
+                tvAmount.setTextColor(amountColorOf(bill))
                 tvAmount.paintFlags = tvAmount.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
 
-                tvDeleted.visibility = View.VISIBLE
-                tvDeleted.text = itemView.context.getString(R.string.trash_deleted_mark)
+                tvDeleted.visibility = View.GONE
                 tvAsset.visibility = View.GONE
 
                 val iconColor = when {

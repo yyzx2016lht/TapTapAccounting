@@ -19,6 +19,7 @@ import android.widget.PopupWindow
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
@@ -60,7 +61,10 @@ import com.taostudio.tapaccounting.ui.budget.BudgetManageActivity
 import com.taostudio.tapaccounting.ui.budget.BudgetUi
 import com.taostudio.tapaccounting.ui.budget.BudgetYearActivity
 import com.taostudio.tapaccounting.logic.BudgetService
+import com.taostudio.tapaccounting.logic.BillDisplayFormatter
+import com.taostudio.tapaccounting.logic.BillStatsContribution
 import com.taostudio.tapaccounting.logic.MemberBudgetAllocation
+import com.taostudio.tapaccounting.logic.StatsAmountResolver
 import com.taostudio.tapaccounting.logic.insight.InsightAction
 import com.taostudio.tapaccounting.logic.insight.InsightCardModel
 import com.taostudio.tapaccounting.logic.insight.InsightReport
@@ -147,7 +151,11 @@ class StatsFragment : Fragment() {
     private lateinit var rowRecurringEntry: View
     private lateinit var layoutMemberStatsSection: View
     private lateinit var layoutMemberStats: LinearLayout
+    private lateinit var btnOverviewExpandArea: View
     private lateinit var ivOverviewExpand: View
+    private lateinit var tvBudgetScopeNote: TextView
+    private lateinit var btnBookSwitch: ImageView
+    private lateinit var btnFilter: ImageView
     private lateinit var btnPrevDate: ImageView
     private lateinit var btnNextDate: ImageView
 
@@ -159,6 +167,7 @@ class StatsFragment : Fragment() {
     private lateinit var layoutModeSwitcher: View
     private var modeSwitcherRevealProgress: Float = 1f
 
+    private var selectedCategories: Set<String> = emptySet()
     private var isOverviewExpanded = false
     private var hasAppliedBudgetModeDefaultExpansion = false
     private var hasSharedMembers = false
@@ -199,9 +208,16 @@ class StatsFragment : Fragment() {
         }
     }
 
-    private val chartColors = listOf(
-        "#FF9800", "#FF5722", "#00C853", "#8BC34A", "#2196F3", "#03A9F4", "#9C27B0", "#E91E63"
+    private val lightChartColors = listOf(
+        "#3B5BDB", "#0284C7", "#12A150", "#D97706", "#E5484D", "#7C3AED", "#0D9488", "#EA580C"
     ).map { Color.parseColor(it) }
+
+    private val darkChartColors = listOf(
+        "#6C8CFF", "#38BDF8", "#34D399", "#FBBF24", "#F87171", "#A78BFA", "#2DD4BF", "#FB923C"
+    ).map { Color.parseColor(it) }
+
+    private val chartColors: List<Int>
+        get() = if (context?.let { EdgeToEdgeInsets.isNightMode(it) } == true) darkChartColors else lightChartColors
 
     private val dfDateLabel = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 
@@ -232,6 +248,13 @@ class StatsFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        if (!isHidden && isAdded) {
+            com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(
+                window = requireActivity().window,
+                context = requireContext(),
+                decorFitsSystemWindows = false
+            )
+        }
         syncHostSelectionIfNeeded("onResume")
         refreshFeatureEntryStatus()
         if (!isHidden) SharedSyncScheduler.enqueueFullNow(requireContext())
@@ -253,6 +276,13 @@ class StatsFragment : Fragment() {
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
         if (!hidden) {
+            if (isAdded) {
+                com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(
+                    window = requireActivity().window,
+                    context = requireContext(),
+                    decorFitsSystemWindows = false
+                )
+            }
             // Fragment 从隐藏变为可见（即切换到统计 Tab）
             syncHostSelectionIfNeeded("onHiddenChanged:show")
             refreshFeatureEntryStatus()
@@ -324,6 +354,13 @@ class StatsFragment : Fragment() {
         topPanelBaseMarginTop = (topPanel.layoutParams as ViewGroup.MarginLayoutParams).topMargin
         nsvStats = root.findViewById(R.id.nsv_stats)
         layoutModeSwitcher = root.findViewById(R.id.layout_mode_switcher)
+        topPanel.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            val lp = layoutModeSwitcher.layoutParams as? ViewGroup.MarginLayoutParams ?: return@addOnLayoutChangeListener
+            if (v.height > 0 && lp.topMargin != v.height) {
+                lp.topMargin = v.height
+                layoutModeSwitcher.layoutParams = lp
+            }
+        }
         layoutModeSwitcher.bringToFront()
         layoutModeSwitcher.post { layoutModeSwitcher.bringToFront() }
         applyModeSwitcherProgress()
@@ -369,7 +406,11 @@ class StatsFragment : Fragment() {
         rowRecurringEntry = root.findViewById(R.id.row_recurring_entry)
         layoutMemberStatsSection = root.findViewById(R.id.layout_member_stats_section)
         layoutMemberStats = root.findViewById(R.id.layout_member_stats)
+        btnOverviewExpandArea = root.findViewById(R.id.btn_overview_expand_area)
         ivOverviewExpand = root.findViewById(R.id.iv_overview_expand)
+        tvBudgetScopeNote = root.findViewById(R.id.tv_budget_scope_note)
+        btnBookSwitch = root.findViewById(R.id.btn_book_switch)
+        btnFilter = root.findViewById(R.id.btn_filter)
         btnPrevDate = root.findViewById(R.id.btn_prev_date)
         btnNextDate = root.findViewById(R.id.btn_next_date)
 
@@ -397,8 +438,8 @@ class StatsFragment : Fragment() {
     }
 
     private fun applyStatusBarInset(root: View) {
-        val clearance = resources.getDimensionPixelSize(R.dimen.floating_nav_bottom_clearance)
-        EdgeToEdgeInsets.applyBottomNavInsets(nsvStats, extraBottomPx = clearance)
+        val spacer = root.findViewById<View>(R.id.stats_status_spacer) ?: return
+        EdgeToEdgeInsets.applyStatusSpacerHeight(spacer)
     }
 
     private fun setupListeners(root: View) {
@@ -462,21 +503,21 @@ class StatsFragment : Fragment() {
         rowTransfer.setOnClickListener {
             showOverviewBillList(
                 title = "转账账单",
-                bills = viewModel.getTransferBills(),
+                bills = viewModel.getTransferBills().filter { matchesSelectedCategories(it) },
                 emptyMessage = "暂无转账账单"
             )
         }
         rowRepayment.setOnClickListener {
             showOverviewBillList(
                 title = "还款账单",
-                bills = viewModel.getRepaymentBills(),
+                bills = viewModel.getRepaymentBills().filter { matchesSelectedCategories(it) },
                 emptyMessage = "暂无还款账单"
             )
         }
         rowRefund.setOnClickListener {
             showOverviewBillList(
                 title = "退款账单",
-                bills = viewModel.getRefundBills(),
+                bills = viewModel.getRefundBills().filter { matchesSelectedCategories(it) },
                 emptyMessage = "暂无退款账单"
             )
         }
@@ -506,17 +547,23 @@ class StatsFragment : Fragment() {
     }
 
     private fun updateModeTabStyles(isMonthMode: Boolean) {
-        btnModeMonth.setTextColor(Color.parseColor(if (isMonthMode) "#111827" else "#6B7280"))
-        btnModeYear.setTextColor(Color.parseColor(if (isMonthMode) "#6B7280" else "#111827"))
-        indicatorModeMonth.setBackgroundColor(Color.parseColor(if (isMonthMode) "#111827" else "#00000000"))
-        indicatorModeYear.setBackgroundColor(Color.parseColor(if (isMonthMode) "#00000000" else "#111827"))
+        val ctx = context ?: return
+        val activeColor = ContextCompat.getColor(ctx, R.color.stats_segmented_text_active)
+        val inactiveColor = ContextCompat.getColor(ctx, R.color.stats_segmented_text_inactive)
+        btnModeMonth.setTextColor(if (isMonthMode) activeColor else inactiveColor)
+        btnModeYear.setTextColor(if (isMonthMode) inactiveColor else activeColor)
+        indicatorModeMonth.setBackgroundColor(if (isMonthMode) activeColor else Color.TRANSPARENT)
+        indicatorModeYear.setBackgroundColor(if (isMonthMode) Color.TRANSPARENT else activeColor)
     }
 
     private fun updateCategoryTabStyles(isExpenseTab: Boolean) {
+        val ctx = context ?: return
+        val activeColor = ContextCompat.getColor(ctx, R.color.stats_segmented_text_active)
+        val inactiveColor = ContextCompat.getColor(ctx, R.color.stats_segmented_text_inactive)
         val expTv = btnCategoryExpense.findViewByType(TextView::class.java)
         val incTv = btnCategoryIncome.findViewByType(TextView::class.java)
-        expTv?.setTextColor(Color.parseColor(if (isExpenseTab) "#111827" else "#6B7280"))
-        incTv?.setTextColor(Color.parseColor(if (isExpenseTab) "#6B7280" else "#111827"))
+        expTv?.setTextColor(if (isExpenseTab) activeColor else inactiveColor)
+        incTv?.setTextColor(if (isExpenseTab) inactiveColor else activeColor)
         btnCategoryExpense.setBackgroundResource(if (isExpenseTab) R.drawable.bg_stats_segmented_selected else R.drawable.bg_stats_segmented_unselected)
         btnCategoryIncome.setBackgroundResource(if (isExpenseTab) R.drawable.bg_stats_segmented_unselected else R.drawable.bg_stats_segmented_selected)
         btnCategoryExpense.elevation = if (isExpenseTab) 2f else 0f
@@ -559,6 +606,8 @@ class StatsFragment : Fragment() {
 
     private fun updateOverviewExpandState() {
         val budgetMode = isStatsBudgetModeEnabled(viewModel.uiState.value)
+        val hasExpandableContent = !budgetMode || hasSharedMembers
+        btnOverviewExpandArea.visibility = if (hasExpandableContent) View.VISIBLE else View.GONE
         layoutOverviewExtra.visibility =
             if (isOverviewExpanded && !budgetMode) View.VISIBLE else View.GONE
         layoutMemberStatsSection.visibility =
@@ -589,11 +638,29 @@ class StatsFragment : Fragment() {
         }
     }
 
-    private fun updateUI(state: StatsUiState) {
+    private fun updateUI(rawState: StatsUiState) {
         perfStage = "updateUI:bindSummary"
         val updateStart = SystemClock.elapsedRealtime()
+        val state = applyCategoryFilter(rawState)
         val modeChanged = lastModeIsMonth != null && lastModeIsMonth != state.isMonthMode
         val symbol = state.selectedCurrency?.let { CurrencyManager.getSymbol(it) } ?: "¥"
+
+        val hasActiveFilter = selectedCategories.isNotEmpty() ||
+            state.selectedCurrency != null ||
+            state.forcedStartTime != null
+        btnFilter.imageTintList = android.content.res.ColorStateList.valueOf(
+            ContextCompat.getColor(
+                requireContext(),
+                if (hasActiveFilter) R.color.brand_primary else R.color.stats_segmented_text_active
+            )
+        )
+        val hasCustomScope = state.viewScope?.isAllBooks == false
+        btnBookSwitch.imageTintList = android.content.res.ColorStateList.valueOf(
+            ContextCompat.getColor(
+                requireContext(),
+                if (hasCustomScope) R.color.brand_primary else R.color.stats_segmented_text_active
+            )
+        )
 
         tvDateSelector.text = if (state.dateLabel.isNotBlank()) {
             state.dateLabel
@@ -680,7 +747,7 @@ class StatsFragment : Fragment() {
         tvCategoryReportTitle.text = getString(
             if (budgetMode) R.string.expense_category_analysis else R.string.proportion_analysis
         )
-        rowRecurringEntry.visibility = if (budgetMode) View.GONE else View.VISIBLE
+        rowRecurringEntry.visibility = View.VISIBLE
         if (budgetMode) {
             isCategoryExpense = true
             tvTotalExpenseLabel.setText(R.string.budget_amount_short)
@@ -692,6 +759,7 @@ class StatsFragment : Fragment() {
             renderBudgetModeAmounts(state, symbol)
         } else {
             budgetOverviewJob?.cancel()
+            tvBudgetScopeNote.visibility = View.GONE
             tvTotalExpenseLabel.setText(R.string.total_expense)
             tvTotalIncomeLabel.setText(R.string.total_income)
             tvDailyAvgLabel.text = if (state.isMonthMode) "日均支出" else "月均支出"
@@ -740,6 +808,11 @@ class StatsFragment : Fragment() {
             }
             if (!isStatsBudgetModeEnabled(state)) return@launch
             tvTotalIncome.text = "$symbol${AmountFormatHelper.formatAmount(spentAmount)}"
+            tvBudgetScopeNote.visibility = if (kotlin.math.abs(spentAmount - state.totalExpense) >= 0.01) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
             if (totalBudget == null) {
                 tvTotalExpense.setText(R.string.budget_not_set_short)
                 tvDailyAvg.text = "—"
@@ -761,6 +834,7 @@ class StatsFragment : Fragment() {
         budgetOverviewJob = viewLifecycleOwner.lifecycleScope.launch {
             val summary = withContext(Dispatchers.IO) { loadPeriodBudgetSummary(state, range) }
             if (!isStatsBudgetModeEnabled(state)) return@launch
+            tvBudgetScopeNote.visibility = View.GONE
             when {
                 summary.mixedCurrency -> {
                     tvTotalExpense.setText(R.string.budget_mixed_currency_short)
@@ -990,8 +1064,7 @@ class StatsFragment : Fragment() {
     }
 
     private fun updateMemberStatsVisibility() {
-        layoutMemberStatsSection.visibility =
-            if (isOverviewExpanded && hasSharedMembers) View.VISIBLE else View.GONE
+        updateOverviewExpandState()
     }
 
     private fun updateFeatureEntryStatus(state: StatsUiState) {
@@ -1179,9 +1252,9 @@ class StatsFragment : Fragment() {
         pieChart.rotationAngle = 270f
         pieChart.isRotationEnabled = true
         pieChart.setEntryLabelColor(Color.TRANSPARENT)
-        pieChart.setExtraOffsets(22f, 18f, 22f, 18f)
+        pieChart.setExtraOffsets(28f, 18f, 28f, 18f)
         pieChart.setNoDataText("暂无图表数据")
-        pieChart.setNoDataTextColor(Color.parseColor("#9AA0A6"))
+        pieChart.setNoDataTextColor(ContextCompat.getColor(requireContext(), R.color.text_tertiary))
         pieChart.useSmallSliceLabelRenderer()
         pieChart.setOnChartValueSelectedListener(object : OnChartValueSelectedListener {
             override fun onValueSelected(e: Entry?, h: Highlight?) {
@@ -1201,20 +1274,23 @@ class StatsFragment : Fragment() {
         })
     }
 
-    private fun updateCategoryChart(state: StatsUiState) {
+    private fun updateCategoryChart(rawState: StatsUiState) {
+        val state = applyCategoryFilter(rawState)
+        val palette = chartColors
+        categoryAdapter.setColors(palette)
         val targetStats = if (isCategoryExpense) state.categoryStatsExpense else state.categoryStatsIncome
         val total = targetStats.sumOf { it.amount }
 
         if (targetStats.isNotEmpty() && total > 0) {
             // 按原始顺序（大→小，与下方列表一致）建立「分类名→颜色」映射
             val colorByName = targetStats.mapIndexed { i, stat ->
-                stat.categoryName to chartColors[i % chartColors.size]
+                stat.categoryName to palette[i % palette.size]
             }.toMap()
 
             val sortedStats = targetStats.sortedBy { it.amount }
             val labeledCount = sortedStats.count { it.percentage >= PIE_MIN_LABEL_PERCENT }
             val pieEntries = sortedStats.map { PieEntry(it.amount.toFloat(), it.categoryName) }
-            val sliceColors = sortedStats.map { colorByName[it.categoryName] ?: chartColors[0] }
+            val sliceColors = sortedStats.map { colorByName[it.categoryName] ?: palette[0] }
             val labelSize = when {
                 labeledCount >= 12 -> 7.5f
                 labeledCount >= 9 -> 8.0f
@@ -1226,8 +1302,8 @@ class StatsFragment : Fragment() {
                 xValuePosition = PieDataSet.ValuePosition.OUTSIDE_SLICE
                 yValuePosition = PieDataSet.ValuePosition.OUTSIDE_SLICE
                 valueLinePart1OffsetPercentage = 100f
-                valueLinePart1Length = if (labeledCount >= 10) 0.22f else 0.30f
-                valueLinePart2Length = if (labeledCount >= 10) 0.55f else 0.78f
+                valueLinePart1Length = if (labeledCount >= 8) 0.24f else 0.30f
+                valueLinePart2Length = if (labeledCount >= 8) 0.45f else 0.65f
                 selectionShift = 4f
                 setValueLineVariableLength(true)
                 setUsingSliceColorAsValueLineColor(true)
@@ -1247,9 +1323,9 @@ class StatsFragment : Fragment() {
             val centerTitle = if (isCategoryExpense) "支出占比" else "收入占比"
             val symbol = state.selectedCurrency?.let { CurrencyManager.getSymbol(it) } ?: "¥"
             pieChart.centerText = "$centerTitle\n$symbol${AmountFormatHelper.formatAmount(total)}"
-            pieChart.rotationAngle = findBestInitialRotation(pieEntries.map { it.value })
+            pieChart.rotationAngle = computeBalancedPieRotation(pieEntries.map { it.value }, total)
             pieChart.setCenterTextSize(12f)
-            pieChart.setCenterTextColor(Color.parseColor("#374151"))
+            pieChart.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.text_primary))
             pieChart.setDrawEntryLabels(false)
             pieChart.animateY(260)
 
@@ -1277,6 +1353,7 @@ class StatsFragment : Fragment() {
         acc = (acc xor state.totalRepayment.toRawBits()).times(1099511628211L)
         acc = (acc xor state.totalRefund.toRawBits()).times(1099511628211L)
         acc = (acc xor state.viewScope?.signature.hashCode().toLong()).times(1099511628211L)
+        acc = (acc xor selectedCategories.hashCode().toLong()).times(1099511628211L)
         acc = (acc xor categoryStatsFingerprint(state.categoryStatsExpense)).times(1099511628211L)
         acc = (acc xor categoryStatsFingerprint(state.categoryStatsIncome)).times(1099511628211L)
         return acc xor state.bills.size.toLong()
@@ -1324,55 +1401,6 @@ class StatsFragment : Fragment() {
             acc = (acc * 31) + item.amountDiffFromLastPeriod.toRawBits()
         }
         return acc
-    }
-
-    /**
-     * 在首次展示前自动选择一个标签更不容易重叠的角度。
-     * 原理：遍历候选角度，按左右两侧标签中心 y 值估算相邻拥挤程度，取最小值。
-     */
-    private fun findBestInitialRotation(values: List<Float>): Float {
-        if (values.size <= 2) return 270f
-        val total = values.sum().takeIf { it > 0f } ?: return 270f
-        val sweeps = values.map { it / total * 360f }
-
-        var bestAngle = 270f
-        var bestScore = Float.MAX_VALUE
-        for (candidate in 0 until 360 step 6) {
-            val score = computeOverlapScore(sweeps, candidate.toFloat(), minGap = 0.15f)
-            if (score < bestScore) {
-                bestScore = score
-                bestAngle = candidate.toFloat()
-            }
-        }
-        return bestAngle
-    }
-
-    private fun computeOverlapScore(sweeps: List<Float>, rotationAngle: Float, minGap: Float): Float {
-        var start = rotationAngle
-        val leftY = mutableListOf<Float>()
-        val rightY = mutableListOf<Float>()
-
-        sweeps.forEach { sweep ->
-            val center = start + sweep / 2f
-            val rad = Math.toRadians(center.toDouble())
-            val y = sin(rad).toFloat()
-            val x = cos(rad).toFloat()
-            if (x >= 0f) rightY.add(y) else leftY.add(y)
-            start += sweep
-        }
-
-        fun sideScore(points: List<Float>): Float {
-            if (points.size <= 1) return 0f
-            val sorted = points.sorted()
-            var score = 0f
-            for (i in 1 until sorted.size) {
-                val gap = sorted[i] - sorted[i - 1]
-                if (gap < minGap) score += (minGap - gap)
-            }
-            return score
-        }
-
-        return sideScore(leftY) + sideScore(rightY)
     }
 
     private fun showMonthYearPicker() {
@@ -1554,6 +1582,8 @@ class StatsFragment : Fragment() {
         val tvCurrency = view.findViewById<TextView>(R.id.tv_filter_currency_selector)
         val currencySelectorContainer = view.findViewById<View>(R.id.layout_filter_currency_selector)
         val currencyExpandIcon = view.findViewById<ImageView>(R.id.iv_filter_currency_expand)
+        val categorySelectorContainer = view.findViewById<View>(R.id.layout_filter_category_selector)
+        val tvCategorySelector = view.findViewById<TextView>(R.id.tv_filter_category_selector)
 
         val btnClose = view.findViewById<View>(R.id.btn_close_filter_sheet)
         val btnConfirm = view.findViewById<View>(R.id.btn_confirm_filter_sheet)
@@ -1563,6 +1593,7 @@ class StatsFragment : Fragment() {
         var customStart: Long? = null
         var customEnd: Long? = null
         var selectedCurrency: String? = state.selectedCurrency
+        val draftCategories = selectedCategories.toMutableSet()
         var availableCurrencies: List<String> = emptyList()
         var suppressQuickSync = false
         var currencyPopup: PopupWindow? = null
@@ -1589,15 +1620,24 @@ class StatsFragment : Fragment() {
             selectedQuickLabel = null
         }
 
-        fun updateDateField(view: TextView, value: Long?, placeholder: String) {
+        fun updateDateField(fieldView: TextView, value: Long?, placeholder: String) {
+            val ctx = fieldView.context
             if (value == null) {
-                view.text = placeholder
-                view.setTextColor(Color.parseColor("#8A97A8"))
-                view.setTypeface(null, Typeface.BOLD)
+                fieldView.text = placeholder
+                fieldView.setTextColor(ContextCompat.getColor(ctx, R.color.text_tertiary))
+                fieldView.setTypeface(null, Typeface.BOLD)
             } else {
-                view.text = dfDateLabel.format(Date(value))
-                view.setTextColor(Color.parseColor("#22324A"))
-                view.setTypeface(null, Typeface.BOLD)
+                fieldView.text = dfDateLabel.format(Date(value))
+                fieldView.setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
+                fieldView.setTypeface(null, Typeface.BOLD)
+            }
+        }
+
+        fun updateCategorySelectorLabel() {
+            tvCategorySelector.text = when {
+                draftCategories.isEmpty() -> "全部分类"
+                draftCategories.size <= 2 -> draftCategories.joinToString("、")
+                else -> "已选 ${draftCategories.size} 个分类"
             }
         }
 
@@ -1740,7 +1780,19 @@ class StatsFragment : Fragment() {
         }
 
         tvCurrency.text = selectedCurrency ?: "全部币种"
+        updateCategorySelectorLabel()
         resetDateLabels()
+
+        categorySelectorContainer.setOnClickListener {
+            OverlayDialogs.showCategoryMultiPicker(
+                requireContext(),
+                draftCategories.toSet()
+            ) { picked ->
+                draftCategories.clear()
+                draftCategories.addAll(picked)
+                updateCategorySelectorLabel()
+            }
+        }
 
         when (state.forcedLabel) {
             "\u4eca\u5929" -> selectQuickChip(chipToday, "\u4eca\u5929")
@@ -1849,6 +1901,8 @@ class StatsFragment : Fragment() {
             customEnd = null
             selectQuickChip(chipThisMonth, "本月")
             selectedCurrency = null
+            draftCategories.clear()
+            updateCategorySelectorLabel()
             resetDateLabels()
             tvCurrency.text = "全部币种"
             currencyPopup?.dismiss()
@@ -1891,13 +1945,18 @@ class StatsFragment : Fragment() {
                 }
             }
 
+            selectedCategories = draftCategories.toSet()
+            lastScreenRenderKey = null
+            lastCategoryListRenderKey = null
             viewModel.setCurrencyFilter(selectedCurrency)
+            updateUI(viewModel.uiState.value)
             currencyPopup?.dismiss()
             dialog.dismiss()
         }
 
         dialog.setContentView(view)
         dialog.setOnShowListener {
+            EdgeToEdgeInsets.prepareBottomSheetDialog(dialog.window, view)
             val bottomSheetId = resources.getIdentifier(
                 "design_bottom_sheet",
                 "id",
@@ -1906,7 +1965,7 @@ class StatsFragment : Fragment() {
             if (bottomSheetId == 0) return@setOnShowListener
             val bottomSheet = dialog.findViewById<View>(bottomSheetId) ?: return@setOnShowListener
             bottomSheet.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-            val maxHeight = (resources.displayMetrics.heightPixels * 0.72f).toInt()
+            val maxHeight = (resources.displayMetrics.heightPixels * 0.78f).toInt()
             BottomSheetBehavior.from(bottomSheet).apply {
                 isFitToContents = true
                 skipCollapsed = true
@@ -1985,7 +2044,12 @@ class StatsFragment : Fragment() {
             val label = TextView(requireContext()).apply {
                 text = option
                 textSize = 13f
-                setTextColor(Color.parseColor(if (option == selectedValue) "#2C74FF" else "#22324A"))
+                setTextColor(
+                    ContextCompat.getColor(
+                        requireContext(),
+                        if (option == selectedValue) R.color.brand_primary else R.color.text_primary
+                    )
+                )
                 if (option == selectedValue) {
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
                 }
@@ -1994,7 +2058,9 @@ class StatsFragment : Fragment() {
             val check = ImageView(requireContext()).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(14), dp(14))
                 setImageResource(R.drawable.ic_check_circle)
-                imageTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#2C74FF"))
+                imageTintList = android.content.res.ColorStateList.valueOf(
+                    ContextCompat.getColor(requireContext(), R.color.brand_primary)
+                )
                 visibility = if (option == selectedValue) View.VISIBLE else View.INVISIBLE
             }
             row.addView(label)
@@ -2076,39 +2142,52 @@ class StatsFragment : Fragment() {
     }
 
     private fun showSubCategoryDetails(categoryName: String, isExpense: Boolean = isCategoryExpense) {
-        val hasSubCategories = viewModel.hasSubCategories(categoryName, isExpense)
+        val categoryBills = viewModel.getBillsForCategory(categoryName, isExpense)
+            .filter { matchesSelectedCategories(it) }
+        val hasSubCategories = categoryBills.any { bill ->
+            val normalized = bill.categoryName.removePrefix("退款：").removePrefix("退款·").trim()
+            val parts = normalized.split(Regex("\\s*>\\s*|/::/| - |::|·"))
+            parts.size >= 2 && parts[1].trim().isNotEmpty()
+        }
         if (!hasSubCategories) {
-            val bills = viewModel.getBillsForCategory(categoryName, isExpense)
-            if (bills.isEmpty()) {
+            if (categoryBills.isEmpty()) {
                 Toast.makeText(requireContext(), "暂无该分类账单", Toast.LENGTH_SHORT).show()
             } else {
-                BillListBottomSheet(categoryName, bills).show(childFragmentManager, "bills")
+                BillListBottomSheet(categoryName, categoryBills).show(childFragmentManager, "bills")
             }
             return
         }
 
-        val subStats = viewModel.getSubCategoryStats(categoryName, isExpense)
-        if (subStats.isEmpty()) {
-            val bills = viewModel.getBillsForCategory(categoryName, isExpense)
-            if (bills.isEmpty()) {
+        val subStats = linkedMapOf<String, Double>()
+        val selectedCurrency = viewModel.uiState.value.selectedCurrency
+        categoryBills.forEach { bill ->
+            val amount = StatsAmountResolver.resolve(bill, selectedCurrency)
+            val sub = extractSecondLevelCategory(bill.categoryName)
+            val contribution = BillStatsContribution.from(bill, amount)
+            val catAmt = if (isExpense) contribution.expense else contribution.income
+            if (catAmt != 0.0) subStats[sub] = (subStats[sub] ?: 0.0) + catAmt
+        }
+        val filteredSubStats = subStats.filterValues { it > 0 }
+        if (filteredSubStats.isEmpty()) {
+            if (categoryBills.isEmpty()) {
                 Toast.makeText(requireContext(), "暂无该分类账单", Toast.LENGTH_SHORT).show()
             } else {
-                BillListBottomSheet(categoryName, bills).show(childFragmentManager, "bills")
+                BillListBottomSheet(categoryName, categoryBills).show(childFragmentManager, "bills")
             }
             return
         }
-        val total = subStats.values.sum()
+        val total = filteredSubStats.values.sum()
 
         val sheet = SubCategoryBottomSheet(
             title = categoryName,
             isExpense = isExpense,
-            subStats = subStats,
+            subStats = filteredSubStats,
             totalAmount = total,
             colors = chartColors,
-            currencySymbol = viewModel.uiState.value.selectedCurrency
+            currencySymbol = selectedCurrency
                 ?.let { CurrencyManager.getSymbol(it) } ?: "¥"
         ) { subCategory ->
-            val bills = viewModel.getBillsForSubCategory(categoryName, subCategory, isExpense)
+            val bills = categoryBills.filter { extractSecondLevelCategory(it.categoryName) == subCategory }
             if (bills.isEmpty()) {
                 Toast.makeText(requireContext(), "\u6682\u65E0\u8BE5\u5206\u7C7B\u8D26\u5355", Toast.LENGTH_SHORT).show()
             } else {
@@ -2117,6 +2196,124 @@ class StatsFragment : Fragment() {
             }
         }
         sheet.show(childFragmentManager, "sub_categories")
+    }
+
+    private fun matchesSelectedCategories(bill: Bill, selected: Set<String> = selectedCategories): Boolean {
+        if (selected.isEmpty()) return true
+        val normalized = BillDisplayFormatter.stripRefundPrefix(bill.categoryName).trim()
+        if (normalized.isBlank()) return false
+        val segments = normalized.split(Regex("\\s*>\\s*|/::/| - |::|·"))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+        if (segments.isEmpty()) return false
+        if (segments.first() in selected) return true
+        return segments.any { it in selected }
+    }
+
+    private fun extractTopLevelCategory(name: String): String {
+        val normalized = name.removePrefix("退款：").removePrefix("退款·").trim()
+        return normalized
+            .split(Regex("\\s*>\\s*|/::/| - |::|·"))
+            .firstOrNull()
+            ?.trim()
+            .orEmpty()
+            .ifEmpty { "未分类" }
+    }
+
+    private fun extractSecondLevelCategory(name: String): String {
+        val normalized = name.removePrefix("退款：").removePrefix("退款·").trim()
+        val parts = normalized.split(Regex("\\s*>\\s*|/::/| - |::|·"))
+        return when {
+            parts.size >= 2 -> parts[1].trim().ifEmpty { parts[0].trim().ifEmpty { "未分类" } }
+            parts.isNotEmpty() -> parts[0].trim().ifEmpty { "未分类" }
+            else -> "未分类"
+        }
+    }
+
+    private fun applyCategoryFilter(state: StatsUiState): StatsUiState {
+        if (selectedCategories.isEmpty()) return state
+        val filteredBills = state.bills.filter { matchesSelectedCategories(it) }
+        var totalExpense = 0.0
+        var totalIncome = 0.0
+        var totalTransfer = 0.0
+        var totalRepayment = 0.0
+        var totalRefund = 0.0
+        val categoryExpenseMap = linkedMapOf<String, Double>()
+        val categoryIncomeMap = linkedMapOf<String, Double>()
+        val memberTotals = linkedMapOf<String, DoubleArray>()
+
+        filteredBills.forEach { bill ->
+            if (bill.excludeFromStats) return@forEach
+            val amount = StatsAmountResolver.resolve(bill, state.selectedCurrency)
+            val contribution = BillStatsContribution.from(bill, amount)
+            bill.memberId?.let { memberId ->
+                val totals = memberTotals.getOrPut(memberId) { doubleArrayOf(0.0, 0.0) }
+                totals[0] += contribution.expense
+                totals[1] += contribution.income
+            }
+            val isRefund = bill.subType == Bill.SUBTYPE_REFUND
+            val isRepayment = bill.type == Bill.TYPE_TRANSFER && bill.subType == Bill.SUBTYPE_REPAYMENT
+            when {
+                isRefund -> {
+                    totalRefund += contribution.refund
+                    totalExpense += contribution.expense
+                    if (contribution.expense != 0.0) {
+                        val top = extractTopLevelCategory(bill.categoryName)
+                        categoryExpenseMap[top] = (categoryExpenseMap[top] ?: 0.0) + contribution.expense
+                    }
+                }
+                isRepayment -> totalRepayment += amount
+                bill.type == Bill.TYPE_TRANSFER -> totalTransfer += amount
+                bill.type == Bill.TYPE_EXPENSE -> {
+                    totalExpense += contribution.expense
+                    val top = extractTopLevelCategory(bill.categoryName)
+                    categoryExpenseMap[top] = (categoryExpenseMap[top] ?: 0.0) + contribution.expense
+                }
+                bill.type == Bill.TYPE_INCOME -> {
+                    totalIncome += contribution.income
+                    val top = extractTopLevelCategory(bill.categoryName)
+                    categoryIncomeMap[top] = (categoryIncomeMap[top] ?: 0.0) + contribution.income
+                }
+            }
+        }
+
+        val expenseTotal = categoryExpenseMap.values.sum()
+        val incomeTotal = categoryIncomeMap.values.sum()
+        val prevExpenseDiffByCat = state.categoryStatsExpense.associate { it.categoryName to it.amountDiffFromLastPeriod }
+        val prevIncomeDiffByCat = state.categoryStatsIncome.associate { it.categoryName to it.amountDiffFromLastPeriod }
+
+        val categoryStatsExpense = categoryExpenseMap.map { (name, amount) ->
+            CategoryStat(
+                categoryName = name,
+                amount = amount,
+                percentage = if (expenseTotal > 0) ((amount / expenseTotal) * 100f).toFloat() else 0f,
+                amountDiffFromLastPeriod = if (name in selectedCategories) (prevExpenseDiffByCat[name] ?: 0.0) else 0.0
+            )
+        }.filter { it.amount > 0 }.sortedByDescending { it.amount }
+
+        val categoryStatsIncome = categoryIncomeMap.map { (name, amount) ->
+            CategoryStat(
+                categoryName = name,
+                amount = amount,
+                percentage = if (incomeTotal > 0) ((amount / incomeTotal) * 100f).toFloat() else 0f,
+                amountDiffFromLastPeriod = if (name in selectedCategories) (prevIncomeDiffByCat[name] ?: 0.0) else 0.0
+            )
+        }.sortedByDescending { it.amount }
+
+        val avgRatio = if (state.totalExpense > 0.0) totalExpense / state.totalExpense else 0.0
+        return state.copy(
+            totalExpense = totalExpense,
+            totalIncome = totalIncome,
+            totalTransfer = totalTransfer,
+            totalRepayment = totalRepayment,
+            totalRefund = totalRefund,
+            balance = totalIncome - totalExpense,
+            dailyAvg = if (state.totalExpense > 0.0) state.dailyAvg * avgRatio else 0.0,
+            memberStats = memberTotals.map { MemberStat(it.key, it.value[0], it.value[1]) },
+            categoryStatsExpense = categoryStatsExpense,
+            categoryStatsIncome = categoryStatsIncome,
+            bills = filteredBills
+        )
     }
 }
 

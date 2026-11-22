@@ -4,7 +4,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
+import com.taostudio.tapaccounting.AmountFormatHelper
 import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.data.local.entity.Bill
@@ -81,21 +83,17 @@ class BillAdapter(private val bills: List<Bill>) : RecyclerView.Adapter<BillAdap
                 Bill.TYPE_INCOME -> "+"
                 else -> ""
             }
-            String.format(
-                Locale.getDefault(),
-                "%s%s%.2f",
-                prefix,
-                com.taostudio.tapaccounting.logic.CurrencyManager.getSymbol(bill.currency),
-                bill.amount
-            )
+            val symbol = com.taostudio.tapaccounting.logic.CurrencyManager.getSymbol(bill.currency)
+            "$prefix$symbol${AmountFormatHelper.formatAmount(bill.amount)}"
         }
-        
+
+        val ctx = holder.itemView.context
         if (bill.type == Bill.TYPE_EXPENSE) {
-            holder.tvAmount.setTextColor(0xFFD32F2F.toInt())
+            holder.tvAmount.setTextColor(ContextCompat.getColor(ctx, R.color.expense_color))
         } else if (bill.type == Bill.TYPE_INCOME) {
-            holder.tvAmount.setTextColor(0xFF388E3C.toInt())
+            holder.tvAmount.setTextColor(ContextCompat.getColor(ctx, R.color.income_color))
         } else {
-            holder.tvAmount.setTextColor(0xFF757575.toInt())
+            holder.tvAmount.setTextColor(ContextCompat.getColor(ctx, R.color.text_tertiary))
         }
 
         holder.tvTime.visibility = View.VISIBLE

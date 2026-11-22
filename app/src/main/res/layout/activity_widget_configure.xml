@@ -90,12 +90,12 @@
                             android:textColor="@color/settings_item_subtitle"
                             android:textSize="@dimen/text_size_12" />
                     </LinearLayout>
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="›"
-                        android:textColor="@color/settings_chevron"
-                        android:textSize="22sp" />
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_chevron_right"
+                        app:tint="@color/settings_chevron" />
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 

@@ -13,7 +13,7 @@
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginBottom="10dp"
-        android:background="@drawable/bg_stats_sheet_handle" />
+        android:background="@drawable/bg_drag_handle" />
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
@@ -44,10 +44,10 @@
             <TextView
                 android:id="@+id/btn_exclude_stats"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
+                android:layout_height="40dp"
                 android:background="@drawable/bg_dialog_button_outline"
                 android:gravity="center"
-                android:paddingHorizontal="14dp"
+                android:paddingHorizontal="12dp"
                 android:text="@string/include"
                 android:textColor="@color/text_secondary"
                 android:textSize="@dimen/text_size_13" />
@@ -55,11 +55,11 @@
             <TextView
                 android:id="@+id/btn_refund"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginStart="8dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
                 android:background="@drawable/bg_dialog_button_outline"
                 android:gravity="center"
-                android:paddingHorizontal="14dp"
+                android:paddingHorizontal="12dp"
                 android:text="@string/refund"
                 android:textColor="@color/text_secondary"
                 android:textSize="@dimen/text_size_13" />
@@ -67,11 +67,11 @@
             <TextView
                 android:id="@+id/btn_edit"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginStart="8dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
                 android:background="@drawable/bg_dialog_button_outline"
                 android:gravity="center"
-                android:paddingHorizontal="14dp"
+                android:paddingHorizontal="12dp"
                 android:text="@string/edit"
                 android:textColor="@color/text_secondary"
                 android:textSize="@dimen/text_size_13" />
@@ -79,11 +79,11 @@
             <TextView
                 android:id="@+id/btn_delete"
                 android:layout_width="wrap_content"
-                android:layout_height="32dp"
-                android:layout_marginStart="8dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
                 android:background="@drawable/bg_dialog_button_danger"
                 android:gravity="center"
-                android:paddingHorizontal="14dp"
+                android:paddingHorizontal="12dp"
                 android:text="@string/delete"
                 android:textColor="@color/danger_color"
                 android:textSize="@dimen/text_size_13" />
@@ -135,9 +135,10 @@
                         android:id="@+id/tv_detail_amount"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:fontFeatureSettings="tnum"
                         android:text="-¥0.00"
                         android:textColor="@color/danger_color"
-                        android:textSize="@dimen/text_size_16"
+                        android:textSize="22sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -428,11 +429,12 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="#F2F4F7"
-                    android:padding="12dp"
+                    android:background="@drawable/bg_segmented_track_warm"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="10dp"
                     android:text="@string/refund_records"
                     android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_size_16"
+                    android:textSize="@dimen/text_size_14"
                     android:textStyle="bold" />
 
                 <LinearLayout

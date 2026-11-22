@@ -233,4 +233,22 @@
     <color name="widget_accent">#FF2DD4BF</color>
     <color name="widget_danger">#FFF87171</color>
     <color name="widget_progress_track">#332DD4BF</color>
+    <color name="surface_secondary">#272623</color>
+    <color name="text_hint">#6B6A64</color>
+    <color name="expense_soft_bg">#2D1C19</color>
+    <color name="income_soft_bg">#14261E</color>
+    <color name="warning_soft_bg">#2B2412</color>
+    <color name="warning_text_strong">#FDE68A</color>
+    <color name="bottom_nav_bg">#1D1D1B</color>
+    <color name="bottom_nav_stroke">#3E3D37</color>
+    <color name="chat_session_item_bg">#1D1D1B</color>
+    <color name="chat_session_item_stroke">#3E3D37</color>
+    <color name="chat_session_item_selected_bg">#272623</color>
+    <color name="chat_session_item_selected_stroke">#55534B</color>
+    <color name="chat_session_actions_track">#272623</color>
+    <color name="chat_icon_btn_pressed_bg">#2B2B28</color>
+    <color name="chat_icon_btn_pressed_stroke">#3E3D37</color>
+    <color name="home_icon_tile_bg">#272623</color>
+    <color name="home_icon_tile_stroke">#3E3D37</color>
+    <color name="sheet_handle_color">#55534B</color>
 </resources>

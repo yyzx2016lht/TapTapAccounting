@@ -43,7 +43,7 @@
                 android:padding="8dp"
                 android:src="@drawable/ic_chevron_left"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                app:tint="#333333" />
+                app:tint="@color/text_primary" />
 
             <ImageView
                 android:id="@+id/iv_ai_avatar"
@@ -107,8 +107,17 @@
                 android:padding="8dp"
                 android:src="@drawable/ic_more_vert"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                app:tint="#333333" />
+                app:tint="@color/text_primary" />
         </LinearLayout>
+
+        <View
+            android:id="@+id/divider_chat_toolbar"
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:background="@color/divider_soft"
+            app:layout_constraintTop_toBottomOf="@id/toolbar_chat"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rv_chat_messages"
@@ -120,10 +129,104 @@
             android:paddingBottom="12dp"
             android:scrollbarStyle="outsideOverlay"
             android:scrollbars="vertical"
-            app:layout_constraintTop_toBottomOf="@id/toolbar_chat"
+            app:layout_constraintTop_toBottomOf="@id/divider_chat_toolbar"
             app:layout_constraintBottom_toTopOf="@id/layout_chat_bottom"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
+
+        <LinearLayout
+            android:id="@+id/layout_chat_empty_state"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="28dp"
+            android:visibility="gone"
+            app:layout_constraintTop_toBottomOf="@id/divider_chat_toolbar"
+            app:layout_constraintBottom_toTopOf="@id/layout_chat_bottom"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent">
+
+            <ImageView
+                android:id="@+id/iv_chat_empty_avatar"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:src="@drawable/ic_ai_default_avatar" />
+
+            <TextView
+                android:id="@+id/tv_chat_empty_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:text="你好，我是小计"
+                android:textColor="@color/text_primary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_chat_empty_subtitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:lineSpacingExtra="3dp"
+                android:text="可以直接告诉我花销、发小票截图，或让我帮你查账"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/btn_chat_empty_prompt_1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_dialog_action_item"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="10dp"
+                    android:text="午饭吃了 28 元"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btn_chat_empty_prompt_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_dialog_action_item"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="10dp"
+                    android:text="打车回家花了 35"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btn_chat_empty_prompt_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_dialog_action_item"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="10dp"
+                    android:text="查一下本周餐饮支出"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
 
         <ImageView
             android:id="@+id/btn_chat_scroll_to_latest"
@@ -139,7 +242,7 @@
             android:visibility="gone"
             app:layout_constraintBottom_toTopOf="@id/layout_chat_bottom"
             app:layout_constraintEnd_toEndOf="parent"
-            app:tint="#3B5CCC" />
+            app:tint="@color/brand_primary" />
 
         <LinearLayout
             android:id="@+id/layout_voice_record_overlay"

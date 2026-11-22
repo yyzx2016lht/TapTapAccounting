@@ -1,13 +1,18 @@
 package com.taostudio.tapaccounting
 
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import com.taostudio.tapaccounting.ui.common.StatusBarStyle
 import java.io.File
 
 class StorageImageViewerActivity : AppCompatActivity() {
@@ -26,10 +31,12 @@ class StorageImageViewerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_storage_image_viewer)
+        applyDarkViewerSystemBars()
 
         pager = findViewById(R.id.pager_images)
         tvTitle = findViewById(R.id.tv_viewer_title)
         tvHint = findViewById(R.id.tv_viewer_hint)
+        findViewById<View>(R.id.layout_viewer_top_bar)?.let { EdgeToEdgeInsets.applyTopStatusPadding(it) }
         findViewById<ImageView>(R.id.btn_back).setOnClickListener { finish() }
 
         imagePaths = intent.getStringArrayListExtra(EXTRA_IMAGE_PATHS).orEmpty()
@@ -53,9 +60,24 @@ class StorageImageViewerActivity : AppCompatActivity() {
         tvHint.visibility = if (imagePaths.size > 1) android.view.View.VISIBLE else android.view.View.GONE
     }
 
+    override fun onResume() {
+        super.onResume()
+        applyDarkViewerSystemBars()
+    }
+
+    private fun applyDarkViewerSystemBars() {
+        StatusBarStyle.apply(
+            window = window,
+            statusBarColor = Color.TRANSPARENT,
+            isLightBackground = false,
+            decorFitsSystemWindows = false
+        )
+        window.navigationBarColor = Color.parseColor("#0B1220")
+        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightNavigationBars = false
+    }
+
     private fun bindTitle(index: Int) {
-        val file = File(imagePaths[index])
-        tvTitle.text = "${index + 1}/${imagePaths.size}  ·  ${file.name}"
+        tvTitle.text = "${index + 1} / ${imagePaths.size}"
     }
 
     private class ImagePagerAdapter(

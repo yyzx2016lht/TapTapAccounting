@@ -12,6 +12,7 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -24,7 +25,8 @@ import kotlinx.coroutines.withContext
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Category
 import com.taostudio.tapaccounting.data.repository.CategoryRepository
-import com.taostudio.tapaccounting.ui.common.StatusBarStyle
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 
 class AddCategoryActivity : AppCompatActivity() {
 
@@ -64,13 +66,17 @@ class AddCategoryActivity : AppCompatActivity() {
         val oldIcon = intent.getStringExtra("oldIcon") ?: ""
         editId = intent.getLongExtra("editId", 0L)
 
+        val secondaryHeader = findViewById<SecondaryPageHeaderView>(R.id.secondary_header)
+        secondaryHeader.applyEdgeToEdge(window)
+        EdgeToEdgeInsets.applyBottomNavPadding(findViewById(R.id.layout_bottom_save_bar))
+
         val etName = findViewById<EditText>(R.id.et_category_name)
         val etSearch = findViewById<EditText>(R.id.et_search)
-        val tvTitle = findViewById<TextView>(R.id.tv_parent_info)
+        val tvTitle = secondaryHeader.findViewById<TextView>(R.id.tv_header_subtitle)
         val ivPreview = findViewById<ImageView>(R.id.iv_preview_icon)
         val rv = findViewById<RecyclerView>(R.id.rv_icon_library)
         val btn = findViewById<Button>(R.id.btn_create_category)
-        val btnMultiSelect = findViewById<TextView>(R.id.btn_multi_select)
+        val btnMultiSelect = secondaryHeader.findViewById<TextView>(R.id.btn_header_action_text)
         val categoryEditor = findViewById<View>(R.id.layout_category_editor)
         val iconSectionTitle = findViewById<TextView>(R.id.tv_icon_section_title)
 
@@ -96,7 +102,7 @@ class AddCategoryActivity : AppCompatActivity() {
             tvTitle.text = if (parentName != null) getString(R.string.add_subcategory_title, typeStr) else getString(R.string.add_category_title, typeStr)
         }
 
-        ivPreview.setColorFilter(Color.parseColor("#424242"), PorterDuff.Mode.SRC_IN)
+        ivPreview.setColorFilter(ContextCompat.getColor(this, R.color.text_primary), PorterDuff.Mode.SRC_IN)
 
         allIcons = JsonUtils.getBuiltInCategories(this)
         adapter = BuiltInCategoryAdapter(
@@ -343,7 +349,7 @@ class AddCategoryActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        StatusBarStyle.applyByColor(window, Color.WHITE)
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
     }
 }
 

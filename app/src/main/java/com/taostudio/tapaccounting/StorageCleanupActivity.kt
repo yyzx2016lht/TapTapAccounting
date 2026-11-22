@@ -1,6 +1,8 @@
 package com.taostudio.tapaccounting
 
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -10,12 +12,15 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.materialswitch.MaterialSwitch
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -30,14 +35,19 @@ class StorageCleanupActivity : AppCompatActivity() {
     private lateinit var layoutCleanupBar: View
     private lateinit var tvBarTitle: TextView
     private lateinit var tvBarSubtitle: TextView
+    private lateinit var btnCleanupDo: MaterialButton
 
     private var latestGroups: Map<StorageCleanupCategory, StorageCleanupGroup> = emptyMap()
-    private val selectedCategories = linkedSetOf(
+    private val defaultCleanableCategories = setOf(
         StorageCleanupCategory.VOICE,
         StorageCleanupCategory.IMAGES,
         StorageCleanupCategory.SCREEN_CAPTURES,
         StorageCleanupCategory.TEMP_CACHE
     )
+    private val selectedCategories = linkedSetOf<StorageCleanupCategory>()
+    private val userDeselectedCategories = mutableSetOf<StorageCleanupCategory>()
+    private val userSelectedCategories = mutableSetOf<StorageCleanupCategory>()
+    private var isSyncingCheckboxes = false
     private val categoryRows = linkedMapOf<StorageCleanupCategory, CategoryRowViews>()
 
     private data class CategoryRowViews(
@@ -54,6 +64,7 @@ class StorageCleanupActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_storage_cleanup)
 
+        findViewById<SecondaryPageHeaderView>(R.id.secondary_header).applyEdgeToEdge(window)
         findViewById<ImageView>(R.id.btn_back).setOnClickListener { finish() }
         switchOlder30 = findViewById(R.id.switch_older_30)
         tvTotalSize = findViewById(R.id.tv_cleanup_total_size)
@@ -62,11 +73,13 @@ class StorageCleanupActivity : AppCompatActivity() {
         layoutCleanupBar = findViewById(R.id.layout_cleanup_bar)
         tvBarTitle = findViewById(R.id.tv_cleanup_bar_title)
         tvBarSubtitle = findViewById(R.id.tv_cleanup_bar_subtitle)
+        btnCleanupDo = findViewById(R.id.btn_cleanup_do)
+        EdgeToEdgeInsets.applyBottomNavPadding(layoutCleanupBar)
 
         inflateCategoryRows()
 
         findViewById<ImageView>(R.id.btn_cleanup_refresh).setOnClickListener { refreshStats() }
-        findViewById<MaterialButton>(R.id.btn_cleanup_do).setOnClickListener { confirmAndCleanup() }
+        btnCleanupDo.setOnClickListener { confirmAndCleanup() }
         switchOlder30.setOnCheckedChangeListener { _, _ -> refreshStats() }
 
         refreshStats()
@@ -74,6 +87,7 @@ class StorageCleanupActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
         refreshStats()
     }
 
@@ -90,11 +104,32 @@ class StorageCleanupActivity : AppCompatActivity() {
             val count = row.findViewById<TextView>(R.id.tv_category_count)
             val progress = row.findViewById<ProgressBar>(R.id.progress_category)
 
-            title.text = getString(category.titleRes)
+            title.text = if (category == StorageCleanupCategory.BOOK_COVER_BG) {
+                "账本封面与背景"
+            } else {
+                getString(category.titleRes)
+            }
             icon.setImageResource(category.iconRes)
-            checkbox.isChecked = category in selectedCategories
+            checkbox.isChecked = false
+            checkbox.isEnabled = false
             checkbox.setOnCheckedChangeListener { _, checked ->
-                if (checked) selectedCategories += category else selectedCategories -= category
+                if (isSyncingCheckboxes) return@setOnCheckedChangeListener
+                val hasFiles = (latestGroups[category]?.count ?: 0) > 0
+                if (!hasFiles) {
+                    isSyncingCheckboxes = true
+                    checkbox.isChecked = false
+                    isSyncingCheckboxes = false
+                    return@setOnCheckedChangeListener
+                }
+                if (checked) {
+                    selectedCategories += category
+                    userSelectedCategories += category
+                    userDeselectedCategories -= category
+                } else {
+                    selectedCategories -= category
+                    userDeselectedCategories += category
+                    userSelectedCategories -= category
+                }
                 updateCleanupBar()
             }
             // 点卡片主体浏览；勾选框自己处理选中
@@ -134,38 +169,75 @@ class StorageCleanupActivity : AppCompatActivity() {
     }
 
     private fun bindStats(groups: Map<StorageCleanupCategory, StorageCleanupGroup>) {
-        val totalCount = groups.values.sumOf { it.count }
-        val totalBytes = groups.values.sumOf { it.bytes }
         val maxBytes = groups.values.maxOfOrNull { it.bytes }?.coerceAtLeast(1L) ?: 1L
 
-        tvTotalSize.text = StorageCleanupCatalog.formatBytes(totalBytes)
-        tvTotalCount.text = getString(R.string.cleanup_total_count_fmt, totalCount)
-
+        isSyncingCheckboxes = true
+        selectedCategories.clear()
         groups.forEach { (category, group) ->
             val row = categoryRows[category] ?: return@forEach
             row.size.text = StorageCleanupCatalog.formatBytes(group.bytes)
             row.count.text = getString(R.string.cleanup_file_count_fmt, group.count)
             row.progress.progress = ((group.bytes * 100L) / maxBytes).toInt().coerceIn(0, 100)
-            row.card.alpha = if (group.count == 0) 0.55f else 1f
+
+            val hasFiles = group.count > 0
+            val shouldSelect = hasFiles && (
+                category in userSelectedCategories ||
+                    (category in defaultCleanableCategories && category !in userDeselectedCategories)
+                )
+            if (shouldSelect) {
+                selectedCategories += category
+            }
+            row.checkbox.isEnabled = hasFiles
+            row.checkbox.isChecked = shouldSelect
+            row.checkbox.alpha = if (hasFiles) 1f else 0.35f
+            row.card.alpha = if (hasFiles) 1f else 0.6f
         }
+        isSyncingCheckboxes = false
     }
 
     private fun updateCleanupBar() {
+        val totalFiles = latestGroups.values.sumOf { it.count }
+        val totalBytes = latestGroups.values.sumOf { it.bytes }
         val selectedFiles = selectedCategories
             .mapNotNull { latestGroups[it] }
             .flatMap { it.files }
             .distinctBy { it.absolutePath }
+        val selectedBytes = selectedFiles.sumOf { it.length() }
+
+        tvTotalSize.text = StorageCleanupCatalog.formatBytes(selectedBytes)
+        tvTotalCount.text = if (totalFiles == 0) {
+            "共发现 0 个可清理文件"
+        } else {
+            "已选 ${selectedFiles.size} 个文件 · 共扫描 $totalFiles 个（${StorageCleanupCatalog.formatBytes(totalBytes)}）"
+        }
+
+        layoutCleanupBar.visibility = View.VISIBLE
         if (selectedFiles.isEmpty()) {
-            layoutCleanupBar.visibility = View.GONE
+            tvBarTitle.text = "未选择清理项"
+            tvBarSubtitle.text = if (totalFiles == 0) {
+                "暂无可清理的缓存或文件"
+            } else {
+                "勾选上方非空分类后即可清理"
+            }
+            btnCleanupDo.text = "清理（未选择）"
+            btnCleanupDo.isEnabled = false
+            btnCleanupDo.backgroundTintList =
+                ColorStateList.valueOf(ContextCompat.getColor(this, R.color.surface_secondary))
+            btnCleanupDo.setTextColor(ContextCompat.getColor(this, R.color.text_disabled))
             return
         }
-        layoutCleanupBar.visibility = View.VISIBLE
+
         tvBarTitle.text = getString(R.string.cleanup_bar_title_fmt, selectedCategories.size)
         tvBarSubtitle.text = getString(
             R.string.cleanup_bar_subtitle_fmt,
             selectedFiles.size,
-            StorageCleanupCatalog.formatBytes(selectedFiles.sumOf { it.length() })
+            StorageCleanupCatalog.formatBytes(selectedBytes)
         )
+        btnCleanupDo.text = "清理 (${selectedFiles.size})"
+        btnCleanupDo.isEnabled = true
+        btnCleanupDo.backgroundTintList =
+            ColorStateList.valueOf(ContextCompat.getColor(this, R.color.danger_color))
+        btnCleanupDo.setTextColor(Color.WHITE)
     }
 
     private fun confirmAndCleanup() {

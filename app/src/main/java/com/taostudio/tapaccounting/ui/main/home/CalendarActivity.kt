@@ -185,6 +185,10 @@ class CalendarActivity : AppCompatActivity() {
         )
 
         initViews()
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applySurfaceStatusBar(window, decorFitsSystemWindows = false)
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyStatusBarTopPadding(findViewById(R.id.layout_calendar_top_bar))
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(rvDailyBills)
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(layoutMultiSelectActions)
         updateWeekdaysHeader()
         setupCalendar()
         setupDailyList()
@@ -273,7 +277,7 @@ class CalendarActivity : AppCompatActivity() {
     }
 
     private fun updateMonthText() {
-        tvMonthSelector.text = "${selectedYear}.${String.format(Locale.getDefault(), "%02d", selectedMonth)}"
+        tvMonthSelector.text = "${selectedYear}-${String.format(Locale.getDefault(), "%02d", selectedMonth)}"
     }
 
     private fun setupListeners() {
@@ -372,7 +376,8 @@ class CalendarActivity : AppCompatActivity() {
         for (i in 0 until modesContainer.childCount) {
             val child = modesContainer.getChildAt(i) as TextView
             child.setBackgroundResource(0)
-            child.setTextColor(Color.parseColor("#666666"))
+            child.setTextColor(getColor(R.color.text_secondary))
+            child.setTypeface(null, android.graphics.Typeface.NORMAL)
         }
 
         val selectedBtn = when(mode) {
@@ -381,8 +386,9 @@ class CalendarActivity : AppCompatActivity() {
             MODE_INCOME -> btnModeIncome
             else -> btnModeExpense
         }
-        selectedBtn.setBackgroundResource(R.drawable.bg_segmented_selected)
-        selectedBtn.setTextColor(Color.parseColor("#333333"))
+        selectedBtn.setBackgroundResource(R.drawable.bg_segmented_pill_active)
+        selectedBtn.setTextColor(getColor(R.color.text_primary))
+        selectedBtn.setTypeface(null, android.graphics.Typeface.BOLD)
 
         rvCalendar.notifyCalendarChanged()
     }
@@ -788,7 +794,7 @@ class CalendarActivity : AppCompatActivity() {
             totalIncome += contribution.income
         }
 
-        tvMonthSummary.text = "月收入￥${String.format(Locale.getDefault(), "%,.2f", totalIncome)}, 月支出￥${String.format(Locale.getDefault(), "%,.2f", totalExpense)}, 月结余￥${String.format(Locale.getDefault(), "%,.2f", totalIncome - totalExpense)}"
+        tvMonthSummary.text = "月收入 ${AmountFormatHelper.formatMoney(totalIncome)} · 月支出 ${AmountFormatHelper.formatMoney(totalExpense)} · 月结余 ${AmountFormatHelper.formatMoney(totalIncome - totalExpense)}"
         buildLevelMapForMode(MODE_INCOME, incomeLevelMap)
         buildLevelMapForMode(MODE_EXPENSE, expenseLevelMap)
         buildLevelMapForMode(MODE_BALANCE, balanceLevelMap)
@@ -850,8 +856,8 @@ class CalendarActivity : AppCompatActivity() {
         val summary = dailySummaryMap[selectedDateStr] ?: DailySummary()
 
         val sb = java.lang.StringBuilder()
-        if (summary.income > 0) sb.append("收 ¥${String.format(Locale.getDefault(), "%.2f", summary.income)} ")
-        if (summary.expense > 0) sb.append("支 ¥${String.format(Locale.getDefault(), "%.2f", summary.expense)}")
+        if (summary.income > 0) sb.append("收 ${AmountFormatHelper.formatMoney(summary.income)} ")
+        if (summary.expense > 0) sb.append("支 ${AmountFormatHelper.formatMoney(summary.expense)}")
         tvDailySummary.text = sb.toString().trim()
 
         if (dailyBills.isEmpty()) {
@@ -909,8 +915,9 @@ class CalendarActivity : AppCompatActivity() {
         return names.getOrElse((day - 1).coerceIn(0, 29)) { "" }
     }
     private fun buildCellBackgroundColor(dateStr: String, summary: DailySummary): Int {
+        val neutralBg = getColor(R.color.surface_slot)
         if (currentMode == MODE_BOTH) {
-            return Color.parseColor("#F5F6F8")
+            return neutralBg
         }
 
         val level: Int
@@ -931,12 +938,15 @@ class CalendarActivity : AppCompatActivity() {
             }
         }
 
-        if (level <= 0) return Color.parseColor("#F5F6F8")
+        if (level <= 0) return neutralBg
+        val isNight = com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.isNightMode(rvCalendar)
         val t = (level - 1) / 30f
         return if (positive) {
-            blendColor(Color.parseColor("#ECF9F2"), Color.parseColor("#7AD9B1"), t)
+            if (isNight) blendColor(Color.parseColor("#162920"), Color.parseColor("#1E6F43"), t)
+            else blendColor(Color.parseColor("#ECFDF3"), Color.parseColor("#6EE7B7"), t)
         } else {
-            blendColor(Color.parseColor("#FDF0F2"), Color.parseColor("#F39AA5"), t)
+            if (isNight) blendColor(Color.parseColor("#2A1A18"), Color.parseColor("#7F2722"), t)
+            else blendColor(Color.parseColor("#FDF0EE"), Color.parseColor("#F59A92"), t)
         }
     }
 
@@ -988,8 +998,9 @@ class CalendarActivity : AppCompatActivity() {
                 val dateStr = date.toDateKey()
                 val summary = dailySummaryMap[dateStr] ?: DailySummary()
                 val selected = date == selectedLocalDate()
+                val isToday = date == LocalDate.now()
 
-                tvDayNumber.text = date.dayOfMonth.toString()
+                tvDayNumber.text = if (isToday) "${date.dayOfMonth}今" else date.dayOfMonth.toString()
                 tvTopValue.visibility = View.INVISIBLE
                 tvBottomValue.visibility = View.INVISIBLE
                 tvTopValue.text = ""
@@ -1005,18 +1016,18 @@ class CalendarActivity : AppCompatActivity() {
                                 if (summary.income > 0) {
                                     tvBottomValue.visibility = View.VISIBLE
                                     tvBottomValue.text = "+${formatAmt(summary.income)}"
-                                    tvBottomValue.setTextColor(Color.parseColor("#4CAF50"))
+                                    tvBottomValue.setTextColor(BillColors.income)
                                 }
                             }
                             summary.income > 0 -> {
                                 tvTopValue.visibility = View.VISIBLE
                                 tvTopValue.text = "+${formatAmt(summary.income)}"
-                                tvTopValue.setTextColor(Color.parseColor("#4CAF50"))
+                                tvTopValue.setTextColor(BillColors.income)
                             }
                             else -> {
                                 tvTopValue.visibility = View.VISIBLE
                                 tvTopValue.text = lunarOrFestivalText(date.year, date.monthValue, date.dayOfMonth)
-                                tvTopValue.setTextColor(Color.parseColor("#8E97A4"))
+                                tvTopValue.setTextColor(getColor(R.color.text_tertiary))
                             }
                         }
                     }
@@ -1024,23 +1035,23 @@ class CalendarActivity : AppCompatActivity() {
                         val balance = summary.income - summary.expense
                         if (balance != 0.0) {
                             tvTopValue.visibility = View.VISIBLE
-                            tvTopValue.text = if (balance > 0) "+${formatAmt(balance)}" else formatAmt(balance)
+                            tvTopValue.text = if (balance > 0) "+${formatAmt(balance)}" else "-${formatAmt(kotlin.math.abs(balance))}"
                             tvTopValue.setTextColor(if (balance > 0) BillColors.income else BillColors.expense)
                         } else if (summary.expense <= 0 && summary.income <= 0) {
                             tvTopValue.visibility = View.VISIBLE
                             tvTopValue.text = lunarOrFestivalText(date.year, date.monthValue, date.dayOfMonth)
-                            tvTopValue.setTextColor(Color.parseColor("#8E97A4"))
+                            tvTopValue.setTextColor(getColor(R.color.text_tertiary))
                         }
                     }
                     MODE_INCOME -> {
                         if (summary.income > 0) {
                             tvTopValue.visibility = View.VISIBLE
                             tvTopValue.text = "+${formatAmt(summary.income)}"
-                            tvTopValue.setTextColor(Color.parseColor("#4CAF50"))
+                            tvTopValue.setTextColor(BillColors.income)
                         } else if (summary.expense <= 0 && summary.income <= 0) {
                             tvTopValue.visibility = View.VISIBLE
                             tvTopValue.text = lunarOrFestivalText(date.year, date.monthValue, date.dayOfMonth)
-                            tvTopValue.setTextColor(Color.parseColor("#8E97A4"))
+                            tvTopValue.setTextColor(getColor(R.color.text_tertiary))
                         }
                     }
                     MODE_EXPENSE -> {
@@ -1051,25 +1062,30 @@ class CalendarActivity : AppCompatActivity() {
                         } else if (summary.expense <= 0 && summary.income <= 0) {
                             tvTopValue.visibility = View.VISIBLE
                             tvTopValue.text = lunarOrFestivalText(date.year, date.monthValue, date.dayOfMonth)
-                            tvTopValue.setTextColor(Color.parseColor("#8E97A4"))
+                            tvTopValue.setTextColor(getColor(R.color.text_tertiary))
                         }
                     }
                 }
 
-                val bgColor = if (selected) Color.parseColor("#DCEBFF") else buildCellBackgroundColor(dateStr, summary)
+                val density = resources.displayMetrics.density
+                val bgColor = if (selected) getColor(R.color.surface_card) else buildCellBackgroundColor(dateStr, summary)
                 layoutCell.background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
-                    cornerRadius = 10f * resources.displayMetrics.density
+                    cornerRadius = 10f * density
                     setColor(bgColor)
+                    when {
+                        selected -> setStroke((1.5f * density).toInt().coerceAtLeast(1), getColor(R.color.brand_primary))
+                        isToday -> setStroke((1f * density).toInt().coerceAtLeast(1), getColor(R.color.ai_accent))
+                    }
                 }
 
-                if (selected) {
-                    tvDayNumber.setTextColor(Color.parseColor("#4080FF"))
-                    tvTopValue.setTextColor(Color.parseColor("#4080FF"))
-                    tvBottomValue.setTextColor(Color.parseColor("#4080FF"))
-                } else {
-                    tvDayNumber.setTextColor(Color.parseColor("#333333"))
-                }
+                tvDayNumber.setTextColor(
+                    when {
+                        isToday -> getColor(R.color.ai_accent)
+                        selected -> getColor(R.color.brand_primary)
+                        else -> getColor(R.color.text_primary)
+                    }
+                )
 
                 view.setOnClickListener {
                     val oldDate = selectedLocalDate()
@@ -1165,5 +1181,5 @@ class CalendarActivity : AppCompatActivity() {
     }
 
     private fun formatAmt(amt: Double): String =
-        AmountFormatHelper.formatCompact(amt)
+        AmountFormatHelper.formatAmount(kotlin.math.abs(amt))
 }

@@ -20,10 +20,14 @@ import android.widget.TextView
 import androidx.lifecycle.LifecycleCoroutineScope
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.load.resource.bitmap.FitCenter
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners
+import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.RequestOptions
+import com.bumptech.glide.request.target.Target
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -215,6 +219,7 @@ class ChatAdapter(
         private val tvText: TextView = v.findViewById(R.id.tv_user_text)
         private val tvTime: TextView = v.findViewById(R.id.tv_user_time)
         private val ivImage: ImageView = v.findViewById(R.id.iv_user_image)
+        private val layoutImageBroken: View = v.findViewById(R.id.layout_user_image_broken)
         private val layoutFile: LinearLayout = v.findViewById(R.id.layout_user_file)
         private val ivFileIcon: ImageView = v.findViewById(R.id.iv_user_file_icon)
         private val tvFileName: TextView = v.findViewById(R.id.tv_user_file_name)
@@ -244,39 +249,79 @@ class ChatAdapter(
                     tvText.visibility = View.GONE
                     layoutVoice.visibility = View.GONE
                     layoutVoiceTranscript.visibility = View.GONE
-                    ivImage.visibility = View.VISIBLE
                     val imageUri = item.imageUri
-                    ivImage.tag = imageUri
-                    ivImage.setPadding(0, 0, 0, 0)
-                    ivImage.scaleType = ImageView.ScaleType.FIT_CENTER
-                    imageThumbSizeCache[imageUri]?.let { (width, height) ->
-                        applyImageThumbSize(intrinsicWidth = width, intrinsicHeight = height)
-                    } ?: run {
-                        applyImageThumbSize(intrinsicWidth = 4, intrinsicHeight = 3)
-                        loadImageThumbSize(imageUri)
-                    }
-                    Glide.with(itemView.context)
-                        .load(Uri.parse(imageUri))
-                        .diskCacheStrategy(DiskCacheStrategy.NONE)
-                        .skipMemoryCache(true)
-                        .apply(
-                            RequestOptions().transform(
-                                FitCenter(),
-                                RoundedCorners((12f * itemView.resources.displayMetrics.density).roundToInt())
-                            )
+                    val parsedUri = runCatching { Uri.parse(imageUri) }.getOrNull()
+                    val fileMissing = imageUri.isBlank() || (
+                        parsedUri?.scheme == "file" &&
+                            !File(parsedUri.path.orEmpty()).let { it.exists() && it.length() > 0L }
                         )
-                        .into(ivImage)
-                    ivImage.isClickable = true
-                    ivImage.isFocusable = true
-                    ivImage.contentDescription = context.getString(R.string.view_large_image)
-                    ivImage.setOnClickListener {
-                        onOpenImagePreview(item)
+                    if (fileMissing) {
+                        ivImage.visibility = View.GONE
+                        layoutImageBroken.visibility = View.VISIBLE
+                        layoutImageBroken.setOnClickListener { onOpenImagePreview(item) }
+                    } else {
+                        layoutImageBroken.visibility = View.GONE
+                        ivImage.visibility = View.VISIBLE
+                        ivImage.tag = imageUri
+                        ivImage.setPadding(0, 0, 0, 0)
+                        ivImage.scaleType = ImageView.ScaleType.FIT_CENTER
+                        imageThumbSizeCache[imageUri]?.let { (width, height) ->
+                            applyImageThumbSize(intrinsicWidth = width, intrinsicHeight = height)
+                        } ?: run {
+                            applyImageThumbSize(intrinsicWidth = 4, intrinsicHeight = 3)
+                            loadImageThumbSize(imageUri)
+                        }
+                        Glide.with(itemView.context)
+                            .load(parsedUri)
+                            .diskCacheStrategy(DiskCacheStrategy.NONE)
+                            .skipMemoryCache(true)
+                            .apply(
+                                RequestOptions().transform(
+                                    FitCenter(),
+                                    RoundedCorners((12f * itemView.resources.displayMetrics.density).roundToInt())
+                                )
+                            )
+                            .listener(object : RequestListener<android.graphics.drawable.Drawable> {
+                                override fun onLoadFailed(
+                                    e: GlideException?,
+                                    model: Any?,
+                                    target: Target<android.graphics.drawable.Drawable>,
+                                    isFirstResource: Boolean
+                                ): Boolean {
+                                    ivImage.post {
+                                        if (ivImage.tag == imageUri) {
+                                            ivImage.visibility = View.GONE
+                                            layoutImageBroken.visibility = View.VISIBLE
+                                            layoutImageBroken.setOnClickListener { onOpenImagePreview(item) }
+                                        }
+                                    }
+                                    return true
+                                }
+
+                                override fun onResourceReady(
+                                    resource: android.graphics.drawable.Drawable,
+                                    model: Any,
+                                    target: Target<android.graphics.drawable.Drawable>?,
+                                    dataSource: DataSource,
+                                    isFirstResource: Boolean
+                                ): Boolean {
+                                    return false
+                                }
+                            })
+                            .into(ivImage)
+                        ivImage.isClickable = true
+                        ivImage.isFocusable = true
+                        ivImage.contentDescription = context.getString(R.string.view_large_image)
+                        ivImage.setOnClickListener {
+                            onOpenImagePreview(item)
+                        }
                     }
                 }
 
                 ChatActivity.MSG_TYPE_USER_FILE -> {
                     tvText.visibility = View.GONE
                     ivImage.visibility = View.GONE
+                    layoutImageBroken.visibility = View.GONE
                     layoutVoice.visibility = View.GONE
                     layoutVoiceTranscript.visibility = View.GONE
                     layoutFile.visibility = View.VISIBLE
@@ -299,6 +344,7 @@ class ChatAdapter(
                 ChatActivity.MSG_TYPE_USER_VOICE -> {
                     tvText.visibility = View.GONE
                     ivImage.visibility = View.GONE
+                    layoutImageBroken.visibility = View.GONE
                     layoutVoice.visibility = View.VISIBLE
                     val voice = item.voice ?: parseVoicePayload(item.content)
                     tvVoice.text = "${voice.durationSec}\""
@@ -334,6 +380,7 @@ class ChatAdapter(
                 else -> {
                     tvText.visibility = View.VISIBLE
                     ivImage.visibility = View.GONE
+                    layoutImageBroken.visibility = View.GONE
                     layoutVoice.visibility = View.GONE
                     layoutVoiceTranscript.visibility = View.GONE
                     tvText.maxWidth = resolveUserBubbleMaxWidth(
@@ -341,14 +388,18 @@ class ChatAdapter(
                         checkboxVisible = cbSelect.visibility == View.VISIBLE
                     )
                     ChatMarkdownFormatter.applyTo(tvText, item.content)
+                    tvText.setTextIsSelectable(false)
                     tvText.alpha = if (isVoiceSelectionMode() && isMessageSelected(item)) 0.8f else 1f
                     itemView.setOnClickListener {
                         if (isVoiceSelectionMode()) onToggleVoiceSelection(item)
                     }
-                    itemView.setOnLongClickListener {
+                    val textLongClick = View.OnLongClickListener {
                         onShowTextMessageMenu(tvText, item)
                         true
                     }
+                    tvText.setTag(R.id.tv_ai_text, textLongClick)
+                    tvText.setOnLongClickListener(textLongClick)
+                    itemView.setOnLongClickListener(textLongClick)
                 }
             }
             if (item.msgType != ChatActivity.MSG_TYPE_USER_VOICE) {
@@ -681,17 +732,21 @@ class ChatAdapter(
                     nudgeRow.setOnClickListener(null)
                 }
             }
+            tvText.setTextIsSelectable(false)
             tvText.alpha = if (isVoiceSelectionMode() && isMessageSelected(item)) 0.8f else 1f
             itemView.setOnClickListener {
                 if (isVoiceSelectionMode() && !item.isLoading && item.content.isNotBlank()) {
                     onToggleVoiceSelection(item)
                 }
             }
-            itemView.setOnLongClickListener {
-                if (item.isLoading || item.content.isBlank()) return@setOnLongClickListener false
+            val aiLongClick = View.OnLongClickListener {
+                if (item.isLoading || item.content.isBlank()) return@OnLongClickListener false
                 onShowTextMessageMenu(tvText, item)
                 true
             }
+            tvText.setTag(R.id.tv_ai_text, aiLongClick)
+            tvText.setOnLongClickListener(aiLongClick)
+            itemView.setOnLongClickListener(aiLongClick)
         }
 
         fun updateLoadingText(text: String) {
@@ -824,12 +879,13 @@ class ChatAdapter(
                     Bill.TYPE_TRANSFER -> ""
                     else -> "-"
                 }
+                val formattedAbs = AmountFormatHelper.formatAmount(abs(bill.amount))
                 val amountText = String.format(Locale.getDefault(), "%.2f", bill.amount)
-                tvAmount.text = "$sign$amountText"
+                tvAmount.text = "${sign}¥$formattedAbs"
                 val amountColor = when (bill.type) {
-                    Bill.TYPE_INCOME -> BillColors.income
-                    Bill.TYPE_TRANSFER -> Color.parseColor("#7A8598")
-                    else -> BillColors.expense
+                    Bill.TYPE_INCOME -> androidx.core.content.ContextCompat.getColor(context, R.color.income_color)
+                    Bill.TYPE_TRANSFER -> androidx.core.content.ContextCompat.getColor(context, R.color.text_tertiary)
+                    else -> androidx.core.content.ContextCompat.getColor(context, R.color.expense_color)
                 }
                 val amountBgRes = when (bill.type) {
                     Bill.TYPE_INCOME -> R.drawable.bg_chat_bill_amount_tag_income
@@ -875,9 +931,9 @@ class ChatAdapter(
                     etAmount.isEnabled = true
                 }
                 val iconTint = when (bill.type) {
-                    0 -> BillColors.expense
-                    1 -> Color.parseColor("#2E7D32")
-                    else -> Color.parseColor("#7A8598")
+                    0 -> androidx.core.content.ContextCompat.getColor(context, R.color.expense_color)
+                    1 -> androidx.core.content.ContextCompat.getColor(context, R.color.income_color)
+                    else -> androidx.core.content.ContextCompat.getColor(context, R.color.text_tertiary)
                 }
                 if (!showCategoryIcon) {
                     iconContainer.setBackgroundColor(Color.TRANSPARENT)

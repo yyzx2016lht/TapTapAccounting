@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#EEF0FB" />
+    <solid android:color="@color/brand_primary_soft" />
     <corners android:radius="8dp" />
 </shape>

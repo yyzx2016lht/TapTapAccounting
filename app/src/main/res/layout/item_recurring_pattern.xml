@@ -1,121 +1,147 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:background="@drawable/bg_bill_item_chat"
-    android:padding="14dp"
-    android:layout_marginBottom="8dp">
+    android:layout_marginBottom="10dp"
+    android:background="@drawable/bg_recurring_card"
+    android:orientation="horizontal"
+    android:padding="14dp">
+
+    <ImageView
+        android:id="@+id/iv_recurring_selected"
+        android:layout_width="22dp"
+        android:layout_height="22dp"
+        android:layout_marginTop="1dp"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/bg_recurring_checkbox_unchecked"
+        android:padding="4dp"
+        android:visibility="gone" />
 
     <LinearLayout
-        android:layout_width="match_parent"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/tv_merchant_key"
-            android:layout_width="0dp"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textColor="#333333"
-            android:textSize="@dimen/text_size_15"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tv_recurring_selected"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_stats_metric_tile"
-            android:gravity="center"
-            android:text="✓"
-            android:textColor="#5C6BC0"
-            android:textSize="@dimen/text_size_14"
-            android:textStyle="bold"
-            android:visibility="gone" />
+            <TextView
+                android:id="@+id/tv_merchant_key"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_primary"
+                android:textSize="@dimen/text_size_15"
+                android:textStyle="bold" />
 
-        <TextView
-            android:id="@+id/tv_amount_approx"
-            android:layout_width="wrap_content"
+            <TextView
+                android:id="@+id/tv_amount_approx"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textColor="@color/expense_color"
+                android:textSize="@dimen/text_size_14"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/expense_color"
-            android:textSize="@dimen/text_size_14"
-            android:textStyle="bold" />
-    </LinearLayout>
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-    <TextView
-        android:id="@+id/tv_recurring_status"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textColor="#666666"
-        android:textSize="@dimen/text_size_12"
-        android:textStyle="bold" />
+            <TextView
+                android:id="@+id/tv_recurring_status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="2dp"
+                android:textSize="@dimen/text_size_11"
+                android:textStyle="bold" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:orientation="horizontal">
+            <TextView
+                android:id="@+id/tv_frequency"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_size_12" />
+
+            <TextView
+                android:id="@+id/tv_last_seen"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:textColor="@color/text_tertiary"
+                android:textSize="@dimen/text_size_12" />
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/tv_frequency"
-            android:layout_width="wrap_content"
+            android:id="@+id/tv_next_expected"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="#666666"
+            android:layout_marginTop="6dp"
+            android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_size_12" />
 
         <TextView
-            android:id="@+id/tv_last_seen"
-            android:layout_width="wrap_content"
+            android:id="@+id/tv_recurring_meta"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:textColor="#999999"
-            android:textSize="@dimen/text_size_12" />
-    </LinearLayout>
-
-    <TextView
-        android:id="@+id/tv_next_expected"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textColor="#777777"
-        android:textSize="@dimen/text_size_12" />
-
-    <TextView
-        android:id="@+id/tv_recurring_meta"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:textColor="#999999"
-        android:textSize="@dimen/text_size_12" />
-
-    <!-- 操作按钮（待确认 Tab 显示） -->
-    <LinearLayout
-        android:id="@+id/layout_actions"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_confirm"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:text="@string/recurring_confirm"
-            android:textColor="@color/brand_primary"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/text_tertiary"
             android:textSize="@dimen/text_size_12" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_dismiss"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:text="@string/recurring_dismiss"
-            android:textColor="#999999"
-            android:textSize="@dimen/text_size_12" />
+        <!-- 操作按钮（待确认 / 已忽略 Tab 显示） -->
+        <LinearLayout
+            android:id="@+id/layout_actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_confirm"
+                style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="14dp"
+                android:text="@string/recurring_confirm"
+                android:textColor="@color/brand_primary"
+                android:textSize="@dimen/text_size_12"
+                app:backgroundTint="@color/brand_primary_soft"
+                app:cornerRadius="8dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_dismiss"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginStart="8dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingHorizontal="14dp"
+                android:text="@string/recurring_dismiss"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_size_12"
+                app:cornerRadius="8dp"
+                app:strokeColor="@color/card_stroke"
+                app:strokeWidth="1dp" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

@@ -66,6 +66,7 @@ import org.json.JSONObject
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.logic.RuleCorrectionCoordinator
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.common.StatusBarStyle
 import com.taostudio.tapaccounting.data.local.entity.ChatMessage
 import com.taostudio.tapaccounting.data.local.entity.AccountingRule
@@ -169,6 +170,12 @@ class ChatActivity : AppCompatActivity() {
     private lateinit var containerPendingImages: LinearLayout
     private lateinit var tvPendingImageCount: TextView
     private lateinit var btnClearPendingImages: TextView
+    private lateinit var layoutChatEmptyState: View
+    private lateinit var ivChatEmptyAvatar: ImageView
+    private lateinit var tvChatEmptyTitle: TextView
+    private lateinit var btnChatEmptyPrompt1: TextView
+    private lateinit var btnChatEmptyPrompt2: TextView
+    private lateinit var btnChatEmptyPrompt3: TextView
 
     private val db by lazy { AppDatabase.getDatabase(this) }
     private val aiScopeJob = SupervisorJob()
@@ -370,7 +377,7 @@ class ChatActivity : AppCompatActivity() {
             onAttachmentReady = ::onAttachmentReady,
             pendingAttachmentCount = { pendingImages.size },
             appendAiTextMessage = { text, loading -> appendAiTextMessage(text, loading) },
-            showPageBottomDialog = { dialog -> uiHelperController.showPageBottomDialog(dialog) },
+            showPageBottomDialog = { dialog -> showBottomDialogWithInsets(dialog) },
             requestGalleryPermission = ::requestGalleryPermission,
             requestCameraPermission = ::requestCameraPermission,
             reqPickImage = REQ_PICK_IMAGE,
@@ -390,7 +397,7 @@ class ChatActivity : AppCompatActivity() {
             context = this,
             onConversationSubtitleChanged = ::updateConversationSubtitle,
             refreshVoiceSupportHint = ::refreshVoiceSupportHint,
-            showPageBottomDialog = { dialog -> uiHelperController.showPageBottomDialog(dialog) }
+            showPageBottomDialog = { dialog -> showBottomDialogWithInsets(dialog) }
         )
     }
     private val messageMenuController: ChatMessageMenuController by lazy {
@@ -608,6 +615,7 @@ class ChatActivity : AppCompatActivity() {
         if (::tvAiModel.isInitialized) {
             updateConversationSubtitle()
             ensureModelAudioSupportProbed()
+            updateEmptyState()
         }
     }
 
@@ -676,6 +684,27 @@ class ChatActivity : AppCompatActivity() {
         tvVoiceSelectionCount = findViewById(R.id.tv_voice_selection_count)
         btnVoiceSelectionCancel = findViewById(R.id.btn_voice_selection_cancel)
         btnVoiceSelectionDelete = findViewById(R.id.btn_voice_selection_delete)
+        layoutChatEmptyState = findViewById(R.id.layout_chat_empty_state)
+        ivChatEmptyAvatar = findViewById(R.id.iv_chat_empty_avatar)
+        tvChatEmptyTitle = findViewById(R.id.tv_chat_empty_title)
+        btnChatEmptyPrompt1 = findViewById(R.id.btn_chat_empty_prompt_1)
+        btnChatEmptyPrompt2 = findViewById(R.id.btn_chat_empty_prompt_2)
+        btnChatEmptyPrompt3 = findViewById(R.id.btn_chat_empty_prompt_3)
+
+        val promptViews = listOf(btnChatEmptyPrompt1, btnChatEmptyPrompt2, btnChatEmptyPrompt3)
+        promptViews.forEach { chip ->
+            chip.setOnClickListener {
+                val prompt = chip.text?.toString()?.trim().orEmpty()
+                if (prompt.isEmpty()) return@setOnClickListener
+                if (isVoiceMode) {
+                    isVoiceMode = false
+                    updateVoiceModeUi()
+                }
+                etInput.setText(prompt)
+                etInput.setSelection(prompt.length)
+                sendText()
+            }
+        }
     }
 
     private fun applySessionDrawerAdaptiveWidth() {
@@ -780,16 +809,52 @@ class ChatActivity : AppCompatActivity() {
 
     private fun applyChatMode() {
         btnAttach.visibility = View.VISIBLE
+        val isConv = chatMode == MODE_CONVERSATION
         btnChatMode.text = getString(
-            if (chatMode == MODE_CONVERSATION) R.string.chat_mode_conversation else R.string.chat_mode_accounting
+            if (isConv) R.string.chat_mode_conversation else R.string.chat_mode_accounting
         )
+        val chipTint = androidx.core.content.ContextCompat.getColor(
+            this,
+            if (isConv) R.color.text_primary else R.color.brand_primary
+        )
+        btnChatMode.setTextColor(chipTint)
+        btnChatMode.setBackgroundResource(
+            if (isConv) R.drawable.bg_dialog_action_item else R.drawable.bg_chat_mode_chip
+        )
+        androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_swap_arrows)?.mutate()?.let { icon ->
+            val size = (14f * resources.displayMetrics.density).roundToInt()
+            icon.setBounds(0, 0, size, size)
+            icon.setTint(chipTint)
+            btnChatMode.setCompoundDrawables(null, null, icon, null)
+            btnChatMode.compoundDrawablePadding = (4f * resources.displayMetrics.density).roundToInt()
+        }
         etInput.hint = getString(
-            if (chatMode == MODE_CONVERSATION) {
+            if (isConv) {
                 R.string.conversation_chat_input_hint
             } else {
                 R.string.accounting_chat_input_hint
             }
         )
+    }
+
+    private fun updateEmptyState() {
+        if (!::layoutChatEmptyState.isInitialized) return
+        val empty = displayMessages.isEmpty()
+        layoutChatEmptyState.visibility = if (empty) View.VISIBLE else View.GONE
+        if (empty) {
+            val aiName = Prefs.getAiChatName(this).ifBlank { "小计" }
+            tvChatEmptyTitle.text = "你好，我是$aiName"
+            uiHelperController.loadAiAvatar(ivChatEmptyAvatar)
+        }
+    }
+
+    private fun showBottomDialogWithInsets(dialog: AlertDialog) {
+        uiHelperController.showPageBottomDialog(dialog)
+        val content = dialog.findViewById<View>(androidx.appcompat.R.id.custom)
+            ?: dialog.window?.decorView
+            ?: return
+        val extra = (10f * resources.displayMetrics.density).roundToInt()
+        EdgeToEdgeInsets.applyBottomNavPadding(content, extraBottomPx = extra, includeIme = true)
     }
 
     private fun setupSessionDrawer() {
@@ -802,6 +867,12 @@ class ChatActivity : AppCompatActivity() {
         }
         rvMessages.layoutManager = chatLayoutManager
         rvMessages.adapter = adapter
+        adapter.registerAdapterDataObserver(object : RecyclerView.AdapterDataObserver() {
+            override fun onChanged() = updateEmptyState()
+            override fun onItemRangeInserted(positionStart: Int, itemCount: Int) = updateEmptyState()
+            override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) = updateEmptyState()
+        })
+        updateEmptyState()
         rvMessages.itemAnimator = DefaultItemAnimator().apply {
             supportsChangeAnimations = false
             addDuration = 180L
@@ -1026,6 +1097,8 @@ class ChatActivity : AppCompatActivity() {
             if (imeVisible && !isInlineAmountEditing()) ensureLastMessageVisible()
             insets
         }
+        EdgeToEdgeInsets.applyTopStatusPadding(drawerContainer)
+        EdgeToEdgeInsets.applyBottomNavPadding(drawerContainer, includeIme = true)
     }
 
     private suspend fun bootstrapConversationState() {
@@ -2257,24 +2330,34 @@ class ChatActivity : AppCompatActivity() {
      * 保证部分 ROM/版本上能稳定出现浮动 ActionMode 工具栏（含 Copy / Share 等）。
      */
     private fun startSelectAllInTextView(tv: TextView) {
+        val rawText = tv.text
+        if (rawText.isNullOrEmpty()) return
+        val savedLongClick = tv.getTag(R.id.tv_ai_text) as? View.OnLongClickListener
+        tv.setTextIsSelectable(true)
+        if (tv.text !is android.text.Spannable) {
+            tv.setText(rawText, TextView.BufferType.SPANNABLE)
+        }
         val text = tv.text
-        if (text.isNullOrEmpty()) return
         tv.isFocusable = true
         tv.isFocusableInTouchMode = true
         tv.requestFocus()
         if (text is android.text.Spannable) {
             Selection.setSelection(text, 0, text.length)
         }
-        val existing = tv.customSelectionActionModeCallback
-        if (existing == null) {
-            tv.setCustomSelectionActionModeCallback(object : ActionMode.Callback2() {
-                override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean = true
-                override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = true
-                override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean = false
-                override fun onDestroyActionMode(mode: ActionMode) {}
-            })
+        val callback = object : ActionMode.Callback2() {
+            override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean = true
+            override fun onPrepareActionMode(mode: ActionMode, menu: Menu): Boolean = true
+            override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean = false
+            override fun onDestroyActionMode(mode: ActionMode) {
+                tv.setTextIsSelectable(false)
+                tv.linksClickable = true
+                if (savedLongClick != null) {
+                    tv.setOnLongClickListener(savedLongClick)
+                }
+            }
         }
-        tv.startActionMode(tv.customSelectionActionModeCallback, ActionMode.TYPE_FLOATING)
+        tv.setCustomSelectionActionModeCallback(callback)
+        tv.startActionMode(callback, ActionMode.TYPE_FLOATING)
     }
 
     private fun sharePlainText(text: String) {

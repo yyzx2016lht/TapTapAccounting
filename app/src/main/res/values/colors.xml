@@ -267,4 +267,15 @@
     <color name="shared_dialog_summary_stroke">#EAE6DD</color>
     <color name="shared_dialog_summary_divider">#EAE6DD</color>
     <color name="shared_dialog_note">#71717A</color>
+    <color name="surface_secondary">#F1EFE9</color>
+    <color name="text_hint">#A1A1AA</color>
+    <color name="expense_soft_bg">#FBEDEA</color>
+    <color name="income_soft_bg">#E7F4EE</color>
+    <color name="warning_soft_bg">#FBF3E0</color>
+    <color name="warning_text_strong">#92400E</color>
+    <color name="bottom_nav_bg">#FFFFFF</color>
+    <color name="bottom_nav_stroke">#EAE6DD</color>
+    <color name="home_icon_tile_bg">#EFECE5</color>
+    <color name="home_icon_tile_stroke">#D6D1C6</color>
+    <color name="sheet_handle_color">#D6D1C6</color>
 </resources>

@@ -122,7 +122,7 @@ class BalanceAdjustmentActivity : AppCompatActivity() {
         val newStr = CurrencyUtils.formatAmount(newBalance, assetCurrency)
 
         if (isCurrencyChanged) {
-            val color = Color.parseColor("#2196F3")
+            val color = getColor(R.color.brand_primary)
             tvDiffLabel.text = getString(R.string.balance_after_change)
             tvDiffAmount.text = newStr
             tvDiffAmount.setTextColor(color)
@@ -130,11 +130,11 @@ class BalanceAdjustmentActivity : AppCompatActivity() {
             tvBillType.text = getString(R.string.currency_exchange)
             tvBillType.setTextColor(color)
         } else {
-            val color = if (diff >= 0) Color.parseColor("#2196F3") else Color.parseColor("#F44336")
+            val color = getColor(if (diff >= 0) R.color.income_color else R.color.expense_color)
             val symbol = CurrencyManager.getSymbol(assetCurrency)
             val diffStr = CurrencyUtils.formatAmount(diff, assetCurrency)
             tvDiffLabel.text = getString(R.string.difference)
-            tvDiffAmount.text = "${if (diff >= 0) "+" else "-"}$symbol${String.format(Locale.getDefault(), "%.2f", abs(diff))}"
+            tvDiffAmount.text = "${if (diff >= 0) "+" else "-"}${CurrencyUtils.formatAmount(abs(diff), assetCurrency)}"
             tvDiffAmount.setTextColor(color)
             tvDiffFormula.text = "$newStr - ($oldStr) = $diffStr"
             tvBillType.text = if (diff >= 0) getString(R.string.income) else getString(R.string.expense)
@@ -178,7 +178,7 @@ class BalanceAdjustmentActivity : AppCompatActivity() {
     private fun updateTagSummary() {
         tvTag.text = if (includeInStats) getString(R.string.include_in_stats) else getString(R.string.exclude_from_stats)
         tvTag.setTextColor(
-            if (includeInStats) Color.parseColor("#2196F3")
+            if (includeInStats) getColor(R.color.brand_primary)
             else Color.parseColor("#999999")
         )
     }

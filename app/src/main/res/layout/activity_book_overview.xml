@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F5F7FA"
+    android:background="@color/page_background"
     android:orientation="vertical">
 
     <!-- 顶部标题栏 -->
@@ -13,75 +13,57 @@
         android:layout_height="wrap_content"
         app:headerTitle="账本总览" />
 
-    <!-- 月/年 tab + 下划线（与统计页一致） -->
+    <!-- 月/年暖纸胶囊切换器 -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="38dp"
         android:layout_marginStart="16dp"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="10dp"
         android:layout_marginEnd="16dp"
-        android:orientation="vertical">
+        android:background="@drawable/bg_segmented_track_warm"
+        android:orientation="horizontal"
+        android:padding="3dp">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
+        <TextView
+            android:id="@+id/btnModeMonth"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_segmented_pill_active"
+            android:gravity="center"
+            android:text="@string/month_view"
+            android:textColor="@color/text_primary"
+            android:textSize="@dimen/text_size_13"
+            android:textStyle="bold" />
 
-            <TextView
-                android:id="@+id/btnModeMonth"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:paddingVertical="8dp"
-                android:text="@string/month_view"
-                android:textColor="@color/stats_segmented_text_active"
-                android:textSize="@dimen/text_size_13"
-                android:textStyle="bold" />
+        <TextView
+            android:id="@+id/btnModeYear"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="@string/year_view"
+            android:textColor="@color/text_secondary"
+            android:textSize="@dimen/text_size_13" />
 
-            <TextView
-                android:id="@+id/btnModeYear"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:paddingVertical="8dp"
-                android:text="@string/year_view"
-                android:textColor="@color/stats_segmented_text_inactive"
-                android:textSize="@dimen/text_size_13"
-                android:textStyle="bold" />
-        </LinearLayout>
+        <View
+            android:id="@+id/indicatorModeMonth"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <View
-                android:id="@+id/indicatorModeMonth"
-                android:layout_width="0dp"
-                android:layout_height="2dp"
-                android:layout_weight="1"
-                android:background="@color/stats_segmented_text_active" />
-
-            <View
-                android:layout_width="14dp"
-                android:layout_height="2dp" />
-
-            <View
-                android:id="@+id/indicatorModeYear"
-                android:layout_width="0dp"
-                android:layout_height="2dp"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
-        </LinearLayout>
+        <View
+            android:id="@+id/indicatorModeYear"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <!-- 年月选择栏 -->
     <RelativeLayout
         android:id="@+id/layoutPeriodSelector"
         android:layout_width="match_parent"
-        android:layout_height="52dp"
+        android:layout_height="48dp"
         android:layout_marginStart="16dp"
         android:layout_marginTop="10dp"
         android:layout_marginEnd="16dp"
@@ -101,7 +83,7 @@
             android:layout_marginEnd="6dp"
             android:padding="8dp"
             android:src="@drawable/ic_chevron_left"
-            app:tint="#7A8699" />
+            app:tint="@color/text_secondary" />
 
         <LinearLayout
             android:id="@+id/layoutCurrentPeriodTrigger"
@@ -115,8 +97,9 @@
                 android:id="@+id/tvCurrentPeriod"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="2026年3月"
-                android:textColor="#1A2744"
+                android:fontFeatureSettings="tnum"
+                android:text="2026-03"
+                android:textColor="@color/text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -127,7 +110,7 @@
                 android:layout_marginStart="4dp"
                 android:src="@drawable/ic_chevron_down"
                 android:visibility="visible"
-                app:tint="#000000" />
+                app:tint="@color/text_primary" />
 
         </LinearLayout>
 
@@ -142,7 +125,7 @@
             android:layout_marginStart="6dp"
             android:padding="8dp"
             android:src="@drawable/ic_chevron_right"
-            app:tint="#7A8699" />
+            app:tint="@color/text_secondary" />
 
     </RelativeLayout>
 
@@ -157,10 +140,10 @@
         android:background="@drawable/shape_floating_card"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="12dp">
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="14dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -172,24 +155,25 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/total_expense"
-                android:textColor="#8E98A6"
+                android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/tvTotalExpense"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
+                android:fontFeatureSettings="tnum"
                 android:text="¥0.00"
-                android:textColor="#1F2733"
-                android:textSize="17sp"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <View
             android:layout_width="1dp"
-            android:layout_height="32dp"
-            android:background="#EEF1F5" />
+            android:layout_height="30dp"
+            android:background="@color/divider_soft" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -202,24 +186,25 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/total_income"
-                android:textColor="#8E98A6"
+                android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/tvTotalIncome"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
+                android:fontFeatureSettings="tnum"
                 android:text="¥0.00"
-                android:textColor="#1F2733"
-                android:textSize="17sp"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <View
             android:layout_width="1dp"
-            android:layout_height="32dp"
-            android:background="#EEF1F5" />
+            android:layout_height="30dp"
+            android:background="@color/divider_soft" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -232,17 +217,18 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/total_balance"
-                android:textColor="#8E98A6"
+                android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/tvTotalBalance"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3dp"
+                android:fontFeatureSettings="tnum"
                 android:text="¥0.00"
-                android:textColor="#4080FF"
-                android:textSize="17sp"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>

@@ -41,7 +41,7 @@ object BillDetailSheetBinder {
     private const val TEXT_LINKED_LIGHT = "#A1A8AF"
     private const val TEXT_LINKED_CATEGORY = "#8E98A3"
 
-    private val dfDetailTime = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+    private val dfDetailTime = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
     private val dfDetailTimeShort = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
 
     fun bind(
@@ -93,7 +93,7 @@ object BillDetailSheetBinder {
             tvTitle.text = context.getString(
                 if (model.isRepayment) R.string.repayment_detail else R.string.transfer_detail
             )
-            tvAmount.setTextColor(Color.parseColor(TEXT_PRIMARY))
+            tvAmount.setTextColor(context.getColor(R.color.text_primary))
             layoutCategory.visibility = View.GONE
             lineCategory.visibility = View.GONE
             tvAccountLabel.text = context.getString(R.string.account)
@@ -207,8 +207,7 @@ object BillDetailSheetBinder {
         val bill = model.bill
         val assetDisplay = model.assetDisplay
         return if (assetDisplay != null) {
-            val symbol = CurrencyManager.getSymbol(assetDisplay.currency)
-            "$symbol${String.format(Locale.getDefault(), "%.2f", assetDisplay.amount)}"
+            formatMoney(assetDisplay.amount, assetDisplay.currency)
         } else {
             formatMoney(bill.amount, bill.currency)
         }
@@ -232,11 +231,12 @@ object BillDetailSheetBinder {
             return
         }
         badge.text = text
+        val ctx = badge.context
         badge.setTextColor(
             when (model.categorySource?.uppercase()) {
-                "AI" -> Color.parseColor("#4A68D6")
-                "RULE" -> Color.parseColor("#B45309")
-                else -> Color.parseColor("#6B7280")
+                "AI" -> ctx.getColor(R.color.ai_accent)
+                "RULE" -> ctx.getColor(R.color.warning_color)
+                else -> ctx.getColor(R.color.text_secondary)
             }
         )
         badge.visibility = View.VISIBLE
@@ -335,7 +335,7 @@ object BillDetailSheetBinder {
                 bill.type == Bill.TYPE_INCOME -> "+"
                 else -> ""
             }
-            "$sign$symbol${String.format(Locale.getDefault(), "%.2f", bill.amount)}"
+            "$sign${formatMoney(bill.amount, bill.currency)}"
         }
 
         if (forceGrayStyle || isRefund) {

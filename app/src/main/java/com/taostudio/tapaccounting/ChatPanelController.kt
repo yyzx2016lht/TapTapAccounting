@@ -31,7 +31,7 @@ class ChatPanelController(
             Triple("cute", "可爱俏皮", "更活一点，允许少量颜文字和小俏皮话"),
             Triple("playful", "活泼碎碎念", "更有聊天感，适合想要热闹一点的反馈"),
             Triple("custom", "自定义", "按你自己的提示词来定义语气、人设和长度"),
-            Triple("off", "关闭补刀", "闲聊照常；记账后只出卡片，不再补自然回复")
+            Triple("off", "关闭自然回复", "闲聊照常；记账后只出卡片，不再补自然回复")
         )
 
         lateinit var dialog: AlertDialog
@@ -66,6 +66,14 @@ class ChatPanelController(
         styleChatPanelWindow(dialog)
         btnCancel.setOnClickListener { dialog.dismiss() }
         showPageBottomDialog(dialog)
+        view.findViewById<View>(R.id.scroll_style_options)?.let { scroll ->
+            scroll.post {
+                val maxScrollHeight = (context.resources.displayMetrics.heightPixels * 0.56f).toInt()
+                if (scroll.height > maxScrollHeight) {
+                    scroll.layoutParams = scroll.layoutParams.apply { height = maxScrollHeight }
+                }
+            }
+        }
     }
 
     fun showModelSwitchDialog() {

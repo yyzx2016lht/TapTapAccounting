@@ -1,6 +1,7 @@
 package com.taostudio.tapaccounting.ui
 
 import android.os.Bundle
+import android.text.TextUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -11,12 +12,16 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.cardview.widget.CardView
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.taostudio.tapaccounting.CurrencyData
 import com.taostudio.tapaccounting.CurrencyInfo
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.logic.CurrencyManager
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
@@ -55,13 +60,16 @@ class ExchangeRateActivity : AppCompatActivity() {
     }
 
     private fun initViews() {
+        findViewById<SecondaryPageHeaderView>(R.id.secondary_header).applyEdgeToEdge(window)
         findViewById<ImageView>(R.id.btn_back).setOnClickListener { finish() }
         rvRates = findViewById(R.id.rv_rates)
+        EdgeToEdgeInsets.applyBottomNavPadding(rvRates)
         spInterval = findViewById(R.id.spinner_interval)
         tvRateSummary = findViewById(R.id.tv_rate_summary)
         tvLastUpdate = findViewById(R.id.tv_last_update)
-        btnRefresh = findViewById(R.id.btn_refresh)
+        btnRefresh = findViewById(R.id.btn_header_action)
         layoutEmpty = findViewById(R.id.layout_empty)
+        findViewById<View>(R.id.layout_interval_picker).setOnClickListener { spInterval.performClick() }
 
         btnRefresh.setOnClickListener {
             btnRefresh.animate().rotationBy(360f).setDuration(500).start()
@@ -117,13 +125,18 @@ class ExchangeRateActivity : AppCompatActivity() {
             } else null
         }
 
-        tvRateSummary.text = getString(R.string.currency_count_fmt, items.size)
+        tvRateSummary.text = "已显示 ${items.size} 种外币（不含主币种 CNY）"
         layoutEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         rvRates.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
 
         adapter = RateAdapter(items)
         rvRates.layoutManager = LinearLayoutManager(this)
         rvRates.adapter = adapter
+    }
+
+    override fun onResume() {
+        super.onResume()
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
     }
 
     private fun refreshRatesSilentlyIfNeeded() {
@@ -144,6 +157,7 @@ class ExchangeRateActivity : AppCompatActivity() {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
             val view = LayoutInflater.from(parent.context).inflate(R.layout.item_exchange_rate, parent, false)
+            (view as? CardView)?.setCardBackgroundColor(ContextCompat.getColor(parent.context, R.color.surface_card))
             return ViewHolder(view)
         }
 
@@ -151,11 +165,16 @@ class ExchangeRateActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val item = items[position]
+            val ctx = holder.itemView.context
             holder.tvFlag.text = item.info.flagEmoji
             holder.tvCode.text = "${item.info.code} ${item.info.nameZh}"
-            
-            // 1 人民币(CNY) = X 目标币种
-            holder.tvInfo.text = "1 人民币（CNY） = ${formatRate(item.rate)} ${item.info.code}"
+            holder.tvCode.setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
+
+            // 1 CNY = X 目标币种（简明单行防止折行）
+            holder.tvInfo.text = "1 CNY = ${formatRate(item.rate)} ${item.info.code}"
+            holder.tvInfo.maxLines = 1
+            holder.tvInfo.ellipsize = TextUtils.TruncateAt.END
+            holder.tvInfo.setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
 
             // 1 目标币种 ≈ 反向人民币(CNY)。
             // 小数位按数量级自适应：韩元的反向汇率是 0.004958，固定两位小数会打成 0.00，

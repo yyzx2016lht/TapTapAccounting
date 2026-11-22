@@ -570,7 +570,6 @@ class CalendarActivity : AppCompatActivity() {
                     height = desiredHeight
                 }
                 bottomSheetView.requestLayout()
-                behavior.peekHeight = desiredHeight
             }
             behavior.isFitToContents = true
             behavior.skipCollapsed = true

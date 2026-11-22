@@ -123,6 +123,15 @@ class AccountingFormController(
     /** 输入法收起（用户点返回/收起键盘）时回调；待记悬浮窗用它触发自动分类。 */
     var onImeClosed: (() -> Unit)? = null
 
+    /**
+     * 保存键点击前置拦截：返回 true 表示调用方接管本次点击（例如待记的「拆分记账」）。
+     * 用 OnClickListener 钩子而不是 OnTouchListener，保留原生按压态/涟漪/performClick。
+     */
+    var onSaveClickIntercept: (() -> Boolean)? = null
+
+    /** 分类行点击前置拦截（同上，拆分模式下改为提示走拆单预览）。 */
+    var onCategoryClickIntercept: (() -> Boolean)? = null
+
     /** 备注变化回调；程序化回填（待记预填/草稿恢复）不会触发。 */
     fun setOnRemarkChangedListener(listener: ((String) -> Unit)?) {
         onRemarkChanged = listener
@@ -176,7 +185,7 @@ class AccountingFormController(
             hideAiConfirmBar()
             editingBillId = snapshot.editingBillId
             val maxType = ((spType.adapter?.count ?: 1) - 1).coerceAtLeast(0)
-            spType.setSelection(snapshot.typePosition.coerceIn(0, maxType))
+            selectType(snapshot.typePosition.coerceIn(0, maxType))
             etMoney.setText(snapshot.amount)
             tvAccount.text = snapshot.accountName
             tvAccount2.text = snapshot.toAccountName
@@ -313,10 +322,13 @@ class AccountingFormController(
     }
 
     fun updateSaveButtonState() {
-        val blocked = isSaveBlockedByPendingRule()
+        val categoryBlocked = isSaveBlockedByPendingRule()
+        // DIRECT 结果条可见期间也保持禁用，避免重复入账；结果条收起后统一恢复。
+        val blocked = categoryBlocked || directResultInfo != null
+        btnSave.isEnabled = !blocked
         if (blocked) {
             btnSave.alpha = 0.45f
-            tvSaveDisabledHint?.visibility = View.VISIBLE
+            tvSaveDisabledHint?.visibility = if (categoryBlocked) View.VISIBLE else View.GONE
         } else {
             btnSave.alpha = 1.0f
             tvSaveDisabledHint?.visibility = View.GONE
@@ -478,8 +490,11 @@ class AccountingFormController(
             gravity = Gravity.CENTER
             setTextColor(ctx.getColor(R.color.text_secondary))
             setPadding(dp(8), dp(4), dp(8), dp(4))
+            minWidth = dp(36)
+            minHeight = dp(36)
             isClickable = true
             isFocusable = true
+            contentDescription = "关闭结果条"
             setOnClickListener { dismissDirectResultBar() }
         }
         header.addView(resultTitleView)
@@ -531,7 +546,7 @@ class AccountingFormController(
         return bar
     }
 
-    private fun dismissDirectResultBar() {
+    private fun dismissDirectResultBar(runPending: Boolean = true) {
         directResultBar?.visibility = View.GONE
         directResultInfo = null
         directRecategoryHook = null
@@ -540,7 +555,7 @@ class AccountingFormController(
         btnSave.alpha = 1.0f
         val after = pendingAfterDirectResult
         pendingAfterDirectResult = null
-        after?.invoke()
+        if (runPending) after?.invoke()
     }
 
     /**
@@ -675,11 +690,9 @@ class AccountingFormController(
 
     /** 清空待记预填，恢复为空白记账状态。 */
     fun resetToBlankBill() {
-        // 结果条是单次展示：重置表单时静默收起，不触发关窗收尾。
-        directResultBar?.visibility = View.GONE
-        directResultInfo = null
-        pendingAfterDirectResult = null
-        directRecategoryHook = null
+        // 结果条是单次展示：重置表单时静默收起，不触发关窗收尾；
+        // 但必须恢复保存键，避免「切完待记后保存键永久灰死」。
+        dismissDirectResultBar(runPending = false)
         this.captureId = null
         this.requestId = null
         this.formExcludeFromStats = false
@@ -687,7 +700,7 @@ class AccountingFormController(
         this.currentCategoryRuleId = null
         this.currentRuleKeyword = null
         etMoney.setText("")
-        spType.setSelection(0)
+        selectType(0)
         tvAccount.text = ctx.getString(R.string.select_asset_dialog)
         resetAccountIconToEmoji()
         tvCategory.text = ctx.getString(R.string.select_category)
@@ -708,6 +721,8 @@ class AccountingFormController(
         directResultInfo = null
         pendingAfterDirectResult = null
         directRecategoryHook = null
+        onSaveClickIntercept = null
+        onCategoryClickIntercept = null
         aiAssistantInstance?.shutdown()
         aiAssistantInstance = null
         scope.cancel()
@@ -793,6 +808,8 @@ class AccountingFormController(
     private val segTypeTransfer: TextView? = rootView.findViewById(R.id.seg_type_transfer)
     private val segTypeRepayment: TextView? = rootView.findViewById(R.id.seg_type_repayment)
     private var typeThumbAnimator: ValueAnimator? = null
+    /** 最近一次真正应用过的类型位置；用于吸收 GONE Spinner/代码回填的重复回调。 */
+    private var lastAppliedTypePosition: Int = -1
     private var amountColorAnimator: ValueAnimator? = null
     private var lastSegmentedPosition: Int = -1
     private val thumbInterpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
@@ -862,6 +879,7 @@ class AccountingFormController(
         setupDefaults()
         btnCancel.text = ctx.getString(R.string.cancel)
         btnSave.text = ctx.getString(R.string.save_and_record)
+        installTypeSegmentLayoutSync()
         applyAssetFeatureMode()
         refreshSelectionIcons()
     }
@@ -1128,6 +1146,20 @@ class AccountingFormController(
         }
     }
 
+    /**
+     * 资产功能开关会让 2 段/4 段切换，容器宽度随之变化；每次重新测量后都把
+     * thumb 的宽度与 translationX 精准对齐到当前选中项（不播动画）。
+     */
+    private fun installTypeSegmentLayoutSync() {
+        val container = layoutTypeSegmented ?: return
+        container.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) {
+                val maxIdx = if (isAssetFeatureEnabled) 3 else 1
+                updateSegmentedTypeUi(spType.selectedItemPosition.coerceIn(0, maxIdx))
+            }
+        }
+    }
+
     private fun moveTypeThumbTo(target: View, animate: Boolean) {
         val thumb = viewTypeActiveThumb ?: return
         val targetW = target.width.coerceAtLeast(0)
@@ -1162,18 +1194,38 @@ class AccountingFormController(
         }
     }
 
+    /**
+     * 显式切换记账类型：GONE 的 Spinner 调用 setSelection() 时不会触发
+     * onItemSelected，所以这里必须同时补一次 [onTypeChanged] 做可见状态同步。
+     */
+    private fun selectType(position: Int) {
+        val maxIdx = if (isAssetFeatureEnabled) 3 else 1
+        val safePos = position.coerceIn(0, maxIdx)
+        spType.setSelection(safePos, false)
+        onTypeChanged(safePos)
+    }
+
     /** 统一处理 spinner position 变化：0=支出,1=收入,2=转账,3=还款 */
     private fun onTypeChanged(position: Int) {
-        if (!isAssetFeatureEnabled && position > 1) {
-            spType.setSelection(0)
+        val maxIdx = if (isAssetFeatureEnabled) 3 else 1
+        val typePos = position.coerceIn(0, maxIdx)
+        // GONE 的 Spinner 不会因为 setSelection() 触发 onItemSelected，代码回填时必须
+        // 自己把 Spinner 与可见滑块对齐（避免状态分叉）。
+        if (spType.selectedItemPosition != typePos) {
+            spType.setSelection(typePos, false)
+        }
+        if (typePos == lastAppliedTypePosition) {
+            // 幂等：同一类型的重复回调只校正滑块几何，不重复过渡/动画/触感。
+            updateSegmentedTypeUi(typePos)
             return
         }
+        lastAppliedTypePosition = typePos
         beginFormTransition()
-        updateSegmentedTypeUi(position)
-        val isTransfer   = position == 2
-        val isRepayment  = position == 3
+        updateSegmentedTypeUi(typePos)
+        val isTransfer   = typePos == 2
+        val isRepayment  = typePos == 3
 
-        val amountColor = when (position) {
+        val amountColor = when (typePos) {
             0 -> BillColors.expense
             1 -> BillColors.income
             else -> ctx.getColor(R.color.brand_primary)
@@ -1217,7 +1269,7 @@ class AccountingFormController(
         rootView.findViewById<View?>(R.id.line_fee)?.visibility = layoutFee.visibility
 
         // 退款模式控制：收入模式下分类行右侧显示"退款"切换标签，非收入模式强制退出退款模式
-        if (position == 1) {
+        if (typePos == 1) {
             // 收入模式：显示退款切换标签（保持当前退款模式状态不变）
             tvRefundToggle?.visibility = View.VISIBLE
         } else {
@@ -1235,7 +1287,7 @@ class AccountingFormController(
             updateSaveButtonState()
             return
         }
-        when (position) {
+        when (typePos) {
             2 -> {
                 tvLabel?.text  = ctx.getString(R.string.from_account)
                 tvLabel2?.text = ctx.getString(R.string.to_account)
@@ -1422,9 +1474,9 @@ class AccountingFormController(
             withContext(Dispatchers.Main) {
                 val currentPos = spType.selectedItemPosition
                 if (selected?.assetCategory == Asset.CATEGORY_CREDIT_CARD && currentPos == 2) {
-                    spType.setSelection(3)
+                    selectType(3)
                 } else if (selected?.assetCategory != Asset.CATEGORY_CREDIT_CARD && currentPos == 3) {
-                    spType.setSelection(2)
+                    selectType(2)
                 }
             }
         }
@@ -1483,13 +1535,7 @@ class AccountingFormController(
 
         val segmentClickListener: (Int) -> Unit = { pos ->
             hideAmountKeypad()
-            val maxIdx = if (isAssetFeatureEnabled) 3 else 1
-            val safePos = pos.coerceIn(0, maxIdx)
-            if (spType.selectedItemPosition != safePos) {
-                spType.setSelection(safePos)
-            } else {
-                onTypeChanged(safePos)
-            }
+            selectType(pos)
         }
         segTypeExpense?.setOnClickListener { segmentClickListener(0) }
         segTypeIncome?.setOnClickListener { segmentClickListener(1) }
@@ -1562,6 +1608,7 @@ class AccountingFormController(
                     }
                 }
                 R.id.layout_category, R.id.tv_category -> {
+                    if (onCategoryClickIntercept?.invoke() == true) return@OnClickListener
                     if (!isActivityAlive()) return@OnClickListener
                     showCategoryPicker()
                 }
@@ -1673,6 +1720,9 @@ class AccountingFormController(
         }
         btnSave.setOnClickListener { v ->
             hideAmountKeypad()
+            if (onSaveClickIntercept?.invoke() == true) {
+                return@setOnClickListener
+            }
             if (isSaveBlockedByPendingRule()) {
                 Utils.toast(ctx, ctx.getString(R.string.please_select_category))
                 showCategoryPicker()
@@ -3766,7 +3816,7 @@ class AccountingFormController(
             // 还款：type=2 + subType=1 -> spinner position=3
             val spinnerPos = if (t == 2 && st == Bill.SUBTYPE_REPAYMENT) 3 else t
             val maxSpinnerPos = if (isAssetFeatureEnabled) 3 else 1
-            if (spinnerPos in 0..maxSpinnerPos) spType.setSelection(spinnerPos)
+            if (spinnerPos in 0..maxSpinnerPos) selectType(spinnerPos)
         }
         
         val assetNameFromJson = json.optString("asset_name", json.optString("account", ""))
@@ -3819,7 +3869,7 @@ class AccountingFormController(
                         val asset = AppDatabase.getDatabase(ctx).assetDao().getAssetByName(toAssetFromJson)
                         withContext(Dispatchers.Main) {
                             if (asset?.assetCategory == com.taostudio.tapaccounting.data.local.entity.Asset.CATEGORY_CREDIT_CARD) {
-                                spType.setSelection(3)
+                                selectType(3)
                             }
                         }
                     }
@@ -3951,7 +4001,7 @@ class AccountingFormController(
 
             withContext(Dispatchers.Main) {
                 if (spType.selectedItemPosition == 2) {
-                    spType.setSelection(0)
+                    selectType(0)
                 }
                 if (tvAccount2.text.toString() == toName) {
                     tvAccount2.text = ""

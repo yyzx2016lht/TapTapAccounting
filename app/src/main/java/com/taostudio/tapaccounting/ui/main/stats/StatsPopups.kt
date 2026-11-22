@@ -168,9 +168,10 @@ class SubCategoryBottomSheet(
         val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return
         val maxHeight = (resources.displayMetrics.heightPixels * 0.88f).toInt()
         BottomSheetBehavior.from(sheet).apply {
-            peekHeight = maxHeight
             skipCollapsed = true
             isFitToContents = true
+            isHideable = true
+            isDraggable = true
             state = BottomSheetBehavior.STATE_EXPANDED
         }
         sheet.post {

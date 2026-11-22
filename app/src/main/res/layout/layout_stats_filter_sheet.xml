@@ -16,7 +16,7 @@
 
         <View
             android:id="@+id/drag_handle"
-            android:layout_width="34dp"
+            android:layout_width="36dp"
             android:layout_height="4dp"
             android:background="@drawable/bg_stats_sheet_handle"
             app:layout_constraintEnd_toEndOf="parent"

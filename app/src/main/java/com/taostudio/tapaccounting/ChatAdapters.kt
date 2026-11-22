@@ -1357,7 +1357,8 @@ class SessionListAdapter(
                         openedPosition = RecyclerView.NO_POSITION
                         notifyItemChanged(old)
                     }
-                    itemView.parent?.requestDisallowInterceptTouchEvent(true)
+                    // 不在 DOWN 抢事件：先让 RecyclerView 正常判断纵向滚动，
+                    // 只有确认横向位移占优时才请求拦截（见 ACTION_MOVE）。
                     return true
                 }
 
@@ -1365,9 +1366,16 @@ class SessionListAdapter(
                     val dx = ev.rawX - downX
                     val dy = ev.rawY - downY
                     if (!dragging) {
+                        val absDx = abs(dx)
+                        val absDy = abs(dy)
                         when {
-                            abs(dx) > slop && abs(dx) > abs(dy) -> dragging = true
-                            abs(dy) > slop -> {
+                            absDx > slop && absDx > absDy * 1.2f -> {
+                                // 横向手势明确占优：此时才独占事件，避免垂直滚动黏手。
+                                itemView.parent?.requestDisallowInterceptTouchEvent(true)
+                                dragging = true
+                            }
+                            absDy > slop -> {
+                                // 纵向滚动：交还给 RecyclerView。
                                 itemView.parent?.requestDisallowInterceptTouchEvent(false)
                                 return false
                             }

@@ -70,15 +70,16 @@
 
             <ImageView
                 android:id="@+id/ivChartSettings"
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
                 android:background="@drawable/bg_settings_icon_circle"
                 android:clickable="true"
                 android:contentDescription="Settings"
                 android:focusable="true"
-                android:padding="7dp"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:padding="10dp"
                 android:src="@drawable/ic_tune_outline"
                 app:tint="@color/text_secondary" />
         </RelativeLayout>

@@ -21,12 +21,17 @@ import java.io.File
 import java.util.Locale
 
 /**
- * 插件 → 敲敲记账 [CaptureContract.BRIDGE_AUTHORITY] 的唯一调用入口。
+ * 插件 / 主应用 → 敲敲记账 CaptureBridgeProvider 的唯一调用入口。
+ *
+ * 注意：authority 必须按当前应用包名（`context.packageName`）推导。共存包
+ * `com.taostudio.tapaccounting.ui_b` 在 manifest 里声明的是
+ * `${applicationId}.capturebridge`，硬编码 [CaptureContract.BRIDGE_AUTHORITY]
+ * 会被 signature 权限拒绝。
  */
 class CaptureBridgeClient(context: Context) {
 
     private val appContext: Context = context.applicationContext
-    private val bridgeUri: Uri = Uri.parse("content://${CaptureContract.BRIDGE_AUTHORITY}")
+    private val bridgeUri: Uri = Uri.parse(CaptureBridgeEndpoint.uriStringFor(appContext.packageName))
 
     data class PingStatus(
         val ok: Boolean,

@@ -106,7 +106,6 @@ class AiAssistant(private val ctx: Context) {
     private var bubbleTouchDownRawY = 0f
     private var bubbleTouchStartX = 0
     private var bubbleTouchStartY = 0
-    private var bubbleTouchDownAtMs = 0L
     private var bubbleTouchMoved = false
     private var bubbleDropShown = false
     private var bubbleDropArmed = false
@@ -1192,7 +1191,6 @@ class AiAssistant(private val ctx: Context) {
                 bubbleTouchDownRawY = event.rawY
                 bubbleTouchStartX = params.x
                 bubbleTouchStartY = params.y
-                bubbleTouchDownAtMs = SystemClock.uptimeMillis()
                 bubbleTouchMoved = false
                 bubbleDropShown = false
                 bubbleDropArmed = false
@@ -1273,12 +1271,9 @@ class AiAssistant(private val ctx: Context) {
                 bubbleDropShown = false
                 bubbleDropArmed = false
                 if (!bubbleTouchMoved) {
-                    if (SystemClock.uptimeMillis() - bubbleTouchDownAtMs <
-                        ViewConfiguration.getLongPressTimeout()
-                    ) {
-                        // 轻点展开；长按不当作关闭
-                        expandFromBubble()
-                    }
+                    // 轻点/慢速点击（即使超过长按阈值）都应展开面板：
+                    // 之前慢点会被静默丢弃，用户以为“点不动”。
+                    expandFromBubble()
                     return true
                 }
                 if (releasedArmed) {

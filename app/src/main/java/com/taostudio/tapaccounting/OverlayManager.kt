@@ -10,6 +10,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -37,6 +39,7 @@ import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.logic.AccountingFormController
 import com.taostudio.tapaccounting.logic.VoiceInputHandler
 import com.taostudio.tapaccounting.logic.BatchBillInserter
+import com.taostudio.tapaccounting.ui.common.SheetDragDismissHelper
 import com.taostudio.tapaccounting.ui.dialog.MergePaymentDialog
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import java.io.ByteArrayOutputStream
@@ -308,11 +311,14 @@ class OverlayManager(private val ctx: Context) {
         }
         overlayView = LayoutInflater.from(themeContext).inflate(R.layout.layout_floating_window, null)
         overlayHiddenForPicker = false
-        val density = ctx.resources.displayMetrics.density
+        // 悬浮窗离底 48dp，不是贴边 BottomSheet：四角统一用 28dp 设计 token，
+        // 不要再硬写 24dp 造成与把手/卡片风格不一致。
+        val overlayCornerRadius =
+            ctx.resources.getDimension(R.dimen.dialog_bottom_sheet_top_radius)
         overlayView?.background = android.graphics.drawable.GradientDrawable().apply {
             setColor(ctx.getColor(R.color.surface_card))
-            cornerRadius = density * 24f
-            setStroke((density * 1f).toInt().coerceAtLeast(1), ctx.getColor(R.color.divider_soft))
+            cornerRadius = overlayCornerRadius
+            setStroke((ctx.resources.displayMetrics.density * 1f).toInt().coerceAtLeast(1), ctx.getColor(R.color.divider_soft))
         }
 
         overlayParams = WindowManager.LayoutParams().apply {
@@ -371,7 +377,17 @@ class OverlayManager(private val ctx: Context) {
                 false
             }
         }
+        installOverlayDragDismiss(view)
         return true
+    }
+
+    /** WindowManager 浮层没有 BottomSheetBehavior：把手必须绑定真实下拉手势。 */
+    private fun installOverlayDragDismiss(view: View) {
+        val handle = view.findViewById<View>(R.id.view_sheet_drag_handle) ?: return
+        SheetDragDismissHelper.attach(handle, view) {
+            // 手势已经滑出屏幕，跳过二次退出动画。
+            removeOverlay(isSaved = false, skipExitAnimation = true)
+        }
     }
 
     private fun setupLogic(
@@ -1088,15 +1104,29 @@ class OverlayManager(private val ctx: Context) {
         captureLoadingView = null
         captureLoadingParams = null
         val captureCard = view.findViewById<View>(R.id.layout_capture_card)
+        // 立刻交出触摸/焦点：即使下面的淡出动画被取消、结束回调丢失，
+        // 也不会留下一个透明全屏层继续吞噬触摸。
+        view.setOnTouchListener(null)
+        view.setOnKeyListener(null)
+        view.isClickable = false
+        view.isFocusable = false
+        view.isFocusableInTouchMode = false
+        view.clearFocus()
         view.animate().cancel()
         captureCard?.animate()?.cancel()
+        val removeAction = Runnable { runCatching { wm?.removeView(view) } }
         view.animate()
             .alpha(0f)
             .setDuration(CAPTURE_CARD_EXIT_DURATION_MS)
             .setInterpolator(overlayExitInterpolator)
             .withLayer()
-            .withEndAction { runCatching { wm?.removeView(view) } }
+            .withEndAction(removeAction)
             .start()
+        // 兜底：动画被系统取消时 withEndAction 不会执行，按固定时长强制移除。
+        Handler(Looper.getMainLooper()).postDelayed(
+            removeAction,
+            CAPTURE_CARD_EXIT_DURATION_MS + 120L,
+        )
         captureCard?.animate()
             ?.scaleX(0.985f)
             ?.scaleY(0.985f)
@@ -1306,7 +1336,7 @@ class OverlayManager(private val ctx: Context) {
         runCatching { windowManager?.updateViewLayout(view, params) }
     }
 
-    fun removeOverlay(isSaved: Boolean = true) {
+    fun removeOverlay(isSaved: Boolean = true, skipExitAnimation: Boolean = false) {
         // 表单即将移除，不能再被 AI 面板恢复可见
         overlayHiddenForAiPanel = false
         overlayHiddenForPicker = false
@@ -1348,6 +1378,18 @@ class OverlayManager(private val ctx: Context) {
         formController = null
         val view = overlayView!!
         cancelOverlayAnimations(view)
+
+        if (skipExitAnimation) {
+            // 顶部把手已经把浮层拖出屏幕（SheetDragDismissHelper 的滑出动画），
+            // 这里直接同步移除，避免再播一次退出动画造成回弹闪烁。
+            view.visibility = View.INVISIBLE
+            runCatching { windowManager?.removeView(view) }
+            overlayView = null
+            overlayParams = null
+            isRemovingOverlay = false
+            handlePostRemove(isSaved)
+            return
+        }
 
         val exitOffset = OVERLAY_EXIT_TRANSLATION_DP * ctx.resources.displayMetrics.density
         // 退场改为“下滑 + 淡出 + 轻缩放”，可感知更强，同时保持稳定

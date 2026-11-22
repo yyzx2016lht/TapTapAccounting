@@ -15,7 +15,6 @@ import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -86,7 +85,6 @@ class OverlayPendingCaptureController(
     private val tvSplitHint: TextView? = rootFloatingView.findViewById(R.id.tv_split_hint)
     private val btnSplitPreview: TextView? = rootFloatingView.findViewById(R.id.btn_split_preview)
     private val tvCategory: TextView? = rootFloatingView.findViewById(R.id.tv_category)
-    private val layoutCategory: View? = rootFloatingView.findViewById(R.id.layout_category)
     private val tvCategorySourceBadge: View? = rootFloatingView.findViewById(R.id.tv_category_source_badge)
     private val etRemark: EditText? = rootFloatingView.findViewById(R.id.et_remark)
     private val etAmount: EditText? = rootFloatingView.findViewById(R.id.et_amount)
@@ -138,8 +136,17 @@ class OverlayPendingCaptureController(
         btnSplitPreview?.setOnClickListener {
             triggerSplitPreview()
         }
-        layoutCategory?.setOnTouchListener { _, event ->
-            if (isSplitMode && event.action == MotionEvent.ACTION_UP) {
+        // 拆分模式下用原生点击钩子接管保存键/分类行：不吞 ACTION_UP，保留涟漪与 performClick。
+        formController.onSaveClickIntercept = {
+            if (isSplitMode) {
+                triggerSplitPreview()
+                true
+            } else {
+                false
+            }
+        }
+        formController.onCategoryClickIntercept = {
+            if (isSplitMode) {
                 Utils.toast(ctx, "已开启拆分记账，分类将在拆单预览中逐条设置")
                 val note = etRemark?.text?.toString()?.trim().orEmpty()
                 if (note.isNotBlank()) {
@@ -147,14 +154,6 @@ class OverlayPendingCaptureController(
                 } else {
                     etRemark?.requestFocus()
                 }
-                true
-            } else {
-                false
-            }
-        }
-        btnSave?.setOnTouchListener { _, event ->
-            if (isSplitMode && event.action == MotionEvent.ACTION_UP) {
-                triggerSplitPreview()
                 true
             } else {
                 false
@@ -212,8 +211,8 @@ class OverlayPendingCaptureController(
         formController.setOnRemarkChangedListener(null)
         formController.onImeClosed = null
         formController.setOnCategoryChangedListener(null)
-        layoutCategory?.setOnTouchListener(null)
-        btnSave?.setOnTouchListener(null)
+        formController.onSaveClickIntercept = null
+        formController.onCategoryClickIntercept = null
         noteSyncJobs.values.forEach { it.cancel() }
         scope.cancel()
     }

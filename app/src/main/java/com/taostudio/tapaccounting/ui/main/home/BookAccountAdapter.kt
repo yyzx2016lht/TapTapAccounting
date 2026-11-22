@@ -6,7 +6,6 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewConfiguration
 import android.view.ViewParent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -16,7 +15,6 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.taostudio.tapaccounting.BookAccountManager
 import com.taostudio.tapaccounting.R
-import kotlin.math.abs
 
 class BookAccountAdapter(
     private val onItemClick: (String) -> Unit,
@@ -183,19 +181,9 @@ class BookAccountAdapter(
         private val btnSetDefaultInline: TextView = itemView.findViewById(R.id.btn_book_set_default_inline)
         private val btnManage: ImageView = itemView.findViewById(R.id.btn_book_manage)
 
-        private val slop = ViewConfiguration.get(itemView.context).scaledTouchSlop
-        private val actionsWidthPx = 60f * itemView.resources.displayMetrics.density
-
-        private var downX = 0f
-        private var downY = 0f
-        private var startTx = 0f
-        private var dragging = false
-        private var movedBeyondTapSlop = false
-        private var longPressRunnable: Runnable? = null
-        private var dragStartedByLongPress = false
-
         init {
-            foreground.setOnTouchListener { _, ev -> onForegroundTouch(ev) }
+            // 管理钮 ⋮ 常驻右侧，左滑露底已废弃：行触摸只保留原生 click / long-click，
+            // 不再拦截 MOVE、不再抢占 RecyclerView / DrawerLayout 的滚动。
             foreground.setOnClickListener {
                 val pos = adapterPosition
                 if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
@@ -208,6 +196,15 @@ class BookAccountAdapter(
 
                 closeSwipeActions()
                 onItemClick(items[pos])
+            }
+            foreground.setOnLongClickListener {
+                val pos = adapterPosition
+                if (pos == RecyclerView.NO_POSITION || editingPosition == pos) return@setOnLongClickListener false
+                if (!isDraggablePosition(pos)) return@setOnLongClickListener false
+                closeSwipeActions()
+                foreground.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                onStartDrag(this)
+                true
             }
 
             btnManage.setOnClickListener {
@@ -244,137 +241,12 @@ class BookAccountAdapter(
             }
         }
 
-        private fun onForegroundTouch(ev: MotionEvent): Boolean {
-            val pos = adapterPosition
-            if (pos == RecyclerView.NO_POSITION || editingPosition == pos) return false
-
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = ev.rawX
-                    downY = ev.rawY
-                    startTx = foreground.translationX
-                    dragging = false
-                    movedBeyondTapSlop = false
-                    dragStartedByLongPress = false
-                    if (openedPosition != RecyclerView.NO_POSITION && openedPosition != pos) {
-                        val old = openedPosition
-                        openedPosition = RecyclerView.NO_POSITION
-                        notifyItemChanged(old)
-                    }
-                    longPressRunnable?.let { foreground.removeCallbacks(it) }
-                    if (isDraggablePosition(pos)) {
-                        val runnable = Runnable {
-                            val currentPos = adapterPosition
-                            if (currentPos == RecyclerView.NO_POSITION || !isDraggablePosition(currentPos)) return@Runnable
-                            if (editingPosition == currentPos || movedBeyondTapSlop || dragging) return@Runnable
-                            dragStartedByLongPress = true
-                            closeSwipeActions()
-                            foreground.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                            itemView.parent?.requestDisallowInterceptTouchEvent(false)
-                            onStartDrag(this)
-                        }
-                        longPressRunnable = runnable
-                        foreground.postDelayed(runnable, ViewConfiguration.getLongPressTimeout().toLong())
-                    }
-                    // 提前告知父容器不要拦截，确保 MOVE 能持续送达
-                    requestAncestorsDisallowIntercept(true)
-                    return true
-                }
-
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = ev.rawX - downX
-                    val dy = ev.rawY - downY
-                    if (abs(dx) > slop || abs(dy) > slop) {
-                        movedBeyondTapSlop = true
-                        longPressRunnable?.let {
-                            foreground.removeCallbacks(it)
-                            longPressRunnable = null
-                        }
-                    }
-                    if (dragStartedByLongPress) {
-                        // 长按进入排序后，事件交还给 RecyclerView + ItemTouchHelper 处理拖拽
-                        requestAncestorsDisallowIntercept(false)
-                        return false
-                    }
-                    if (!dragging) {
-                        when {
-                            abs(dx) > slop && abs(dx) > abs(dy) -> {
-                                // 管理钮已常驻在卡片右侧，不再左滑露底
-                                requestAncestorsDisallowIntercept(false)
-                                return false
-                            }
-                            abs(dy) > slop -> {
-                                // 确认纵向滚动，释放拦截权，让 RecyclerView/NestedScrollView 接管
-                                dragging = false
-                                requestAncestorsDisallowIntercept(false)
-                                return false
-                            }
-                        }
-                    }
-                    if (dragging) {
-                        // 向左滑（dx < 0）露出右侧管理按钮，translationX 范围 [-actionsWidthPx, 0]
-                        val tx = (startTx + dx).coerceIn(-actionsWidthPx, 0f)
-                        foreground.translationX = tx
-                        return true
-                    }
-                    return true
-                }
-
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    longPressRunnable?.let {
-                        foreground.removeCallbacks(it)
-                        longPressRunnable = null
-                    }
-                    requestAncestorsDisallowIntercept(false)
-                    if (dragStartedByLongPress) {
-                        dragStartedByLongPress = false
-                        return false
-                    }
-                    if (dragging) {
-                        settleSwipe(pos)
-                        dragging = false
-                        return true
-                    }
-                    if (ev.actionMasked == MotionEvent.ACTION_UP) {
-                        val dx = ev.rawX - downX
-                        val dy = ev.rawY - downY
-                        val isTap = !movedBeyondTapSlop && abs(dx) <= slop && abs(dy) <= slop
-                        if (isTap) {
-                            foreground.performClick()
-                        }
-                        return true
-                    }
-                }
-            }
-            return false
-        }
-
         private fun requestAncestorsDisallowIntercept(disallow: Boolean) {
             var parent: ViewParent? = itemView.parent
             while (parent != null) {
                 parent.requestDisallowInterceptTouchEvent(disallow)
                 parent = (parent as? View)?.parent
             }
-        }
-
-        private fun settleSwipe(pos: Int) {
-            if (!isManageablePosition(pos)) {
-                foreground.animate().translationX(0f).setDuration(180L).start()
-                return
-            }
-            // 向左滑超过40%则弹出，否则回弹；向右滑时关闭
-            val shouldOpen = foreground.translationX < -actionsWidthPx * 0.4f
-            val target = if (shouldOpen) -actionsWidthPx else 0f
-            if (shouldOpen) {
-                val old = openedPosition
-                openedPosition = pos
-                if (old != RecyclerView.NO_POSITION && old != pos) {
-                    notifyItemChanged(old)
-                }
-            } else if (openedPosition == pos) {
-                openedPosition = RecyclerView.NO_POSITION
-            }
-            foreground.animate().translationX(target).setDuration(180L).start()
         }
 
         fun commitInlineRename() {

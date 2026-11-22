@@ -6,6 +6,7 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="0dp"
     android:background="@drawable/bg_bill_group_single"
+    android:foreground="@drawable/bg_home_item_ripple"
     android:gravity="center_vertical"
     android:minHeight="66dp"
     android:orientation="horizontal"

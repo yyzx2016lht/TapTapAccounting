@@ -33,9 +33,7 @@ import com.taostudio.tapaccounting.logic.CategoryIconUrlCache
 import com.taostudio.tapaccounting.logic.BillDisplayFormatter
 import com.taostudio.tapaccounting.logic.BillStatsContribution
 import com.taostudio.tapaccounting.logic.CurrencyManager
-import com.taostudio.tapaccounting.ui.common.UiMotion
 import com.taostudio.tapaccounting.ui.common.RowModeMotion
-import com.taostudio.tapaccounting.ui.common.UiMotion.applyItemPressFeedback
 import com.taostudio.tapaccounting.viewscope.SharedBookMemberContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -541,9 +539,8 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     override fun onViewAttachedToWindow(holder: RecyclerView.ViewHolder) {
         super.onViewAttachedToWindow(holder)
-        if (holder is ItemViewHolder) {
-            holder.itemView.applyItemPressFeedback()
-        }
+        // 首页账单行改用原生圆角 Ripple 反馈（见 item_home_transaction.xml 的 foreground）：
+        // 不再在 ACTION_DOWN 时缩放整行，快速滑动或 ACTION_CANCEL 丢失都不会留下缩小态。
     }
 
     // 只负责承载外部传入的图表 view，不参与图表内部状态管理。

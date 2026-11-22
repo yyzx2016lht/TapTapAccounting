@@ -229,6 +229,8 @@ object ElegantDatePickerSheet {
             behavior.apply {
                 skipCollapsed = true
                 isFitToContents = true
+                isHideable = true
+                isDraggable = true
                 state = BottomSheetBehavior.STATE_EXPANDED
             }
             bottomSheet.post {
@@ -239,7 +241,6 @@ object ElegantDatePickerSheet {
                     height = desiredHeight
                 }
                 bottomSheet.requestLayout()
-                behavior.peekHeight = desiredHeight
             }
         }
         try {
@@ -413,6 +414,8 @@ object ElegantDatePickerSheet {
             behavior.apply {
                 skipCollapsed = true
                 isFitToContents = true
+                isHideable = true
+                isDraggable = true
                 state = BottomSheetBehavior.STATE_EXPANDED
             }
             bottomSheet.post {
@@ -423,7 +426,6 @@ object ElegantDatePickerSheet {
                     height = desiredHeight
                 }
                 bottomSheet.requestLayout()
-                behavior.peekHeight = desiredHeight
             }
         }
         try {

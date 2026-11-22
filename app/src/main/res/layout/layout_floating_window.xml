@@ -19,14 +19,19 @@
         android:paddingTop="10dp"
         android:paddingBottom="16dp">
 
-        <!-- 顶部拖拽把手 -->
-        <View
+        <!-- 顶部拖拽把手：外层 28dp 高便于抓握，真实下拉手势见 SheetDragDismissHelper -->
+        <FrameLayout
             android:id="@+id/view_sheet_drag_handle"
-            android:layout_width="36dp"
-            android:layout_height="4dp"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_drag_handle" />
+            android:layout_width="match_parent"
+            android:layout_height="28dp"
+            android:layout_marginBottom="2dp">
+
+            <View
+                android:layout_width="36dp"
+                android:layout_height="4dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_drag_handle" />
+        </FrameLayout>
 
         <!-- 抓屏待记上下文条（保持既有 ID 与功能不变） -->
         <LinearLayout
@@ -284,42 +289,42 @@
 
                 <ImageView
                     android:id="@+id/btn_ai_screenshot"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="4dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="2dp"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:clickable="true"
                     android:contentDescription="@string/screenshot_recognition"
                     android:focusable="true"
-                    android:padding="3dp"
+                    android:padding="6dp"
                     android:src="@drawable/ic_screenshot"
                     android:visibility="gone"
                     app:tint="@color/ai_accent" />
 
                 <ImageView
                     android:id="@+id/btn_ai_image"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="4dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="2dp"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:clickable="true"
                     android:contentDescription="@string/image_accounting"
                     android:focusable="true"
-                    android:padding="2dp"
+                    android:padding="6dp"
                     android:src="@drawable/ic_picture_button"
                     android:visibility="gone"
                     app:tint="@color/ai_accent" />
 
                 <ImageView
                     android:id="@+id/btn_ai_voice"
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_marginEnd="4dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="2dp"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:clickable="true"
                     android:contentDescription="@string/voice_input"
                     android:focusable="true"
-                    android:padding="2dp"
+                    android:padding="6dp"
                     android:src="@android:drawable/ic_btn_speak_now"
                     app:tint="@color/ai_accent" />
 
@@ -664,10 +669,11 @@
                     <TextView
                         android:id="@+id/btn_time_today"
                         android:layout_width="wrap_content"
-                        android:layout_height="26dp"
+                        android:layout_height="36dp"
                         android:background="@drawable/shape_tag_bg"
                         android:clickable="true"
                         android:focusable="true"
+                        android:foreground="?attr/selectableItemBackgroundBorderless"
                         android:gravity="center"
                         android:paddingHorizontal="10dp"
                         android:text="今天"
@@ -678,11 +684,12 @@
                     <TextView
                         android:id="@+id/btn_time_yesterday"
                         android:layout_width="wrap_content"
-                        android:layout_height="26dp"
+                        android:layout_height="36dp"
                         android:layout_marginStart="6dp"
                         android:background="@drawable/shape_tag_bg"
                         android:clickable="true"
                         android:focusable="true"
+                        android:foreground="?attr/selectableItemBackgroundBorderless"
                         android:gravity="center"
                         android:paddingHorizontal="10dp"
                         android:text="昨天"
@@ -807,10 +814,11 @@
                     <TextView
                         android:id="@+id/btn_split_preview"
                         android:layout_width="wrap_content"
-                        android:layout_height="28dp"
+                        android:layout_height="36dp"
                         android:background="@drawable/shape_tag_bg"
                         android:clickable="true"
                         android:focusable="true"
+                        android:foreground="?attr/selectableItemBackgroundBorderless"
                         android:gravity="center"
                         android:paddingHorizontal="10dp"
                         android:text="拆单预览"

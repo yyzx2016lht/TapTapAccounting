@@ -90,7 +90,6 @@ class BillDetailSheetController(
                     height = desiredHeight
                 }
                 sheetView.requestLayout()
-                behavior.peekHeight = desiredHeight
             }
             behavior.isFitToContents = true
             behavior.skipCollapsed = true

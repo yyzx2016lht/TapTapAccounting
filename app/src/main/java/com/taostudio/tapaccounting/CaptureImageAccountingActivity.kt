@@ -77,7 +77,7 @@ class CaptureImageAccountingActivity : Activity() {
             return
         }
         if (captureContext.subType != Bill.SUBTYPE_NORMAL || captureContext.needsRefundLink) {
-            toast("退款/还款账单请用悬浮窗细改")
+            toast("退款/还款账单请用悬浮窗修改")
             finish()
             return
         }

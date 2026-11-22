@@ -920,10 +920,9 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 if (bill.accountName.isNotEmpty()) {
                     assetBuilder.append(BillDisplayFormatter.formatAccountNameWithDeletedTag(bill.accountName))
                     if (refundAmount > 0.0) {
-                        assetBuilder.append("(\u9000\u6B3E")
+                        assetBuilder.append(" · 退 ")
                         assetBuilder.append(symbol)
                         assetBuilder.append(String.format(Locale.getDefault(), "%.2f", refundAmount))
-                        assetBuilder.append(")")
                     }
                 }
             }

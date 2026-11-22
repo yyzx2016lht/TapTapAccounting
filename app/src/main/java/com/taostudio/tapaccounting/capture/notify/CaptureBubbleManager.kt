@@ -77,12 +77,12 @@ import java.util.UUID
  * 付款瞬间的底部微胶囊气泡。
  *
  * 三态：
- * - 摘要态：[智能记账] [细改] [不计] + ✕
- * - 输入态：[只存备注] [记这笔]
- * - 结果态：归类：水果 [记这笔] [改] / ✓ 已记
+ * - 摘要态：[智能记账] [详细修改] [跳过] + ✕
+ * - 输入态：[保存备注] [记这笔]
+ * - 结果态：归类：水果 [记这笔] [修改] / ✓ 已记
  *
  * 直接写账只走普通收支：转账/还款/退款、金额缺失、资产未映射、可能已记、
- * 桥接不可用或归类失败都会转交敲敲记账悬浮窗细改。
+ * 暂时无法写入账单或归类失败都会转交敲敲记账悬浮窗修改。
  */
 object CaptureBubbleManager {
 
@@ -780,8 +780,8 @@ object CaptureBubbleManager {
         val btnDirect = actionButton("直接计入", primaryText, primaryBg)
         val btnRefundList = actionButton("退款清单", primaryText, primaryBg)
         val btnSmartIncome = actionButton("智能记账", primaryText, primaryBg)
-        val btnAdjust = actionButton("细改", secondaryText, secondaryBg, secondaryStroke)
-        val btnIgnore = actionButton("不计", weakText, weakBg)
+        val btnAdjust = actionButton("详细修改", secondaryText, secondaryBg, secondaryStroke)
+        val btnIgnore = actionButton("跳过", weakText, weakBg)
         val btnRefundAsIncome = actionButton("按普通收入记", secondaryText, secondaryBg, secondaryStroke)
         if (summaryTransfer) {
             summaryActions.addView(
@@ -823,7 +823,7 @@ object CaptureBubbleManager {
         root.addView(summaryActions)
 
         val inputActions = actionRow()
-        val btnSaveOnly = actionButton("只存备注", secondaryText, secondaryBg, secondaryStroke)
+        val btnSaveOnly = actionButton("保存备注", secondaryText, secondaryBg, secondaryStroke)
         val btnRecordInput = actionButton("记这笔", primaryText, primaryBg)
         inputActions.addView(
             btnSaveOnly,
@@ -837,7 +837,7 @@ object CaptureBubbleManager {
 
         val resultActions = actionRow()
         val btnRecordResult = actionButton("记这笔", primaryText, primaryBg)
-        val btnAdjustResult = actionButton("改", secondaryText, secondaryBg, secondaryStroke)
+        val btnAdjustResult = actionButton("修改", secondaryText, secondaryBg, secondaryStroke)
         resultActions.addView(
             btnRecordResult,
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f).apply { marginEnd = dp(8) },
@@ -1055,7 +1055,7 @@ object CaptureBubbleManager {
                     cancelAutoDismiss()
                     val override = s.inputStatusOverride
                     setStatus(
-                        override ?: "写一句备注，自动归类",
+                        override ?: "补一句备注，自动归类",
                         if (override != null) BubbleStyle.CARD_TEXT_WARN else BubbleStyle.CARD_TEXT_SECONDARY,
                     )
                     if (previous != BubbleState.INPUT) enableWindowFocus(app)
@@ -1266,7 +1266,7 @@ object CaptureBubbleManager {
                 requestId = UUID.randomUUID().toString(),
             )
             if (result == null) {
-                toast("拆分入账失败：敲敲记账桥接不可用，已保留待记")
+                toast("暂时无法写入账单，拆分结果已保留在待记")
                 return
             }
             if (result.ok || result.duplicate) {
@@ -1384,7 +1384,7 @@ object CaptureBubbleManager {
             if (preview == null) {
                 if (isActive()) {
                     setStatus(
-                        "图片拆单超时，备注已保留，可重试或先「只存备注」",
+                        "图片拆单超时，备注已保留，可重试或先「保存备注」",
                         BubbleStyle.CARD_TEXT_WARN,
                     )
                     s.backgroundStatus = PeekBgStatus.ERROR
@@ -1460,10 +1460,10 @@ object CaptureBubbleManager {
             }
             if (category.isNullOrBlank()) {
                 // AI 超时/没给出结果时不要把用户直接甩进悬浮窗：
-                // 备注还留在输入框里，点「记这笔」即可重试，或先「只存备注」。
+                // 备注还留在输入框里，点「记这笔」即可重试，或先「保存备注」。
                 if (isActive()) {
                     s.inputStatusOverride =
-                        "AI 归类超时或没给出结果，点「记这笔」重试；也可以先「只存备注」"
+                        "AI 归类超时或没给出结果，点「记这笔」重试；也可以先「保存备注」"
                     s.backgroundStatus = PeekBgStatus.ERROR
                     applyState(BubbleState.INPUT)
                 }
@@ -1498,7 +1498,7 @@ object CaptureBubbleManager {
             val result = bridge.importBills(listOf(latest.toImportBill()), UUID.randomUUID().toString())
             if (result == null) {
                 if (isActive()) {
-                    setStatus("入账失败：敲敲记账桥接不可用\n已保留在待记，可重试或点「改」", BubbleStyle.DANGER)
+                    setStatus("入账失败：暂时无法写入账单\n已保留在待记，可重试或点「修改」", BubbleStyle.DANGER)
                     applyState(BubbleState.RESULT)
                 }
                 return
@@ -1573,7 +1573,7 @@ object CaptureBubbleManager {
                     repository.updateNoteAndReclassify(app, s.capture.id, noteText)
                 }
             }
-            // 本地备注规则没命中、且有备注时，才做一次轻量 AI 归类；只存备注，不入账。
+            // 本地备注规则没命中、且有备注时，才做一次轻量 AI 归类；保存备注，不入账。
             val classified = if (updated != null && noteText.isNotEmpty() && updated.categoryName.isNullOrBlank()) {
                 withContext(Dispatchers.IO) {
                     CaptureNoteClassifier.classifyAndApply(
@@ -1610,7 +1610,7 @@ object CaptureBubbleManager {
                 return
             }
             if (latest.status == CaptureStatus.RECORDED) {
-                toast("这笔已经入账，未标记不计")
+                toast("这笔已经入账，未跳过")
                 dismissImmediate(app)
                 return
             }
@@ -1619,7 +1619,7 @@ object CaptureBubbleManager {
             }
             CaptureInboxEvents.notifyChanged()
             CaptureNotifier.refreshAll(app)
-            toast("已标记不计，可在待记列表底部恢复")
+            toast("已跳过，可在待记列表底部恢复")
             dismissImmediate(app)
         }
 
@@ -1645,7 +1645,7 @@ object CaptureBubbleManager {
             )
             if (result == null) {
                 if (isActive()) {
-                    setStatus("入账失败：敲敲记账桥接不可用\n已保留在待记", BubbleStyle.DANGER)
+                    setStatus("入账失败：暂时无法写入账单\n已保留在待记", BubbleStyle.DANGER)
                     applyState(BubbleState.RESULT)
                 }
                 return
@@ -1689,7 +1689,7 @@ object CaptureBubbleManager {
         /** 客户端超时：保留备注，回落输入态；已收起则把胶囊切到「待重试」。 */
         fun onBusyTimeout() {
             if (!isActive()) return
-            s.inputStatusOverride = "AI 超时了，备注已保留，点「记这笔」重试；也可以先「只存备注」"
+            s.inputStatusOverride = "AI 超时了，备注已保留，点「记这笔」重试；也可以先「保存备注」"
             s.backgroundStatus = PeekBgStatus.ERROR
             if (isPeeking) {
                 updatePeekBadge(s)
@@ -2140,7 +2140,7 @@ object CaptureBubbleManager {
             code == "ai_not_configured" -> message.ifEmpty { "请先在敲敲记账中配置 AI API Key" }
             code == "ai_timeout" -> message.ifEmpty { "AI 拆分超时，请重试或改备注" }
             code == "split_ai_failed" -> message.ifEmpty { "AI 拆分失败，请检查 AI 设置或改备注" }
-            code == "bridge_unavailable" -> "敲敲记账桥接不可用"
+            code == "bridge_unavailable" -> "暂时无法写入账单，已保留在待记"
             code == "missing_category" -> message.ifEmpty { "有条目缺少分类，请改备注或配置 AI/规则" }
             code == "category_not_found" || code.startsWith("category_not_found:") -> {
                 val name = code.removePrefix("category_not_found:")

@@ -139,8 +139,8 @@
     <string name="provider_siliconflow_key_hint">请输入 API Key（一般为 sk- 开头）</string>
 
     <!-- 聊天模式 -->
-    <string name="chat_mode_accounting">记账</string>
-    <string name="chat_mode_conversation">对话</string>
+    <string name="chat_mode_accounting">记账模式</string>
+    <string name="chat_mode_conversation">对话模式</string>
     <string name="chat_mode_once_accounting">本条记账</string>
     <string name="chat_mode_switched_accounting">已切换到记账模式</string>
     <string name="chat_mode_switched_conversation">已切换到对话模式</string>
@@ -398,7 +398,7 @@
     <string name="backup_password_invalid">请输入 8 至 12 位数字</string>
     <string name="backup_password_mismatch">两次输入的备份密码不一致</string>
     <string name="backup_password_saved">已记住默认备份密钥</string>
-    <string name="backup_password_configured_desc">备份已启用整包加密；API Key、坚果云和共享账本凭据将安全保存。本机备份无需再次输入密码。</string>
+    <string name="backup_password_configured_desc">备份已启用整包加密；凭据会安全保存。本机备份无需再次输入密码。</string>
     <string name="backup_password_unconfigured_desc">首次备份时设置 8 至 12 位备份密码；之后本机一键备份，换机恢复时再输入。</string>
     <string name="backup_password_restore_title">输入备份密码</string>
     <string name="backup_password_restore_message">该备份包含加密的账本与敏感配置。若本机尚无默认备份密码，验证成功后会记住其派生密钥。</string>
@@ -528,10 +528,10 @@
     <string name="gesture_and_interaction">手势与交互</string>
     <string name="use_quick_gesture">使用快捷手势</string>
     <string name="gesture_desc_setting">通过翻转手机或敲击背板快速启动记账</string>
-    <string name="show_book_entry">显示账本入口</string>
-    <string name="book_entry_desc">在翻转记账面板中显示传统表单账本入口</string>
+    <string name="show_book_entry">翻转面板显示账本</string>
+    <string name="book_entry_desc">在翻转记账面板显示账本切换入口</string>
     <string name="enable_asset_feature">记账时启用资产功能</string>
-    <string name="show_trend_card">显示首页趋势卡片</string>
+    <string name="show_trend_card">首页显示趋势卡片</string>
     <string name="trend_card_desc">在首页展示近期开销变化趋势</string>
     <string name="enable_ai_feature">启用 AI 功能</string>
     <string name="ai_feature_entry_hint">开启后显示 AI 功能入口</string>
@@ -850,8 +850,8 @@
     <string name="display_mode_month">按月</string>
     <string name="display_mode_year">按年</string>
     <string name="display_mode_all">全部</string>
-    <string name="asset_stats_title">资产统计-%1$s</string>
-    <string name="income_expense_summary">收:%1$s%2$s 支:%1$s%3$s</string>
+    <string name="asset_stats_title">资产统计 · %1$s</string>
+    <string name="income_expense_summary">收入 %1$s%2$s · 支出 %1$s%3$s</string>
     <string name="bill_action_title">账单操作</string>
     <string name="bill_action_message">选择对此账单的操作</string>
     <string name="restore_count">恢复(%1$d)</string>
@@ -1144,7 +1144,7 @@
     <string name="scan_result">扫描结果</string>
     <string name="cleanable_total">可清理总计：%1$d 个文件 · %2$s</string>
     <string name="select_cleanup_content">选择要清理的内容</string>
-    <string name="cleanup_30day_hint">仅统计并清理 30 天前的语音和图片</string>
+    <string name="cleanup_30day_hint">只清理 30 天前的语音和图片</string>
     <string name="chat_voice_files">聊天语音文件</string>
     <string name="chat_image_files">聊天图片（给 AI 的账单图）</string>
     <string name="chat_avatar_files">聊天头像（默认不清理）</string>
@@ -1470,7 +1470,7 @@
     <string name="prepared_count_fmt">已准备 %1$d/%2$d 个关键项。不同手机入口名字不一样，这里只保留真正需要你处理的几步。</string>
     <string name="prepared_count_ready_fmt">关键项都好了（%1$d/%2$d）。可以先看记账面板长什么样。自启动和通知不影响现在记账。</string>
     <string name="prepared_count_pending_fmt">还差 %1$d 个关键项。实心按钮需要先处理，描边按钮可以以后再看。</string>
-    <string name="overlay_preview_title">敲一下背板，会弹出这样</string>
+    <string name="overlay_preview_title">敲击背板，会弹出这个面板</string>
     <string name="overlay_preview_desc">先在这里看一眼面板，再去桌面试。</string>
     <string name="try_overlay">弹出看看</string>
     <string name="try_overlay_need_permission">先开启悬浮窗</string>
@@ -1807,7 +1807,7 @@
     <string name="ai_page_image_desc">拍小票或选图片，自动识别金额和商家</string>
     <string name="ai_page_image_note_title">识别前补充说明</string>
     <string name="ai_page_image_note_desc">发送图片前可补充文字，比如“和同事 AA”</string>
-    <string name="ai_page_image_review_title">先核对明细再记账</string>
+    <string name="ai_page_image_review_title">识别后先确认再入账</string>
     <string name="ai_page_image_review_desc">识别结果先列成清单，确认后再生成账单</string>
     <string name="ai_page_screen_title">截屏记账</string>
     <string name="ai_page_screen_desc">敲击手机背面，截屏识别当前页面</string>
@@ -1954,7 +1954,7 @@
     <string name="select_refund_account_label">选择账户</string>
     <string name="refund_label">退款</string>
     <string name="edit_refund_label">编辑退款</string>
-    <string name="refund_prefix">退款：</string>
+    <string name="refund_prefix">"退款 · "</string>
 
     <!-- SensitivityActivity -->
     <string name="enable_shizuku_first">请先在设置中开启 Shizuku 模式</string>
@@ -2060,7 +2060,7 @@
     <string name="need_battery_optimize">需要忽略电池优化</string>
     <string name="shortcut_one_step">快捷记账还差一步</string>
     <string name="overlay_hint">开启悬浮窗后，翻转或敲击才能弹出记账面板。</string>
-    <string name="battery_hint">把后台运行设为不受限制后，手势会更稳定。</string>
+    <string name="battery_hint">允许后台运行，手势触发更稳定</string>
     <string name="permission_hint">完成准备项后，翻转和敲击会更稳定。</string>
     <string name="view_prepare">查看准备项</string>
     <string name="api_unlocked">API配置已解锁</string>
@@ -2197,16 +2197,16 @@
     <string name="profile_me">我</string>
     <string name="deleted">已删除</string>
     <string name="invalid_refund_amount">请输入有效的退款金额</string>
-    <string name="asset_stats_title_fmt">资产统计-%1$s</string>
-    <string name="income_expense_summary_fmt">收:%1$s%2$s 支:%1$s%3$s</string>
+    <string name="asset_stats_title_fmt">资产统计 · %1$s</string>
+    <string name="income_expense_summary_fmt">收入 %1$s%2$s · 支出 %1$s%3$s</string>
 
     <string name="chat_unsupported_write">AI 对话目前只支持新增记账；修改、删除或设置操作请到对应页面完成。</string>
 
     <!-- 预算管理 -->
     <string name="budget_manage_title">预算管理</string>
-    <string name="budget_replace_home_income">替换账本首页收入显示</string>
+    <string name="budget_replace_home_income">首页用预算替代收入</string>
     <string name="budget_replace_home_income_summary">开启后，按月查看时显示预算和预算剩余</string>
-    <string name="budget_stats_mode">统计页仅显示预算信息</string>
+    <string name="budget_stats_mode">统计页只显示预算</string>
     <string name="budget_stats_mode_summary">开启后隐藏收入、转账、还款和退款，顶部只显示预算、已支出与剩余</string>
     <string name="budget_overview_title">预算概览</string>
     <string name="budget_amount_short">预算</string>
@@ -2224,6 +2224,7 @@
     <string name="budget_period_mixed_currency">多币种预算，请先选币种</string>
     <string name="budget_total_title">总预算</string>
     <string name="budget_total_empty">这个月还没有设置总预算</string>
+    <string name="budget_total_empty_fmt">%1$d 年 %2$d 月还没有预算</string>
     <string name="budget_set_total">设置总预算</string>
     <string name="budget_category_section">分类预算</string>
     <string name="budget_add_category">＋ 添加</string>
@@ -2237,7 +2238,7 @@
     <string name="budget_year_title_fmt">%1$d 年</string>
     <string name="budget_month_title_fmt">%1$d 年 %2$d 月预算</string>
     <string name="budget_year_hint_fmt">只统计已设预算且已开始的 %1$d 个月，点月份可单独设置</string>
-    <string name="budget_year_hint_empty">已开始的月份还没有设置预算，点下方月份去设置</string>
+    <string name="budget_year_hint_empty">还没有设置年度预算，点下方月份开始</string>
     <string name="budget_year_all_ok">均未超支</string>
     <string name="budget_year_over_fmt">超支 %1$d 个月</string>
     <string name="budget_month_name_fmt">%1$d月</string>
@@ -2249,7 +2250,7 @@
     <string name="budget_month_expense_fmt">支出 %1$s</string>
     <string name="budget_month_left_fmt">剩 %1$s</string>
     <string name="budget_month_over_fmt">超 %1$s</string>
-    <string name="budget_month_tap_to_set">点击设置</string>
+    <string name="budget_month_tap_to_set">设置预算</string>
     <string name="budget_month_not_started">尚未开始</string>
     <string name="expense_category_analysis">支出分类</string>
     <string name="home_month_expense">本月总支出</string>
@@ -2378,7 +2379,7 @@
     <string name="recurring_status_confirmed">已确认</string>
     <string name="recurring_status_dismissed">已忽略</string>
     <string name="recurring_status_suggested">建议确认</string>
-    <string name="recurring_status_tracking">正常跟踪中</string>
+    <string name="recurring_status_tracking">跟踪中</string>
     <string name="recurring_status_muted">已忽略</string>
     <string name="recurring_status_overdue">可能已到期</string>
     <string name="recurring_status_due_soon">近期可能扣款</string>
@@ -2395,7 +2396,7 @@
     <string name="recurring_meta_fmt">%1$s · %2$s</string>
     <string name="recurring_amount_approx">预计 ¥%1$s</string>
     <string name="recurring_found_count">发现 %1$d 个疑似周期账单</string>
-    <string name="recurring_summary_fmt">%1$s：%2$d 个 · 近期 %3$d 个 · 可能到期 %4$d 个</string>
+    <string name="recurring_summary_fmt">%1$s · %2$d 个规则 · 近期 %3$d · 即将到期 %4$d</string>
     <string name="recurring_pending_notice_fmt">发现 %1$d 个疑似周期账单，点这里确认</string>
     <string name="recurring_pending_current_notice_fmt">有 %1$d 个疑似周期账单等你处理</string>
     <string name="recurring_bulk_selected_fmt">已选择 %1$d 个</string>
@@ -2456,7 +2457,7 @@
     <string name="credit_due_day_value">还款日 %1$s</string>
     <string name="credit_due_amount_fmt">待还 ¥%1$.0f</string>
     <string name="credit_days_to_due_fmt">%1$d 天后还款</string>
-    <string name="credit_cycle_not_configured">请在编辑资产中设置账单日和还款日</string>
+    <string name="credit_cycle_not_configured">设置账单日 / 还款日</string>
     <string name="credit_day_of_month">%1$d 号</string>
 
     <!-- 资产收纳 -->

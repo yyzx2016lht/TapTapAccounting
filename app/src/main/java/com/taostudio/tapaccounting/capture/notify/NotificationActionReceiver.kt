@@ -172,7 +172,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
 
     /** 通知栏里不能提「悬浮窗」，按缺什么说人话。 */
     private fun describeBlock(block: BubbleRecordPolicy.Block): String = when (block) {
-        BubbleRecordPolicy.Block.BRIDGE_UNAVAILABLE -> "敲敲记账桥接不可用，已打开待记"
+        BubbleRecordPolicy.Block.BRIDGE_UNAVAILABLE -> "暂时无法写入账单，已打开待记"
         BubbleRecordPolicy.Block.AMOUNT_MISSING -> "缺金额，已打开待记"
         BubbleRecordPolicy.Block.UNSAFE_BILL_TYPE -> "退款还没关联原账单，已打开待记"
         BubbleRecordPolicy.Block.ASSET_UNMAPPED -> "缺资产，已打开待记"

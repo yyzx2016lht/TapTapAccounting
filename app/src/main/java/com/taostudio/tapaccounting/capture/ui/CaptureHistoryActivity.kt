@@ -129,7 +129,7 @@ class CaptureHistoryActivity : Activity() {
             setTextColor(CaptureUi.textPrimary(uiCtx))
         })
         titleBlock.addView(TextView(this).apply {
-            text = "原始捕获事件 · 规则匹配与重跑"
+            text = "付款记录 · 规则匹配与重跑"
             textSize = 11f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -231,13 +231,13 @@ class CaptureHistoryActivity : Activity() {
             return value
         }
 
-        summaryTotal = addMetric("原始事件", CaptureUi.textPrimary(uiCtx))
+        summaryTotal = addMetric("事件总数", CaptureUi.textPrimary(uiCtx))
         summaryMatched = addMetric("规则命中", CaptureUi.success(uiCtx))
         summaryToday = addMetric("今天新增", CaptureUi.brand(uiCtx))
         card.addView(row)
 
         summaryCaption = TextView(this).apply {
-            text = "最近显示 0 条 · 点击事件查看原始 JSON"
+            text = "最近显示 0 条 · 点击事件查看原始数据"
             textSize = 11f
             setTextColor(CaptureUi.textMuted(uiCtx))
             setPadding(0, dp(10), 0, 0)
@@ -651,7 +651,7 @@ class CaptureHistoryActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         titleBlock.addView(TextView(this).apply {
-            text = "原始事件"
+            text = "事件详情"
             textSize = 17f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(CaptureUi.textPrimary(uiCtx))
@@ -811,7 +811,7 @@ class CaptureHistoryActivity : Activity() {
         secondaryRow.addView(
             CaptureUi.button(
                 activity = this,
-                text = "复制 JSON",
+                text = "复制原始数据",
                 textColor = CaptureUi.textPrimary(uiCtx),
                 bgColor = CaptureUi.bgSubtle(uiCtx),
                 strokeColor = CaptureUi.border(uiCtx),

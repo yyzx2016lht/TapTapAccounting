@@ -803,7 +803,7 @@ class OverlayPendingCaptureController(
 
         val categorizedCount = pendingItems.count { isBatchReadyItem(it) }
         val btnCommitAll = TextView(ctx).apply {
-            text = if (isBusy) "自动归类中…" else "✓ 一键入账 (${categorizedCount}笔)"
+            text = if (isBusy) "自动归类中…" else "✓ 全部入账 · ${categorizedCount} 笔"
             textSize = 13.5f
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
@@ -952,7 +952,7 @@ class OverlayPendingCaptureController(
 
         midLine.addView(
             smallChipButton(
-                text = "细改",
+                text = "详细修改",
                 textColor = ctx.getColor(R.color.brand_primary_dark),
                 bgColor = ctx.getColor(R.color.brand_primary_soft),
             ) {
@@ -981,7 +981,7 @@ class OverlayPendingCaptureController(
 
         midLine.addView(
             smallChipButton(
-                text = "不计",
+                text = "跳过",
                 textColor = Color.parseColor("#DC2626"),
                 bgColor = Color.parseColor("#FEF2F2"),
             ) {
@@ -993,7 +993,7 @@ class OverlayPendingCaptureController(
         // 第三行：内联备注输入框（输入停止 280ms 后同步插件并实时回刷分类标签）
         val etNote = EditText(ctx).apply {
             setText(item.note.orEmpty())
-            hint = "写备注，命中关键词会自动归类"
+            hint = "补一句备注，自动归类"
             textSize = 13f
             setTextColor(Color.parseColor("#0F172A"))
             setHintTextColor(Color.parseColor("#94A3B8"))
@@ -1404,7 +1404,7 @@ class OverlayPendingCaptureController(
             it.id !in splitItemIds && isBatchReadyItem(it)
         }
         batchCommitButton?.apply {
-            text = if (isBusy) "自动归类并入账中…" else "✓ 一键入账 (${count}笔)"
+            text = if (isBusy) "自动归类并入账中…" else "✓ 全部入账 · ${count} 笔"
             isEnabled = !isBusy
         }
         batchSubHint?.text = if (pendingItems.isEmpty()) {
@@ -1462,7 +1462,7 @@ class OverlayPendingCaptureController(
     ) {
         if (index >= items.size) {
             if (addedCount > 0) {
-                Utils.toast(ctx, "已补 $addedCount 笔分类，可再次点“一键入账”")
+                Utils.toast(ctx, "已补 $addedCount 笔分类，可再次点「全部入账」")
             } else {
                 Utils.toast(ctx, "未补分类，缺分类账单仍保留待记")
             }

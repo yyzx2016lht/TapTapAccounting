@@ -283,13 +283,20 @@ class AssetsFragment : Fragment() {
 
     private fun updateAmountModeChip() {
         if (!::tvAssetAmountMode.isInitialized) return
-        tvAssetAmountMode.text = "当前：${displayModeLabel(amountDisplayMode)}"
+        tvAssetAmountMode.text = displayModeLabel(amountDisplayMode)
     }
 
     private fun displayModeLabel(mode: AssetAmountDisplayMode): String {
-        val source = mode.sourceCurrency?.uppercase() ?: "全部"
+        val source = mode.sourceCurrency?.uppercase()
         val target = mode.targetCurrency.uppercase()
-        return "范围 $source · 折算 $target"
+        val scope = if (source == null) "全部账本" else "$source 资产"
+        return "$scope · $target"
+    }
+
+    private fun currencyOptionLabel(currency: String): String {
+        val code = currency.uppercase()
+        val name = currencyDisplayName(code)
+        return if (name == code) code else "$code $name"
     }
 
     private fun currencyDisplayName(currency: String): String {
@@ -421,7 +428,7 @@ class AssetsFragment : Fragment() {
                 },
                 items = sourcePickerItems,
                 selectedCode = amountDisplayMode.sourceCurrency?.uppercase() ?: "ALL",
-                codeLabel = { code -> if (code == "ALL") "全部" else code.uppercase() },
+                codeLabel = { code -> if (code == "ALL") "全部" else currencyOptionLabel(code) },
                 onSelect = { code ->
                     val newSource = if (code == "ALL") null else code.uppercase()
                     // 切换范围时自动调整折算币种
@@ -457,7 +464,7 @@ class AssetsFragment : Fragment() {
                 },
                 items = targetCurrencyCandidates().filter { currencyMatches(it, targetSearchQuery) },
                 selectedCode = displayCurrency(),
-                codeLabel = { it.uppercase() },
+                codeLabel = { currencyOptionLabel(it) },
                 onSelect = { code ->
                     applyDisplayMode(amountDisplayMode.copy(targetCurrency = code.uppercase()))
                     refreshAssetDrawerContent()

@@ -213,13 +213,13 @@ class StorageCleanupActivity : AppCompatActivity() {
 
         layoutCleanupBar.visibility = View.VISIBLE
         if (selectedFiles.isEmpty()) {
-            tvBarTitle.text = "未选择清理项"
+            tvBarTitle.text = "已选 0 项"
             tvBarSubtitle.text = if (totalFiles == 0) {
                 "暂无可清理的缓存或文件"
             } else {
                 "勾选上方非空分类后即可清理"
             }
-            btnCleanupDo.text = "清理（未选择）"
+            btnCleanupDo.text = "清理"
             btnCleanupDo.isEnabled = false
             btnCleanupDo.backgroundTintList =
                 ColorStateList.valueOf(ContextCompat.getColor(this, R.color.surface_secondary))

@@ -270,9 +270,9 @@
             android:layout_height="48dp"
             android:background="@drawable/shape_button_outline"
             android:gravity="center"
-            android:text="@string/close_symbol"
+            android:text="@string/cancel"
             android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_size_18" />
+            android:textSize="@dimen/text_size_14" />
 
         <TextView
             android:id="@+id/btn_ms_select_all"

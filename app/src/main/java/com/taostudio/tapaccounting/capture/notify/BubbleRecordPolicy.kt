@@ -14,7 +14,7 @@ import com.taostudio.tapaccounting.capture.data.PaymentCapture
 internal object BubbleRecordPolicy {
 
     enum class Block(val message: String) {
-        BRIDGE_UNAVAILABLE("敲敲记账桥接不可用"),
+        BRIDGE_UNAVAILABLE("暂时无法写入账单，已保留在待记"),
         AMOUNT_MISSING("金额缺失，请在悬浮窗补金额"),
         UNSAFE_BILL_TYPE("退款需先在悬浮窗关联原账单"),
         ASSET_UNMAPPED("账户未映射，请在悬浮窗选择资产"),

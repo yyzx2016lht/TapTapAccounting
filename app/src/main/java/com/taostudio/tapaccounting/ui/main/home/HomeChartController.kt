@@ -317,7 +317,7 @@ internal class HomeChartController(
         }
 
         tvChartTotal.text = when (currentType) {
-            2 -> "收 ¥${AmountFormatHelper.formatAmount(totalIncome.toDouble())} · 支 ¥${AmountFormatHelper.formatAmount(totalExpense.toDouble())}"
+            2 -> "收入 ¥${AmountFormatHelper.formatAmount(totalIncome.toDouble())} · 支出 ¥${AmountFormatHelper.formatAmount(totalExpense.toDouble())}"
             1 -> "总计 ¥${AmountFormatHelper.formatAmount(totalIncome.toDouble())}"
             else -> "总计 ¥${AmountFormatHelper.formatAmount(totalExpense.toDouble())}"
         }

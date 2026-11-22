@@ -196,7 +196,7 @@ internal class HomeBillSheetsController(
             val finalRemark = when {
                 remark.isNotEmpty() -> remark
                 editingRefund != null -> editingRefund.remark
-                else -> "退款：${HomeBillFormatHelper.stripRefundPrefix(originalBill.categoryName)}"
+                else -> fragment.getString(R.string.refund_prefix) + HomeBillFormatHelper.stripRefundPrefix(originalBill.categoryName)
             }
 
             val refundTimeLong = try {

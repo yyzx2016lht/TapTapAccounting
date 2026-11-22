@@ -663,7 +663,7 @@ class CalendarActivity : AppCompatActivity() {
             val finalRemark = when {
                 remark.isNotEmpty() -> remark
                 editingRefund != null -> editingRefund.remark
-                else -> "退款：${stripRefundPrefix(originalBill.categoryName)}"
+                else -> getString(R.string.refund_prefix) + stripRefundPrefix(originalBill.categoryName)
             }
 
             val refundTimeLong = try {

@@ -49,7 +49,7 @@
                             android:id="@+id/tv_cleanup_hero_label"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="已选可清理空间"
+                            android:text="可清理"
                             android:textColor="@color/text_muted"
                             android:textSize="13sp" />
 

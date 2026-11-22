@@ -124,7 +124,7 @@ internal class DataRuleViews(
         })
 
         val searchBox = EditText(activity).apply {
-            hint = "搜索规则名、应用包名、来源（内置/我的/导入）"
+            hint = "搜索规则、应用或来源"
             textSize = 13f
             isSingleLine = true
             setTextColor(CaptureUi.textPrimary(activity))
@@ -348,7 +348,7 @@ internal class DataRuleViews(
             ).apply { bottomMargin = dp(12) }
         }
         card.addView(TextView(activity).apply {
-            text = "数据规则（${bundle.rules.size} 条）"
+            text = if (bundle.rules.size == 0) "还没有数据规则" else "数据规则 · ${bundle.rules.size} 条"
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(CaptureUi.textPrimary(activity))
@@ -387,7 +387,7 @@ internal class DataRuleViews(
         row2.addView(
             CaptureUi.button(
                 activity = activity,
-                text = "导入 JSON",
+                text = "从文件导入",
                 textColor = CaptureUi.textSecondary(activity),
                 bgColor = CaptureUi.bgSubtle(activity),
                 strokeColor = CaptureUi.border(activity),
@@ -431,7 +431,7 @@ internal class DataRuleViews(
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         textCol.addView(TextView(activity).apply {
-            text = "数据规则总开关"
+            text = "启用数据规则"
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(CaptureUi.textPrimary(activity))
@@ -449,9 +449,9 @@ internal class DataRuleViews(
 
         fun renderStatus() {
             tvStatus.text = if (enabled) {
-                "已开启 · 付款解析会执行数据规则；关闭后只保留本地备注/资产规则"
+                "付款时按下面的规则解析"
             } else {
-                "已暂停 · 不再执行任何数据规则，本地备注/资产规则仍然生效"
+                "关闭后不解析，本地备注仍然生效"
             }
             tvStatus.setTextColor(if (enabled) CaptureUi.textSecondary(activity) else CaptureUi.warning(activity))
         }
@@ -1278,9 +1278,9 @@ internal class DataRuleViews(
         currentPattern: String? = null,
         bundle: RuleBundleCodec.Bundle = RuleBundleStore.load(activity),
     ) {
-        val titleText = if (userInstruction.isNullOrBlank()) "AI 正在分析报文" else "AI 正在微调规则"
+        val titleText = if (userInstruction.isNullOrBlank()) "AI 正在分析数据" else "AI 正在微调规则"
         val msgText = if (userInstruction.isNullOrBlank()) {
-            "正在调用大模型分析原始报文，生成泛化正则与字段映射…"
+            "正在调用大模型分析原始数据，生成泛化正则与字段映射…"
         } else {
             "正在根据您的反馈意见微调正则表达式与捕获组…"
         }

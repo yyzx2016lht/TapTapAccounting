@@ -90,6 +90,7 @@ class BudgetManageActivity : AppCompatActivity() {
     private lateinit var tvBook: TextView
     private lateinit var layoutSummary: View
     private lateinit var layoutSummaryEmpty: View
+    private lateinit var tvSummaryEmpty: TextView
     private lateinit var tvSummaryStatus: TextView
     private lateinit var tvSummaryAmount: TextView
     private lateinit var tvSummaryUsed: TextView
@@ -125,6 +126,7 @@ class BudgetManageActivity : AppCompatActivity() {
         tvBook = findViewById(R.id.tv_budget_book)
         layoutSummary = findViewById(R.id.layout_budget_summary)
         layoutSummaryEmpty = findViewById(R.id.layout_budget_summary_empty)
+        tvSummaryEmpty = findViewById(R.id.tv_budget_summary_empty)
         tvSummaryStatus = findViewById(R.id.tv_budget_summary_status)
         tvSummaryAmount = findViewById(R.id.tv_budget_summary_amount)
         tvSummaryUsed = findViewById(R.id.tv_budget_summary_used)
@@ -299,6 +301,15 @@ class BudgetManageActivity : AppCompatActivity() {
         return getString(R.string.budget_month_title_fmt, year, month)
     }
 
+    /** 空态也带上年月，避免「这个月」指代不明。 */
+    private fun formatMonthEmptyLabel(raw: String): String {
+        val parts = raw.split('-')
+        if (parts.size < 2) return getString(R.string.budget_total_empty)
+        val year = parts[0].toIntOrNull() ?: return getString(R.string.budget_total_empty)
+        val month = parts[1].toIntOrNull() ?: return getString(R.string.budget_total_empty)
+        return getString(R.string.budget_total_empty_fmt, year, month)
+    }
+
     private fun loadBudgets() {
         val requestedMonth = yearMonth
         lifecycleScope.launch {
@@ -321,6 +332,7 @@ class BudgetManageActivity : AppCompatActivity() {
         if (total == null) {
             layoutSummary.visibility = View.GONE
             layoutSummaryEmpty.visibility = View.VISIBLE
+            tvSummaryEmpty.text = formatMonthEmptyLabel(yearMonth)
             BudgetUi.bindPill(tvSummaryStatus, getString(R.string.budget_not_set_short), BudgetUi.neutralColor(this))
             return
         }

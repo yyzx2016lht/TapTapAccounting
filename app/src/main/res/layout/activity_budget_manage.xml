@@ -283,9 +283,9 @@
                         android:visibility="gone">
 
                         <TextView
+                            android:id="@+id/tv_budget_summary_empty"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="@string/budget_total_empty"
                             android:textColor="@color/stats_empty_text"
                             android:textSize="@dimen/text_size_13" />
 

@@ -39,7 +39,7 @@
             android:fontFeatureSettings="tnum"
             android:textColor="@color/home_date_summary_text"
             android:textSize="@dimen/text_size_12"
-            tools:text="收 ¥46.07  支 ¥214.23" />
+            tools:text="收入 ¥46.07  支出 ¥214.23" />
     </LinearLayout>
 
     <CheckBox

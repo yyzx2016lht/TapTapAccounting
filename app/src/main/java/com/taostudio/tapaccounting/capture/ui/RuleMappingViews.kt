@@ -1021,14 +1021,14 @@ internal class RuleMappingViews(
         }
         val diagViews = mutableListOf<View>()
         val diagToggle = TextView(activity).apply {
-            text = "诊断工具（测试备注 / 规则体检）  ▾"
+            text = "测试工具  ▾"
             textSize = 13f
             setTextColor(CaptureUi.textSecondary(activity))
             setPadding(dp(4), dp(6), dp(4), dp(10))
             setOnClickListener {
                 val show = diagViews.firstOrNull()?.visibility != View.VISIBLE
                 diagViews.forEach { it.visibility = if (show) View.VISIBLE else View.GONE }
-                text = if (show) "诊断工具（测试备注 / 规则体检）  ▴" else "诊断工具（测试备注 / 规则体检）  ▾"
+                text = if (show) "测试工具  ▴" else "测试工具  ▾"
             }
         }
         container.addView(diagToggle)
@@ -2028,7 +2028,7 @@ internal class RuleMappingViews(
                 setTextColor(CaptureUi.textPrimary(activity))
             })
             addView(TextView(activity).apply {
-                text = "选择付款成功那一刻插件如何提示你（多选组合，或选完全静默；无论选哪种，敲击手机背面都能在记账悬浮窗里看到待记）："
+                text = "付款成功时怎么提醒你？可多选，也可全关。"
                 textSize = 12.5f
                 setTextColor(CaptureUi.textSecondary(activity))
                 setLineSpacing(0f, 1.2f)
@@ -2043,18 +2043,18 @@ internal class RuleMappingViews(
             val optionItems = listOf(
                 OptionItem(
                     "BUBBLE",
-                    "底部轻胶囊气泡",
-                    "付款后在屏幕底部浮出轻胶囊，可点开顺手补一句备注",
+                    "底部小气泡",
+                    "付款后在屏幕下方浮出，点开可补备注",
                 ),
                 OptionItem(
                     "NOTIFICATION",
                     "下拉通知栏待记",
-                    "通知栏展示分组待记卡片，支持每笔快捷打字补备注与不计",
+                    "通知栏展示分组待记卡片，支持每笔快捷补备注与跳过",
                 ),
                 OptionItem(
                     "SILENT",
-                    "完全静默留底",
-                    "付款时不打扰，全部攒进待记，等敲击手机背面记账时统一处理",
+                    "完全静默",
+                    "付款时不打扰，攒到待记里统一处理",
                 ),
             )
 
@@ -2240,7 +2240,7 @@ internal class RuleMappingViews(
                 setTextColor(CaptureUi.textPrimary(activity))
             })
             addView(TextView(activity).apply {
-                text = "账单落库时轻震一下；完全静默模式也生效。入账震动与手势设置页的「记账成功震动」是同一个开关。"
+                text = "入账成功时轻震提示"
                 textSize = 12f
                 setTextColor(CaptureUi.textSecondary(activity))
                 setLineSpacing(0f, 1.2f)
@@ -2306,7 +2306,7 @@ internal class RuleMappingViews(
             addView(headerRow)
 
             addView(TextView(activity).apply {
-                text = "判重时间窗（转账与到账通知的最大间隔）"
+                text = "匹配时间范围"
                 textSize = 12f
                 setTextColor(CaptureUi.textMuted(activity))
                 setPadding(0, dp(12), 0, 0)
@@ -2389,8 +2389,8 @@ internal class RuleMappingViews(
                         addView(input)
                     }
                     AlertDialog.Builder(activity)
-                        .setTitle("自定义判重时间窗")
-                        .setMessage("请输入转账与到账通知的最大时间间隔（秒）：")
+                        .setTitle("自定义匹配时间范围")
+                        .setMessage("请输入转账与到账通知匹配的最大间隔（秒）：")
                         .setView(container)
                         .setPositiveButton("确定") { _, _ ->
                             val sec = input.text?.toString()?.toIntOrNull()
@@ -2493,7 +2493,7 @@ internal class RuleMappingViews(
             ).apply { topMargin = dp(12) }
 
             addView(TextView(activity).apply {
-                text = "第三方数据迁移（可选）"
+                text = "从其他记账 App 导入"
                 textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(CaptureUi.textPrimary(activity))

@@ -274,7 +274,7 @@ class PendingListActivity : Activity() {
             setTextColor(CaptureUi.textPrimary(uiCtx))
         })
         titleBlock.addView(TextView(this).apply {
-            text = "补备注、归类、拆分与入账"
+            text = "付款后自动留底，补一句就能入账"
             textSize = 11.5f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -295,7 +295,7 @@ class PendingListActivity : Activity() {
             background = CaptureUi.roundedBg(CaptureUi.textMuted(uiCtx), dp(99))
         }
         bridgeBadge = TextView(this).apply {
-            text = "连接中…"
+            text = "正在连接…"
             textSize = 11.5f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(CaptureUi.textSecondary(uiCtx))
@@ -469,7 +469,7 @@ class PendingListActivity : Activity() {
         bridgeBadge.text = if (available) {
             "已连敲敲记账 · ${assetCount}资产/${catCount}分类"
         } else {
-            "未连接（点此重试）"
+            "未连接，点此重试"
         }
         bridgeBadge.setTextColor(if (available) CaptureUi.textSecondary(uiCtx) else CaptureUi.danger(uiCtx))
     }
@@ -618,14 +618,14 @@ class PendingListActivity : Activity() {
             setTextColor(CaptureUi.textPrimary(uiCtx))
         })
         header.addView(TextView(this).apply {
-            text = "已记 $recorded · 已不计 $ignored · 重复 $duplicate" +
+            text = "已入账 $recorded · 已跳过 $ignored · 重复 $duplicate" +
                 if (snapshot.historyCount > snapshot.historyItems.size) "（最近 200 条）" else ""
             textSize = 12.5f
             setTextColor(CaptureUi.textSecondary(uiCtx))
             setPadding(0, dp(6), 0, 0)
         })
         header.addView(TextView(this).apply {
-            text = "原始报文 ${snapshot.eventCount} 条。待记和失败不会自动进历史；" +
+            text = "原始数据 ${snapshot.eventCount} 条。待记和失败不会自动进历史；" +
                 "历史默认保留最近一年，可在这里手动清理。"
             textSize = 11.5f
             setTextColor(CaptureUi.textMuted(uiCtx))
@@ -656,7 +656,7 @@ class PendingListActivity : Activity() {
             ).apply { marginEnd = dp(8) },
         )
         bulkRow.addView(
-            historyAction("原始报文", CaptureUi.brand(uiCtx), CaptureUi.brandSoft(uiCtx)) {
+            historyAction("原始数据", CaptureUi.brand(uiCtx), CaptureUi.brandSoft(uiCtx)) {
                 startActivity(Intent(this@PendingListActivity, CaptureHistoryActivity::class.java))
             },
             LinearLayout.LayoutParams(
@@ -665,7 +665,7 @@ class PendingListActivity : Activity() {
             ).apply { marginEnd = dp(8) },
         )
         bulkRow.addView(
-            historyAction("清理旧报文", CaptureUi.textSecondary(uiCtx), CaptureUi.bgSubtle(uiCtx)) {
+            historyAction("清理旧数据", CaptureUi.textSecondary(uiCtx), CaptureUi.bgSubtle(uiCtx)) {
                 confirmTrimEvents()
             },
             LinearLayout.LayoutParams(
@@ -682,8 +682,8 @@ class PendingListActivity : Activity() {
         }
         listOf(
             null to "全部",
-            CaptureStatus.RECORDED to "已记",
-            CaptureStatus.IGNORED to "已不计",
+            CaptureStatus.RECORDED to "已入账",
+            CaptureStatus.IGNORED to "已跳过",
             CaptureStatus.DUPLICATE to "重复",
         ).forEach { (status, label) ->
             val selected = historyFilter == status
@@ -711,7 +711,7 @@ class PendingListActivity : Activity() {
             val empty = CaptureUi.card(this)
             empty.addView(TextView(this).apply {
                 text = if (snapshot.historyCount == 0) {
-                    "还没有历史记录。\n入账、标记不计或去重后的待记会出现在这里。"
+                    "还没有历史记录。\n入账、跳过或去重后的待记会出现在这里。"
                 } else {
                     "当前筛选没有记录。"
                 }
@@ -879,7 +879,7 @@ class PendingListActivity : Activity() {
             actions.add("恢复为待记")
         }
         if (!item.rawJson.isNullOrBlank()) {
-            actions.add("查看原始报文")
+            actions.add("查看原始数据")
         }
         actions.add("删除这条历史")
 
@@ -891,7 +891,7 @@ class PendingListActivity : Activity() {
                         repo.updateStatus(item.id, CaptureStatus.PENDING)
                     }
 
-                    "查看原始报文" -> showRawPayload(item)
+                    "查看原始数据" -> showRawPayload(item)
 
                     "删除这条历史" -> confirmDeleteHistory(item)
                 }
@@ -910,15 +910,15 @@ class PendingListActivity : Activity() {
         }
         val scroll = ScrollView(this).apply { addView(text) }
         AlertDialog.Builder(this)
-            .setTitle("原始报文")
+            .setTitle("原始数据")
             .setView(scroll)
             .setPositiveButton("关闭", null)
             .show()
     }
 
     private fun historyStatusLabel(status: String): String = when (status) {
-        CaptureStatus.RECORDED -> "已记"
-        CaptureStatus.IGNORED -> "已不计"
+        CaptureStatus.RECORDED -> "已入账"
+        CaptureStatus.IGNORED -> "已跳过"
         CaptureStatus.DUPLICATE -> "重复"
         else -> status
     }
@@ -938,7 +938,7 @@ class PendingListActivity : Activity() {
         val cutoff = System.currentTimeMillis() - 365L * 24 * 60 * 60 * 1000
         AlertDialog.Builder(this)
             .setTitle("清理历史")
-            .setMessage("删除 1 年前已记、已不计和重复的待记历史；账单本身不受影响。")
+            .setMessage("删除 1 年前已入账、已跳过和重复的待记历史；账单本身不受影响。")
             .setNegativeButton("取消", null)
             .setPositiveButton("清理") { _, _ ->
                 scope.launch {
@@ -956,7 +956,7 @@ class PendingListActivity : Activity() {
     private fun confirmClearHistory() {
         AlertDialog.Builder(this)
             .setTitle("清空历史")
-            .setMessage("删除全部已记、已不计和重复的待记历史；账单本身不受影响。")
+            .setMessage("删除全部已入账、已跳过和重复的待记历史；账单本身不受影响。")
             .setNegativeButton("取消", null)
             .setPositiveButton("清空") { _, _ ->
                 scope.launch {
@@ -972,15 +972,15 @@ class PendingListActivity : Activity() {
 
     private fun confirmTrimEvents() {
         AlertDialog.Builder(this)
-            .setTitle("清理旧报文")
-            .setMessage("原始报文只用于规则调试/历史排查，保留最近 2000 条，删除更早的记录。")
+            .setTitle("清理旧数据")
+            .setMessage("原始数据仅用于排查问题，只保留最近 2000 条，删除更早的记录。")
             .setNegativeButton("取消", null)
             .setPositiveButton("清理") { _, _ ->
                 scope.launch {
                     val count = withContext(Dispatchers.IO) {
                         CaptureApp.from(this@PendingListActivity).eventRepository.trimToLatest(2000)
                     }
-                    toast("已清理 $count 条旧报文")
+                    toast("已清理 $count 条旧数据")
                     load()
                 }
             }
@@ -1142,7 +1142,7 @@ class PendingListActivity : Activity() {
         val items = latestSnapshot?.pendingItems.orEmpty()
         val plan = currentPlan(items)
         val canImportAll = plan.ready.isNotEmpty() || plan.missingCategory.isNotEmpty()
-        button.text = if (isAiBusy) "自动归类中…" else "一键入账 (${plan.ready.size})"
+        button.text = if (isAiBusy) "自动归类中…" else "全部入账 · ${plan.ready.size} 笔"
         button.isEnabled = !isAiBusy
         button.setTextColor(if (canImportAll) CaptureUi.onBrand(uiCtx) else CaptureUi.textMuted(uiCtx))
         button.background = CaptureUi.rippleBg(
@@ -1163,13 +1163,13 @@ class PendingListActivity : Activity() {
         val transferCount = plan.transfersReady.size + plan.transfersIncomplete.size
         val blockedCount = plan.blocked.size
         val possibleDupCount = plan.possibleDuplicates.size
-        summaryStatsTitleView?.text = "待处理 ${items.size} 笔"
+        summaryStatsTitleView?.text = "${items.size} 笔待入账"
         summaryStatsSubView?.apply {
             val base = when {
                 items.all { it.splitRequested } -> "已勾选拆分 ${items.size} 笔，请逐笔点“拆分入账”"
-                missingCount == 0 && transferCount == 0 -> "全部已匹配分类，可直接一键入账"
-                missingCount == 0 -> "全部已匹配分类 · 转账/还款 $transferCount 笔（逐笔确认）"
-                else -> "已就绪 $readyCount 笔 · 待分类 $missingCount 笔 · 转账/还款 $transferCount 笔（逐笔确认）"
+                missingCount == 0 && transferCount == 0 -> "全部已匹配分类，可直接全部入账"
+                missingCount == 0 -> "全部已匹配分类 · 转账/还款 $transferCount（逐笔确认）"
+                else -> "可入账 $readyCount · 待分类 $missingCount · 转账/还款 $transferCount（逐笔确认）"
             }
             var full = base
             if (blockedCount > 0) full = "$full · 另有 $blockedCount 笔需处理"
@@ -1303,7 +1303,7 @@ class PendingListActivity : Activity() {
     }
 
     private fun ignoredTitleText(count: Int): String =
-        if (count >= 50) "已不计 ($count · 仅最近 50 条)" else "已不计 ($count)"
+        if (count >= 50) "已跳过 ($count · 仅最近 50 条)" else "已跳过 ($count)"
 
     private fun buildIgnoredRow(item: PaymentCapture): View {
         val row = LinearLayout(this).apply {
@@ -1527,7 +1527,7 @@ class PendingListActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         val statsTitle = TextView(this).apply {
-            text = "待处理 ${items.size} 笔"
+            text = "${items.size} 笔待入账"
             textSize = 16.5f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(CaptureUi.textPrimary(uiCtx))
@@ -1561,9 +1561,9 @@ class PendingListActivity : Activity() {
             val base = when {
                 items.all { it.splitRequested } && items.isNotEmpty() ->
                     "已勾选拆分 ${items.size} 笔，请逐笔点“拆分入账”"
-                unmappedCount == 0 && transferCount == 0 -> "全部已匹配分类，可直接一键入账"
-                unmappedCount == 0 -> "全部已匹配分类 · 转账/还款 $transferCount 笔（逐笔确认）"
-                else -> "已就绪 ${readyItems.size} 笔 · 待分类 $unmappedCount 笔 · 转账/还款 $transferCount 笔（逐笔确认）"
+                unmappedCount == 0 && transferCount == 0 -> "全部已匹配分类，可直接全部入账"
+                unmappedCount == 0 -> "全部已匹配分类 · 转账/还款 $transferCount（逐笔确认）"
+                else -> "可入账 ${readyItems.size} · 待分类 $unmappedCount · 转账/还款 $transferCount（逐笔确认）"
             }
             var full = base
             if (blockedCount > 0) full = "$full · 另有 $blockedCount 笔需处理"
@@ -1597,7 +1597,7 @@ class PendingListActivity : Activity() {
         val canImportAll = readyItems.isNotEmpty() || missingCategoryItems.isNotEmpty()
         val importAllBtn = CaptureUi.button(
             activity = this,
-            text = if (isAiBusy) "自动归类中…" else "一键入账 (${readyItems.size})",
+            text = if (isAiBusy) "自动归类中…" else "全部入账 · ${readyItems.size} 笔",
             textColor = if (canImportAll) CaptureUi.onBrand(uiCtx) else CaptureUi.textMuted(uiCtx),
             bgColor = if (canImportAll) CaptureUi.brand(uiCtx) else CaptureUi.bgSegment(uiCtx),
             onClick = {
@@ -1688,7 +1688,7 @@ class PendingListActivity : Activity() {
         emptyCard.addView(
             CaptureUi.button(
                 activity = this,
-                text = "+ 模拟一笔示例支出",
+                text = "试记一笔",
                 textColor = CaptureUi.brand(uiCtx),
                 bgColor = CaptureUi.brandSoft(uiCtx),
                 strokeColor = CaptureUi.brandBorder(uiCtx),
@@ -1832,7 +1832,7 @@ class PendingListActivity : Activity() {
 
         if (item.excludeFromStats) {
             topRow.addView(TextView(this).apply {
-                text = "不计统计"
+                text = "已排除统计"
                 textSize = 10.5f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(CaptureUi.warning(uiCtx))
@@ -2057,7 +2057,7 @@ class PendingListActivity : Activity() {
             )
             val convertChip = CaptureUi.chip(
                 activity = this,
-                text = "转为普通收入",
+                text = "改为一般收入",
                 textColor = CaptureUi.textMuted(uiCtx),
                 bgColor = CaptureUi.bgSubtle(uiCtx),
                 strokeColor = CaptureUi.border(uiCtx),
@@ -2137,7 +2137,7 @@ class PendingListActivity : Activity() {
         var currentExcludeStats = item.excludeFromStats
         fun styleExcludeStatsChip(tv: TextView, excluded: Boolean) {
             if (excluded) {
-                tv.text = "已不计统计"
+                tv.text = "已排除统计"
                 tv.setTextColor(CaptureUi.warning(uiCtx))
                 tv.background = CaptureUi.rippleBg(
                     fillColor = CaptureUi.warningSoft(uiCtx),
@@ -2146,7 +2146,7 @@ class PendingListActivity : Activity() {
                     strokeColor = CaptureUi.warningBorder(uiCtx),
                 )
             } else {
-                tv.text = "不计统计"
+                tv.text = "不计入统计"
                 tv.setTextColor(CaptureUi.textMuted(uiCtx))
                 tv.background = CaptureUi.rippleBg(
                     fillColor = CaptureUi.bgSubtle(uiCtx),
@@ -2159,7 +2159,7 @@ class PendingListActivity : Activity() {
         lateinit var excludeStatsChip: TextView
         excludeStatsChip = CaptureUi.chip(
             activity = this,
-            text = "不计统计",
+            text = "不计入统计",
             textColor = CaptureUi.textMuted(uiCtx),
             bgColor = CaptureUi.bgSubtle(uiCtx),
             strokeColor = CaptureUi.border(uiCtx),
@@ -2218,7 +2218,7 @@ class PendingListActivity : Activity() {
         var aiRequestedFor: String? = null
         val noteInput = EditText(this).apply {
             setText(item.note.orEmpty())
-            hint = "写备注，命中关键词会自动归类"
+            hint = "补一句备注，自动归类"
             textSize = 13f
             setTextColor(CaptureUi.textPrimary(uiCtx))
             setHintTextColor(CaptureUi.textMuted(uiCtx))
@@ -2352,7 +2352,7 @@ class PendingListActivity : Activity() {
         // 拆分入口回到备注下面：普通支出/收入才显示复选框，勾选后展开下方明细区。
         if (!isRefund && !isTransfer) {
             val cb = CheckBox(this).apply {
-                text = "拆分记账（按多条明细分别归类入账）"
+                text = "拆成多条明细，分别入账"
                 textSize = 12f
                 setTextColor(CaptureUi.textSecondary(uiCtx))
                 isChecked = splitRequested
@@ -2497,7 +2497,7 @@ class PendingListActivity : Activity() {
             }
 
             splitSummaryText.text = if (splitSubItems.isEmpty()) {
-                "尚未拆分明细，点上方「按备注 AI 拆单」或「+ 手动加一行」"
+                "还没有明细：按备注自动拆，或手动加一行"
             } else {
                 "已拆合计 ¥${String.format(Locale.CHINA, "%.2f", currentSum / 100.0)} / 应付 ¥${String.format(Locale.CHINA, "%.2f", total / 100.0)}${if (diff != 0L) " (差额: ¥${String.format(Locale.CHINA, "%.2f", diff / 100.0)})" else " (已配平)"}"
             }
@@ -2610,7 +2610,7 @@ class PendingListActivity : Activity() {
             scope.launch {
                 btnAiSplit.isEnabled = false
                 btnAiSplit.text = "⏳ 拆分中…"
-                splitSummaryText.text = "AI 正在按备注拆分，最多 45 秒…"
+                splitSummaryText.text = "正在按备注拆分…"
                 try {
                     val preview = bridge.previewSplit(
                         captureId = item.id,
@@ -2639,14 +2639,14 @@ class PendingListActivity : Activity() {
                     }
                 } finally {
                     btnAiSplit.isEnabled = true
-                    btnAiSplit.text = "按备注 AI 拆单"
+                    btnAiSplit.text = "按备注拆单"
                 }
             }
         }
 
         btnAiSplit = CaptureUi.chip(
             activity = this,
-            text = "按备注 AI 拆单",
+            text = "按备注拆单",
             textColor = CaptureUi.brand(uiCtx),
             bgColor = CaptureUi.brandSoft(uiCtx),
             strokeColor = CaptureUi.brandBorder(uiCtx),
@@ -2659,7 +2659,7 @@ class PendingListActivity : Activity() {
         lateinit var btnImageSplit: TextView
         btnImageSplit = CaptureUi.chip(
             activity = this,
-            text = "识图拆单",
+            text = "拍小票拆单",
             textColor = CaptureUi.brand(uiCtx),
             bgColor = CaptureUi.brandSoft(uiCtx),
             strokeColor = CaptureUi.brandBorder(uiCtx),
@@ -2720,7 +2720,7 @@ class PendingListActivity : Activity() {
                             }
                         } finally {
                             btnImageSplit.isEnabled = true
-                            btnImageSplit.text = "识图拆单"
+                            btnImageSplit.text = "拍小票拆单"
                         }
                     }
                 },
@@ -2790,7 +2790,7 @@ class PendingListActivity : Activity() {
             )
             if (splitRequested) {
                 if (splitSubItems.isEmpty()) {
-                    toast("尚未拆分明细，请先点上方「按备注 AI 拆单」或「+」添加明细")
+                    toast("还没有明细，请先点上方「按备注拆单」或「+」添加")
                     if (draftNote.isBlank()) {
                         noteInput.requestFocus()
                     }
@@ -2833,7 +2833,7 @@ class PendingListActivity : Activity() {
 
         btnQuickRecord = CaptureUi.button(
             activity = this,
-            text = "悬浮窗细改",
+            text = "在悬浮窗里改",
             textColor = CaptureUi.textSecondary(uiCtx),
             bgColor = CaptureUi.bgSubtle(uiCtx),
             strokeColor = CaptureUi.border(uiCtx),
@@ -2872,7 +2872,7 @@ class PendingListActivity : Activity() {
         actionRow.addView(
             CaptureUi.button(
                 activity = this,
-                text = "不计",
+                text = "跳过",
                 textColor = CaptureUi.textMuted(uiCtx),
                 bgColor = CaptureUi.bgSubtle(uiCtx),
                 radiusDp = 10,
@@ -3673,7 +3673,7 @@ class PendingListActivity : Activity() {
                         bridge.importBills(bills, UUID.randomUUID().toString())
                     }
                     if (result == null) {
-                        toast("敲敲记账桥接不可用，未入账")
+                        toast("暂时无法写入账单，已保留在待记")
                         showBatchResultPanel(
                             importedItems = emptyList(),
                             failedItems = freshReady.map { it to "bridge_unavailable" },
@@ -4031,7 +4031,7 @@ class PendingListActivity : Activity() {
     ) {
         if (index >= items.size) {
             if (addedCount > 0) {
-                toast("已补 $addedCount 笔分类，可再次点“一键入账”")
+                toast("已补 $addedCount 笔分类，可再次点「全部入账」")
             } else {
                 toast("未补分类，缺分类账单仍保留在待记")
             }
@@ -4113,7 +4113,7 @@ class PendingListActivity : Activity() {
                     scrollView?.scrollTo(0, (scroll - removedAbove).coerceAtLeast(0))
                 }
                 CaptureNotifier.refreshAllAsync(this@PendingListActivity)
-                toast("已移到「已不计」")
+                toast("已跳过，可在待记列表底部恢复")
             } catch (t: Throwable) {
                 if (t is CancellationException) return@launch
                 toast("操作失败：${t.message ?: t.javaClass.simpleName}")
@@ -4159,7 +4159,7 @@ class PendingListActivity : Activity() {
         val captureWithBook = item.copy(bookName = effectiveBookName)
         val result = bridge.importBillGroup(captureWithBook, items, UUID.randomUUID().toString())
         if (result == null) {
-            toast("拆分入账失败：敲敲记账桥接不可用，已保留待记")
+            toast("暂时无法写入账单，拆分结果已保留在待记")
             return
         }
         if (result.ok || result.duplicate) {
@@ -4209,7 +4209,7 @@ class PendingListActivity : Activity() {
             code == "ai_not_configured" -> fallback.ifEmpty { "请先在敲敲记账中配置 AI API Key" }
             code == "ai_timeout" -> fallback.ifEmpty { "AI 拆分超时，请重试或改备注" }
             code == "split_ai_failed" -> fallback.ifEmpty { "AI 拆分失败，请检查 AI 设置或改备注" }
-            code == "bridge_unavailable" -> "敲敲记账桥接不可用"
+            code == "bridge_unavailable" -> "暂时无法写入账单，已保留在待记"
             code == "missing_category" -> fallback.ifEmpty { "有条目缺少分类，请改备注或配置 AI/规则" }
             code == "category_not_found" || code.startsWith("category_not_found:") -> {
                 val name = code.removePrefix("category_not_found:")
@@ -4480,7 +4480,7 @@ class PendingListActivity : Activity() {
         val requestId = UUID.randomUUID().toString()
         val result = bridge.importBills(listOf(bill), requestId)
         if (result == null) {
-            toast("App 桥接不可用，未入账")
+            toast("暂时无法写入账单，已保留在待记")
             return
         }
         val first = result.optJSONArray("results")?.optJSONObject(0)
@@ -4586,7 +4586,7 @@ class PendingListActivity : Activity() {
             if (accepted) {
                 toast("已拉起敲敲记账悬浮窗")
             } else {
-                toast("敲敲记账未安装、未授权悬浮窗或桥接不可用")
+                toast("暂时无法打开记账面板，请检查安装与悬浮窗权限")
             }
         }
     }

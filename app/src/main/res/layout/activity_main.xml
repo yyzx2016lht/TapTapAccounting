@@ -242,15 +242,15 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
-                <ImageView
+                <TextView
                     android:id="@+id/btn_ms_cancel"
                     android:layout_width="46dp"
                     android:layout_height="46dp"
                     android:background="@drawable/shape_button_outline"
-                    android:contentDescription="@string/cancel"
-                    android:padding="13dp"
-                    android:src="@drawable/ic_close"
-                    app:tint="@color/text_secondary" />
+                    android:gravity="center"
+                    android:text="@string/cancel"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="@dimen/text_size_14" />
 
                 <TextView
                     android:id="@+id/btn_ms_select_all"

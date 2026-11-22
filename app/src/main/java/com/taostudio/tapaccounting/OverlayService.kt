@@ -574,6 +574,11 @@ class OverlayService : Service() {
             else -> "unknown"
         }
         Logger.d(this, "OverlayService", "onConfigurationChanged: orientation=$orientation")
+        runCatching { overlayManager.onConfigurationChanged() }
+        runCatching {
+            com.taostudio.tapaccounting.capture.notify.CaptureBubbleManager
+                .onConfigurationChanged(this)
+        }
         keepAliveManager.onOrientationMaybeChanged("configuration-$orientation")
     }
 

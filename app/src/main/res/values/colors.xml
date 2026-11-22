@@ -52,6 +52,14 @@
     <color name="success_color">#15803D</color>
     <color name="danger_color">#DC4C3E</color>
 
+    <!-- Capture UI extra borders / payment brand soft tones -->
+    <color name="capture_success_border">#BBF7D0</color>
+    <color name="capture_danger_border">#FAD2CE</color>
+    <color name="wechat_brand">#07C160</color>
+    <color name="alipay_brand">#1677FF</color>
+    <color name="capture_wechat_soft">#ECFDF5</color>
+    <color name="capture_alipay_soft">#EFF6FF</color>
+
     <!-- Switch tokens: 3-state on light paper -->
     <color name="switch_thumb_checked">#FFFFFF</color>
     <color name="switch_thumb_unchecked">#FFFFFF</color>

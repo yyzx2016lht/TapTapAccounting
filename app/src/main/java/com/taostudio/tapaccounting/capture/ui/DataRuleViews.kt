@@ -67,16 +67,16 @@ internal class DataRuleViews(
 
     private fun dp(value: Int): Int = (value * density + 0.5f).toInt()
 
-    enum class RuleCategory(val id: String, val title: String, val emoji: String) {
-        ALL("all", "全部", "📋"),
-        USER("user", "我的规则", "⭐"),
-        WECHAT("wechat", "微信", "🟢"),
-        ALIPAY("alipay", "支付宝", "🔵"),
-        SMS("sms", "短信动账", "💬"),
-        BANK("bank", "手机银行", "🏦"),
-        COMMERCE("commerce", "电商生活", "🛍️"),
-        UNIONPAY("unionpay", "云闪付/数币", "💳"),
-        OTHER("other", "其他", "📦");
+    enum class RuleCategory(val id: String, val title: String) {
+        ALL("all", "全部"),
+        USER("user", "我的规则"),
+        WECHAT("wechat", "微信"),
+        ALIPAY("alipay", "支付宝"),
+        SMS("sms", "短信动账"),
+        BANK("bank", "手机银行"),
+        COMMERCE("commerce", "电商生活"),
+        UNIONPAY("unionpay", "云闪付/数币"),
+        OTHER("other", "其他");
 
         fun matches(rule: RuleBundleCodec.Rule): Boolean {
             if (this == ALL) return true
@@ -124,13 +124,13 @@ internal class DataRuleViews(
         })
 
         val searchBox = EditText(activity).apply {
-            hint = "🔍 搜索规则名、应用包名、来源（内置/我的/导入）"
+            hint = "搜索规则名、应用包名、来源（内置/我的/导入）"
             textSize = 13f
             isSingleLine = true
-            setTextColor(CaptureUi.TEXT_PRIMARY)
-            setHintTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textPrimary(activity))
+            setHintTextColor(CaptureUi.textMuted(activity))
             setPadding(dp(14), dp(10), dp(14), dp(10))
-            background = CaptureUi.roundedBg(Color.WHITE, dp(12), dp(1), CaptureUi.BORDER)
+            background = CaptureUi.roundedBg(CaptureUi.bgSurface(activity), dp(12), dp(1), CaptureUi.border(activity))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -184,7 +184,7 @@ internal class DataRuleViews(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = CaptureUi.roundedBg(CaptureUi.BG_SURFACE, dp(12), dp(1), CaptureUi.BORDER)
+                background = CaptureUi.roundedBg(CaptureUi.bgSurface(activity), dp(12), dp(1), CaptureUi.border(activity))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -195,15 +195,15 @@ internal class DataRuleViews(
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             titleCol.addView(TextView(activity).apply {
-                text = "${selectedCategory.emoji} ${selectedCategory.title}规则总控"
+                text = "${selectedCategory.title}规则总控"
                 textSize = 13.5f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(activity))
             })
             titleCol.addView(TextView(activity).apply {
                 text = "共 $categoryTotal 条 · 已启用 $categoryEnabled 条"
                 textSize = 11.5f
-                setTextColor(CaptureUi.TEXT_MUTED)
+                setTextColor(CaptureUi.textMuted(activity))
                 setPadding(0, dp(2), 0, 0)
             })
             batchBar.addView(titleCol)
@@ -213,9 +213,9 @@ internal class DataRuleViews(
                 CaptureUi.button(
                     activity = activity,
                     text = if (isAllEnabled) "全部停用" else "全部启用",
-                    textColor = if (isAllEnabled) CaptureUi.DANGER else CaptureUi.BRAND_DARK,
-                    bgColor = if (isAllEnabled) CaptureUi.DANGER_SOFT else CaptureUi.BRAND_SOFT,
-                    strokeColor = if (isAllEnabled) CaptureUi.DANGER_BORDER else CaptureUi.BRAND_BORDER,
+                    textColor = if (isAllEnabled) CaptureUi.danger(activity) else CaptureUi.brand(activity),
+                    bgColor = if (isAllEnabled) CaptureUi.dangerSoft(activity) else CaptureUi.brandSoft(activity),
+                    strokeColor = if (isAllEnabled) CaptureUi.dangerBorder(activity) else CaptureUi.brandBorder(activity),
                     paddingH = 10,
                     paddingV = 6,
                     textSizeSp = 12f,
@@ -253,7 +253,7 @@ internal class DataRuleViews(
                 userRules.forEach { listHost.addView(buildRuleCard(it, currentBundle ?: bundle)) }
             }
             if (systemRules.isNotEmpty()) {
-                val catLabel = if (selectedCategory == RuleCategory.ALL) "系统规则" else "${selectedCategory.emoji} ${selectedCategory.title}规则"
+                val catLabel = if (selectedCategory == RuleCategory.ALL) "系统规则" else "${selectedCategory.title}规则"
                 listHost.addView(sectionTitle("$catLabel (${filtered.size - userRules.size})", "只读 · 可测试/复制并编辑/启停"))
                 systemRules.forEach { listHost.addView(buildRuleCard(it, currentBundle ?: bundle)) }
             }
@@ -262,9 +262,9 @@ internal class DataRuleViews(
                     CaptureUi.button(
                         activity = activity,
                         text = "显示更多（还有 ${filtered.size - shown.size} 条）",
-                        textColor = CaptureUi.TEXT_SECONDARY,
-                        bgColor = CaptureUi.BG_SUBTLE,
-                        strokeColor = CaptureUi.BORDER,
+                        textColor = CaptureUi.textSecondary(activity),
+                        bgColor = CaptureUi.bgSubtle(activity),
+                        strokeColor = CaptureUi.border(activity),
                         textSizeSp = 12.5f,
                     ) {
                         visibleLimit += 100
@@ -292,11 +292,11 @@ internal class DataRuleViews(
 
                 val isSelected = cat == selectedCategory
                 val chip = TextView(activity).apply {
-                    text = "${cat.emoji} ${cat.title} ($count)"
+                    text = "${cat.title} ($count)"
                     textSize = 12f
                     setTypeface(typeface, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
-                    setTextColor(if (isSelected) Color.WHITE else CaptureUi.TEXT_PRIMARY)
-                    val bgColor = if (isSelected) CaptureUi.BRAND else Color.parseColor("#EFEFEF")
+                    setTextColor(if (isSelected) CaptureUi.onBrand(activity) else CaptureUi.textPrimary(activity))
+                    val bgColor = if (isSelected) CaptureUi.brand(activity) else CaptureUi.bgSegment(activity)
                     background = CaptureUi.roundedBg(bgColor, dp(14), 0, 0)
                     setPadding(dp(11), dp(5), dp(11), dp(5))
                     setOnClickListener {
@@ -351,20 +351,20 @@ internal class DataRuleViews(
             text = "数据规则（${bundle.rules.size} 条）"
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(activity))
         })
         card.addView(TextView(activity).apply {
             text = "我的 ${bundle.userCount} · 系统 ${bundle.systemCount} · 启用 ${bundle.enabledCount}。" +
                 "付款解析先跑「我的」规则，再跑系统/导入规则。"
             textSize = 12.5f
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(activity))
             setLineSpacing(0f, 1.2f)
             setPadding(0, dp(4), 0, dp(2))
         })
         card.addView(TextView(activity).apply {
             text = bundleSourceLine(bundle)
             textSize = 11.5f
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(activity))
             setPadding(0, 0, 0, dp(12))
         })
 
@@ -373,8 +373,8 @@ internal class DataRuleViews(
             CaptureUi.button(
                 activity = activity,
                 text = "+ 新建规则",
-                textColor = Color.WHITE,
-                bgColor = CaptureUi.BRAND,
+                textColor = CaptureUi.onBrand(activity),
+                bgColor = CaptureUi.brand(activity),
             ) { showRuleForm(null, bundle) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
         )
@@ -388,9 +388,9 @@ internal class DataRuleViews(
             CaptureUi.button(
                 activity = activity,
                 text = "导入 JSON",
-                textColor = CaptureUi.TEXT_SECONDARY,
-                bgColor = CaptureUi.BG_SUBTLE,
-                strokeColor = CaptureUi.BORDER,
+                textColor = CaptureUi.textSecondary(activity),
+                bgColor = CaptureUi.bgSubtle(activity),
+                strokeColor = CaptureUi.border(activity),
             ) { onImport() },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) },
         )
@@ -398,9 +398,9 @@ internal class DataRuleViews(
             CaptureUi.button(
                 activity = activity,
                 text = "导出当前规则",
-                textColor = CaptureUi.TEXT_SECONDARY,
-                bgColor = CaptureUi.BG_SUBTLE,
-                strokeColor = CaptureUi.BORDER,
+                textColor = CaptureUi.textSecondary(activity),
+                bgColor = CaptureUi.bgSubtle(activity),
+                strokeColor = CaptureUi.border(activity),
             ) { onExport() },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
@@ -424,7 +424,7 @@ internal class DataRuleViews(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             isClickable = true
-            background = CaptureUi.rippleBg(activity, CaptureUi.BG_SURFACE)
+            background = CaptureUi.rippleBg(activity, CaptureUi.bgSurface(activity))
         }
         val textCol = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -434,11 +434,11 @@ internal class DataRuleViews(
             text = "数据规则总开关"
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(activity))
         })
         val tvStatus = TextView(activity).apply {
             textSize = 12f
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(activity))
             setPadding(0, dp(2), dp(8), 0)
         }
         textCol.addView(tvStatus)
@@ -453,7 +453,7 @@ internal class DataRuleViews(
             } else {
                 "已暂停 · 不再执行任何数据规则，本地备注/资产规则仍然生效"
             }
-            tvStatus.setTextColor(if (enabled) CaptureUi.TEXT_SECONDARY else CaptureUi.WARNING)
+            tvStatus.setTextColor(if (enabled) CaptureUi.textSecondary(activity) else CaptureUi.warning(activity))
         }
         renderStatus()
 
@@ -504,12 +504,12 @@ internal class DataRuleViews(
                 text = title
                 textSize = 13f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setTextColor(CaptureUi.textSecondary(activity))
             })
             addView(TextView(activity).apply {
                 text = "  $subtitle"
                 textSize = 11f
-                setTextColor(CaptureUi.TEXT_MUTED)
+                setTextColor(CaptureUi.textMuted(activity))
             })
         }
 
@@ -523,7 +523,7 @@ internal class DataRuleViews(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(9) }
-            background = CaptureUi.rippleBg(Color.WHITE, dp(14), dp(1), CaptureUi.BORDER)
+            background = CaptureUi.rippleBg(CaptureUi.bgSurface(activity), dp(14), dp(1), CaptureUi.border(activity))
         }
 
         var currentRule = rule
@@ -544,7 +544,7 @@ internal class DataRuleViews(
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(if (currentRule.enabled) CaptureUi.TEXT_PRIMARY else CaptureUi.TEXT_MUTED)
+            setTextColor(if (currentRule.enabled) CaptureUi.textPrimary(activity) else CaptureUi.textMuted(activity))
         }
         titleCol.addView(titleTv)
         titleCol.addView(TextView(activity).apply {
@@ -552,7 +552,7 @@ internal class DataRuleViews(
             textSize = 11f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(activity))
             setPadding(0, dp(2), 0, 0)
         })
         topRow.addView(titleCol)
@@ -587,20 +587,20 @@ internal class DataRuleViews(
         )
         fun styleStatusChip(tv: TextView, enabled: Boolean) {
             tv.text = if (enabled) "已启用" else "已停用"
-            tv.setTextColor(if (enabled) CaptureUi.SUCCESS else CaptureUi.TEXT_MUTED)
+            tv.setTextColor(if (enabled) CaptureUi.success(activity) else CaptureUi.textMuted(activity))
             tv.background = CaptureUi.roundedBg(
-                fillColor = if (enabled) CaptureUi.SUCCESS_SOFT else CaptureUi.BG_SUBTLE,
+                fillColor = if (enabled) CaptureUi.successSoft(activity) else CaptureUi.bgSubtle(activity),
                 radiusPx = dp(8),
                 strokeWidthPx = dp(1),
-                strokeColor = if (enabled) CaptureUi.SUCCESS_BORDER else CaptureUi.BORDER,
+                strokeColor = if (enabled) CaptureUi.successBorder(activity) else CaptureUi.border(activity),
             )
         }
         statusChip = CaptureUi.chip(
             activity = activity,
             text = if (currentRule.enabled) "已启用" else "已停用",
-            textColor = if (currentRule.enabled) CaptureUi.SUCCESS else CaptureUi.TEXT_MUTED,
-            bgColor = if (currentRule.enabled) CaptureUi.SUCCESS_SOFT else CaptureUi.BG_SUBTLE,
-            strokeColor = if (currentRule.enabled) CaptureUi.SUCCESS_BORDER else CaptureUi.BORDER,
+            textColor = if (currentRule.enabled) CaptureUi.success(activity) else CaptureUi.textMuted(activity),
+            bgColor = if (currentRule.enabled) CaptureUi.successSoft(activity) else CaptureUi.bgSubtle(activity),
+            strokeColor = if (currentRule.enabled) CaptureUi.successBorder(activity) else CaptureUi.border(activity),
         )
         chipRow.addView(statusChip)
         card.addView(chipRow)
@@ -609,7 +609,7 @@ internal class DataRuleViews(
             if (checked != currentRule.enabled) {
                 val old = currentRule.enabled
                 currentRule = currentRule.copy(enabled = checked)
-                titleTv.setTextColor(if (checked) CaptureUi.TEXT_PRIMARY else CaptureUi.TEXT_MUTED)
+                titleTv.setTextColor(if (checked) CaptureUi.textPrimary(activity) else CaptureUi.textMuted(activity))
                 styleStatusChip(statusChip, checked)
                 scope.launch {
                     try {
@@ -621,7 +621,7 @@ internal class DataRuleViews(
                     } catch (t: Throwable) {
                         currentRule = currentRule.copy(enabled = old)
                         sw.isChecked = old
-                        titleTv.setTextColor(if (old) CaptureUi.TEXT_PRIMARY else CaptureUi.TEXT_MUTED)
+                        titleTv.setTextColor(if (old) CaptureUi.textPrimary(activity) else CaptureUi.textMuted(activity))
                         styleStatusChip(statusChip, old)
                         updateLocalRuleEnabled(currentRule, old)
                         toast("保存启停失败：${t.message ?: t.javaClass.simpleName}")
@@ -636,22 +636,22 @@ internal class DataRuleViews(
             setPadding(0, dp(9), 0, 0)
         }
         if (rule.isUser) {
-            addAction(actionRow, "编辑", CaptureUi.BRAND_DARK, CaptureUi.BRAND_SOFT, CaptureUi.BRAND_BORDER) {
+            addAction(actionRow, "编辑", CaptureUi.brand(activity), CaptureUi.brandSoft(activity), CaptureUi.brandBorder(activity)) {
                 openRuleEditor(rule, bundle)
             }
-            addAction(actionRow, "原始 JS", CaptureUi.TEXT_SECONDARY, CaptureUi.BG_SUBTLE, CaptureUi.BORDER) {
+            addAction(actionRow, "原始 JS", CaptureUi.textSecondary(activity), CaptureUi.bgSubtle(activity), CaptureUi.border(activity)) {
                 showRawJsEditor(rule, bundle)
             }
         }
-        addAction(actionRow, "测试", CaptureUi.TEXT_SECONDARY, CaptureUi.BG_SUBTLE, CaptureUi.BORDER) {
+        addAction(actionRow, "测试", CaptureUi.textSecondary(activity), CaptureUi.bgSubtle(activity), CaptureUi.border(activity)) {
             showRuleTestDialog(rule, bundle.common)
         }
         if (!rule.isUser) {
-            addAction(actionRow, "复制并编辑", CaptureUi.SUCCESS, CaptureUi.SUCCESS_SOFT, CaptureUi.SUCCESS_BORDER) {
+            addAction(actionRow, "复制并编辑", CaptureUi.success(activity), CaptureUi.successSoft(activity), CaptureUi.successBorder(activity)) {
                 copyAsMine(rule, bundle, editAfter = true)
             }
         } else {
-            addAction(actionRow, "删除", CaptureUi.DANGER, CaptureUi.DANGER_SOFT, CaptureUi.DANGER_BORDER) {
+            addAction(actionRow, "删除", CaptureUi.danger(activity), CaptureUi.dangerSoft(activity), CaptureUi.dangerBorder(activity)) {
                 confirmDelete(rule)
             }
         }
@@ -685,24 +685,24 @@ internal class DataRuleViews(
     }
 
     private fun sourceTextColor(source: String): Int = when (source) {
-        RuleBundleCodec.SOURCE_USER -> CaptureUi.BRAND_DARK
-        RuleBundleCodec.SOURCE_AI -> CaptureUi.WARNING
-        RuleBundleCodec.SOURCE_IMPORT -> CaptureUi.SUCCESS
-        else -> CaptureUi.TEXT_SECONDARY
+        RuleBundleCodec.SOURCE_USER -> CaptureUi.brand(activity)
+        RuleBundleCodec.SOURCE_AI -> CaptureUi.warning(activity)
+        RuleBundleCodec.SOURCE_IMPORT -> CaptureUi.success(activity)
+        else -> CaptureUi.textSecondary(activity)
     }
 
     private fun sourceBgColor(source: String): Int = when (source) {
-        RuleBundleCodec.SOURCE_USER -> CaptureUi.BRAND_SOFT
-        RuleBundleCodec.SOURCE_AI -> CaptureUi.WARNING_SOFT
-        RuleBundleCodec.SOURCE_IMPORT -> CaptureUi.SUCCESS_SOFT
-        else -> CaptureUi.BG_SUBTLE
+        RuleBundleCodec.SOURCE_USER -> CaptureUi.brandSoft(activity)
+        RuleBundleCodec.SOURCE_AI -> CaptureUi.warningSoft(activity)
+        RuleBundleCodec.SOURCE_IMPORT -> CaptureUi.successSoft(activity)
+        else -> CaptureUi.bgSubtle(activity)
     }
 
     private fun sourceBorderColor(source: String): Int = when (source) {
-        RuleBundleCodec.SOURCE_USER -> CaptureUi.BRAND_BORDER
-        RuleBundleCodec.SOURCE_AI -> CaptureUi.WARNING_BORDER
-        RuleBundleCodec.SOURCE_IMPORT -> CaptureUi.SUCCESS_BORDER
-        else -> CaptureUi.BORDER
+        RuleBundleCodec.SOURCE_USER -> CaptureUi.brandBorder(activity)
+        RuleBundleCodec.SOURCE_AI -> CaptureUi.warningBorder(activity)
+        RuleBundleCodec.SOURCE_IMPORT -> CaptureUi.successBorder(activity)
+        else -> CaptureUi.border(activity)
     }
 
     // ════════════════════════════════════════════════════════
@@ -840,7 +840,7 @@ internal class DataRuleViews(
         layout.addView(TextView(activity).apply {
             text = "这是 JS 规则。可修改规则名称和 common.parseWechat 的标题列表；复杂逻辑用「原始 JS」。"
             textSize = 11.5f
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(activity))
             setPadding(0, 0, 0, dp(6))
         })
         val nameInput = addField(layout, "规则名称", "例如：微信亲属卡退款", rule.name)
@@ -859,16 +859,16 @@ internal class DataRuleViews(
             minLines = 3
             maxLines = 6
             isEnabled = titles != null
-            setTextColor(CaptureUi.TEXT_PRIMARY)
-            setHintTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textPrimary(activity))
+            setHintTextColor(CaptureUi.textMuted(activity))
             setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = CaptureUi.roundedBg(CaptureUi.BG_SUBTLE, dp(9), dp(1), CaptureUi.BORDER)
+            background = CaptureUi.roundedBg(CaptureUi.bgSubtle(activity), dp(9), dp(1), CaptureUi.border(activity))
         }
         layout.addView(titleInput)
         layout.addView(TextView(activity).apply {
             text = "规则名含「退款」「还款」会影响本地账单类型；“到期/到账”等标题变体应加在标题匹配里。"
             textSize = 11f
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(activity))
             setPadding(0, dp(4), 0, 0)
         })
 
@@ -1003,12 +1003,12 @@ internal class DataRuleViews(
             layout.addView(TextView(activity).apply {
                 text = aiNotice
                 textSize = 12.5f
-                setTextColor(if (isSuccess) CaptureUi.SUCCESS else Color.parseColor("#E65100"))
+                setTextColor(if (isSuccess) CaptureUi.success(activity) else CaptureUi.warning(activity))
                 background = CaptureUi.roundedBg(
-                    if (isSuccess) CaptureUi.SUCCESS_SOFT else Color.parseColor("#FFF3E0"),
+                    if (isSuccess) CaptureUi.successSoft(activity) else CaptureUi.warningSoft(activity),
                     dp(8),
                     dp(1),
-                    if (isSuccess) CaptureUi.SUCCESS_BORDER else Color.parseColor("#FFE0B2"),
+                    if (isSuccess) CaptureUi.successBorder(activity) else CaptureUi.warningBorder(activity),
                 )
                 setPadding(dp(12), dp(8), dp(12), dp(8))
                 layoutParams = LinearLayout.LayoutParams(
@@ -1059,7 +1059,7 @@ internal class DataRuleViews(
             text = "保存后立即启用"
             textSize = 13f
             isChecked = initial.enabled
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(activity))
             setPadding(0, dp(8), 0, 0)
         }
         layout.addView(enabledBox)
@@ -1067,7 +1067,7 @@ internal class DataRuleViews(
         val formHint = TextView(activity).apply {
             text = "保存后生成 var rule_x = {...}，付款时优先跑「我的」规则。规则名含「退款」「还款」会影响本地账单类型。"
             textSize = 11.5f
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(activity))
             setPadding(0, dp(4), 0, dp(8))
         }
         layout.addView(formHint)
@@ -1079,10 +1079,10 @@ internal class DataRuleViews(
             testRow.addView(
                 CaptureUi.button(
                     activity = activity,
-                    text = "🤖 AI 解析",
-                    textColor = Color.parseColor("#1565C0"),
-                    bgColor = Color.parseColor("#E3F2FD"),
-                    strokeColor = Color.parseColor("#90CAF9"),
+                    text = "AI 解析",
+                    textColor = CaptureUi.aiTeal(activity),
+                    bgColor = CaptureUi.aiTealSoft(activity),
+                    strokeColor = CaptureUi.aiTealBorder(activity),
                     textSizeSp = 12f,
                 ) {
                     formDialog?.dismiss()
@@ -1101,9 +1101,9 @@ internal class DataRuleViews(
             CaptureUi.button(
                 activity = activity,
                 text = "测试字段",
-                textColor = CaptureUi.SUCCESS,
-                bgColor = CaptureUi.SUCCESS_SOFT,
-                strokeColor = CaptureUi.SUCCESS_BORDER,
+                textColor = CaptureUi.success(activity),
+                bgColor = CaptureUi.successSoft(activity),
+                strokeColor = CaptureUi.successBorder(activity),
                 textSizeSp = 12f,
             ) {
                 val draft = buildRuleFromForm(
@@ -1123,9 +1123,9 @@ internal class DataRuleViews(
             CaptureUi.button(
                 activity = activity,
                 text = "改原始 JS",
-                textColor = CaptureUi.TEXT_SECONDARY,
-                bgColor = CaptureUi.BG_SUBTLE,
-                strokeColor = CaptureUi.BORDER,
+                textColor = CaptureUi.textSecondary(activity),
+                bgColor = CaptureUi.bgSubtle(activity),
+                strokeColor = CaptureUi.border(activity),
                 textSizeSp = 12f,
             ) {
                 val draft = buildRuleFromForm(
@@ -1151,16 +1151,16 @@ internal class DataRuleViews(
             val aiChatBox = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = CaptureUi.roundedBg(Color.parseColor("#F5F3FF"), dp(12), dp(1), Color.parseColor("#DDD6FE"))
+                background = CaptureUi.roundedBg(CaptureUi.aiTealSoft(activity), dp(12), dp(1), CaptureUi.aiTealBorder(activity))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply { topMargin = dp(12) }
             }
             aiChatBox.addView(TextView(activity).apply {
-                text = "💬 规则不对？跟 AI 对话微调（说人话告诉它哪里错了）："
+                text = "规则不对？跟 AI 对话微调（说人话告诉它哪里错了）："
                 textSize = 12f
-                setTextColor(Color.parseColor("#6D28D9"))
+                setTextColor(CaptureUi.aiTeal(activity))
                 setTypeface(typeface, Typeface.BOLD)
             })
             val chatInputRow = LinearLayout(activity).apply {
@@ -1172,9 +1172,9 @@ internal class DataRuleViews(
                 hint = "如：金额抓错了，应抓第2个括号；商户是星巴克"
                 textSize = 12f
                 isSingleLine = true
-                setTextColor(CaptureUi.TEXT_PRIMARY)
-                setHintTextColor(CaptureUi.TEXT_MUTED)
-                background = CaptureUi.roundedBg(Color.WHITE, dp(8), dp(1), CaptureUi.BORDER)
+                setTextColor(CaptureUi.textPrimary(activity))
+                setHintTextColor(CaptureUi.textMuted(activity))
+                background = CaptureUi.roundedBg(CaptureUi.bgSurface(activity), dp(8), dp(1), CaptureUi.border(activity))
                 setPadding(dp(8), dp(6), dp(8), dp(6))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
             }
@@ -1183,8 +1183,8 @@ internal class DataRuleViews(
                 CaptureUi.button(
                     activity = activity,
                     text = "发送纠错",
-                    textColor = Color.WHITE,
-                    bgColor = Color.parseColor("#7C3AED"),
+                    textColor = CaptureUi.onBrand(activity),
+                    bgColor = CaptureUi.aiTeal(activity),
                     textSizeSp = 11.5f,
                     paddingH = 10,
                     paddingV = 6,
@@ -1278,7 +1278,7 @@ internal class DataRuleViews(
         currentPattern: String? = null,
         bundle: RuleBundleCodec.Bundle = RuleBundleStore.load(activity),
     ) {
-        val titleText = if (userInstruction.isNullOrBlank()) "🤖 AI 正在分析报文" else "🤖 AI 正在微调规则"
+        val titleText = if (userInstruction.isNullOrBlank()) "AI 正在分析报文" else "AI 正在微调规则"
         val msgText = if (userInstruction.isNullOrBlank()) {
             "正在调用大模型分析原始报文，生成泛化正则与字段映射…"
         } else {
@@ -1507,7 +1507,7 @@ internal class DataRuleViews(
         layout.addView(TextView(activity).apply {
             text = "变量名 ${rule.systemRuleName}。保存后引擎会执行 JSON.stringify(${rule.systemRuleName}.get(data))；请保留 .get(data) 返回对象。"
             textSize = 11.5f
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(activity))
             setPadding(0, 0, 0, dp(6))
         })
         val editor = EditText(activity).apply {
@@ -1518,17 +1518,17 @@ internal class DataRuleViews(
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 12
             maxLines = 18
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(activity))
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = CaptureUi.roundedBg(CaptureUi.BG_SUBTLE, dp(10), dp(1), CaptureUi.BORDER)
+            background = CaptureUi.roundedBg(CaptureUi.bgSubtle(activity), dp(10), dp(1), CaptureUi.border(activity))
         }
         layout.addView(editor)
         val testButton = CaptureUi.button(
             activity = activity,
             text = "用样本测试当前 JS",
-            textColor = CaptureUi.SUCCESS,
-            bgColor = CaptureUi.SUCCESS_SOFT,
-            strokeColor = CaptureUi.SUCCESS_BORDER,
+            textColor = CaptureUi.success(activity),
+            bgColor = CaptureUi.successSoft(activity),
+            strokeColor = CaptureUi.successBorder(activity),
             textSizeSp = 12.5f,
         ) {
             val draft = rule.copy(js = editor.text?.toString().orEmpty())
@@ -1576,7 +1576,7 @@ internal class DataRuleViews(
         layout.addView(TextView(activity).apply {
             text = "粘贴一笔真实 raw JSON（hook 投递的 data）。测试只读，不影响现有规则。"
             textSize = 11.5f
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(activity))
             setPadding(0, 0, 0, dp(6))
         })
         val sampleInput = EditText(activity).apply {
@@ -1587,9 +1587,9 @@ internal class DataRuleViews(
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 5
             maxLines = 8
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(activity))
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = CaptureUi.roundedBg(CaptureUi.BG_SUBTLE, dp(10), dp(1), CaptureUi.BORDER)
+            background = CaptureUi.roundedBg(CaptureUi.bgSubtle(activity), dp(10), dp(1), CaptureUi.border(activity))
         }
         layout.addView(sampleInput)
         val sampleHint = TextView(activity).apply {
@@ -1599,7 +1599,7 @@ internal class DataRuleViews(
                 "使用当前事件作为真实样本。"
             }
             textSize = 11f
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(activity))
             setPadding(0, dp(3), 0, dp(2))
         }
         layout.addView(sampleHint)
@@ -1607,9 +1607,9 @@ internal class DataRuleViews(
             CaptureUi.button(
                 activity = activity,
                 text = "载入最近一条同应用/同类型真实事件",
-                textColor = CaptureUi.BRAND_DARK,
-                bgColor = CaptureUi.BRAND_SOFT,
-                strokeColor = CaptureUi.BRAND_BORDER,
+                textColor = CaptureUi.brand(activity),
+                bgColor = CaptureUi.brandSoft(activity),
+                strokeColor = CaptureUi.brandBorder(activity),
                 textSizeSp = 12f,
             ) {
                 sampleHint.text = "正在查找最近事件…"
@@ -1632,7 +1632,7 @@ internal class DataRuleViews(
         val resultView = TextView(activity).apply {
             text = "点下方按钮运行 QuickJS 测试。"
             textSize = 12f
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(activity))
             setLineSpacing(0f, 1.2f)
             setPadding(0, dp(10), 0, dp(4))
         }
@@ -1640,8 +1640,8 @@ internal class DataRuleViews(
             CaptureUi.button(
                 activity = activity,
                 text = "运行样本测试",
-                textColor = Color.WHITE,
-                bgColor = CaptureUi.BRAND,
+                textColor = CaptureUi.onBrand(activity),
+                bgColor = CaptureUi.brand(activity),
                 textSizeSp = 12.5f,
             ) {
                 val sample = sampleInput.text?.toString().orEmpty()
@@ -1842,10 +1842,10 @@ internal class DataRuleViews(
                 gravity = Gravity.TOP
                 typeface = Typeface.MONOSPACE
             }
-            setTextColor(CaptureUi.TEXT_PRIMARY)
-            setHintTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textPrimary(activity))
+            setHintTextColor(CaptureUi.textMuted(activity))
             setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = CaptureUi.roundedBg(CaptureUi.BG_SUBTLE, dp(9), dp(1), CaptureUi.BORDER)
+            background = CaptureUi.roundedBg(CaptureUi.bgSubtle(activity), dp(9), dp(1), CaptureUi.border(activity))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1856,7 +1856,7 @@ internal class DataRuleViews(
     private fun fieldLabel(text: String): TextView = TextView(activity).apply {
         this.text = text
         textSize = 11.5f
-        setTextColor(CaptureUi.TEXT_SECONDARY)
+        setTextColor(CaptureUi.textSecondary(activity))
         setPadding(0, dp(8), 0, dp(4))
     }
 
@@ -1864,19 +1864,19 @@ internal class DataRuleViews(
         CaptureUi.chip(
             activity = activity,
             text = text,
-            textColor = CaptureUi.TEXT_SECONDARY,
-            bgColor = CaptureUi.BG_SUBTLE,
-            strokeColor = CaptureUi.BORDER,
+            textColor = CaptureUi.textSecondary(activity),
+            bgColor = CaptureUi.bgSubtle(activity),
+            strokeColor = CaptureUi.border(activity),
             onClick = onClick,
         )
 
     private fun styleChoice(tv: TextView, selected: Boolean) {
-        tv.setTextColor(if (selected) CaptureUi.BRAND_DARK else CaptureUi.TEXT_SECONDARY)
+        tv.setTextColor(if (selected) CaptureUi.brand(activity) else CaptureUi.textSecondary(activity))
         tv.background = CaptureUi.rippleBg(
-            fillColor = if (selected) CaptureUi.BRAND_SOFT else CaptureUi.BG_SUBTLE,
+            fillColor = if (selected) CaptureUi.brandSoft(activity) else CaptureUi.bgSubtle(activity),
             radiusPx = dp(8),
             strokeWidthPx = dp(1),
-            strokeColor = if (selected) CaptureUi.BRAND_BORDER else CaptureUi.BORDER,
+            strokeColor = if (selected) CaptureUi.brandBorder(activity) else CaptureUi.border(activity),
         )
     }
 
@@ -1884,7 +1884,7 @@ internal class DataRuleViews(
         this.text = text
         textSize = 13f
         gravity = Gravity.CENTER
-        setTextColor(CaptureUi.TEXT_MUTED)
+        setTextColor(CaptureUi.textMuted(activity))
         setPadding(dp(16), dp(24), dp(16), dp(24))
     }
 

@@ -3,6 +3,7 @@ package com.taostudio.tapaccounting.capture.ui
 import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -16,79 +17,106 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.annotation.ColorRes
 import androidx.annotation.DrawableRes
 import androidx.core.content.ContextCompat
+import com.taostudio.tapaccounting.R
 
 /**
  * 待记 UI 统一设计 Token 与组件工厂（清爽金融卡片风，克制色彩、清晰层级、按压涟漪）。
+ *
+ * 所有颜色都按 Context 读取主应用语义色（`@color/page_background` 等），
+ * values-night 里同名 token 会自动切换，因此待记收件箱 / 规则页 / 原始报文页无需再写两套。
  */
 internal object CaptureUi {
 
-    // 背景与容器（方案 B：暖象牙纸白）
-    val BG_PAGE = Color.parseColor("#F6F5F1")
-    val BG_SURFACE = Color.WHITE
-    val BG_SUBTLE = Color.parseColor("#FAF9F6")
-    val BG_SEGMENT = Color.parseColor("#EFECE6")
-    val BORDER = Color.parseColor("#E7E5DE")
-    val BORDER_FOCUS = Color.parseColor("#18181B")
-    val DIVIDER = Color.parseColor("#ECEAE3")
+    fun isNight(context: Context): Boolean =
+        (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+
+    private fun color(context: Context, @ColorRes res: Int): Int =
+        ContextCompat.getColor(context, res)
+
+    // 背景与容器
+    fun bgPage(context: Context): Int = color(context, R.color.page_background)
+    fun bgSurface(context: Context): Int = color(context, R.color.surface_card)
+    fun bgSubtle(context: Context): Int = color(context, R.color.surface_elevated)
+    fun bgSegment(context: Context): Int = color(context, R.color.surface_slot)
+    fun border(context: Context): Int = color(context, R.color.card_stroke)
+    fun borderFocus(context: Context): Int = color(context, R.color.text_primary)
+    fun divider(context: Context): Int = color(context, R.color.divider_soft)
 
     // 文字
-    val TEXT_PRIMARY = Color.parseColor("#18181B")
-    val TEXT_SECONDARY = Color.parseColor("#52525B")
-    val TEXT_MUTED = Color.parseColor("#71717A")
+    fun textPrimary(context: Context): Int = color(context, R.color.text_primary)
+    fun textSecondary(context: Context): Int = color(context, R.color.text_secondary)
+    fun textMuted(context: Context): Int = color(context, R.color.text_tertiary)
 
-    // 主色与语义色（方案 B：曜石黑主色 + 鼠尾草绿 AI + 松针绿收入 + 赤陶红支出/危险）
-    val BRAND = Color.parseColor("#18181B")
-    val BRAND_DARK = Color.parseColor("#18181B")
-    val BRAND_SOFT = Color.parseColor("#F0EFEA")
-    val BRAND_BORDER = Color.parseColor("#D6D3CB")
+    // 主色与语义色
+    fun brand(context: Context): Int = color(context, R.color.brand_primary)
+    fun onBrand(context: Context): Int = color(context, R.color.on_brand_primary)
+    fun brandSoft(context: Context): Int = color(context, R.color.brand_primary_soft)
+    fun brandBorder(context: Context): Int = color(context, R.color.brand_primary_border)
 
-    val AI_TEAL = Color.parseColor("#0D9488")
-    val AI_TEAL_SOFT = Color.parseColor("#F0FDFA")
-    val AI_TEAL_BORDER = Color.parseColor("#99F6E4")
+    fun aiTeal(context: Context): Int = color(context, R.color.ai_accent)
+    fun aiTealSoft(context: Context): Int = color(context, R.color.ai_accent_soft)
+    fun aiTealBorder(context: Context): Int = color(context, R.color.ai_accent_border)
 
-    val SUCCESS = Color.parseColor("#15803D")
-    val SUCCESS_SOFT = Color.parseColor("#F0FDF4")
-    val SUCCESS_BORDER = Color.parseColor("#BBF7D0")
+    fun success(context: Context): Int = color(context, R.color.success_color)
+    fun successSoft(context: Context): Int = color(context, R.color.income_soft)
+    fun successBorder(context: Context): Int = color(context, R.color.capture_success_border)
 
-    val WARNING = Color.parseColor("#D97706")
-    val WARNING_SOFT = Color.parseColor("#FFFBEB")
-    val WARNING_BORDER = Color.parseColor("#FDE68A")
+    fun warning(context: Context): Int = color(context, R.color.warning_color)
+    fun warningSoft(context: Context): Int = color(context, R.color.warning_soft)
+    fun warningBorder(context: Context): Int = color(context, R.color.warning_border)
 
-    val DANGER = Color.parseColor("#DC4C3E")
-    val DANGER_SOFT = Color.parseColor("#FEF2F1")
-    val DANGER_BORDER = Color.parseColor("#FAD2CE")
+    fun danger(context: Context): Int = color(context, R.color.danger_color)
+    fun dangerSoft(context: Context): Int = color(context, R.color.expense_soft)
+    fun dangerBorder(context: Context): Int = color(context, R.color.capture_danger_border)
 
     // 支付渠道品牌色
-    val WECHAT = Color.parseColor("#07C160")
-    val WECHAT_SOFT = Color.parseColor("#ECFDF5")
-    val ALIPAY = Color.parseColor("#1677FF")
-    val ALIPAY_SOFT = Color.parseColor("#EFF6FF")
+    fun wechat(context: Context): Int = color(context, R.color.wechat_brand)
+    fun wechatSoft(context: Context): Int = color(context, R.color.capture_wechat_soft)
+    fun alipay(context: Context): Int = color(context, R.color.alipay_brand)
+    fun alipaySoft(context: Context): Int = color(context, R.color.capture_alipay_soft)
 
-    fun applyLightStatusBar(activity: Activity) {
+    /**
+     * 状态栏 / 导航栏自适应：
+     * 浅色用暖纸底 + 深色图标，深色用曜石卡底 + 浅色图标。
+     * 彻底修掉夜间整页发白、白色图标隐身。
+     */
+    fun applySystemBars(activity: Activity) {
         runCatching {
             val window = activity.window ?: return
-            window.statusBarColor = Color.WHITE
-            window.navigationBarColor = BG_PAGE
+            val night = isNight(activity)
+            window.statusBarColor = if (night) color(activity, R.color.surface_card) else Color.WHITE
+            window.navigationBarColor = if (night) {
+                color(activity, R.color.page_background)
+            } else {
+                color(activity, R.color.page_background)
+            }
             // 必须先拿 decorView 触发 installDecor()，否则 PhoneWindow.getInsetsController() 内部 mDecor 为 null 会 NPE
             val decor = window.decorView ?: return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val appearance = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
                     WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                decor.windowInsetsController?.setSystemBarsAppearance(appearance, appearance)
+                val appearance = if (night) 0 else mask
+                decor.windowInsetsController?.setSystemBarsAppearance(appearance, mask)
             } else {
                 var flags = 0
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (!night && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     @Suppress("DEPRECATION")
                     flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (!night && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     @Suppress("DEPRECATION")
                     flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
                 }
                 @Suppress("DEPRECATION")
-                decor.systemUiVisibility = decor.systemUiVisibility or flags
+                decor.systemUiVisibility = if (night) {
+                    decor.systemUiVisibility and flags.inv()
+                } else {
+                    decor.systemUiVisibility or flags
+                }
             }
         }
     }
@@ -103,7 +131,7 @@ internal object CaptureUi {
         context: Context,
         @DrawableRes res: Int,
         sizeDp: Int = 18,
-        tint: Int = TEXT_SECONDARY,
+        tint: Int = textSecondary(context),
     ): ImageView = ImageView(context).apply {
         setImageDrawable(tintedDrawable(context, res, tint))
         layoutParams = LinearLayout.LayoutParams(dp(context, sizeDp), dp(context, sizeDp))
@@ -113,7 +141,7 @@ internal object CaptureUi {
     fun iconButton(
         context: Context,
         @DrawableRes res: Int,
-        tint: Int = TEXT_SECONDARY,
+        tint: Int = textSecondary(context),
         sizeDp: Int = 44,
         iconDp: Int = 20,
         contentDescription: String? = null,
@@ -178,7 +206,7 @@ internal object CaptureUi {
 
     fun rippleBg(
         context: Context,
-        fillColor: Int = BG_SURFACE,
+        fillColor: Int = bgSurface(context),
         radiusDp: Int = 8,
     ): RippleDrawable = rippleBg(fillColor, dp(context, radiusDp))
 
@@ -187,8 +215,8 @@ internal object CaptureUi {
         paddingH: Int = 16,
         paddingV: Int = 14,
         radiusDp: Int = 16,
-        fillColor: Int = BG_SURFACE,
-        strokeColor: Int = BORDER,
+        fillColor: Int = bgSurface(activity),
+        strokeColor: Int = border(activity),
     ): LinearLayout {
         val d = activity.resources.displayMetrics.density
         fun px(v: Int) = (v * d + 0.5f).toInt()

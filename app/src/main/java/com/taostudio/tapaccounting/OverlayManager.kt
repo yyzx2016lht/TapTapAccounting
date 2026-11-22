@@ -322,7 +322,11 @@ class OverlayManager(private val ctx: Context) {
         }
 
         overlayParams = WindowManager.LayoutParams().apply {
-            width = (ctx.resources.displayMetrics.widthPixels * 0.92f).toInt()
+            val metrics = ctx.resources.displayMetrics
+            width = minOf(
+                (metrics.widthPixels * 0.92f).toInt(),
+                (440f * metrics.density + 0.5f).toInt(),
+            )
             height = WindowManager.LayoutParams.WRAP_CONTENT
             type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -1314,6 +1318,20 @@ class OverlayManager(private val ctx: Context) {
         pendingCaptureId = null
         pendingRequestId = null
         aiAssistant.shutdown()
+    }
+
+    /** 横竖屏切换：表单宽度与贴底距离实时重算，AI 小圆夹回新屏幕内。 */
+    fun onConfigurationChanged() {
+        aiAssistant.onConfigurationChanged()
+        val view = overlayView ?: return
+        val params = overlayParams ?: return
+        val metrics = ctx.resources.displayMetrics
+        params.width = minOf(
+            (metrics.widthPixels * 0.92f).toInt(),
+            (440f * metrics.density + 0.5f).toInt(),
+        )
+        params.y = overlayFinalY()
+        runCatching { windowManager?.updateViewLayout(view, params) }
     }
 
     /**

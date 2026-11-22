@@ -195,6 +195,24 @@ internal class RuleMappingViews(
     private val density = activity.resources.displayMetrics.density
     private fun dp(v: Int): Int = (v * density + 0.5f).toInt()
 
+    /** 全站统一的开关视觉：强调色轨道 + 高对比滑块，深浅色都清楚。 */
+    private fun styleSwitch(sw: Switch) {
+        sw.trackTintList = android.content.res.ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(
+                activity.getColor(R.color.switch_track_checked),
+                activity.getColor(R.color.switch_track_unchecked),
+            ),
+        )
+        sw.thumbTintList = android.content.res.ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(
+                activity.getColor(R.color.switch_thumb_checked),
+                activity.getColor(R.color.switch_thumb_unchecked),
+            ),
+        )
+    }
+
     // ════════════════════════════════════════════════════════
     //  Tab 1: 资产映射页（按记账账户分组 + 归档/未匹配折叠 + 原地无跳顶更新）
     // ════════════════════════════════════════════════════════
@@ -231,7 +249,7 @@ internal class RuleMappingViews(
 
         val summaryTv = TextView(activity).apply {
             textSize = 12.5f
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(activity))
             setLineSpacing(0f, 1.2f)
             setPadding(0, dp(4), 0, if (hasAppAssets) 0 else dp(12))
         }
@@ -261,7 +279,7 @@ internal class RuleMappingViews(
                 text = "支付渠道 → 记账账户映射"
                 textSize = 16f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(activity))
             })
             addView(summaryTv)
 
@@ -271,8 +289,8 @@ internal class RuleMappingViews(
                     CaptureUi.button(
                         activity = activity,
                         text = "+ 新增映射",
-                        textColor = Color.WHITE,
-                        bgColor = CaptureUi.BRAND,
+                        textColor = CaptureUi.onBrand(activity),
+                        bgColor = CaptureUi.brand(activity),
                     ) {
                         // 仅在未连上 App 资产列表时作为兜底入口
                     },
@@ -377,7 +395,7 @@ internal class RuleMappingViews(
                 text = section.assetName
                 textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(activity))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
             if (showUnlinkedChip) {
@@ -385,9 +403,9 @@ internal class RuleMappingViews(
                     CaptureUi.chip(
                         activity = activity,
                         text = "App中未建此账户",
-                        textColor = CaptureUi.WARNING,
-                        bgColor = CaptureUi.WARNING_SOFT,
-                        strokeColor = CaptureUi.WARNING_BORDER,
+                        textColor = CaptureUi.warning(activity),
+                        bgColor = CaptureUi.warningSoft(activity),
+                        strokeColor = CaptureUi.warningBorder(activity),
                     ).apply {
                         layoutParams = LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -400,8 +418,8 @@ internal class RuleMappingViews(
                 CaptureUi.chip(
                     activity = activity,
                     text = "${section.rules.size} 个渠道",
-                    textColor = if (section.rules.isEmpty()) CaptureUi.TEXT_MUTED else CaptureUi.BRAND_DARK,
-                    bgColor = if (section.rules.isEmpty()) CaptureUi.BG_SUBTLE else CaptureUi.BRAND_SOFT,
+                    textColor = if (section.rules.isEmpty()) CaptureUi.textMuted(activity) else CaptureUi.brand(activity),
+                    bgColor = if (section.rules.isEmpty()) CaptureUi.bgSubtle(activity) else CaptureUi.brandSoft(activity),
                 ).apply {
                     if (canQuickAdd) {
                         layoutParams = LinearLayout.LayoutParams(
@@ -416,9 +434,9 @@ internal class RuleMappingViews(
                     CaptureUi.chip(
                         activity = activity,
                         text = "+",
-                        textColor = CaptureUi.BRAND_DARK,
-                        bgColor = CaptureUi.BRAND_SOFT,
-                        strokeColor = CaptureUi.BRAND_BORDER,
+                        textColor = CaptureUi.brand(activity),
+                        bgColor = CaptureUi.brandSoft(activity),
+                        strokeColor = CaptureUi.brandBorder(activity),
                     ) {
                         openDialog(existing = null, fixedTargetAsset = section.assetName)
                     }.apply {
@@ -433,14 +451,14 @@ internal class RuleMappingViews(
                 groupCard.addView(TextView(activity).apply {
                     text = "暂无映射规则，点右侧 + 添加"
                     textSize = 12f
-                    setTextColor(CaptureUi.TEXT_MUTED)
+                    setTextColor(CaptureUi.textMuted(activity))
                     setPadding(dp(2), dp(2), dp(2), dp(2))
                 })
             } else {
                 section.rules.forEachIndexed { idx, rule ->
                     if (idx > 0) {
                         groupCard.addView(View(activity).apply {
-                            setBackgroundColor(CaptureUi.DIVIDER)
+                            setBackgroundColor(CaptureUi.divider(activity))
                             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
                         })
                     }
@@ -468,7 +486,7 @@ internal class RuleMappingViews(
                 text = title
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setTextColor(CaptureUi.textSecondary(activity))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
             header.addView(
@@ -488,13 +506,13 @@ internal class RuleMappingViews(
             header.addView(TextView(activity).apply {
                 text = if (expanded) "收起" else "展开"
                 textSize = 12f
-                setTextColor(CaptureUi.BRAND_DARK)
+                setTextColor(CaptureUi.brand(activity))
                 setPadding(dp(6), dp(4), 0, dp(4))
                 CaptureUi.applyTrailingIcon(
                     this,
                     activity,
                     if (expanded) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down,
-                    CaptureUi.BRAND_DARK,
+                    CaptureUi.brand(activity),
                     10,
                 )
             })
@@ -552,8 +570,8 @@ internal class RuleMappingViews(
                             buildCollapsibleHeader(
                                 title = "已归档资产",
                                 countText = "${layout.archivedSections.size} 个 · ${archivedRuleCount} 条",
-                                countColor = CaptureUi.TEXT_MUTED,
-                                countBg = CaptureUi.BG_SUBTLE,
+                                countColor = CaptureUi.textMuted(activity),
+                                countBg = CaptureUi.bgSubtle(activity),
                                 expanded = showArchivedBody,
                             ) {
                                 archivedExpanded = !archivedExpanded
@@ -584,8 +602,8 @@ internal class RuleMappingViews(
                             paddingH = 14,
                             paddingV = 12,
                             radiusDp = 14,
-                            fillColor = CaptureUi.BG_SURFACE,
-                            strokeColor = CaptureUi.WARNING_BORDER,
+                            fillColor = CaptureUi.bgSurface(activity),
+                            strokeColor = CaptureUi.warningBorder(activity),
                         ).apply {
                             layoutParams = LinearLayout.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -596,9 +614,9 @@ internal class RuleMappingViews(
                             buildCollapsibleHeader(
                                 title = "未匹配到 App 账户的规则",
                                 countText = "${layout.unmatchedRules.size} 条",
-                                countColor = CaptureUi.WARNING,
-                                countBg = CaptureUi.WARNING_SOFT,
-                                countBorder = CaptureUi.WARNING_BORDER,
+                                countColor = CaptureUi.warning(activity),
+                                countBg = CaptureUi.warningSoft(activity),
+                                countBorder = CaptureUi.warningBorder(activity),
                                 expanded = showUnmatchedBody,
                             ) {
                                 unmatchedExpanded = !unmatchedExpanded
@@ -609,14 +627,14 @@ internal class RuleMappingViews(
                             unmatchedCard.addView(TextView(activity).apply {
                                 text = "这些规则指向的账户在记账中不存在（可能来自历史导入）。点「编辑」可改绑到现有账户，或点「删除」清理。"
                                 textSize = 11.5f
-                                setTextColor(CaptureUi.TEXT_SECONDARY)
+                                setTextColor(CaptureUi.textSecondary(activity))
                                 setLineSpacing(0f, 1.2f)
                                 setPadding(0, dp(8), 0, dp(6))
                             })
                             layout.unmatchedRules.forEachIndexed { idx, rule ->
                                 if (idx > 0) {
                                     unmatchedCard.addView(View(activity).apply {
-                                        setBackgroundColor(CaptureUi.DIVIDER)
+                                        setBackgroundColor(CaptureUi.divider(activity))
                                         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
                                     })
                                 }
@@ -657,7 +675,7 @@ internal class RuleMappingViews(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(6), dp(8), dp(6), dp(8))
             isClickable = true
-            background = CaptureUi.rippleBg(activity, CaptureUi.BG_SURFACE)
+            background = CaptureUi.rippleBg(activity, CaptureUi.bgSurface(activity))
         }
         val textCol = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -667,7 +685,7 @@ internal class RuleMappingViews(
             text = rule.pattern
             textSize = 13.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(if (rule.enabled) CaptureUi.TEXT_PRIMARY else CaptureUi.TEXT_MUTED)
+            setTextColor(if (rule.enabled) CaptureUi.textPrimary(activity) else CaptureUi.textMuted(activity))
         }
         textCol.addView(tvPattern)
         val modeLabel = if (rule.isRegex) "正则匹配" else "包含/精确匹配"
@@ -679,14 +697,15 @@ internal class RuleMappingViews(
         textCol.addView(TextView(activity).apply {
             text = subLabel
             textSize = 11f
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(activity))
         })
         row.addView(textCol)
 
         val sw = Switch(activity).apply {
             isChecked = rule.enabled
+            styleSwitch(this)
             setOnCheckedChangeListener { _, checked ->
-                tvPattern.setTextColor(if (checked) CaptureUi.TEXT_PRIMARY else CaptureUi.TEXT_MUTED)
+                tvPattern.setTextColor(if (checked) CaptureUi.textPrimary(activity) else CaptureUi.textMuted(activity))
                 onToggle(checked)
             }
         }
@@ -695,7 +714,7 @@ internal class RuleMappingViews(
         row.addView(TextView(activity).apply {
             text = "编辑"
             textSize = 12f
-            setTextColor(CaptureUi.BRAND_DARK)
+            setTextColor(CaptureUi.brand(activity))
             setPadding(dp(8), dp(6), dp(6), dp(6))
             setOnClickListener { onEdit() }
         })
@@ -739,13 +758,13 @@ internal class RuleMappingViews(
                 text = "目标账户：$lockedTarget"
                 textSize = 13f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.BRAND_DARK)
+                setTextColor(CaptureUi.brand(activity))
                 setPadding(dp(12), dp(9), dp(12), dp(9))
                 background = CaptureUi.roundedBg(
-                    CaptureUi.BRAND_SOFT,
+                    CaptureUi.brandSoft(activity),
                     dp(10),
                     dp(1),
-                    CaptureUi.BRAND_BORDER,
+                    CaptureUi.brandBorder(activity),
                 )
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -768,9 +787,9 @@ internal class RuleMappingViews(
             val pickBtn = CaptureUi.button(
                 activity = activity,
                 text = "从记账账户列表中点选",
-                textColor = CaptureUi.BRAND_DARK,
-                bgColor = CaptureUi.BRAND_SOFT,
-                strokeColor = CaptureUi.BRAND_BORDER,
+                textColor = CaptureUi.brand(activity),
+                bgColor = CaptureUi.brandSoft(activity),
+                strokeColor = CaptureUi.brandBorder(activity),
                 paddingV = 9,
             ) {
                 OverlayDialogs.showGridAssetPicker(
@@ -790,7 +809,7 @@ internal class RuleMappingViews(
                     this,
                     activity,
                     R.drawable.ic_chevron_down,
-                    CaptureUi.BRAND_DARK,
+                    CaptureUi.brand(activity),
                     11,
                 )
             }
@@ -887,7 +906,7 @@ internal class RuleMappingViews(
             text = "本地分类规则（${activeRules.size} 条）"
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(activity))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
 
@@ -907,7 +926,7 @@ internal class RuleMappingViews(
             addView(TextView(activity).apply {
                 text = "按目标分类聚合展示。短按关键词胶囊就地启用/停用（停用后变暗置灰）；长按关键词胶囊可编辑关键词与分类。"
                 textSize = 12f
-                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setTextColor(CaptureUi.textSecondary(activity))
                 setLineSpacing(0f, 1.2f)
                 setPadding(0, dp(4), 0, dp(12))
             })
@@ -920,8 +939,8 @@ internal class RuleMappingViews(
                 CaptureUi.button(
                     activity = activity,
                     text = "+ 新增分类规则",
-                    textColor = Color.WHITE,
-                    bgColor = CaptureUi.BRAND,
+                    textColor = CaptureUi.onBrand(activity),
+                    bgColor = CaptureUi.brand(activity),
                 ) {
                     showEditCategoryRuleDialog(null, categoryPaths) { updated ->
                         applyLocalCategoryRulesUpdate(updated)
@@ -938,10 +957,10 @@ internal class RuleMappingViews(
             hint = "输入一条备注，例如：酸奶 / 星巴克 / 停车费"
             textSize = 13f
             isSingleLine = true
-            setTextColor(CaptureUi.TEXT_PRIMARY)
-            setHintTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textPrimary(activity))
+            setHintTextColor(CaptureUi.textMuted(activity))
             setPadding(dp(12), dp(9), dp(12), dp(9))
-            background = CaptureUi.roundedBg(Color.WHITE, dp(10), dp(1), CaptureUi.BORDER)
+            background = CaptureUi.roundedBg(CaptureUi.bgSurface(activity), dp(10), dp(1), CaptureUi.border(activity))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -956,12 +975,12 @@ internal class RuleMappingViews(
                 text = "测试一条备注"
                 textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(activity))
             })
             addView(TextView(activity).apply {
                 text = "看看这条备注实际会命中哪条规则、被谁覆盖。"
                 textSize = 12f
-                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setTextColor(CaptureUi.textSecondary(activity))
                 setPadding(0, dp(2), 0, dp(8))
             })
             addView(testInput)
@@ -969,8 +988,8 @@ internal class RuleMappingViews(
                 CaptureUi.button(
                     activity = activity,
                     text = "测试命中",
-                    textColor = Color.WHITE,
-                    bgColor = CaptureUi.BRAND,
+                    textColor = CaptureUi.onBrand(activity),
+                    bgColor = CaptureUi.brand(activity),
                 ) {
                     val note = testInput.text?.toString()?.trim().orEmpty()
                     if (note.isEmpty()) {
@@ -1004,7 +1023,7 @@ internal class RuleMappingViews(
         val diagToggle = TextView(activity).apply {
             text = "诊断工具（测试备注 / 规则体检）  ▾"
             textSize = 13f
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(activity))
             setPadding(dp(4), dp(6), dp(4), dp(10))
             setOnClickListener {
                 val show = diagViews.firstOrNull()?.visibility != View.VISIBLE
@@ -1037,12 +1056,12 @@ internal class RuleMappingViews(
                     text = "最近学习"
                     textSize = 15f
                     setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(CaptureUi.TEXT_PRIMARY)
+                    setTextColor(CaptureUi.textPrimary(activity))
                 })
                 addView(TextView(activity).apply {
                     text = "AI 刚学到的规则；点「撤销」删除。"
                     textSize = 12f
-                    setTextColor(CaptureUi.TEXT_SECONDARY)
+                    setTextColor(CaptureUi.textSecondary(activity))
                     setPadding(0, dp(2), 0, dp(8))
                 })
                 recentRules.forEach { rule ->
@@ -1057,15 +1076,16 @@ internal class RuleMappingViews(
                             ?: rule.targetCategory?.trim().orEmpty()
                         text = "${rule.keyword} → ${leaf.ifBlank { "未分类" }}"
                         textSize = 12.5f
-                        setTextColor(CaptureUi.TEXT_SECONDARY)
+                        setTextColor(CaptureUi.textSecondary(activity))
                         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     })
                     row.addView(
                         CaptureUi.chip(
                             activity = activity,
                             text = "撤销",
-                            textColor = CaptureUi.DANGER,
-                            bgColor = CaptureUi.DANGER_SOFT,
+                            textColor = CaptureUi.textSecondary(activity),
+                            bgColor = CaptureUi.bgSubtle(activity),
+                            strokeColor = CaptureUi.border(activity),
                         ) {
                             scope.launch {
                                 val latestRules = withContext(Dispatchers.IO) {
@@ -1111,12 +1131,12 @@ internal class RuleMappingViews(
                     text = "短关键词体检"
                     textSize = 15f
                     setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(CaptureUi.TEXT_PRIMARY)
+                    setTextColor(CaptureUi.textPrimary(activity))
                 })
                 addView(TextView(activity).apply {
                     text = "这些 1–2 字规则会按“包含”匹配，可能把“苹果电脑”判成水果。"
                     textSize = 12f
-                    setTextColor(CaptureUi.TEXT_SECONDARY)
+                    setTextColor(CaptureUi.textSecondary(activity))
                     setPadding(0, dp(2), 0, dp(8))
                 })
                 shortKeywordRules.take(6).forEach { rule ->
@@ -1129,15 +1149,15 @@ internal class RuleMappingViews(
                         val leaf = rule.targetCategory?.trim().orEmpty()
                         text = "${rule.keyword} → ${leaf.ifBlank { "未分类" }}"
                         textSize = 12.5f
-                        setTextColor(CaptureUi.TEXT_SECONDARY)
+                        setTextColor(CaptureUi.textSecondary(activity))
                         layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     })
                     row.addView(
                         CaptureUi.chip(
                             activity = activity,
                             text = "改为完全一致",
-                            textColor = CaptureUi.BRAND_DARK,
-                            bgColor = CaptureUi.BRAND_SOFT,
+                            textColor = CaptureUi.brand(activity),
+                            bgColor = CaptureUi.brandSoft(activity),
                         ) {
                             scope.launch {
                                 val latestRules = withContext(Dispatchers.IO) {
@@ -1171,22 +1191,22 @@ internal class RuleMappingViews(
         val healthShortTv = TextView(activity).apply {
             textSize = 12.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(activity))
         }
         val healthConflictTv = TextView(activity).apply {
             textSize = 12.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(activity))
         }
         val healthNeverTv = TextView(activity).apply {
             textSize = 12.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(activity))
         }
         val healthRecentTv = TextView(activity).apply {
             textSize = 12.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(activity))
         }
         fun makeHealthRow(label: String, valueTv: TextView): View {
             val row = LinearLayout(activity).apply {
@@ -1197,7 +1217,7 @@ internal class RuleMappingViews(
             row.addView(TextView(activity).apply {
                 text = label
                 textSize = 12.5f
-                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setTextColor(CaptureUi.textSecondary(activity))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
             row.addView(valueTv)
@@ -1212,12 +1232,12 @@ internal class RuleMappingViews(
                 text = "规则体检"
                 textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(activity))
             })
             addView(TextView(activity).apply {
                 text = "只读统计：风险与冲突按现有规则列表算；命中数按已记账账单的规则来源聚合（30 天内算最近）。每条规则胶囊上也有命中次数/最近命中。"
                 textSize = 12f
-                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setTextColor(CaptureUi.textSecondary(activity))
                 setLineSpacing(0f, 1.2f)
                 setPadding(0, dp(2), 0, dp(8))
             })
@@ -1331,7 +1351,7 @@ internal class RuleMappingViews(
                     text = "$targetCat"
                     textSize = 14.5f
                     setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(CaptureUi.TEXT_PRIMARY)
+                    setTextColor(CaptureUi.textPrimary(activity))
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 })
                 if (catRules.any { it.keyword.trim().lowercase() in conflictKeywords }) {
@@ -1339,8 +1359,8 @@ internal class RuleMappingViews(
                         CaptureUi.chip(
                             activity = activity,
                             text = "冲突",
-                            textColor = CaptureUi.DANGER,
-                            bgColor = CaptureUi.DANGER_SOFT,
+                            textColor = CaptureUi.danger(activity),
+                            bgColor = CaptureUi.dangerSoft(activity),
                         ).apply {
                             layoutParams = LinearLayout.LayoutParams(
                                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1353,8 +1373,8 @@ internal class RuleMappingViews(
                     CaptureUi.chip(
                         activity = activity,
                         text = "+ 加词",
-                        textColor = CaptureUi.BRAND_DARK,
-                        bgColor = CaptureUi.BRAND_SOFT,
+                        textColor = CaptureUi.brand(activity),
+                        bgColor = CaptureUi.brandSoft(activity),
                     ) {
                         showEditCategoryRuleDialog(
                             existing = AccountingRule(
@@ -1404,22 +1424,22 @@ internal class RuleMappingViews(
                 val selected = opt.id == currentSourceFilter
                 tv.text = "${opt.title} ${opt.countProvider()}"
                 if (selected) {
-                    tv.setTextColor(CaptureUi.BRAND_DARK)
+                    tv.setTextColor(CaptureUi.brand(activity))
                     tv.setTypeface(null, Typeface.BOLD)
-                    tv.background = CaptureUi.roundedBg(CaptureUi.BRAND_SOFT, dp(8), dp(1), CaptureUi.BRAND_BORDER)
+                    tv.background = CaptureUi.roundedBg(CaptureUi.bgSurface(activity), dp(8), dp(1), CaptureUi.brandBorder(activity))
                 } else {
-                    tv.setTextColor(CaptureUi.TEXT_SECONDARY)
+                    tv.setTextColor(CaptureUi.textMuted(activity))
                     tv.setTypeface(null, Typeface.NORMAL)
-                    tv.background = CaptureUi.roundedBg(CaptureUi.BG_SUBTLE, dp(8), dp(1), CaptureUi.BORDER)
+                    tv.background = CaptureUi.roundedBg(CaptureUi.bgPage(activity), dp(8))
                 }
             }
         }
 
         filterOptions.forEach { opt ->
             val tv = TextView(activity).apply {
-                textSize = 12f
+                textSize = 11.5f
                 gravity = Gravity.CENTER
-                setPadding(dp(10), dp(7), dp(10), dp(7))
+                setPadding(dp(9), dp(5), dp(9), dp(5))
                 isClickable = true
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     marginEnd = dp(4)
@@ -1511,41 +1531,41 @@ internal class RuleMappingViews(
                 tv.alpha = 1.0f
                 when (rule.source) {
                     AccountingRule.Source.AI -> {
-                        tv.setTextColor(Color.parseColor("#7C3AED"))
+                        tv.setTextColor(CaptureUi.aiTeal(activity))
                         tv.background = CaptureUi.rippleBg(
-                            fillColor = Color.parseColor("#F5F3FF"),
+                            fillColor = CaptureUi.aiTealSoft(activity),
                             radiusPx = dp(8),
                             strokeWidthPx = dp(1),
-                            strokeColor = Color.parseColor("#DDD6FE"),
+                            strokeColor = CaptureUi.aiTealBorder(activity),
                         )
                     }
                     AccountingRule.Source.USER -> {
-                        tv.setTextColor(CaptureUi.BRAND_DARK)
+                        tv.setTextColor(CaptureUi.brand(activity))
                         tv.background = CaptureUi.rippleBg(
-                            fillColor = CaptureUi.BRAND_SOFT,
+                            fillColor = CaptureUi.brandSoft(activity),
                             radiusPx = dp(8),
                             strokeWidthPx = dp(1),
-                            strokeColor = CaptureUi.BRAND_BORDER,
+                            strokeColor = CaptureUi.brandBorder(activity),
                         )
                     }
                     else -> {
-                        tv.setTextColor(CaptureUi.TEXT_PRIMARY)
+                        tv.setTextColor(CaptureUi.textPrimary(activity))
                         tv.background = CaptureUi.rippleBg(
-                            fillColor = CaptureUi.BG_SUBTLE,
+                            fillColor = CaptureUi.bgSubtle(activity),
                             radiusPx = dp(8),
                             strokeWidthPx = dp(1),
-                            strokeColor = CaptureUi.BORDER,
+                            strokeColor = CaptureUi.border(activity),
                         )
                     }
                 }
             } else {
                 tv.alpha = 0.45f
-                tv.setTextColor(CaptureUi.TEXT_MUTED)
+                tv.setTextColor(CaptureUi.textMuted(activity))
                 tv.background = CaptureUi.rippleBg(
-                    fillColor = CaptureUi.BG_PAGE,
+                    fillColor = CaptureUi.bgPage(activity),
                     radiusPx = dp(8),
                     strokeWidthPx = dp(1),
-                    strokeColor = CaptureUi.BORDER,
+                    strokeColor = CaptureUi.border(activity),
                 )
             }
         }
@@ -1604,7 +1624,7 @@ internal class RuleMappingViews(
             text = "匹配关键词"
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(activity))
             setPadding(0, 0, 0, dp(4))
         })
         val etKeyword = buildDialogInput(
@@ -1618,7 +1638,7 @@ internal class RuleMappingViews(
             text = "匹配模式"
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(activity))
             setPadding(0, dp(10), 0, dp(4))
         })
 
@@ -1643,13 +1663,13 @@ internal class RuleMappingViews(
                 val tv = modeViews[index]
                 val selected = triple.first == selectedMode
                 if (selected) {
-                    tv.setTextColor(CaptureUi.BRAND_DARK)
+                    tv.setTextColor(CaptureUi.brand(activity))
                     tv.setTypeface(null, Typeface.BOLD)
-                    tv.background = CaptureUi.roundedBg(CaptureUi.BRAND_SOFT, dp(8), dp(1), CaptureUi.BRAND_BORDER)
+                    tv.background = CaptureUi.roundedBg(CaptureUi.bgSurface(activity), dp(8), dp(1), CaptureUi.brandBorder(activity))
                 } else {
-                    tv.setTextColor(CaptureUi.TEXT_SECONDARY)
+                    tv.setTextColor(CaptureUi.textMuted(activity))
                     tv.setTypeface(null, Typeface.NORMAL)
-                    tv.background = CaptureUi.roundedBg(CaptureUi.BG_SUBTLE, dp(8), dp(1), CaptureUi.BORDER)
+                    tv.background = CaptureUi.roundedBg(CaptureUi.bgPage(activity), dp(8))
                 }
             }
         }
@@ -1679,7 +1699,7 @@ internal class RuleMappingViews(
             text = "目标分类"
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(activity))
             setPadding(0, dp(10), 0, dp(4))
         })
         val etCategory = buildDialogInput(
@@ -1691,9 +1711,9 @@ internal class RuleMappingViews(
         val pickBtn = CaptureUi.button(
             activity = activity,
             text = "点选分类",
-            textColor = CaptureUi.SUCCESS,
-            bgColor = CaptureUi.SUCCESS_SOFT,
-            strokeColor = CaptureUi.SUCCESS_BORDER,
+            textColor = CaptureUi.success(activity),
+            bgColor = CaptureUi.successSoft(activity),
+            strokeColor = CaptureUi.successBorder(activity),
             paddingV = 9,
         ) {
             OverlayDialogs.showGridCategoryPicker(
@@ -1714,7 +1734,7 @@ internal class RuleMappingViews(
                 this,
                 activity,
                 R.drawable.ic_chevron_down,
-                CaptureUi.SUCCESS,
+                CaptureUi.success(activity),
                 11,
             )
         }
@@ -1731,14 +1751,14 @@ internal class RuleMappingViews(
             layout.addView(TextView(activity).apply {
                 text = "来源：$sourceLabel"
                 textSize = 11.5f
-                setTextColor(CaptureUi.TEXT_MUTED)
+                setTextColor(CaptureUi.textMuted(activity))
                 setPadding(0, dp(8), 0, 0)
             })
             if (existing.source == AccountingRule.Source.SEED || existing.source == AccountingRule.Source.IMPORT) {
                 layout.addView(TextView(activity).apply {
                     text = "提示：系统预置规则不可删除；微调后保存将自动升级为你的手动规则。"
                     textSize = 11f
-                    setTextColor(CaptureUi.WARNING)
+                    setTextColor(CaptureUi.warning(activity))
                     setPadding(0, dp(2), 0, 0)
                 })
             }
@@ -1867,12 +1887,12 @@ internal class RuleMappingViews(
                 text = "分类与规则"
                 textSize = 16f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(activity))
             })
             addView(TextView(activity).apply {
                 text = "下面两个开关互相独立：上面只管“分类要不要先确认”，下面只管“保存后要不要写规则”。"
                 textSize = 12.5f
-                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setTextColor(CaptureUi.textSecondary(activity))
                 setLineSpacing(0f, 1.2f)
                 setPadding(0, dp(4), 0, dp(10))
             })
@@ -1882,12 +1902,12 @@ internal class RuleMappingViews(
             choices.forEach { choice ->
                 val selected = choice.key == selectedKey
                 choice.row.background = CaptureUi.rippleBg(
-                    fillColor = if (selected) CaptureUi.BRAND_SOFT else CaptureUi.BG_SUBTLE,
+                    fillColor = if (selected) CaptureUi.brandSoft(activity) else CaptureUi.bgSubtle(activity),
                     radiusPx = dp(12),
                     strokeWidthPx = dp(1),
-                    strokeColor = if (selected) CaptureUi.BRAND else CaptureUi.BORDER,
+                    strokeColor = if (selected) CaptureUi.brand(activity) else CaptureUi.border(activity),
                 )
-                choice.title.setTextColor(if (selected) CaptureUi.BRAND_DARK else CaptureUi.TEXT_PRIMARY)
+                choice.title.setTextColor(if (selected) CaptureUi.brand(activity) else CaptureUi.textPrimary(activity))
             }
         }
 
@@ -1911,12 +1931,12 @@ internal class RuleMappingViews(
                 text = title
                 textSize = 13.5f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(activity))
             }
             val descView = TextView(activity).apply {
                 text = desc
                 textSize = 11.5f
-                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setTextColor(CaptureUi.textSecondary(activity))
                 setPadding(0, dp(2), 0, 0)
             }
             row.addView(titleView)
@@ -1928,7 +1948,7 @@ internal class RuleMappingViews(
             this.text = text
             textSize = 12.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(activity))
             setPadding(0, dp(6), 0, dp(6))
         }
 
@@ -1986,7 +2006,8 @@ internal class RuleMappingViews(
         }
         val container = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(14), dp(14), dp(28))
+            // 底部留足系统导航栏/手势条的呼吸位，避免最后一张卡被裁切。
+            setPadding(dp(14), dp(14), dp(14), dp(52))
         }
         scroll.addView(container)
 
@@ -2004,12 +2025,12 @@ internal class RuleMappingViews(
                 text = "付款瞬间提醒方式"
                 textSize = 16f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(activity))
             })
             addView(TextView(activity).apply {
                 text = "选择付款成功那一刻插件如何提示你（多选组合，或选完全静默；无论选哪种，敲击手机背面都能在记账悬浮窗里看到待记）："
                 textSize = 12.5f
-                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setTextColor(CaptureUi.textSecondary(activity))
                 setLineSpacing(0f, 1.2f)
                 setPadding(0, dp(4), 0, dp(12))
             })
@@ -2057,19 +2078,19 @@ internal class RuleMappingViews(
                     }
                     val holder = viewHolders[item.key] ?: return@forEach
                     holder.card.background = CaptureUi.rippleBg(
-                        fillColor = if (isChecked) CaptureUi.BRAND_SOFT else CaptureUi.BG_SUBTLE,
+                        fillColor = if (isChecked) CaptureUi.brandSoft(activity) else CaptureUi.bgSubtle(activity),
                         radiusPx = dp(12),
                         strokeWidthPx = dp(1),
-                        strokeColor = if (isChecked) CaptureUi.BRAND else CaptureUi.BORDER,
+                        strokeColor = if (isChecked) CaptureUi.brand(activity) else CaptureUi.border(activity),
                     )
                     holder.iconView.setImageDrawable(
                         CaptureUi.tintedDrawable(
                             activity,
                             if (isChecked) R.drawable.ic_book_selected_check else R.drawable.ic_book_unselected_box,
-                            if (isChecked) CaptureUi.BRAND else CaptureUi.TEXT_MUTED,
+                            if (isChecked) CaptureUi.brand(activity) else CaptureUi.textMuted(activity),
                         )
                     )
-                    holder.titleView.setTextColor(if (isChecked) CaptureUi.BRAND_DARK else CaptureUi.TEXT_PRIMARY)
+                    holder.titleView.setTextColor(if (isChecked) CaptureUi.brand(activity) else CaptureUi.textPrimary(activity))
                 }
             }
 
@@ -2102,7 +2123,7 @@ internal class RuleMappingViews(
                 val descTv = TextView(activity).apply {
                     text = item.desc
                     textSize = 11.5f
-                    setTextColor(CaptureUi.TEXT_SECONDARY)
+                    setTextColor(CaptureUi.textSecondary(activity))
                     setPadding(0, dp(2), 0, 0)
                 }
                 textCol.addView(titleTv)
@@ -2143,9 +2164,9 @@ internal class RuleMappingViews(
                     CaptureUi.button(
                         activity = activity,
                         text = "授权插件悬浮窗权限（用于底部轻气泡）",
-                        textColor = CaptureUi.WARNING,
-                        bgColor = CaptureUi.WARNING_SOFT,
-                        strokeColor = CaptureUi.WARNING_BORDER,
+                        textColor = CaptureUi.warning(activity),
+                        bgColor = CaptureUi.warningSoft(activity),
+                        strokeColor = CaptureUi.warningBorder(activity),
                     ) {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                             val intent = Intent(
@@ -2175,7 +2196,7 @@ internal class RuleMappingViews(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
-                background = CaptureUi.rippleBg(activity, CaptureUi.BG_SURFACE)
+                background = CaptureUi.rippleBg(activity, CaptureUi.bgSurface(activity))
                 setPadding(0, dp(10), 0, dp(10))
             }
             val textCol = LinearLayout(activity).apply {
@@ -2186,18 +2207,19 @@ internal class RuleMappingViews(
                 text = title
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(activity))
             })
             textCol.addView(TextView(activity).apply {
                 text = desc
                 textSize = 11.5f
-                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setTextColor(CaptureUi.textSecondary(activity))
                 setLineSpacing(0f, 1.2f)
                 setPadding(0, dp(2), dp(8), 0)
             })
             row.addView(textCol)
             val sw = Switch(activity).apply {
                 isChecked = checked
+                styleSwitch(this)
                 setOnCheckedChangeListener { _, value -> onChecked(value) }
             }
             row.addView(sw)
@@ -2215,12 +2237,12 @@ internal class RuleMappingViews(
                 text = "提醒反馈"
                 textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(activity))
             })
             addView(TextView(activity).apply {
                 text = "账单落库时轻震一下；完全静默模式也生效。入账震动与手势设置页的「记账成功震动」是同一个开关。"
                 textSize = 12f
-                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setTextColor(CaptureUi.textSecondary(activity))
                 setLineSpacing(0f, 1.2f)
                 setPadding(0, dp(4), 0, dp(6))
             })
@@ -2252,7 +2274,7 @@ internal class RuleMappingViews(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 isClickable = true
-                background = CaptureUi.rippleBg(activity, CaptureUi.BG_SURFACE)
+                background = CaptureUi.rippleBg(activity, CaptureUi.bgSurface(activity))
             }
             val headerText = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -2262,18 +2284,19 @@ internal class RuleMappingViews(
                 text = "转账到账自动判重"
                 textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(activity))
             })
             headerText.addView(TextView(activity).apply {
                 text = "给账户转账/提现后，收款方再推送的“入账/收款”通知默认归入「重复」，不再多记一笔收入。"
                 textSize = 12f
-                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setTextColor(CaptureUi.textSecondary(activity))
                 setLineSpacing(0f, 1.2f)
                 setPadding(0, dp(2), dp(8), 0)
             })
             headerRow.addView(headerText)
             val swDedup = Switch(activity).apply {
                 isChecked = CapturePrefs.isTransferIncomeDedupEnabled(activity)
+                styleSwitch(this)
                 setOnCheckedChangeListener { _, checked ->
                     CapturePrefs.setTransferIncomeDedupEnabled(activity, checked)
                 }
@@ -2285,7 +2308,7 @@ internal class RuleMappingViews(
             addView(TextView(activity).apply {
                 text = "判重时间窗（转账与到账通知的最大间隔）"
                 textSize = 12f
-                setTextColor(CaptureUi.TEXT_MUTED)
+                setTextColor(CaptureUi.textMuted(activity))
                 setPadding(0, dp(12), 0, 0)
             })
 
@@ -2306,12 +2329,12 @@ internal class RuleMappingViews(
 
             fun styleCapsule(tv: TextView, isSel: Boolean) {
                 tv.setTypeface(tv.typeface, if (isSel) Typeface.BOLD else Typeface.NORMAL)
-                tv.setTextColor(if (isSel) CaptureUi.BRAND_DARK else CaptureUi.TEXT_SECONDARY)
+                tv.setTextColor(if (isSel) CaptureUi.brand(activity) else CaptureUi.textSecondary(activity))
                 tv.background = CaptureUi.rippleBg(
-                    fillColor = if (isSel) CaptureUi.BRAND_SOFT else CaptureUi.BG_SUBTLE,
+                    fillColor = if (isSel) CaptureUi.brandSoft(activity) else CaptureUi.bgSubtle(activity),
                     radiusPx = dp(999),
                     strokeWidthPx = dp(1),
-                    strokeColor = if (isSel) CaptureUi.BRAND else CaptureUi.BORDER,
+                    strokeColor = if (isSel) CaptureUi.brand(activity) else CaptureUi.border(activity),
                 )
             }
 
@@ -2391,7 +2414,7 @@ internal class RuleMappingViews(
                 text = "调试与验证工具箱"
                 textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(activity))
                 setPadding(0, 0, 0, dp(10))
             })
 
@@ -2400,9 +2423,9 @@ internal class RuleMappingViews(
                 CaptureUi.button(
                     activity = activity,
                     text = "⚡ 模拟支出",
-                    textColor = CaptureUi.SUCCESS,
-                    bgColor = CaptureUi.SUCCESS_SOFT,
-                    strokeColor = CaptureUi.SUCCESS_BORDER,
+                    textColor = CaptureUi.success(activity),
+                    bgColor = CaptureUi.successSoft(activity),
+                    strokeColor = CaptureUi.successBorder(activity),
                 ) { onSimulateExpense() }.apply {
                     setOnLongClickListener {
                         if (onCustomSimulateExpense != null) {
@@ -2418,10 +2441,10 @@ internal class RuleMappingViews(
             btnRow.addView(
                 CaptureUi.button(
                     activity = activity,
-                    text = "💰 模拟收入",
-                    textColor = CaptureUi.BRAND_DARK,
-                    bgColor = CaptureUi.BRAND_SOFT,
-                    strokeColor = CaptureUi.BRAND_BORDER,
+                    text = "模拟收入",
+                    textColor = CaptureUi.brand(activity),
+                    bgColor = CaptureUi.brandSoft(activity),
+                    strokeColor = CaptureUi.brandBorder(activity),
                 ) { onSimulateWcdb() }.apply {
                     setOnLongClickListener {
                         if (onCustomSimulateExpense != null) {
@@ -2439,7 +2462,7 @@ internal class RuleMappingViews(
             val clearLink = TextView(activity).apply {
                 text = "清空待记历史"
                 textSize = 12f
-                setTextColor(CaptureUi.TEXT_MUTED)
+                setTextColor(CaptureUi.textMuted(activity))
                 gravity = Gravity.CENTER
                 setPadding(0, dp(10), 0, 0)
                 setOnClickListener {
@@ -2473,13 +2496,13 @@ internal class RuleMappingViews(
                 text = "第三方数据迁移（可选）"
                 textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(activity))
                 setPadding(0, 0, 0, dp(6))
             })
             addView(TextView(activity).apply {
                 text = "若曾使用过「自动记账 (52045)」，可在此按需导入历史分类/资产映射与数据规则。"
                 textSize = 12f
-                setTextColor(CaptureUi.TEXT_SECONDARY)
+                setTextColor(CaptureUi.textSecondary(activity))
                 setLineSpacing(0f, 1.2f)
                 setPadding(0, 0, 0, dp(10))
             })
@@ -2489,9 +2512,9 @@ internal class RuleMappingViews(
                 CaptureUi.button(
                     activity = activity,
                     text = "从自动记账导入分类/资产",
-                    textColor = CaptureUi.BRAND_DARK,
-                    bgColor = CaptureUi.BRAND_SOFT,
-                    strokeColor = CaptureUi.BRAND_BORDER,
+                    textColor = CaptureUi.brand(activity),
+                    bgColor = CaptureUi.brandSoft(activity),
+                    strokeColor = CaptureUi.brandBorder(activity),
                     textSizeSp = 12f,
                 ) { triggerAutoAccountingImport() },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f).apply { marginEnd = dp(8) },
@@ -2500,9 +2523,9 @@ internal class RuleMappingViews(
                 CaptureUi.button(
                     activity = activity,
                     text = "同步本机数据规则",
-                    textColor = CaptureUi.TEXT_SECONDARY,
-                    bgColor = CaptureUi.BG_SUBTLE,
-                    strokeColor = CaptureUi.BORDER,
+                    textColor = CaptureUi.textSecondary(activity),
+                    bgColor = CaptureUi.bgSubtle(activity),
+                    strokeColor = CaptureUi.border(activity),
                     textSizeSp = 12f,
                 ) { onSyncDataRules?.invoke() },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
@@ -2530,13 +2553,13 @@ internal class RuleMappingViews(
     }
 
     private fun buildSearchBox(hintText: String): EditText = EditText(activity).apply {
-        hint = "🔍 $hintText"
+        hint = hintText
         textSize = 13f
         isSingleLine = true
-        setTextColor(CaptureUi.TEXT_PRIMARY)
-        setHintTextColor(CaptureUi.TEXT_MUTED)
+        setTextColor(CaptureUi.textPrimary(activity))
+        setHintTextColor(CaptureUi.textMuted(activity))
         setPadding(dp(14), dp(10), dp(14), dp(10))
-        background = CaptureUi.roundedBg(Color.WHITE, dp(12), dp(1), CaptureUi.BORDER)
+        background = CaptureUi.roundedBg(CaptureUi.bgSurface(activity), dp(12), dp(1), CaptureUi.border(activity))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -2548,17 +2571,17 @@ internal class RuleMappingViews(
         setText(initial)
         isSingleLine = true
         textSize = 14f
-        setTextColor(CaptureUi.TEXT_PRIMARY)
-        setHintTextColor(CaptureUi.TEXT_MUTED)
+        setTextColor(CaptureUi.textPrimary(activity))
+        setHintTextColor(CaptureUi.textMuted(activity))
         setPadding(dp(12), dp(10), dp(12), dp(10))
-        background = CaptureUi.roundedBg(CaptureUi.BG_SUBTLE, dp(10), dp(1), CaptureUi.BORDER)
+        background = CaptureUi.roundedBg(CaptureUi.bgSubtle(activity), dp(10), dp(1), CaptureUi.border(activity))
     }
 
     private fun buildEmptyHint(text: String): View = TextView(activity).apply {
         this.text = text
         textSize = 13f
         gravity = Gravity.CENTER
-        setTextColor(CaptureUi.TEXT_MUTED)
+        setTextColor(CaptureUi.textMuted(activity))
         setPadding(dp(16), dp(24), dp(16), dp(24))
     }
 
@@ -2603,7 +2626,7 @@ internal class RuleMappingViews(
         container.addView(TextView(activity).apply {
             text = "类型"
             textSize = 12f
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(activity))
             setPadding(0, 0, 0, dp(4))
         })
         var selectedBillType = initialBillType
@@ -2642,22 +2665,22 @@ internal class RuleMappingViews(
         }
         fun updateTypeUi() {
             fun style(tv: TextView, selected: Boolean, selectedColor: Int, selectedBg: Int, selectedBorder: Int) {
-                tv.setTextColor(if (selected) selectedColor else CaptureUi.TEXT_SECONDARY)
+                tv.setTextColor(if (selected) selectedColor else CaptureUi.textSecondary(activity))
                 tv.background = CaptureUi.rippleBg(
-                    fillColor = if (selected) selectedBg else CaptureUi.BG_SUBTLE,
+                    fillColor = if (selected) selectedBg else CaptureUi.bgSubtle(activity),
                     radiusPx = dp(8),
                     strokeWidthPx = dp(1),
-                    strokeColor = if (selected) selectedBorder else CaptureUi.BORDER,
+                    strokeColor = if (selected) selectedBorder else CaptureUi.border(activity),
                 )
             }
             val isExpense = selectedBillType == LocalBillType.TYPE_EXPENSE
             val isIncome = selectedBillType == LocalBillType.TYPE_INCOME
             val isTransfer = selectedBillType == LocalBillType.TYPE_TRANSFER && selectedSubType != LocalBillType.SUBTYPE_REPAYMENT
             val isRepayment = selectedBillType == LocalBillType.TYPE_TRANSFER && selectedSubType == LocalBillType.SUBTYPE_REPAYMENT
-            style(btnExpense, isExpense, CaptureUi.BRAND_DARK, CaptureUi.BRAND_SOFT, CaptureUi.BRAND_BORDER)
-            style(btnIncome, isIncome, CaptureUi.SUCCESS, CaptureUi.SUCCESS_SOFT, CaptureUi.SUCCESS_BORDER)
-            style(btnTransfer, isTransfer, CaptureUi.BRAND_DARK, CaptureUi.BRAND_SOFT, CaptureUi.BRAND_BORDER)
-            style(btnRepayment, isRepayment, CaptureUi.BRAND_DARK, CaptureUi.BRAND_SOFT, CaptureUi.BRAND_BORDER)
+            style(btnExpense, isExpense, CaptureUi.brand(activity), CaptureUi.brandSoft(activity), CaptureUi.brandBorder(activity))
+            style(btnIncome, isIncome, CaptureUi.success(activity), CaptureUi.successSoft(activity), CaptureUi.successBorder(activity))
+            style(btnTransfer, isTransfer, CaptureUi.brand(activity), CaptureUi.brandSoft(activity), CaptureUi.brandBorder(activity))
+            style(btnRepayment, isRepayment, CaptureUi.brand(activity), CaptureUi.brandSoft(activity), CaptureUi.brandBorder(activity))
         }
         btnExpense.setOnClickListener {
             selectedBillType = LocalBillType.TYPE_EXPENSE
@@ -2689,7 +2712,7 @@ internal class RuleMappingViews(
         container.addView(TextView(activity).apply {
             text = "金额（元）"
             textSize = 12f
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(activity))
             setPadding(0, 0, 0, dp(4))
         })
         val etAmount = EditText(activity).apply {
@@ -2698,14 +2721,14 @@ internal class RuleMappingViews(
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
             isSingleLine = true
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = CaptureUi.roundedBg(CaptureUi.BG_SUBTLE, dp(8), dp(1), CaptureUi.BORDER)
+            background = CaptureUi.roundedBg(CaptureUi.bgSubtle(activity), dp(8), dp(1), CaptureUi.border(activity))
         }
         container.addView(etAmount, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
         container.addView(TextView(activity).apply {
             text = "商户名称"
             textSize = 12f
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(activity))
             setPadding(0, 0, 0, dp(4))
         })
         val etMerchant = EditText(activity).apply {
@@ -2713,14 +2736,14 @@ internal class RuleMappingViews(
             setText("自定义星巴克")
             isSingleLine = true
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = CaptureUi.roundedBg(CaptureUi.BG_SUBTLE, dp(8), dp(1), CaptureUi.BORDER)
+            background = CaptureUi.roundedBg(CaptureUi.bgSubtle(activity), dp(8), dp(1), CaptureUi.border(activity))
         }
         container.addView(etMerchant, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
         container.addView(TextView(activity).apply {
             text = "商品说明"
             textSize = 12f
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(activity))
             setPadding(0, 0, 0, dp(4))
         })
         val etDesc = EditText(activity).apply {
@@ -2728,14 +2751,14 @@ internal class RuleMappingViews(
             setText("拿铁咖啡")
             isSingleLine = true
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = CaptureUi.roundedBg(CaptureUi.BG_SUBTLE, dp(8), dp(1), CaptureUi.BORDER)
+            background = CaptureUi.roundedBg(CaptureUi.bgSubtle(activity), dp(8), dp(1), CaptureUi.border(activity))
         }
         container.addView(etDesc, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
         container.addView(TextView(activity).apply {
             text = "支付渠道"
             textSize = 12f
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(activity))
             setPadding(0, 0, 0, dp(4))
         })
         var selectedSource = CaptureSource.WECHAT
@@ -2756,19 +2779,19 @@ internal class RuleMappingViews(
         }
         fun updateChannelUi() {
             val isWechat = selectedSource == CaptureSource.WECHAT
-            btnWechat.setTextColor(if (isWechat) CaptureUi.WECHAT else CaptureUi.TEXT_SECONDARY)
+            btnWechat.setTextColor(if (isWechat) CaptureUi.wechat(activity) else CaptureUi.textSecondary(activity))
             btnWechat.background = CaptureUi.rippleBg(
-                fillColor = if (isWechat) CaptureUi.WECHAT_SOFT else CaptureUi.BG_SUBTLE,
+                fillColor = if (isWechat) CaptureUi.wechatSoft(activity) else CaptureUi.bgSubtle(activity),
                 radiusPx = dp(8),
                 strokeWidthPx = dp(1),
-                strokeColor = if (isWechat) CaptureUi.WECHAT else CaptureUi.BORDER,
+                strokeColor = if (isWechat) CaptureUi.wechat(activity) else CaptureUi.border(activity),
             )
-            btnAlipay.setTextColor(if (!isWechat) CaptureUi.ALIPAY else CaptureUi.TEXT_SECONDARY)
+            btnAlipay.setTextColor(if (!isWechat) CaptureUi.alipay(activity) else CaptureUi.textSecondary(activity))
             btnAlipay.background = CaptureUi.rippleBg(
-                fillColor = if (!isWechat) CaptureUi.ALIPAY_SOFT else CaptureUi.BG_SUBTLE,
+                fillColor = if (!isWechat) CaptureUi.alipaySoft(activity) else CaptureUi.bgSubtle(activity),
                 radiusPx = dp(8),
                 strokeWidthPx = dp(1),
-                strokeColor = if (!isWechat) CaptureUi.ALIPAY else CaptureUi.BORDER,
+                strokeColor = if (!isWechat) CaptureUi.alipay(activity) else CaptureUi.border(activity),
             )
         }
         btnWechat.setOnClickListener {

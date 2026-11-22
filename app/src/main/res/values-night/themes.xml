@@ -42,10 +42,15 @@
         <item name="android:colorPrimaryDark">@color/brand_primary_dark</item>
         <item name="android:colorAccent">@color/brand_primary</item>
         <item name="android:colorControlActivated">@color/brand_primary</item>
+        <item name="android:colorControlNormal">@color/text_secondary</item>
         <item name="android:colorControlHighlight">@color/brand_primary_soft</item>
         <item name="android:windowBackground">@color/page_background</item>
+        <item name="android:colorBackground">@color/page_background</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="android:statusBarColor">@color/page_background</item>
         <item name="android:navigationBarColor">@color/page_background</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- 外圈光晕边框 -->
+    <!-- 外圈光晕：方案 B 鼠尾草青 -->
     <item>
         <shape android:shape="oval">
             <gradient
                 android:type="linear"
                 android:angle="135"
-                android:startColor="#4D6366F1"
-                android:endColor="#4DEC4899" />
+                android:startColor="#4D2DD4BF"
+                android:endColor="#4D0D9488" />
             <padding
                 android:left="2dp"
                 android:top="2dp"
@@ -15,15 +15,15 @@
                 android:bottom="2dp" />
         </shape>
     </item>
-    <!-- 内核渐变球体 -->
+    <!-- 内核渐变：跟随主题的 ai_accent -->
     <item>
         <shape android:shape="oval">
             <gradient
                 android:type="linear"
                 android:angle="135"
-                android:startColor="#6366F1"
-                android:centerColor="#8B5CF6"
-                android:endColor="#EC4899" />
+                android:startColor="@color/ai_accent"
+                android:centerColor="@color/ai_accent"
+                android:endColor="@color/ai_accent_border" />
             <stroke
                 android:width="1.5dp"
                 android:color="#66FFFFFF" />

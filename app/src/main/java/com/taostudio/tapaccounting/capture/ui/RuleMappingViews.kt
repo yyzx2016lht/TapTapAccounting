@@ -246,7 +246,7 @@ internal class RuleMappingViews(
                     append("，当前共 ${activeRules.size} 条映射规则；点账户旁「+」即可直接添加。")
                 }
             } else {
-                "暂未连上敲敲记账资产列表，仍可手动配置 ${activeRules.size} 条映射规则。"
+                "暂未连上记账资产列表，仍可手动配置 ${activeRules.size} 条映射规则。"
             }
         }
         updateSummary()
@@ -607,7 +607,7 @@ internal class RuleMappingViews(
                         )
                         if (showUnmatchedBody) {
                             unmatchedCard.addView(TextView(activity).apply {
-                                text = "这些规则指向的账户在敲敲记账中不存在（可能来自历史导入）。点「编辑」可改绑到现有账户，或点「删除」清理。"
+                                text = "这些规则指向的账户在记账中不存在（可能来自历史导入）。点「编辑」可改绑到现有账户，或点「删除」清理。"
                                 textSize = 11.5f
                                 setTextColor(CaptureUi.TEXT_SECONDARY)
                                 setLineSpacing(0f, 1.2f)
@@ -703,7 +703,7 @@ internal class RuleMappingViews(
         row.addView(TextView(activity).apply {
             text = "删除"
             textSize = 12f
-            setTextColor(CaptureUi.DANGER)
+            setTextColor(activity.getColor(R.color.danger_color))
             setPadding(dp(6), dp(6), dp(4), dp(6))
             setOnClickListener { onDelete() }
         })
@@ -754,7 +754,7 @@ internal class RuleMappingViews(
             })
         } else {
             val targetInput = buildDialogInput(
-                hint = "对应敲敲记账账户名（如：招商银行）",
+                hint = "对应记账账户名（如：招商银行）",
                 initial = existing?.targetAssetName.orEmpty(),
             ).apply {
                 layoutParams = LinearLayout.LayoutParams(
@@ -767,7 +767,7 @@ internal class RuleMappingViews(
 
             val pickBtn = CaptureUi.button(
                 activity = activity,
-                text = "从敲敲记账账户列表中点选",
+                text = "从记账账户列表中点选",
                 textColor = CaptureUi.BRAND_DARK,
                 bgColor = CaptureUi.BRAND_SOFT,
                 strokeColor = CaptureUi.BRAND_BORDER,
@@ -776,7 +776,7 @@ internal class RuleMappingViews(
                 OverlayDialogs.showGridAssetPicker(
                     ctx = activity,
                     currentSelectionText = targetInput.text?.toString().orEmpty(),
-                    title = "选择敲敲记账账户",
+                    title = "选择记账账户",
                     allowClear = false,
                 ) { selected ->
                     targetInput.setText(selected)
@@ -1000,6 +1000,21 @@ internal class RuleMappingViews(
                 },
             )
         }
+        val diagViews = mutableListOf<View>()
+        val diagToggle = TextView(activity).apply {
+            text = "诊断工具（测试备注 / 规则体检）  ▾"
+            textSize = 13f
+            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setPadding(dp(4), dp(6), dp(4), dp(10))
+            setOnClickListener {
+                val show = diagViews.firstOrNull()?.visibility != View.VISIBLE
+                diagViews.forEach { it.visibility = if (show) View.VISIBLE else View.GONE }
+                text = if (show) "诊断工具（测试备注 / 规则体检）  ▴" else "诊断工具（测试备注 / 规则体检）  ▾"
+            }
+        }
+        container.addView(diagToggle)
+        testCard.visibility = View.GONE
+        diagViews.add(testCard)
         container.addView(testCard)
 
         // 最近学习：AI 学到的规则，支持一键撤销
@@ -1074,6 +1089,8 @@ internal class RuleMappingViews(
 
         // 短关键词体检：1–2 字 AI 规则如果还是“包含匹配”，容易误伤“苹果电脑”这类复合词。
         val shortHealthHost = FrameLayout(activity)
+        shortHealthHost.visibility = View.GONE
+        diagViews.add(shortHealthHost)
         container.addView(shortHealthHost)
 
         fun renderShortHealthCard() {
@@ -1209,6 +1226,8 @@ internal class RuleMappingViews(
             addView(makeHealthRow("从未命中过的规则数", healthNeverTv))
             addView(makeHealthRow("最近命中过的规则数", healthRecentTv))
         }
+        fullHealthCard.visibility = View.GONE
+        diagViews.add(fullHealthCard)
         container.addView(fullHealthCard)
 
         fun updateFullHealth() {
@@ -1309,7 +1328,7 @@ internal class RuleMappingViews(
                     setPadding(0, 0, 0, dp(10))
                 }
                 header.addView(TextView(activity).apply {
-                    text = "🏷️ $targetCat"
+                    text = "$targetCat"
                     textSize = 14.5f
                     setTypeface(typeface, Typeface.BOLD)
                     setTextColor(CaptureUi.TEXT_PRIMARY)
@@ -1612,10 +1631,10 @@ internal class RuleMappingViews(
 
         val modeRow = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
         val modeOptions = listOf(
-            Triple("SUBSTRING", "包含匹配", "子串匹配"),
-            Triple("EXACT", "完全一致", "整条备注完全一致"),
-            Triple("ALL_TOKENS", "全词匹配", "空格分词全部包含"),
-            Triple("REGEX", "正则表达式", "高级正则匹配"),
+            Triple("SUBSTRING", "包含", "子串匹配"),
+            Triple("EXACT", "精确", "整条备注完全一致"),
+            Triple("ALL_TOKENS", "全词", "空格分词全部包含"),
+            Triple("REGEX", "正则", "高级正则匹配"),
         )
         val modeViews = ArrayList<TextView>()
 
@@ -1671,7 +1690,7 @@ internal class RuleMappingViews(
 
         val pickBtn = CaptureUi.button(
             activity = activity,
-            text = "🏷️ 点选敲敲记账分类（悬浮窗大宫格）",
+            text = "点选分类",
             textColor = CaptureUi.SUCCESS,
             bgColor = CaptureUi.SUCCESS_SOFT,
             strokeColor = CaptureUi.SUCCESS_BORDER,
@@ -1704,9 +1723,9 @@ internal class RuleMappingViews(
         // 来源与详细信息提示
         if (existing != null && existing.id != 0L) {
             val sourceLabel = when (existing.source) {
-                AccountingRule.Source.USER -> "手动规则（最高优先级 P1）"
-                AccountingRule.Source.SEED, AccountingRule.Source.IMPORT -> "系统预置规则（优先级 P2）"
-                AccountingRule.Source.AI -> "AI 学习规则（优先级 P3）"
+                AccountingRule.Source.USER -> "手动规则（最高优先级）"
+                AccountingRule.Source.SEED, AccountingRule.Source.IMPORT -> "系统预置规则"
+                AccountingRule.Source.AI -> "AI 学习规则"
                 else -> existing.source
             }
             layout.addView(TextView(activity).apply {

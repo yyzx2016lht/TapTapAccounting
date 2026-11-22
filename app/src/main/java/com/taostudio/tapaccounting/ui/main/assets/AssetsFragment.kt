@@ -21,6 +21,8 @@ import androidx.core.widget.NestedScrollView
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.transition.AutoTransition
+import androidx.transition.TransitionManager
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
@@ -137,7 +139,7 @@ class AssetsFragment : Fragment() {
         btnAssetPrivacyToggle.setOnClickListener {
             isPrivacyMasked = !isPrivacyMasked
             Prefs.setAssetPrivacyMasked(requireContext(), isPrivacyMasked)
-            updatePrivacyToggleUi()
+            updatePrivacyToggleUi(animate = true)
             refreshCurrentAssetDisplay()
         }
 
@@ -151,11 +153,31 @@ class AssetsFragment : Fragment() {
         }
     }
 
-    private fun updatePrivacyToggleUi() {
+    private fun updatePrivacyToggleUi(animate: Boolean = false) {
         if (!::btnAssetPrivacyToggle.isInitialized) return
-        btnAssetPrivacyToggle.setImageResource(
-            if (isPrivacyMasked) R.drawable.ic_eye_off else R.drawable.ic_eye_open
-        )
+        val iconRes = if (isPrivacyMasked) R.drawable.ic_eye_off else R.drawable.ic_eye_open
+        if (!animate) {
+            btnAssetPrivacyToggle.setImageResource(iconRes)
+            return
+        }
+        btnAssetPrivacyToggle.animate().cancel()
+        btnAssetPrivacyToggle.animate()
+            .alpha(0f)
+            .scaleX(0.84f)
+            .scaleY(0.84f)
+            .setDuration(80L)
+            .setInterpolator(UiMotion.EXIT_EASING)
+            .withEndAction {
+                btnAssetPrivacyToggle.setImageResource(iconRes)
+                btnAssetPrivacyToggle.animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(80L)
+                    .setInterpolator(UiMotion.STANDARD_EASING)
+                    .start()
+            }
+            .start()
     }
 
     override fun onHiddenChanged(hidden: Boolean) {
@@ -1078,11 +1100,11 @@ class AssetsFragment : Fragment() {
         }
 
         val ivExpand = ImageView(ctx).apply {
-            setImageResource(R.drawable.ic_chevron_right)
+            setImageResource(R.drawable.ic_chevron_down)
             imageTintList = android.content.res.ColorStateList.valueOf(
                 ctx.getColor(R.color.text_tertiary)
             )
-            rotation = 90f
+            rotation = 0f
             val iconSize = resources.getDimensionPixelSize(R.dimen.icon_size_16)
             layoutParams = LinearLayout.LayoutParams(iconSize, iconSize).apply {
                 marginStart = resources.getDimensionPixelSize(R.dimen.space_4)
@@ -1254,58 +1276,28 @@ class AssetsFragment : Fragment() {
 
         fun applyCollapsedState(collapsed: Boolean, withAnimation: Boolean) {
             val targetVisibility = if (collapsed) View.GONE else View.VISIBLE
-            val duration = if (withAnimation) UiMotion.FAST else 0L
+            val duration = if (withAnimation) 200L else 0L
             ivExpand.animate()
-                .rotation(if (collapsed) 0f else 90f)
+                .rotation(if (collapsed) 180f else 0f)
                 .setDuration(duration)
                 .setInterpolator(if (withAnimation) UiMotion.STANDARD_EASING else null)
                 .start()
-            if (withAnimation && !collapsed) {
-                divider.alpha = 0f
-                divider.visibility = View.VISIBLE
-                divider.animate().alpha(1f).setDuration(duration).start()
-                assetsRecycler.alpha = 0f
-                assetsRecycler.translationY = 12f
-                assetsRecycler.visibility = View.VISIBLE
-                assetsRecycler.animate()
-                    .alpha(1f)
-                    .translationY(0f)
-                    .setDuration(UiMotion.NORMAL)
-                    .setInterpolator(UiMotion.STANDARD_EASING)
-                    .start()
-                tvExcludedSummary.alpha = 0f
-                tvExcludedSummary.visibility = View.VISIBLE
-                tvExcludedSummary.animate().alpha(1f).setDuration(duration).start()
-                archivedToggleRow.visibility = if (archivedAssets.isEmpty()) View.GONE else View.VISIBLE
-                archivedRecycler.visibility =
-                    if (expandedArchivedAssetCategories.contains(category) && archivedAssets.isNotEmpty()) View.VISIBLE else View.GONE
-            } else if (withAnimation && collapsed) {
-                divider.animate().alpha(0f).setDuration(duration).withEndAction {
-                    divider.visibility = View.GONE
-                }.start()
-                assetsRecycler.animate()
-                    .alpha(0f)
-                    .translationY(8f)
-                    .setDuration(duration)
-                    .setInterpolator(UiMotion.EXIT_EASING)
-                    .withEndAction {
-                        assetsRecycler.visibility = View.GONE
-                        assetsRecycler.translationY = 0f
-                    }.start()
-                tvExcludedSummary.animate().alpha(0f).setDuration(duration).withEndAction {
-                    tvExcludedSummary.visibility = View.GONE
-                }.start()
-                archivedToggleRow.visibility = View.GONE
-                archivedRecycler.visibility = View.GONE
-            } else {
-                divider.visibility = targetVisibility
-                assetsRecycler.visibility = targetVisibility
-                tvExcludedSummary.visibility = targetVisibility
-                archivedToggleRow.visibility =
-                    if (!collapsed && archivedAssets.isNotEmpty()) View.VISIBLE else View.GONE
-                archivedRecycler.visibility =
-                    if (!collapsed && expandedArchivedAssetCategories.contains(category) && archivedAssets.isNotEmpty()) View.VISIBLE else View.GONE
+            if (withAnimation && containerCategoryCards.isLaidOut) {
+                TransitionManager.beginDelayedTransition(
+                    containerCategoryCards,
+                    AutoTransition().apply {
+                        this.duration = 190L
+                        interpolator = UiMotion.STANDARD_EASING
+                    }
+                )
             }
+            divider.visibility = targetVisibility
+            assetsRecycler.visibility = targetVisibility
+            tvExcludedSummary.visibility = targetVisibility
+            archivedToggleRow.visibility =
+                if (!collapsed && archivedAssets.isNotEmpty()) View.VISIBLE else View.GONE
+            archivedRecycler.visibility =
+                if (!collapsed && expandedArchivedAssetCategories.contains(category) && archivedAssets.isNotEmpty()) View.VISIBLE else View.GONE
         }
 
         val initiallyCollapsed = collapsedCategories.contains(category)

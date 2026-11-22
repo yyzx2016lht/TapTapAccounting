@@ -24,37 +24,41 @@ import androidx.core.content.ContextCompat
  */
 internal object CaptureUi {
 
-    // 背景与容器
-    val BG_PAGE = Color.parseColor("#F5F7FA")
+    // 背景与容器（方案 B：暖象牙纸白）
+    val BG_PAGE = Color.parseColor("#F6F5F1")
     val BG_SURFACE = Color.WHITE
-    val BG_SUBTLE = Color.parseColor("#F8FAFC")
-    val BG_SEGMENT = Color.parseColor("#EEF2F6")
-    val BORDER = Color.parseColor("#E5EAF0")
-    val BORDER_FOCUS = Color.parseColor("#9FA8DA")
-    val DIVIDER = Color.parseColor("#EEF2F6")
+    val BG_SUBTLE = Color.parseColor("#FAF9F6")
+    val BG_SEGMENT = Color.parseColor("#EFECE6")
+    val BORDER = Color.parseColor("#E7E5DE")
+    val BORDER_FOCUS = Color.parseColor("#18181B")
+    val DIVIDER = Color.parseColor("#ECEAE3")
 
     // 文字
-    val TEXT_PRIMARY = Color.parseColor("#0F172A")
-    val TEXT_SECONDARY = Color.parseColor("#475569")
-    val TEXT_MUTED = Color.parseColor("#6B7684")
+    val TEXT_PRIMARY = Color.parseColor("#18181B")
+    val TEXT_SECONDARY = Color.parseColor("#52525B")
+    val TEXT_MUTED = Color.parseColor("#71717A")
 
-    // 主色與語義色（与 App 的 brand_primary 对齐）
-    val BRAND = Color.parseColor("#5C6BC0")
-    val BRAND_DARK = Color.parseColor("#3F51B5")
-    val BRAND_SOFT = Color.parseColor("#EDEFFA")
-    val BRAND_BORDER = Color.parseColor("#C5CAE9")
+    // 主色与语义色（方案 B：曜石黑主色 + 鼠尾草绿 AI + 松针绿收入 + 赤陶红支出/危险）
+    val BRAND = Color.parseColor("#18181B")
+    val BRAND_DARK = Color.parseColor("#18181B")
+    val BRAND_SOFT = Color.parseColor("#F0EFEA")
+    val BRAND_BORDER = Color.parseColor("#D6D3CB")
 
-    val SUCCESS = Color.parseColor("#059669")
-    val SUCCESS_SOFT = Color.parseColor("#ECFDF5")
-    val SUCCESS_BORDER = Color.parseColor("#A7F3D0")
+    val AI_TEAL = Color.parseColor("#0D9488")
+    val AI_TEAL_SOFT = Color.parseColor("#F0FDFA")
+    val AI_TEAL_BORDER = Color.parseColor("#99F6E4")
+
+    val SUCCESS = Color.parseColor("#15803D")
+    val SUCCESS_SOFT = Color.parseColor("#F0FDF4")
+    val SUCCESS_BORDER = Color.parseColor("#BBF7D0")
 
     val WARNING = Color.parseColor("#D97706")
     val WARNING_SOFT = Color.parseColor("#FFFBEB")
     val WARNING_BORDER = Color.parseColor("#FDE68A")
 
-    val DANGER = Color.parseColor("#DC2626")
-    val DANGER_SOFT = Color.parseColor("#FEF2F2")
-    val DANGER_BORDER = Color.parseColor("#FECACA")
+    val DANGER = Color.parseColor("#DC4C3E")
+    val DANGER_SOFT = Color.parseColor("#FEF2F1")
+    val DANGER_BORDER = Color.parseColor("#FAD2CE")
 
     // 支付渠道品牌色
     val WECHAT = Color.parseColor("#07C160")

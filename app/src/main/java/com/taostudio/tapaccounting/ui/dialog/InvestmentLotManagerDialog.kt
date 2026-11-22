@@ -104,12 +104,14 @@ object InvestmentLotManagerDialog {
             ).apply { bottomMargin = dp(activity, 10) })
         }
 
-        root.addView(ScrollView(context).apply {
-            addView(list)
-        }, LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(activity, 360)
-        ))
+        if (activeLots.isNotEmpty()) {
+            root.addView(ScrollView(context).apply {
+                addView(list)
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                minOf(dp(activity, 360), (activity.resources.displayMetrics.heightPixels * 0.5f).toInt())
+            ))
+        }
 
         if (onAddMissing != null && missing > 0.005) {
             root.addView(TextView(context).apply {

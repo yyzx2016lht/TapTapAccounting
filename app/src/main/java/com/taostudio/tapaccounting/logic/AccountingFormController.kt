@@ -2,6 +2,10 @@ package com.taostudio.tapaccounting.logic
 
 import com.taostudio.tapaccounting.BillColors
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
+import android.view.animation.PathInterpolator
+import androidx.transition.AutoTransition
+import androidx.transition.TransitionManager
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -782,10 +786,17 @@ class AccountingFormController(
     private val tvBook: TextView = rootView.findViewById(R.id.tv_book)
     private val tvFormModeBadge: TextView? = rootView.findViewById(R.id.tv_form_mode_badge)
     private val tvAmountCurrencyPrefix: TextView? = rootView.findViewById(R.id.tv_amount_currency_prefix)
+    private val layoutTypeSegmented: View? = rootView.findViewById(R.id.layout_type_segmented)
+    private val viewTypeActiveThumb: View? = rootView.findViewById(R.id.view_type_active_thumb)
     private val segTypeExpense: TextView? = rootView.findViewById(R.id.seg_type_expense)
     private val segTypeIncome: TextView? = rootView.findViewById(R.id.seg_type_income)
     private val segTypeTransfer: TextView? = rootView.findViewById(R.id.seg_type_transfer)
     private val segTypeRepayment: TextView? = rootView.findViewById(R.id.seg_type_repayment)
+    private var typeThumbAnimator: ValueAnimator? = null
+    private var amountColorAnimator: ValueAnimator? = null
+    private var lastSegmentedPosition: Int = -1
+    private val thumbInterpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+    private val formTransitionInterpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
     private val btnTimeToday: TextView? = rootView.findViewById(R.id.btn_time_today)
     private val btnTimeYesterday: TextView? = rootView.findViewById(R.id.btn_time_yesterday)
     private val layoutSecondaryFields: View? = rootView.findViewById(R.id.layout_secondary_fields)
@@ -1079,20 +1090,75 @@ class AccountingFormController(
         onTypeChanged(spType.selectedItemPosition.coerceAtMost(if (isAssetFeatureEnabled) 3 else 1))
     }
 
+    private fun beginFormTransition() {
+        val container = rootView as? ViewGroup ?: return
+        if (!container.isLaidOut) return
+        val transition = AutoTransition().apply {
+            duration = 190L
+            interpolator = formTransitionInterpolator
+        }
+        TransitionManager.beginDelayedTransition(container, transition)
+    }
+
     private fun updateSegmentedTypeUi(position: Int) {
         val segments = listOf(segTypeExpense, segTypeIncome, segTypeTransfer, segTypeRepayment)
+        val changed = lastSegmentedPosition != -1 && lastSegmentedPosition != position
+        lastSegmentedPosition = position
         segments.forEachIndexed { idx, view ->
             if (view == null) return@forEachIndexed
             val selected = idx == position
-            if (selected) {
-                view.setBackgroundResource(R.drawable.bg_segmented_pill_active)
-                view.setTextColor(ctx.getColor(R.color.text_primary))
-                view.setTypeface(null, Typeface.BOLD)
+            view.setBackgroundColor(Color.TRANSPARENT)
+            view.setTextColor(ctx.getColor(if (selected) R.color.text_primary else R.color.text_secondary))
+            view.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+        }
+        val target = segments.getOrNull(position)
+        val thumb = viewTypeActiveThumb
+        if (target != null && thumb != null) {
+            if (target.width > 0) {
+                moveTypeThumbTo(target, animate = changed)
             } else {
-                view.setBackgroundColor(Color.TRANSPARENT)
-                view.setTextColor(ctx.getColor(R.color.text_secondary))
-                view.setTypeface(null, Typeface.NORMAL)
+                layoutTypeSegmented?.post { moveTypeThumbTo(target, animate = false) }
             }
+        }
+        if (changed) {
+            try {
+                layoutTypeSegmented?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun moveTypeThumbTo(target: View, animate: Boolean) {
+        val thumb = viewTypeActiveThumb ?: return
+        val targetW = target.width.coerceAtLeast(0)
+        val targetX = target.left.toFloat()
+        if (targetW <= 0) return
+        typeThumbAnimator?.cancel()
+        if (!animate || thumb.width <= 0) {
+            val lp = thumb.layoutParams
+            if (lp.width != targetW) {
+                lp.width = targetW
+                thumb.layoutParams = lp
+            }
+            thumb.translationX = targetX
+            return
+        }
+        val fromW = thumb.width.toFloat()
+        val fromX = thumb.translationX
+        typeThumbAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 220L
+            interpolator = thumbInterpolator
+            addUpdateListener { va ->
+                val f = va.animatedValue as Float
+                val w = (fromW + (targetW - fromW) * f).toInt().coerceAtLeast(1)
+                val lp = thumb.layoutParams
+                if (lp.width != w) {
+                    lp.width = w
+                    thumb.layoutParams = lp
+                }
+                thumb.translationX = fromX + (targetX - fromX) * f
+            }
+            start()
         }
     }
 
@@ -1102,6 +1168,7 @@ class AccountingFormController(
             spType.setSelection(0)
             return
         }
+        beginFormTransition()
         updateSegmentedTypeUi(position)
         val isTransfer   = position == 2
         val isRepayment  = position == 3
@@ -1111,8 +1178,22 @@ class AccountingFormController(
             1 -> BillColors.income
             else -> ctx.getColor(R.color.brand_primary)
         }
-        etMoney.setTextColor(amountColor)
-        tvAmountCurrencyPrefix?.setTextColor(amountColor)
+        val currentAmountColor = etMoney.currentTextColor
+        amountColorAnimator?.cancel()
+        if (etMoney.isLaidOut && currentAmountColor != amountColor) {
+            amountColorAnimator = ValueAnimator.ofArgb(currentAmountColor, amountColor).apply {
+                duration = 200L
+                addUpdateListener {
+                    val c = it.animatedValue as Int
+                    etMoney.setTextColor(c)
+                    tvAmountCurrencyPrefix?.setTextColor(c)
+                }
+                start()
+            }
+        } else {
+            etMoney.setTextColor(amountColor)
+            tvAmountCurrencyPrefix?.setTextColor(amountColor)
+        }
 
         // 转账/还款：显示转入账户
         if (isAssetFeatureEnabled) {
@@ -1755,6 +1836,7 @@ class AccountingFormController(
         etMoney.isCursorVisible = true
         val keypad = amountKeypadView ?: return
         if (isAmountKeypadVisible) return
+        beginFormTransition()
         // 进入编辑态前去掉格式化补出的尾零：12.00 -> 12，续写补尾数不再被多余小数挡住
         amountKeypad?.normalizeForEditing()
         // 方案 B：键盘弹出时保留核心上下文（账户/分类/时间），仅收起次级扩展栏避免高度溢出
@@ -1789,6 +1871,7 @@ class AccountingFormController(
     }
 
     private fun closeAmountKeypad() {
+        beginFormTransition()
         amountKeypadView?.visibility = View.GONE
         layoutSecondaryFields?.visibility = View.VISIBLE
         isAmountKeypadVisible = false
@@ -1814,6 +1897,7 @@ class AccountingFormController(
 
     /** 进入退款模式：隐藏分类行，显示退款来源账单行 */
     private fun enterRefundMode() {
+        beginFormTransition()
         isRefundMode = true
         layoutCategory.visibility = View.GONE
         layoutRefundSource?.visibility = View.VISIBLE
@@ -1916,6 +2000,7 @@ class AccountingFormController(
 
     /** 退出退款模式：显示分类行，隐藏退款来源账单行，清空退款选择 */
     private fun exitRefundMode() {
+        beginFormTransition()
         isRefundMode = false
         layoutCategory.visibility = View.VISIBLE
         layoutRefundSource?.visibility = View.GONE

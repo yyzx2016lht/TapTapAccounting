@@ -353,6 +353,7 @@ class StatsFragment : Fragment() {
         topPanel = root.findViewById(R.id.stats_top_panel)
         topPanelBaseMarginTop = (topPanel.layoutParams as ViewGroup.MarginLayoutParams).topMargin
         nsvStats = root.findViewById(R.id.nsv_stats)
+        EdgeToEdgeInsets.applyBottomNavInsets(nsvStats)
         layoutModeSwitcher = root.findViewById(R.id.layout_mode_switcher)
         topPanel.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
             val lp = layoutModeSwitcher.layoutParams as? ViewGroup.MarginLayoutParams ?: return@addOnLayoutChangeListener

@@ -80,6 +80,7 @@ import com.taostudio.tapaccounting.data.sync.SharedSyncScheduler
 import com.taostudio.tapaccounting.ui.activity.EditBillActivity
 import com.taostudio.tapaccounting.ui.common.StatusBarStyle
 import com.taostudio.tapaccounting.ui.common.UiMotion
+import com.taostudio.tapaccounting.ui.common.UiMotion.applyFormRowPressFeedback
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import com.taostudio.tapaccounting.MainActivity
 import com.taostudio.tapaccounting.ui.main.YearMonthPickerDialog
@@ -546,6 +547,7 @@ class HomeFragment : Fragment() {
         }
 
         updateMonthSelectorText()
+        tvMonthSelector.applyFormRowPressFeedback()
         tvMonthSelector.setOnClickListener {
             showMonthYearPicker()
         }
@@ -554,8 +556,10 @@ class HomeFragment : Fragment() {
             drawerBooks.openDrawer(GravityCompat.START)
         }
         ivBookSwitcher.setOnClickListener(openBookDrawer)
+        layoutBookPill?.applyFormRowPressFeedback()
         layoutBookPill?.setOnClickListener(openBookDrawer)
 
+        ivCalendarView.applyFormRowPressFeedback()
         ivCalendarView.setOnClickListener {
             // open calendar with selected year/month
             val intent = Intent(requireContext(), CalendarActivity::class.java)
@@ -564,6 +568,7 @@ class HomeFragment : Fragment() {
             intent.putExtra("BOOK_NAME", selectedBookName)
             startActivity(intent)
         }
+        ivSearchBill.applyFormRowPressFeedback()
         ivSearchBill.setOnClickListener {
             val intent = Intent(requireContext(), BillSearchActivity::class.java).apply {
                 putExtra(BillSearchActivity.EXTRA_SOURCE_BOOK, selectedBookName)

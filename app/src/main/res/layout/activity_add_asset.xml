@@ -68,6 +68,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:divider="@drawable/divider_horizontal"
                     android:orientation="vertical"
                     android:showDividers="middle">
 
@@ -95,7 +96,7 @@
                                 android:layout_width="@dimen/icon_size_24"
                                 android:layout_height="@dimen/icon_size_24"
                                 android:layout_marginEnd="8dp"
-                                android:src="@android:drawable/ic_menu_gallery"/>
+                                android:src="@drawable/ic_asset_empty"/>
                             <TextView
                                 android:id="@+id/tv_type_name"
                                 android:layout_width="wrap_content"
@@ -218,9 +219,7 @@
                                 android:gravity="end"
                                 android:text="@string/interest_rate_hint"
                                 android:textColor="@color/text_secondary"
-                                android:textSize="@dimen/text_size_12"
-                                android:maxLines="1"
-                                android:ellipsize="end"/>
+                                android:textSize="@dimen/text_size_12"/>
                         </LinearLayout>
                     </LinearLayout>
 
@@ -259,7 +258,9 @@
                         android:id="@+id/layout_credit_cycle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:divider="@drawable/divider_horizontal"
                         android:orientation="vertical"
+                        android:showDividers="middle"
                         android:visibility="gone">
 
                         <LinearLayout
@@ -382,6 +383,7 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:divider="@drawable/divider_horizontal"
                     android:orientation="vertical"
                     android:showDividers="middle">
 
@@ -528,14 +530,14 @@
                 android:textColor="@color/brand_primary"
                 android:textColorHint="@color/text_secondary"
                 android:paddingHorizontal="16dp"
-                android:background="@android:drawable/edit_text"
+                android:background="@drawable/bg_model_search_field"
                 android:textSize="@dimen/text_size_14"/>
         </RelativeLayout>
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rv_icon_list"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#FFFFFF"
+            android:background="@color/surface_card"
             android:padding="8dp"/>
     </LinearLayout>
 

@@ -99,7 +99,7 @@ class AssetDetailActivity : AppCompatActivity() {
 
     private lateinit var tvToolbarAssetName: TextView
     private lateinit var rvTransactions: RecyclerView
-    private lateinit var tvBtnSearch: TextView
+    private lateinit var tvBtnSearch: ImageView
     private lateinit var layoutSearchBar: View
     private lateinit var etBillSearch: EditText
     private lateinit var adapter: TransactionAdapter
@@ -722,7 +722,12 @@ class AssetDetailActivity : AppCompatActivity() {
     }
 
     private fun updateSearchButtonState(active: Boolean) {
-        tvBtnSearch.setTextColor(Color.parseColor(if (active) "#4080FF" else "#333333"))
+        tvBtnSearch.setColorFilter(
+            androidx.core.content.ContextCompat.getColor(
+                this,
+                if (active) R.color.brand_primary else R.color.text_primary
+            )
+        )
     }
 
     private fun applyBillSearch() {
@@ -1585,9 +1590,9 @@ class AssetDetailActivity : AppCompatActivity() {
             }
 
             fun bind(header: MonthHeaderRow, position: Int) {
-                val symbol = CurrencyManager.getSymbol(currentAsset?.currency ?: "CNY")
+                val currency = currentAsset?.currency ?: "CNY"
                 tvMonth.text = header.monthLabel
-                tvSummary.text = "\u6D41\u5165:${symbol}${String.format(Locale.getDefault(), "%.2f", header.inflow)}\n\u6D41\u51FA:${symbol}${String.format(Locale.getDefault(), "%.2f", header.outflow)}"
+                tvSummary.text = "\u6D41\u5165:${formatMoney(header.inflow, currency)}\n\u6D41\u51FA:${formatMoney(header.outflow, currency)}"
                 updateMode(position)
             }
 
@@ -1748,7 +1753,7 @@ class AssetDetailActivity : AppCompatActivity() {
                         bill.type == Bill.TYPE_INCOME -> "+"
                         else -> ""
                     }
-                    "$amountPrefix$symbol${String.format(Locale.getDefault(), "%.2f", displayAmount)}"
+                    "$amountPrefix${formatMoney(kotlin.math.abs(displayAmount), bill.currency)}"
                 }
                 tvAmount.setTextColor(
                     when {
@@ -1943,8 +1948,7 @@ class AssetDetailActivity : AppCompatActivity() {
                 val isOutflow = net < 0
                 val currency = currentAsset?.currency ?: row.bills.first().currency
                 tvAmount.text = (if (isOutflow) "-" else "+") +
-                    CurrencyManager.getSymbol(currency) +
-                    String.format(Locale.getDefault(), "%.2f", kotlin.math.abs(net))
+                    formatMoney(kotlin.math.abs(net), currency)
                 tvAmount.setTextColor(if (isOutflow) BillColors.expense else BillColors.income)
 
                 val categories = row.bills

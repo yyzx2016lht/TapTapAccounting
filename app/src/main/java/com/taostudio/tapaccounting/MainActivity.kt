@@ -292,6 +292,7 @@ class MainActivity : AppCompatActivity() {
         )
         bottomBarBasePaddingBottom = floatingBottomBar?.paddingBottom ?: 0
         setupMainWindowInsets()
+        setupNavMotion()
         refreshBottomNavigationTabs(ensureValidSelection = false)
 
         minFlingVelocity = ViewConfiguration.get(this).scaledMinimumFlingVelocity
@@ -426,6 +427,7 @@ class MainActivity : AppCompatActivity() {
 
                 // 目标页始终贴在当前页对侧，形成并排跟手
                 peekView?.translationX = if (swipeDir > 0) clampedDx + w else clampedDx - w
+                syncNavPillToSwipe(progress)
             }
         }
 
@@ -765,13 +767,38 @@ class MainActivity : AppCompatActivity() {
         val bar = floatingBottomBar ?: return
         val homeFrag = tabFragments.getOrNull(0) as? HomeFragment
         val drawerOpen = currentTabIndex == 0 && (homeFrag?.isBookDrawerOpen() == true)
-        if (homeMultiSelectChromeActive || drawerOpen) {
-            bar.visibility = View.INVISIBLE
+        val shouldHide = homeMultiSelectChromeActive || drawerOpen
+        val slide = (bar.height.takeIf { it > 0 } ?: (84f * resources.displayMetrics.density).toInt()).toFloat()
+        if (shouldHide) {
+            if (bar.visibility != View.VISIBLE && bar.alpha <= 0.01f) return
+            bar.animate().cancel()
+            bar.animate()
+                .translationY(slide)
+                .alpha(0f)
+                .setDuration(180L)
+                .setInterpolator(UiMotion.EXIT_EASING)
+                .withEndAction {
+                    val stillOpen = currentTabIndex == 0 && ((tabFragments.getOrNull(0) as? HomeFragment)?.isBookDrawerOpen() == true)
+                    if (homeMultiSelectChromeActive || stillOpen) {
+                        bar.visibility = View.INVISIBLE
+                    }
+                }
+                .start()
             return
         }
-        bar.visibility = View.VISIBLE
-        bar.alpha = 1f
-        bar.translationY = 0f
+        if (bar.visibility == View.VISIBLE && bar.alpha >= 0.99f && bar.translationY == 0f) return
+        bar.animate().cancel()
+        if (bar.visibility != View.VISIBLE) {
+            bar.visibility = View.VISIBLE
+            bar.alpha = 0f
+            bar.translationY = slide
+        }
+        bar.animate()
+            .translationY(0f)
+            .alpha(1f)
+            .setDuration(200L)
+            .setInterpolator(UiMotion.STANDARD_EASING)
+            .start()
     }
 
     fun setFloatingBottomBarDrawerProgress(slideOffset: Float) {
@@ -887,25 +914,149 @@ class MainActivity : AppCompatActivity() {
             }
             tx.commitNowAllowingStateLoss()
         }
-        updateCapsuleSelection(currentTabIndex)
+        updateCapsuleSelection(currentTabIndex, animate = false)
+        navCapsule?.post { movePillTo(currentTabIndex, animate = false) }
         updateFabVisibility()
     }
 
-    private fun updateCapsuleSelection(selectedIndex: Int) {
+    private fun updateCapsuleSelection(selectedIndex: Int, animate: Boolean = false) {
         val selectedColor = getColor(R.color.nav_item_selected)
         val unselectedColor = getColor(R.color.nav_item_unselected)
-        tabContainers.forEachIndexed { idx, container ->
-            val isSelected = idx == selectedIndex
-            if (isSelected) {
-                container.setBackgroundResource(R.drawable.bg_floating_nav_pill_active)
-            } else {
-                container.background = null
+        tabLabels.forEachIndexed { idx, label ->
+            label.setTypeface(null, if (idx == selectedIndex) Typeface.BOLD else Typeface.NORMAL)
+        }
+        val targets = IntArray(tabContainers.size) { if (it == selectedIndex) selectedColor else unselectedColor }
+        tabColorAnimator?.cancel()
+        movePillTo(selectedIndex, animate)
+        if (!animate) {
+            targets.forEachIndexed { i, c -> applyTabColor(i, c) }
+            return
+        }
+        val from = tabColors.copyOf()
+        val evaluator = android.animation.ArgbEvaluator()
+        tabColorAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 260L
+            interpolator = navPillInterpolator
+            addUpdateListener { va ->
+                val f = va.animatedValue as Float
+                targets.forEachIndexed { i, c ->
+                    val start = if (from[i] == 0) c else from[i]
+                    applyTabColor(i, evaluator.evaluate(f, start, c) as Int)
+                }
             }
-            tabIcons.getOrNull(idx)?.setColorFilter(if (isSelected) selectedColor else unselectedColor)
-            tabLabels.getOrNull(idx)?.apply {
-                setTextColor(if (isSelected) selectedColor else unselectedColor)
-                setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+            start()
+        }
+        tabIcons.getOrNull(selectedIndex)?.let { icon ->
+            ValueAnimator.ofFloat(0.90f, 1.06f, 1.0f).apply {
+                duration = 220L
+                addUpdateListener {
+                    val s = it.animatedValue as Float
+                    icon.scaleX = s
+                    icon.scaleY = s
+                }
+                start()
             }
+        }
+        navHaptic(navCapsule)
+    }
+
+    private val navPillInterpolator = android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)
+    private var navPill: View? = null
+    private var pillAnimator: ValueAnimator? = null
+    private var tabColorAnimator: ValueAnimator? = null
+    private var pillLeft = 0f
+    private var pillWidth = 0f
+    private var tabColors = IntArray(4)
+
+    private fun navHaptic(view: View?) {
+        try {
+            view?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun applyTabColor(idx: Int, color: Int) {
+        tabIcons.getOrNull(idx)?.setColorFilter(color)
+        tabLabels.getOrNull(idx)?.setTextColor(color)
+        if (idx in tabColors.indices) tabColors[idx] = color
+    }
+
+    private fun setNavPill(left: Float, width: Float) {
+        val pill = navPill ?: return
+        pillLeft = left
+        pillWidth = width
+        val w = width.toInt().coerceAtLeast(0)
+        val lp = pill.layoutParams
+        if (lp.width != w) {
+            lp.width = w
+            pill.layoutParams = lp
+        }
+        pill.translationX = left
+    }
+
+    private fun movePillTo(idx: Int, animate: Boolean) {
+        val target = tabContainers.getOrNull(idx) ?: return
+        if (navPill == null || target.width == 0) return
+        pillAnimator?.cancel()
+        val toL = target.left.toFloat()
+        val toW = target.width.toFloat()
+        if (!animate || pillWidth <= 0f) {
+            setNavPill(toL, toW)
+            return
+        }
+        val fromL = pillLeft
+        val fromW = pillWidth
+        pillAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 260L
+            interpolator = navPillInterpolator
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                setNavPill(fromL + (toL - fromL) * t, fromW + (toW - fromW) * t)
+            }
+            start()
+        }
+    }
+
+    /** 手势横滑时，让药丸与图标颜色跟随滑动进度实时联动。 */
+    private fun syncNavPillToSwipe(progress: Float) {
+        val a = tabContainers.getOrNull(currentTabIndex) ?: return
+        val b = tabContainers.getOrNull(peekIndex) ?: return
+        if (a.width == 0 || b.width == 0) return
+        pillAnimator?.cancel()
+        tabColorAnimator?.cancel()
+        val p = progress.coerceIn(0f, 1f)
+        setNavPill(a.left + (b.left - a.left) * p, a.width + (b.width - a.width) * p)
+        val sel = getColor(R.color.nav_item_selected)
+        val un = getColor(R.color.nav_item_unselected)
+        val ev = android.animation.ArgbEvaluator()
+        applyTabColor(currentTabIndex, ev.evaluate(p, sel, un) as Int)
+        applyTabColor(peekIndex, ev.evaluate(p, un, sel) as Int)
+    }
+
+    private fun setupNavMotion() {
+        navPill = findViewById(R.id.view_nav_active_pill)
+        val tv = android.util.TypedValue()
+        theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
+        tabContainers.forEach { it.setBackgroundResource(tv.resourceId) }
+        navCapsule?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val running = pillAnimator?.isRunning == true || peekFragment != null
+            val t = tabContainers.getOrNull(currentTabIndex)
+            if (!running && t != null && t.width > 0 &&
+                (pillWidth.toInt() != t.width || pillLeft.toInt() != t.left)
+            ) {
+                setNavPill(t.left.toFloat(), t.width.toFloat())
+            }
+        }
+        fabApp?.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.91f).scaleY(0.91f).setDuration(80L).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(240L)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
+                    if (ev.actionMasked == MotionEvent.ACTION_UP) navHaptic(v)
+                }
+            }
+            false
         }
     }
 
@@ -955,6 +1106,7 @@ class MainActivity : AppCompatActivity() {
                 val peekScale = 0.985f + 0.015f * progress
                 peekView?.scaleX = peekScale
                 peekView?.scaleY = peekScale
+                syncNavPillToSwipe(progress)
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: android.animation.Animator) {
@@ -1013,6 +1165,7 @@ class MainActivity : AppCompatActivity() {
                 val peekScale = 0.985f + 0.015f * progress
                 peekView?.scaleX = peekScale
                 peekView?.scaleY = peekScale
+                syncNavPillToSwipe(progress)
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: android.animation.Animator) {
@@ -1026,6 +1179,7 @@ class MainActivity : AppCompatActivity() {
                     peekFragment = null
                     peekIndex = -1
                     swipeDir = 0
+                    updateCapsuleSelection(currentTabIndex, animate = false)
                     isSwitching = false
                 }
             })
@@ -1064,10 +1218,12 @@ class MainActivity : AppCompatActivity() {
         val curView = curFrag?.view
         val newView = newFrag.view
         val useSlideMotion = fromSwipe
+        val clickSlidePx = 18f * resources.displayMetrics.density
+        val clickInterpolator = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
         val enterFrom = if (useSlideMotion) {
             if (dir > 0) w * 0.45f else -w * 0.45f
         } else {
-            0f
+            if (dir > 0) clickSlidePx else -clickSlidePx
         }
         newView?.translationX = enterFrom
         newView?.alpha = if (useSlideMotion) {
@@ -1078,12 +1234,12 @@ class MainActivity : AppCompatActivity() {
         newView?.scaleX = if (useSlideMotion) {
             if (fromSwipe) 0.985f else 0.998f
         } else {
-            0.992f
+            1f
         }
         newView?.scaleY = if (useSlideMotion) {
             if (fromSwipe) 0.985f else 0.998f
         } else {
-            0.992f
+            1f
         }
         curView?.translationX = 0f
         curView?.alpha = 1f
@@ -1118,7 +1274,7 @@ class MainActivity : AppCompatActivity() {
                         if (fromSwipe) w * 0.12f else w * 0.015f
                     }
                 } else {
-                    0f
+                    if (dir > 0) -clickSlidePx else clickSlidePx
                 })
                 .alpha(if (useSlideMotion) {
                     if (fromSwipe) 0.82f else 0.96f
@@ -1128,22 +1284,22 @@ class MainActivity : AppCompatActivity() {
                 .scaleX(if (useSlideMotion) {
                     if (fromSwipe) 0.975f else 0.998f
                 } else {
-                    0.992f
+                    1f
                 })
                 .scaleY(if (useSlideMotion) {
                     if (fromSwipe) 0.975f else 0.998f
                 } else {
-                    0.992f
+                    1f
                 })
                 .setDuration(when {
-                    !useSlideMotion -> UiMotion.FAST
+                    !useSlideMotion -> 240L
                     fromSwipe -> UiMotion.NORMAL
                     else -> UiMotion.FAST
                 })
                 .setInterpolator(when {
                     fromSwipe -> AccelerateInterpolator(1.45f)
                     useSlideMotion -> DecelerateInterpolator(1.6f)
-                    else -> DecelerateInterpolator(1.5f)
+                    else -> clickInterpolator
                 })
                 .withLayer()
                 .withEndAction(finishSwitch)
@@ -1158,14 +1314,14 @@ class MainActivity : AppCompatActivity() {
                 .scaleX(1f)
                 .scaleY(1f)
                 .setDuration(when {
-                    !useSlideMotion -> UiMotion.FAST
+                    !useSlideMotion -> 240L
                     fromSwipe -> UiMotion.NORMAL
                     else -> UiMotion.FAST
                 })
                 .setInterpolator(when {
                     fromSwipe -> DecelerateInterpolator(2.0f)
                     useSlideMotion -> DecelerateInterpolator(1.8f)
-                    else -> DecelerateInterpolator(1.5f)
+                    else -> clickInterpolator
                 })
                 .withLayer()
                 .withEndAction(finishSwitch)
@@ -1175,7 +1331,7 @@ class MainActivity : AppCompatActivity() {
             showAssetFabForActiveTab(newFrag)
         }
 
-        updateCapsuleSelection(newIndex)
+        updateCapsuleSelection(newIndex, animate = !fromSwipe)
         rebindBottomNav()
         updateFabVisibility()
     }

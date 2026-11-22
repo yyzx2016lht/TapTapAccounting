@@ -181,7 +181,7 @@
         android:layout_height="match_parent"
         android:clipToPadding="false"
         android:paddingTop="36dp"
-        android:paddingBottom="@dimen/space_16"
+        android:paddingBottom="@dimen/floating_nav_bottom_clearance"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <LinearLayout

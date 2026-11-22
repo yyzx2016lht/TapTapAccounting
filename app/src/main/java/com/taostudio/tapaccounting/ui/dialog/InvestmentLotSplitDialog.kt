@@ -115,7 +115,7 @@ object InvestmentLotSplitDialog {
             addView(lotsContainer)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(activity, 330)
+                minOf(dp(activity, 330), (activity.resources.displayMetrics.heightPixels * 0.4f).toInt())
             )
         }
         content.addView(scroll)

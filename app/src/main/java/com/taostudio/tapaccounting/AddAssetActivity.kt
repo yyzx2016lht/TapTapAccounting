@@ -183,7 +183,9 @@ class AddAssetActivity : AppCompatActivity() {
 
         fun refreshDayLabels() {
             tvStatementDay.text = com.taostudio.tapaccounting.ui.common.DayPickerDialog.formatDay(selectedStatementDay)
+            tvStatementDay.setTextColor(getColor(if (selectedStatementDay > 0) R.color.brand_primary else R.color.text_secondary))
             tvDueDay.text = com.taostudio.tapaccounting.ui.common.DayPickerDialog.formatDay(selectedDueDay)
+            tvDueDay.setTextColor(getColor(if (selectedDueDay > 0) R.color.brand_primary else R.color.text_secondary))
         }
         refreshDayLabels()
         findViewById<View>(R.id.layout_statement_day).setOnClickListener {
@@ -365,7 +367,9 @@ class AddAssetActivity : AppCompatActivity() {
                     else -> 0
                 }
                 tvStatementDay.text = com.taostudio.tapaccounting.ui.common.DayPickerDialog.formatDay(selectedStatementDay)
+                tvStatementDay.setTextColor(getColor(if (selectedStatementDay > 0) R.color.brand_primary else R.color.text_secondary))
                 tvDueDay.text = com.taostudio.tapaccounting.ui.common.DayPickerDialog.formatDay(selectedDueDay)
+                tvDueDay.setTextColor(getColor(if (selectedDueDay > 0) R.color.brand_primary else R.color.text_secondary))
 
                 Glide.with(this@AddAssetActivity)
                     .load(AssetIconDefaults.withDefault(it.icon))

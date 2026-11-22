@@ -50,13 +50,16 @@ class AmountKeypad(
             R.id.btn_key_dot to "."
         )
         digitIds.forEach { (id, value) ->
-            container.findViewById<View>(id)?.setOnClickListener {
-                tapFeedback()
-                applyEdit(
-                    AmountInputEditor.insert(
-                        raw(), editText.selectionStart, editText.selectionEnd, value, maxDecimals()
+            container.findViewById<View>(id)?.apply {
+                attachKeyPressScale(this)
+                setOnClickListener {
+                    tapFeedback()
+                    applyEdit(
+                        AmountInputEditor.insert(
+                            raw(), editText.selectionStart, editText.selectionEnd, value, maxDecimals()
+                        )
                     )
-                )
+                }
             }
         }
 
@@ -67,13 +70,16 @@ class AmountKeypad(
             R.id.btn_key_divide to "÷"
         )
         operatorIds.forEach { (id, value) ->
-            container.findViewById<View>(id)?.setOnClickListener {
-                tapFeedback()
-                applyEdit(
-                    AmountInputEditor.insertOperator(
-                        raw(), editText.selectionStart, editText.selectionEnd, value
+            container.findViewById<View>(id)?.apply {
+                attachKeyPressScale(this)
+                setOnClickListener {
+                    tapFeedback()
+                    applyEdit(
+                        AmountInputEditor.insertOperator(
+                            raw(), editText.selectionStart, editText.selectionEnd, value
+                        )
                     )
-                )
+                }
             }
         }
 
@@ -87,7 +93,8 @@ class AmountKeypad(
                 startRepeatDelete()
                 true
             }
-            setOnTouchListener { _, event ->
+            setOnTouchListener { v, event ->
+                handleKeyPressMotion(v, event)
                 when (event.actionMasked) {
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> stopRepeatDelete()
                 }
@@ -95,12 +102,16 @@ class AmountKeypad(
             }
         }
 
-        container.findViewById<View>(R.id.btn_key_clear)?.setOnClickListener {
-            tapFeedback()
-            editText.setText("")
-            editText.setSelection(0)
-            refresh()
+        container.findViewById<View>(R.id.btn_key_clear)?.apply {
+            attachKeyPressScale(this)
+            setOnClickListener {
+                tapFeedback()
+                editText.setText("")
+                editText.setSelection(0)
+                refresh()
+            }
         }
+        confirmButton?.let { attachKeyPressScale(it) }
 
         refresh()
     }
@@ -165,6 +176,26 @@ class AmountKeypad(
         editText.setText(edit.text)
         editText.setSelection(edit.cursor.coerceIn(0, edit.text.length))
         refresh()
+    }
+
+    private fun attachKeyPressScale(view: View) {
+        view.setOnTouchListener { v, event ->
+            handleKeyPressMotion(v, event)
+            false
+        }
+    }
+
+    private fun handleKeyPressMotion(view: View, event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                view.animate().cancel()
+                view.animate().scaleX(0.94f).scaleY(0.94f).setDuration(75L).start()
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                view.animate().cancel()
+                view.animate().scaleX(1f).scaleY(1f).setDuration(75L).start()
+            }
+        }
     }
 
     private fun tapFeedback() {

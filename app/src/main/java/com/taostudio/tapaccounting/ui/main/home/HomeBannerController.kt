@@ -19,6 +19,7 @@ import com.bumptech.glide.Glide
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.taostudio.tapaccounting.BookAccountManager
 import com.taostudio.tapaccounting.R
+import com.taostudio.tapaccounting.ui.common.UiMotion.applyFormRowPressFeedback
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import java.io.File
 
@@ -56,6 +57,7 @@ internal class HomeBannerController(
             openAppearanceMenu()
             true
         }
+        btnBannerAppearance?.applyFormRowPressFeedback()
         btnBannerAppearance?.setOnClickListener {
             openAppearanceMenu()
         }

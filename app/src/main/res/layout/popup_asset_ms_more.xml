@@ -2,6 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="260dp"
     android:layout_height="wrap_content"
+    android:layout_marginHorizontal="12dp"
     android:background="@drawable/bg_currency_popup_panel"
     android:elevation="8dp"
     android:orientation="vertical"

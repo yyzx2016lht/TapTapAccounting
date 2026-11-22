@@ -1394,7 +1394,7 @@ class AssetStatsActivity : AppCompatActivity() {
         tvTotalCount.text = bills.count { BillStatsContribution.countsInStats(it) }.toString()
 
         val balance = totalIncome - totalExpense
-        tvBalance.text = String.format(Locale.getDefault(), "%s%,.2f", symbol, balance)
+        tvBalance.text = BillDisplayFormatter.formatMoney(balance, currentAsset?.currency ?: "CNY")
         tvBalance.setTextColor(
             when {
                 balance > 0 -> Color.parseColor("#159C5B")
@@ -2510,11 +2510,24 @@ class AssetStatsActivity : AppCompatActivity() {
                     else -> BillDisplayFormatter.formatCategoryByPreference(bill.categoryName, showFullCategory).ifEmpty { itemView.context.getString(R.string.uncategorized) }
                 }
 
-                val suffix = if (isTransfer) "${bill.accountName}->${bill.toAccountName}" else bill.accountName
+                val transferFlow = if (isTransfer) {
+                    val from = bill.accountName.trim()
+                    val to = bill.toAccountName.trim()
+                    when {
+                        from == to -> from
+                        bill.accountId == assetId && to.isNotEmpty() -> "转至 $to"
+                        bill.toAccountId == assetId && from.isNotEmpty() -> "来自 $from"
+                        from.isEmpty() -> to
+                        to.isEmpty() -> from
+                        else -> "$from → $to"
+                    }
+                } else {
+                    bill.accountName
+                }
                 val (primaryText, secondaryText) = BillDisplayFormatter.resolvePrimarySecondaryText(
                     categoryText = categoryText,
                     remarkText = bill.remark,
-                    suffixText = suffix,
+                    suffixText = transferFlow,
                     remarkPriority = remarkPriority
                 )
                 tvCategory.text = primaryText
@@ -2525,11 +2538,14 @@ class AssetStatsActivity : AppCompatActivity() {
                     tvDetail.visibility = View.GONE
                 }
 
+                val currencyCode = currencyProvider()
+                val absFormatted = BillDisplayFormatter.formatMoney(kotlin.math.abs(amount), currencyCode)
                 tvAmount.text = when {
-                    isRefund -> "$symbol${String.format(Locale.getDefault(), "%.2f", amount)}"
-                    bill.type == Bill.TYPE_EXPENSE -> "-$symbol${String.format(Locale.getDefault(), "%.2f", amount)}"
-                    bill.type == Bill.TYPE_INCOME -> "+$symbol${String.format(Locale.getDefault(), "%.2f", amount)}"
-                    else -> "$symbol${String.format(Locale.getDefault(), "%.2f", amount)}"
+                    isRefund -> absFormatted
+                    bill.type == Bill.TYPE_EXPENSE -> "-$absFormatted"
+                    bill.type == Bill.TYPE_INCOME -> "+$absFormatted"
+                    amount < 0 -> "-$absFormatted"
+                    else -> absFormatted
                 }
                 tvAmount.setTextColor(
                     when {
@@ -2544,10 +2560,7 @@ class AssetStatsActivity : AppCompatActivity() {
                 tvDetail.setTextColor(if (isRefund) Color.parseColor("#A1A8AF") else Color.parseColor("#999999"))
                 tvAsset.setTextColor(if (isRefund) Color.parseColor("#A1A8AF") else Color.parseColor("#999999"))
 
-                tvAsset.text = when {
-                    bill.type == Bill.TYPE_TRANSFER -> "${bill.accountName}->${bill.toAccountName}"
-                    else -> bill.accountName
-                }
+                tvAsset.text = transferFlow
 
                 if (!showCategoryIcon) {
                     iconContainer.setBackgroundColor(Color.TRANSPARENT)

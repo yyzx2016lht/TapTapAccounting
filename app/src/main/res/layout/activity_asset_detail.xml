@@ -40,64 +40,57 @@
                 android:orientation="horizontal"
                 android:paddingEnd="8dp">
 
-                <TextView
+                <ImageView
                     android:id="@+id/tv_btn_search"
-                    android:layout_width="wrap_content"
+                    android:layout_width="40dp"
                     android:layout_height="40dp"
-                    android:layout_marginEnd="8dp"
+                    android:layout_marginEnd="4dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:clickable="true"
+                    android:contentDescription="@string/search"
                     android:focusable="true"
-                    android:gravity="center"
-                    android:paddingHorizontal="6dp"
-                    android:text="@string/search"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_size_14"
-                    android:textStyle="bold" />
+                    android:padding="9dp"
+                    android:src="@drawable/ic_asset_action_search"
+                    app:tint="@color/text_primary" />
 
-                <TextView
+                <ImageView
                     android:id="@+id/tv_btn_stats"
-                    android:layout_width="wrap_content"
+                    android:layout_width="40dp"
                     android:layout_height="40dp"
-                    android:layout_marginEnd="8dp"
+                    android:layout_marginEnd="4dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:clickable="true"
+                    android:contentDescription="@string/statistics"
                     android:focusable="true"
-                    android:gravity="center"
-                    android:paddingHorizontal="6dp"
-                    android:text="@string/statistics"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_size_14"
-                    android:textStyle="bold" />
+                    android:padding="9dp"
+                    android:src="@drawable/ic_asset_action_stats"
+                    app:tint="@color/text_primary" />
 
-                <TextView
+                <ImageView
                     android:id="@+id/tv_btn_edit"
-                    android:layout_width="wrap_content"
+                    android:layout_width="40dp"
                     android:layout_height="40dp"
-                    android:layout_marginEnd="8dp"
+                    android:layout_marginEnd="4dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:clickable="true"
+                    android:contentDescription="@string/edit"
                     android:focusable="true"
-                    android:gravity="center"
-                    android:paddingHorizontal="6dp"
-                    android:text="@string/edit"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_size_14"
-                    android:textStyle="bold" />
+                    android:padding="9dp"
+                    android:src="@drawable/ic_asset_action_edit"
+                    app:tint="@color/text_primary" />
 
-                <TextView
+                <ImageView
                     android:id="@+id/tv_btn_manage"
-                    android:layout_width="wrap_content"
+                    android:layout_width="40dp"
                     android:layout_height="40dp"
+                    android:layout_marginEnd="0dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:clickable="true"
+                    android:contentDescription="@string/asset_manage_entry"
                     android:focusable="true"
-                    android:gravity="center"
-                    android:paddingHorizontal="6dp"
-                    android:text="@string/asset_manage_entry"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_size_14"
-                    android:textStyle="bold" />
+                    android:padding="9dp"
+                    android:src="@drawable/ic_more_vert"
+                    app:tint="@color/text_primary" />
             </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
 

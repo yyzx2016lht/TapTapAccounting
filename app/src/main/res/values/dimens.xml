@@ -51,7 +51,7 @@
     <!-- ==================== Component dimensions ==================== -->
     <dimen name="toolbar_height">56dp</dimen>
     <dimen name="bottom_nav_height">72dp</dimen>
-    <dimen name="floating_nav_bottom_clearance">104dp</dimen>
+    <dimen name="floating_nav_bottom_clearance">112dp</dimen>
     <dimen name="card_padding">16dp</dimen>
     <dimen name="list_item_min_height">56dp</dimen>
     <dimen name="button_height">48dp</dimen>

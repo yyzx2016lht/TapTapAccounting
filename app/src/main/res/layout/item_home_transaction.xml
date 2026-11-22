@@ -18,7 +18,7 @@
         android:layout_width="wrap_content"
         android:layout_height="44dp"
         android:layout_marginEnd="8dp"
-        android:buttonTint="@color/brand_primary"
+        android:buttonTint="@color/ai_accent"
         android:clickable="false"
         android:focusable="false"
         android:gravity="center_vertical|start"

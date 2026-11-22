@@ -117,7 +117,7 @@
                 android:maxLines="1"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
-                android:textColor="#333333"
+                android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_tertiary"
                 android:textSize="@dimen/text_size_14" />
         </LinearLayout>
@@ -157,7 +157,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="¥0.00"
-                    android:textColor="@color/asset_overview_amount"
+                    android:textColor="@color/text_primary"
                     android:textSize="@dimen/text_size_28"
                     android:textStyle="bold" />
             </LinearLayout>

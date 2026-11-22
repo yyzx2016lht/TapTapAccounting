@@ -26,7 +26,7 @@
             android:minWidth="0dp"
             android:minHeight="0dp"
             android:padding="0dp"
-            app:buttonTint="@color/brand_primary" />
+            app:buttonTint="@color/ai_accent" />
 
         <FrameLayout
             android:layout_width="40dp"
@@ -39,7 +39,7 @@
                 android:layout_width="20dp"
                 android:layout_height="20dp"
                 android:layout_gravity="center"
-                app:tint="@color/brand_primary" />
+                app:tint="@color/ai_accent" />
         </FrameLayout>
 
         <LinearLayout

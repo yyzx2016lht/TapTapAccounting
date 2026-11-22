@@ -19,7 +19,7 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:padding="10dp"
             android:src="@drawable/ic_chevron_left"
-            app:tint="#1A2744" />
+            app:tint="@color/text_primary" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -48,10 +48,10 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
-                app:cardBackgroundColor="#FFFFFF"
+                app:cardBackgroundColor="@color/surface_card"
                 app:cardCornerRadius="@dimen/settings_card_radius"
                 app:cardElevation="1dp"
-                app:strokeColor="#DEE6F2"
+                app:strokeColor="@color/card_stroke"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
@@ -73,7 +73,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="@string/webdav_password_hint"
-                        android:textColor="#6D7C93"
+                        android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
 
                     <EditText
@@ -85,8 +85,8 @@
                         android:hint="@string/hint_webdav_url"
                         android:paddingHorizontal="12dp"
                         android:singleLine="true"
-                        android:textColor="#223047"
-                        android:textColorHint="#8793A5" />
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_tertiary" />
 
                     <EditText
                         android:id="@+id/et_webdav_user"
@@ -97,8 +97,8 @@
                         android:hint="@string/hint_webdav_account"
                         android:paddingHorizontal="12dp"
                         android:singleLine="true"
-                        android:textColor="#223047"
-                        android:textColorHint="#8793A5" />
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_tertiary" />
 
                     <EditText
                         android:id="@+id/et_webdav_pass"
@@ -110,8 +110,8 @@
                         android:inputType="textPassword"
                         android:paddingHorizontal="12dp"
                         android:singleLine="true"
-                        android:textColor="#223047"
-                        android:textColorHint="#8793A5" />
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_tertiary" />
 
                     <EditText
                         android:id="@+id/et_webdav_dir"
@@ -122,8 +122,8 @@
                         android:hint="@string/hint_webdav_subdir"
                         android:paddingHorizontal="12dp"
                         android:singleLine="true"
-                        android:textColor="#223047"
-                        android:textColorHint="#8793A5" />
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_tertiary" />
 
                     <EditText
                         android:id="@+id/et_device_name"
@@ -134,8 +134,8 @@
                         android:hint="@string/hint_device_name"
                         android:paddingHorizontal="12dp"
                         android:singleLine="true"
-                        android:textColor="#223047"
-                        android:textColorHint="#8793A5" />
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_tertiary" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -152,9 +152,9 @@
                             android:layout_weight="1"
                             android:layout_marginEnd="6dp"
                             android:text="@string/save_settings"
-                            android:textColor="#44556E"
-                            app:backgroundTint="#EAF0FB"
-                            app:cornerRadius="10dp" />
+                            android:textColor="@color/text_primary"
+                            app:backgroundTint="@color/surface_slot"
+                            app:cornerRadius="@dimen/radius_pill" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_test_cloud_connection"
@@ -164,9 +164,9 @@
                             android:layout_weight="1"
                             android:layout_marginStart="6dp"
                             android:text="@string/test_connection_btn"
-                            android:textColor="#44556E"
-                            app:backgroundTint="#EAF0FB"
-                            app:cornerRadius="10dp" />
+                            android:textColor="@color/text_primary"
+                            app:backgroundTint="@color/surface_slot"
+                            app:cornerRadius="@dimen/radius_pill" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -174,10 +174,10 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardBackgroundColor="#FFFFFF"
+                app:cardBackgroundColor="@color/surface_card"
                 app:cardCornerRadius="@dimen/settings_card_radius"
                 app:cardElevation="1dp"
-                app:strokeColor="#DEE6F2"
+                app:strokeColor="@color/card_stroke"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
@@ -199,7 +199,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:text="@string/cloud_sync_manual_desc"
-                        android:textColor="#6D7C93"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -209,7 +209,7 @@
                         android:layout_marginTop="12dp"
                         android:text="@string/manual_upload_cloud"
                         app:backgroundTint="@color/brand_primary"
-                        app:cornerRadius="10dp"
+                        app:cornerRadius="@dimen/radius_pill"
                         app:icon="@android:drawable/ic_menu_upload"
                         app:iconGravity="textStart" />
 
@@ -221,11 +221,11 @@
                         android:layout_marginTop="8dp"
                         android:text="@string/manual_download_cloud"
                         android:textColor="@color/brand_primary"
-                        app:cornerRadius="10dp"
+                        app:cornerRadius="@dimen/radius_pill"
                         app:icon="@android:drawable/ic_menu_save"
                         app:iconGravity="textStart"
                         app:iconTint="@color/brand_primary"
-                        app:strokeColor="#AFC1F4"
+                        app:strokeColor="@color/card_stroke"
                         app:strokeWidth="1dp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -235,9 +235,9 @@
                         android:layout_height="46dp"
                         android:layout_marginTop="10dp"
                         android:text="@string/view_cloud_retention"
-                        android:textColor="#44556E"
-                        app:backgroundTint="#EAF0FB"
-                        app:cornerRadius="10dp" />
+                        android:textColor="@color/text_primary"
+                        app:backgroundTint="@color/surface_slot"
+                        app:cornerRadius="@dimen/radius_pill" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

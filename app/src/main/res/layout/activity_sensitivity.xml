@@ -53,9 +53,9 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
                         <View
-                            android:layout_width="4dp"
+                            android:layout_width="3dp"
                             android:layout_height="18dp"
-                            android:background="@color/brand_primary" />
+                            android:background="@drawable/bg_section_bar_sage" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -479,9 +479,9 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
                         <View
-                            android:layout_width="4dp"
+                            android:layout_width="3dp"
                             android:layout_height="18dp"
-                            android:background="@color/brand_primary" />
+                            android:background="@drawable/bg_section_bar_sage" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -639,9 +639,9 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
                         <View
-                            android:layout_width="4dp"
+                            android:layout_width="3dp"
                             android:layout_height="18dp"
-                            android:background="@color/brand_primary" />
+                            android:background="@drawable/bg_section_bar_sage" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -743,9 +743,9 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
                         <View
-                            android:layout_width="4dp"
+                            android:layout_width="3dp"
                             android:layout_height="18dp"
-                            android:background="@color/brand_primary" />
+                            android:background="@drawable/bg_section_bar_sage" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -1174,9 +1174,9 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
                         <View
-                            android:layout_width="4dp"
+                            android:layout_width="3dp"
                             android:layout_height="18dp"
-                            android:background="@color/brand_primary" />
+                            android:background="@drawable/bg_section_bar_sage" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"

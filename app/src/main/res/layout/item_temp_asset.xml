@@ -18,7 +18,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textColor="#333333"
+            android:textColor="@color/text_primary"
             android:textSize="@dimen/text_size_15"
             android:textStyle="bold" />
 
@@ -26,7 +26,7 @@
             android:id="@+id/tv_temp_asset_balance"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="#666666"
+            android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_size_14" />
     </LinearLayout>
 
@@ -42,7 +42,7 @@
             android:layout_width="wrap_content"
             android:layout_height="36dp"
             android:text="@string/import_review_merge"
-            android:textColor="#5C6BC0"
+            android:textColor="@color/ai_accent"
             android:textSize="@dimen/text_size_12" />
 
         <com.google.android.material.button.MaterialButton

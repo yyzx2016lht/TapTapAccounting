@@ -120,6 +120,11 @@
                 android:src="@drawable/ic_search_outline"
                 app:tint="@color/text_primary" />
             </RelativeLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1px"
+                android:background="@color/divider_soft" />
         </LinearLayout>
 
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout

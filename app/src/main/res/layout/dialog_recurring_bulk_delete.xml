@@ -85,7 +85,7 @@
         android:layout_height="48dp"
         android:layout_marginTop="14dp"
         android:text="@string/recurring_bulk_delete"
-        android:textColor="#FFFFFF"
+        android:textColor="@color/on_brand_primary"
         android:textSize="@dimen/text_size_14"
         app:backgroundTint="@color/danger_color"
         app:cornerRadius="12dp" />

@@ -1,9 +1,9 @@
 package com.taostudio.tapaccounting.ui.main.home
 
 import android.graphics.Canvas
-import android.graphics.RectF
-import android.graphics.Path
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import com.github.mikephil.charting.animation.ChartAnimator
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.data.BarEntry
@@ -13,25 +13,36 @@ import com.github.mikephil.charting.utils.Utils
 import com.github.mikephil.charting.utils.ViewPortHandler
 import kotlin.math.min
 
+/**
+ * 首页趋势卡柱状渲染器：
+ * - 所有模式统一「仅顶部两角圆角」，不再 7 日全圆 / 15 日半圆来回跳；
+ * - 极小非零金额保底 6dp 可见柱高；
+ * - 柱顶金额（含收&支分组）按实际文本宽度做全局防重叠绘制。
+ */
 class RoundedBarChartRenderer(
     chart: BarChart,
     animator: ChartAnimator,
     viewPortHandler: ViewPortHandler
 ) : BarChartRenderer(chart, animator, viewPortHandler) {
 
-    /** If true, draw fully rounded bars (top+bottom). If false, only top corners rounded. */
-    var fullRound: Boolean = false
-
     /**
-     * 密集柱模式（最近15日）下启用：柱顶金额按实际文本宽度做防重叠绘制。
-     * 从左到右逐个测量标签宽度，与上一个已绘制标签间隔不足或超出绘图区时自动跳过，
-     * 保证任意屏宽/字号缩放下金额都不会互相压盖。
+     * 柱顶金额防重叠：7日/15日/收&支分组模式都启用，
+     * 跨数据集统一收集候选标签后按 x 排序贪心放置。
      */
     var denseValueLabels: Boolean = false
 
     private val barRect = RectF()
-    private val cornerRadiusPx = Utils.convertDpToPixel(6f)
-    private val minBarHeightPx = Utils.convertDpToPixel(3f)
+    private val maxCornerRadiusPx = Utils.convertDpToPixel(8f)
+    private val minBarHeightPx = Utils.convertDpToPixel(6f)
+
+    private class LabelCandidate(
+        val label: String,
+        val x: Float,
+        val y: Float,
+        val color: Int
+    ) {
+        var halfWidth: Float = 0f
+    }
 
     override fun drawDataSet(c: Canvas, dataSet: IBarDataSet, index: Int) {
         val trans = mChart.getTransformer(dataSet.axisDependency)
@@ -85,34 +96,25 @@ class RoundedBarChartRenderer(
                 barRect.top = barRect.bottom - minBarHeightPx
             }
 
-            val radius = min(cornerRadiusPx, min(barRect.width() / 2f, barRect.height() / 2f))
-
-            // Create per-corner radii depending on fullRound flag.
-            val radii = if (fullRound) {
-                floatArrayOf(
-                    radius, radius, // Top-left
-                    radius, radius, // Top-right
-                    radius, radius, // Bottom-right
-                    radius, radius  // Bottom-left
-                )
-            } else {
-                floatArrayOf(
-                    radius, radius, // Top-left
-                    radius, radius, // Top-right
-                    0f, 0f,         // Bottom-right
-                    0f, 0f          // Bottom-left
-                )
-            }
+            // 圆角半径随实际柱宽收敛，窄柱也不会变成胶囊。
+            val radius = min(
+                maxCornerRadiusPx,
+                min(barRect.width() * 0.35f, min(barRect.width() / 2f, barRect.height()))
+            )
+            val radii = floatArrayOf(
+                radius, radius, // Top-left
+                radius, radius, // Top-right
+                0f, 0f,         // Bottom-right
+                0f, 0f          // Bottom-left
+            )
 
             val path = Path().apply {
                 reset()
                 addRoundRect(barRect, radii, Path.Direction.CW)
             }
 
-            // Draw filled bar
             c.drawPath(path, mRenderPaint)
 
-            // Draw border if needed
             if (dataSet.barBorderWidth > 0f) {
                 c.drawPath(path, mBarBorderPaint)
             }
@@ -121,21 +123,15 @@ class RoundedBarChartRenderer(
         }
     }
 
-    /**
-     * 复刻 MPAndroidChart v3.1.0 BarChartRenderer#drawValues 的非堆叠柱分支，
-     * 在此基础上增加"标签防重叠"：绘制前用当前画笔测量文本宽度，
-     * 与上一个已绘制标签的水平间距不足（<2dp）、或超出绘图区左右边界时跳过该标签。
-     * 7日/本周等非密集模式直接走 super，绘制结果与库默认完全一致。
-     */
     override fun drawValues(c: Canvas) {
-        if (!denseValueLabels) {
-            super.drawValues(c)
-            return
-        }
         val barData = mChart.barData ?: return
         if (barData.dataSetCount == 0) return
         if (barData.dataSets.any { it.isStacked }) {
             // 本卡片不使用堆叠柱；若未来出现则回退库默认逻辑，保证兼容。
+            super.drawValues(c)
+            return
+        }
+        if (!denseValueLabels) {
             super.drawValues(c)
             return
         }
@@ -146,6 +142,8 @@ class RoundedBarChartRenderer(
         val drawAbove = mChart.isDrawValueAboveBarEnabled
         val contentLeft = mViewPortHandler.contentLeft()
         val contentRight = mViewPortHandler.contentRight()
+
+        val candidates = mutableListOf<LabelCandidate>()
 
         for (i in 0 until barData.dataSetCount) {
             val dataSet = barData.dataSets[i]
@@ -165,42 +163,55 @@ class RoundedBarChartRenderer(
 
             val buffer = mBarBuffers[i]
             val phaseX = mAnimator.phaseX
-            var lastLabelRight = Float.NEGATIVE_INFINITY
 
             var j = 0
             while (j < buffer.buffer.size * phaseX) {
                 val x = (buffer.buffer[j] + buffer.buffer[j + 2]) / 2f
-
                 if (!mViewPortHandler.isInBoundsRight(x)) break
-                if (!mViewPortHandler.isInBoundsY(buffer.buffer[j + 1]) || !mViewPortHandler.isInBoundsLeft(x)) {
+                if (!mViewPortHandler.isInBoundsY(buffer.buffer[j + 1]) ||
+                    !mViewPortHandler.isInBoundsLeft(x)
+                ) {
                     j += 4
                     continue
                 }
 
                 val entry = dataSet.getEntryForIndex(j / 4) as? BarEntry
-                if (entry != null && dataSet.isDrawValuesEnabled) {
+                if (entry != null && dataSet.isDrawValuesEnabled && entry.y > 0f) {
                     val label = dataSet.valueFormatter.getBarLabel(entry)
-                    val halfWidth = mValuePaint.measureText(label) / 2f
-                    val left = x - halfWidth
-                    val right = x + halfWidth
-                    if (label.isNotEmpty() && entry.y > 0f &&
-                        left > lastLabelRight + labelGap &&
-                        left >= contentLeft - edgeTolerance &&
-                        right <= contentRight + edgeTolerance
-                    ) {
-                        lastLabelRight = right
-                        mValuePaint.color = dataSet.getValueTextColor(j / 4)
-                        val y = if (entry.y >= 0f) {
-                            buffer.buffer[j + 1] + posOffset
-                        } else {
-                            buffer.buffer[j + 3] + negOffset
-                        }
-                        c.drawText(label, x, y, mValuePaint)
+                    if (label.isNotEmpty()) {
+                        val candidate = LabelCandidate(
+                            label = label,
+                            x = x,
+                            y = if (entry.y >= 0f) {
+                                buffer.buffer[j + 1] + posOffset
+                            } else {
+                                buffer.buffer[j + 3] + negOffset
+                            },
+                            color = dataSet.getValueTextColor(j / 4)
+                        )
+                        mValuePaint.color = candidate.color
+                        candidate.halfWidth = mValuePaint.measureText(label) / 2f
+                        candidates.add(candidate)
                     }
                 }
                 j += 4
             }
         }
+
+        // 跨数据集（支出/收入）全局按 x 排序后贪心放置，避免同组两柱标签互相压盖。
+        candidates.sortBy { it.x }
+        var lastLabelRight = Float.NEGATIVE_INFINITY
+        candidates.forEach { candidate ->
+            val left = candidate.x - candidate.halfWidth
+            val right = candidate.x + candidate.halfWidth
+            if (left > lastLabelRight + labelGap &&
+                left >= contentLeft - edgeTolerance &&
+                right <= contentRight + edgeTolerance
+            ) {
+                lastLabelRight = right
+                mValuePaint.color = candidate.color
+                c.drawText(candidate.label, candidate.x, candidate.y, mValuePaint)
+            }
+        }
     }
 }
-

@@ -46,7 +46,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/rule_learn_prompt_remark_label"
-            android:textColor="#6F7E95"
+            android:textColor="@color/text_secondary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -56,7 +56,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:lineSpacingExtra="3dp"
-            android:textColor="#25344A"
+            android:textColor="@color/text_primary"
             android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -75,7 +75,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/target_type"
-            android:textColor="#6F7E95"
+            android:textColor="@color/text_secondary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -96,7 +96,7 @@
                 android:minHeight="36dp"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="8dp"
-                android:textColor="#6B7A90"
+                android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
             <TextView
@@ -104,7 +104,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="8dp"
                 android:text="@string/rule_learn_prompt_arrow"
-                android:textColor="#9AA7B9"
+                android:textColor="@color/text_tertiary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -138,7 +138,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/target_category"
-            android:textColor="#6F7E95"
+            android:textColor="@color/text_secondary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -159,7 +159,7 @@
                 android:minHeight="36dp"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="8dp"
-                android:textColor="#6B7A90"
+                android:textColor="@color/text_secondary"
                 android:textSize="13sp" />
 
             <TextView
@@ -167,7 +167,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="8dp"
                 android:text="@string/rule_learn_prompt_arrow"
-                android:textColor="#9AA7B9"
+                android:textColor="@color/text_tertiary"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -193,7 +193,7 @@
         android:layout_marginTop="12dp"
         android:lineSpacingExtra="2dp"
         android:text="@string/rule_learn_prompt_scope_hint"
-        android:textColor="#9AA7B9"
+        android:textColor="@color/text_tertiary"
         android:textSize="12sp" />
 
     <LinearLayout

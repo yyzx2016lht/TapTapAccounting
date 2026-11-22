@@ -301,7 +301,7 @@
                 android:background="@drawable/shape_button_outline"
                 android:gravity="center"
                 android:text="@string/close_symbol"
-                android:textColor="#666666"
+                android:textColor="@color/text_secondary"
                 android:textSize="@dimen/text_size_18" />
 
             <TextView

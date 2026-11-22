@@ -7,7 +7,7 @@
     android:clickable="true"
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
-    app:cardBackgroundColor="#FFFFFF"
+    app:cardBackgroundColor="@color/surface_card"
     app:cardCornerRadius="15dp"
     app:cardElevation="0dp"
     app:strokeColor="#E5EAF2"

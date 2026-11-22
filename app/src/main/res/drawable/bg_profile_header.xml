@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 设置中心顶部渐变 Header 背景：深蓝 → 蓝紫 -->
+<!-- Profile header: 暖纸 → 曜石黑，随主题切换（不再使用冷蓝紫渐变） -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <gradient
         android:type="linear"
         android:angle="135"
-        android:startColor="#1565C0"
-        android:centerColor="#283593"
-        android:endColor="#4527A0" />
+        android:startColor="@color/brand_primary"
+        android:centerColor="@color/brand_primary_dark"
+        android:endColor="@color/obsidian_card_end" />
+    <corners android:radius="@dimen/radius_28" />
 </shape>

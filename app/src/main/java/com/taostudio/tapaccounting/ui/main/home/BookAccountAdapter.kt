@@ -177,7 +177,6 @@ class BookAccountAdapter(
         private val tvSummary: TextView = itemView.findViewById(R.id.tv_book_summary)
         private val etName: EditText = itemView.findViewById(R.id.et_book_name)
         private val tvDefaultTag: TextView = itemView.findViewById(R.id.tv_book_default_tag)
-        private val ivSelected: TextView = itemView.findViewById(R.id.iv_book_selected)
         private val btnSetDefaultInline: TextView = itemView.findViewById(R.id.btn_book_set_default_inline)
         private val btnManage: ImageView = itemView.findViewById(R.id.btn_book_manage)
 
@@ -300,7 +299,6 @@ class BookAccountAdapter(
             )
             foreground.translationX = 0f
             foreground.setBackgroundResource(if (selected) R.drawable.bg_book_item_selected else R.drawable.bg_book_item_normal)
-            ivSelected.visibility = if (selected) View.VISIBLE else View.GONE
 
             val ctx = itemView.context
             if (isAllBook || isCollapsedGroup) {

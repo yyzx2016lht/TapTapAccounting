@@ -98,7 +98,7 @@
             android:background="@drawable/bg_segmented_container"
             android:gravity="center"
             android:text="@string/cancel"
-            android:textColor="#718096"
+            android:textColor="@color/text_secondary"
             android:textSize="16sp"
             android:textStyle="bold" />
 
@@ -111,7 +111,7 @@
             android:background="@drawable/bg_rule_primary_action"
             android:gravity="center"
             android:text="@string/save_sort"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/on_brand_primary"
             android:textSize="16sp"
             android:textStyle="bold" />
     </LinearLayout>

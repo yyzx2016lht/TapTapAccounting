@@ -153,7 +153,7 @@ class AccountingFormController(
         categoryRuleId = currentCategoryRuleId,
         remark = etRemark.text?.toString().orEmpty(),
         fee = etFee.text?.toString().orEmpty(),
-        time = tvTime.text?.toString().orEmpty(),
+        time = if (uiTimeMillis > 0L) uiTimeFullFormat.format(Date(uiTimeMillis)) else tvTime.text?.toString().orEmpty(),
         bookName = tvBook.text?.toString().orEmpty(),
         currencyCode = spCurrency.selectedItem as? String ?: "CNY",
         isRefundMode = isRefundMode,
@@ -194,7 +194,7 @@ class AccountingFormController(
             applyCategoryName(snapshot.categoryName, snapshot.categorySource, snapshot.categoryRuleId)
             etRemark.setText(snapshot.remark)
             etFee.setText(snapshot.fee)
-            tvTime.text = snapshot.time
+            displayUiTimeFromRaw(snapshot.time)
             selectedFormBook = BookAccountManager.resolveWritableBook(
                 ctx,
                 snapshot.bookName.ifBlank { BookAccountManager.getDefaultBook(ctx) },
@@ -218,10 +218,10 @@ class AccountingFormController(
             if (snapshot.refundSourceBill != null) {
                 tvRefundSourceBill?.text =
                     snapshot.refundSourceLabel ?: ctx.getString(R.string.select_refund_bill)
-                tvRefundSourceBill?.setTextColor(Color.parseColor("#E53935"))
+                tvRefundSourceBill?.setTextColor(ctx.getColor(R.color.danger_color))
             } else {
                 tvRefundSourceBill?.text = ctx.getString(R.string.select_refund_bill)
-                tvRefundSourceBill?.setTextColor(Color.parseColor("#888888"))
+                tvRefundSourceBill?.setTextColor(ctx.getColor(R.color.text_secondary))
             }
             updateCategoryBadge()
             updateSaveButtonState()
@@ -728,6 +728,9 @@ class AccountingFormController(
         scope.cancel()
     }
     private var editingBillId: Long? = null
+
+    /** 表单时间行的真实时间戳；显示文本是精简后的 MM-dd HH:mm。 */
+    private var uiTimeMillis: Long = 0L
     private var formExcludeFromStats: Boolean = false
     private var currentCategorySource: String? = null
     private var currentCategoryRuleId: Long? = null
@@ -932,7 +935,7 @@ class AccountingFormController(
             Glide.with(ctx)
                 .load(CategoryIcons.OTHER_ICON)
                 .into(it)
-            it.setColorFilter(Color.parseColor("#90A4AE"))
+            it.setColorFilter(ctx.getColor(R.color.text_tertiary))
         }
     }
 
@@ -1072,7 +1075,7 @@ class AccountingFormController(
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val v = super.getView(position, convertView, parent) as TextView
                 v.textSize = 15f
-                v.setTextColor(Color.parseColor("#333333"))
+                v.setTextColor(ctx.getColor(R.color.text_primary))
                 v.gravity = Gravity.CENTER
                 return v
             }
@@ -1082,7 +1085,7 @@ class AccountingFormController(
                 v.setPadding(32, 32, 32, 32)
                 // 标出当前类型：品牌色 + 加粗 + 浅品牌底（全 App 的"选中态=品牌色"约定）
                 val isCurrent = position == spType.selectedItemPosition
-                v.setTextColor(if (isCurrent) ctx.getColor(R.color.brand_primary) else Color.parseColor("#333333"))
+                v.setTextColor(if (isCurrent) ctx.getColor(R.color.brand_primary) else ctx.getColor(R.color.text_primary))
                 v.setBackgroundColor(if (isCurrent) ctx.getColor(R.color.brand_primary_soft) else Color.TRANSPARENT)
                 v.setTypeface(null, if (isCurrent) Typeface.BOLD else Typeface.NORMAL)
                 return v
@@ -1387,19 +1390,44 @@ class AccountingFormController(
     }
 
     private fun setupDefaults() {
-        tvTime.text = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-            .format(Date(defaultTimeMillis ?: System.currentTimeMillis()))
+        displayUiTime(defaultTimeMillis ?: System.currentTimeMillis())
         if (BookAccountManager.isBookCollapsed(ctx, selectedFormBook)) {
             selectedFormBook = BookAccountManager.getDefaultBook(ctx)
         }
         tvBook.text = selectedFormBook
     }
 
+    /** B-06: 表单时间行只显示「MM-dd HH:mm」，秒数与年份不再挤占视觉。 */
+    private val uiTimeShortFormat: SimpleDateFormat
+        get() = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+
+    private val uiTimeFullFormat: SimpleDateFormat
+        get() = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+
+    private fun displayUiTime(millis: Long) {
+        uiTimeMillis = millis
+        tvTime.text = uiTimeShortFormat.format(Date(millis))
+    }
+
+    private fun displayUiTimeFromRaw(raw: String) {
+        val millis = try {
+            uiTimeFullFormat.parse(raw.trim())?.time
+        } catch (_: Exception) {
+            null
+        }
+        if (millis != null) {
+            displayUiTime(millis)
+        } else {
+            tvTime.text = raw
+        }
+    }
+
     private fun parseUiTimeToMillis(text: String): Long? {
+        if (uiTimeMillis > 0L) return uiTimeMillis
         val value = text.trim()
         if (value.isEmpty()) return null
         return try {
-            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).parse(value)?.time
+            uiTimeFullFormat.parse(value)?.time
         } catch (e: Exception) {
             null
         }
@@ -1699,7 +1727,7 @@ class AccountingFormController(
             val initialTimeMillis = parseUiTimeToMillis(tvTime.text?.toString().orEmpty())
             if (isActivityAlive()) {
                 OverlayDialogs.showCustomTimePicker(ctx, initialTimeMillis = initialTimeMillis) {
-                    tvTime.text = it
+                    displayUiTimeFromRaw(it)
                     updateTimeQuickChipStates()
                 }
             }
@@ -1858,7 +1886,7 @@ class AccountingFormController(
             set(Calendar.MINUTE, timeCal.get(Calendar.MINUTE))
             set(Calendar.SECOND, timeCal.get(Calendar.SECOND))
         }
-        tvTime.text = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(targetCal.time)
+        displayUiTime(targetCal.timeInMillis)
         updateTimeQuickChipStates()
     }
 
@@ -2017,7 +2045,7 @@ class AccountingFormController(
             "还可退 ${symbol}${AmountExpression.format(remaining)} · " +
             "本次 ${symbol}${AmountExpression.format(currentAmount)}"
         tvRefundSourceBill?.text = summary
-        tvRefundSourceBill?.setTextColor(android.graphics.Color.parseColor("#E53935"))
+        tvRefundSourceBill?.setTextColor(ctx.getColor(R.color.danger_color))
         if (fillAmount) {
             if (currentAmount == 0.0) {
                 etMoney.setText(AmountExpression.format(bill.amount))
@@ -2057,7 +2085,7 @@ class AccountingFormController(
         rootView.findViewById<View?>(R.id.line_refund_source)?.visibility = View.GONE
         selectedRefundSourceBill = null
         tvRefundSourceBill?.text = ctx.getString(R.string.select_refund_bill)
-        tvRefundSourceBill?.setTextColor(Color.parseColor("#888888"))
+        tvRefundSourceBill?.setTextColor(ctx.getColor(R.color.text_secondary))
     }
 
     private fun showBookPickerDialog() {
@@ -2179,7 +2207,7 @@ class AccountingFormController(
         }
         content.addView(TextView(themeContext).apply {
             text = ctx.getString(R.string.investment_transfer_hint, targetName)
-            setTextColor(Color.parseColor("#667085"))
+            setTextColor(ctx.getColor(R.color.text_secondary))
             textSize = 14f
         })
 
@@ -2191,7 +2219,7 @@ class AccountingFormController(
         rateRow.addView(TextView(themeContext).apply {
             text = ctx.getString(R.string.annual_interest_rate)
             textSize = 16f
-            setTextColor(Color.parseColor("#1F2A38"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         val etAnnualRate = EditText(themeContext).apply {
@@ -2202,8 +2230,8 @@ class AccountingFormController(
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             hint = ctx.getString(R.string.optional)
             textSize = 16f
-            setTextColor(Color.parseColor("#1F2A38"))
-            setHintTextColor(Color.parseColor("#8A9099"))
+            setTextColor(ctx.getColor(R.color.text_primary))
+            setHintTextColor(ctx.getColor(R.color.text_tertiary))
             background = null
             if (annualInterestRate != 0.0) setText(AmountFormatHelper.formatRate(annualInterestRate))
             layoutParams = LinearLayout.LayoutParams(dp(96), LinearLayout.LayoutParams.WRAP_CONTENT)
@@ -2221,14 +2249,14 @@ class AccountingFormController(
                 id = previousId
                 text = ctx.getString(R.string.investment_rate_use_previous, AmountFormatHelper.formatRate(previousRate))
                 textSize = 15f
-                setTextColor(Color.parseColor("#1F2A38"))
+                setTextColor(ctx.getColor(R.color.text_primary))
                 isChecked = true
             })
             rateModeGroup.addView(RadioButton(themeContext).apply {
                 id = newId
                 text = ctx.getString(R.string.investment_rate_use_new)
                 textSize = 15f
-                setTextColor(Color.parseColor("#1F2A38"))
+                setTextColor(ctx.getColor(R.color.text_primary))
             })
             rateModeGroup.setOnCheckedChangeListener { _, checkedId ->
                 usePreviousRate = checkedId == previousId
@@ -2250,13 +2278,13 @@ class AccountingFormController(
         rateRow.addView(TextView(themeContext).apply {
             text = "%"
             textSize = 16f
-            setTextColor(Color.parseColor("#667085"))
+            setTextColor(ctx.getColor(R.color.text_secondary))
             setPadding(dp(4), 0, 0, 0)
         })
         content.addView(rateRow)
         content.addView(TextView(themeContext).apply {
             text = ctx.getString(R.string.interest_rate_hint)
-            setTextColor(Color.parseColor("#8A9099"))
+            setTextColor(ctx.getColor(R.color.text_tertiary))
             textSize = 12f
             gravity = Gravity.END
         })
@@ -2270,7 +2298,7 @@ class AccountingFormController(
         cycleRow.addView(TextView(themeContext).apply {
             text = ctx.getString(R.string.investment_settlement_cycle)
             textSize = 16f
-            setTextColor(Color.parseColor("#1F2A38"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         val cycleSpinner = Spinner(themeContext).apply {
@@ -2304,7 +2332,7 @@ class AccountingFormController(
 
         startRow = TextView(themeContext).apply {
             textSize = 16f
-            setTextColor(Color.parseColor("#1F2A38"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             setPadding(0, dp(16), 0, dp(8))
             bindRow(this, ctx.getString(R.string.start_calculate_earning), startEarningAt)
             setOnClickListener {
@@ -2320,7 +2348,7 @@ class AccountingFormController(
         }
         payoutRow = TextView(themeContext).apply {
             textSize = 16f
-            setTextColor(Color.parseColor("#667085"))
+            setTextColor(ctx.getColor(R.color.text_secondary))
             setPadding(0, dp(16), 0, dp(8))
         }
         content.addView(startRow)
@@ -2334,7 +2362,7 @@ class AccountingFormController(
         refreshPayoutRow()
         content.addView(TextView(themeContext).apply {
             text = ctx.getString(R.string.investment_default_hint)
-            setTextColor(Color.parseColor("#8A9099"))
+            setTextColor(ctx.getColor(R.color.text_tertiary))
             textSize = 12f
             setPadding(0, dp(10), 0, 0)
         })
@@ -2424,21 +2452,21 @@ class AccountingFormController(
             text = "<"
             textSize = 22f
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#324860"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         val title = TextView(themeContext).apply {
             gravity = Gravity.CENTER
             textSize = 17f
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(Color.parseColor("#24374F"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val btnNext = TextView(themeContext).apply {
             text = ">"
             textSize = 22f
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#324860"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         header.addView(btnPrev)
@@ -2456,7 +2484,7 @@ class AccountingFormController(
                 gravity = Gravity.CENTER
                 textSize = 12f
                 setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(Color.parseColor("#98A2B3"))
+                setTextColor(ctx.getColor(R.color.text_tertiary))
                 layoutParams = GridLayout.LayoutParams().apply {
                     width = 0
                     height = dp(28)
@@ -2514,11 +2542,11 @@ class AccountingFormController(
                             cell.setBackgroundResource(R.drawable.bg_elegant_calendar_day_selected)
                         }
                         cellDay == todayStart -> {
-                            cell.setTextColor(Color.parseColor("#5C6BC0"))
+                            cell.setTextColor(ctx.getColor(R.color.ai_accent))
                             cell.setBackgroundResource(R.drawable.bg_elegant_calendar_day_today)
                         }
                         else -> {
-                            cell.setTextColor(Color.parseColor("#24374F"))
+                            cell.setTextColor(ctx.getColor(R.color.text_primary))
                             cell.background = null
                         }
                     }
@@ -2743,7 +2771,7 @@ class AccountingFormController(
             try {
                 val db = AppDatabase.getDatabase(ctx)
             val writableBook = BookAccountManager.resolveWritableBook(ctx, selectedFormBook)
-            val timeStr = tvTime.text.toString()
+            val timeStr = if (uiTimeMillis > 0L) uiTimeFullFormat.format(Date(uiTimeMillis)) else tvTime.text.toString()
             val parsedTimeLong = try {
                 SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).parse(timeStr)?.time
             } catch (_: Exception) {
@@ -3910,7 +3938,7 @@ class AccountingFormController(
             etFee.setText(if (fee > 0.0) fee.toString() else "")
         }
         val time = json.optString("time", "")
-        if (time.isNotEmpty()) tvTime.text = time
+        if (time.isNotEmpty()) displayUiTimeFromRaw(time)
 
         // 编辑已有账单时恢复账本
         val bookFromJson = json.optString("bookName", "")

@@ -117,7 +117,9 @@ object BillDisplayFormatter {
         originalAmount: Double,
         currency: String
     ): CharSequence {
-        return "-${formatMoney(netAmount.coerceAtLeast(0.0), currency)}"
+        val text = formatMoney(netAmount.coerceAtLeast(0.0), currency)
+        // H-14: 零值退款不显示负号，避免出现 "-¥0.00"。
+        return if (netAmount > 0.0) "-$text" else text
     }
 
     fun buildRefundFlowRemark(baseRemark: String, refunds: List<Bill>): String {

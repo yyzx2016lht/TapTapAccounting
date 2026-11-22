@@ -9,7 +9,8 @@
     <RelativeLayout
         android:id="@+id/budget_top_bar"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
         android:background="@color/surface_card"
         android:paddingHorizontal="12dp">
 
@@ -41,14 +42,30 @@
                 android:src="@drawable/ic_chevron_left"
                 app:tint="@color/stats_segmented_text_inactive" />
 
-            <TextView
-                android:id="@+id/tv_budget_month"
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="6dp"
-                android:textColor="@color/stats_segmented_text_active"
-                android:textSize="@dimen/text_size_16"
-                android:textStyle="bold" />
+                android:gravity="center"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tv_budget_month"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/stats_segmented_text_active"
+                    android:textSize="@dimen/text_size_16"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_budget_book"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="@dimen/text_size_11" />
+            </LinearLayout>
 
             <ImageView
                 android:id="@+id/btn_next_month"
@@ -282,7 +299,7 @@
                             android:insetBottom="0dp"
                             android:paddingHorizontal="20dp"
                             android:text="@string/budget_set_total"
-                            android:textColor="#FFFFFF"
+                            android:textColor="@color/on_brand_primary"
                             android:textSize="@dimen/text_size_13"
                             app:backgroundTint="@color/brand_primary"
                             app:cornerRadius="20dp" />

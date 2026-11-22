@@ -6,19 +6,19 @@
     android:viewportHeight="10">
 
     <path
-        android:fillColor="#F9FBFF"
+        android:fillColor="@color/surface_card"
         android:pathData="M1,9 L10,1 L19,9 Z" />
 
     <path
         android:pathData="M1,9 L10,1"
-        android:strokeColor="#E7EDF8"
+        android:strokeColor="@color/card_stroke"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="1" />
 
     <path
         android:pathData="M10,1 L19,9"
-        android:strokeColor="#E7EDF8"
+        android:strokeColor="@color/card_stroke"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="1" />

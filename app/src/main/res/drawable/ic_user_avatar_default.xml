@@ -1,18 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 默认头像。原为 #3B82F6（Tailwind 蓝），与 App 自身品牌色 #5C6BC0
-     及徽章色板均不属同一体系，改为品牌主色。 -->
+<!-- 用户默认头像：浅色暖灰圆底 + 深色人像；深色深暖灰圆底 + 暖白人像 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"
     android:viewportWidth="48"
     android:viewportHeight="48">
     <path
-        android:fillColor="@color/brand_primary"
+        android:fillColor="@color/avatar_user_bg"
         android:pathData="M24,4C12.95,4 4,12.95 4,24C4,35.05 12.95,44 24,44C35.05,44 44,35.05 44,24C44,12.95 35.05,4 24,4Z" />
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="@color/avatar_user_icon"
         android:pathData="M24,13.5C20.97,13.5 18.5,15.97 18.5,19C18.5,22.03 20.97,24.5 24,24.5C27.03,24.5 29.5,22.03 29.5,19C29.5,15.97 27.03,13.5 24,13.5Z" />
     <path
-        android:fillColor="#FFFFFF"
+        android:fillColor="@color/avatar_user_icon"
         android:pathData="M15.5,34.5C16.6,29.8 19.9,26.5 24,26.5C28.1,26.5 31.4,29.8 32.5,34.5C29.8,36.6 27.1,37.5 24,37.5C20.9,37.5 18.2,36.6 15.5,34.5Z" />
 </vector>

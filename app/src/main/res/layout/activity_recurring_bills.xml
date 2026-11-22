@@ -9,7 +9,8 @@
     <RelativeLayout
         android:id="@+id/recurring_top_bar"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
         android:background="@color/surface_card"
         android:paddingHorizontal="12dp">
 

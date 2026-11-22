@@ -163,19 +163,31 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal">
 
-            <View
-                android:id="@+id/indicator_mode_month"
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="2dp"
-                android:layout_weight="1"
-                android:background="@color/stats_segmented_text_active" />
+                android:layout_weight="1">
 
-            <View
-                android:id="@+id/indicator_mode_year"
+                <View
+                    android:id="@+id/indicator_mode_month"
+                    android:layout_width="28dp"
+                    android:layout_height="2dp"
+                    android:layout_gravity="center_horizontal"
+                    android:background="@color/stats_segmented_text_active" />
+            </FrameLayout>
+
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="2dp"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
+                android:layout_weight="1">
+
+                <View
+                    android:id="@+id/indicator_mode_year"
+                    android:layout_width="28dp"
+                    android:layout_height="2dp"
+                    android:layout_gravity="center_horizontal"
+                    android:background="@android:color/transparent" />
+            </FrameLayout>
         </LinearLayout>
     </LinearLayout>
 

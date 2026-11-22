@@ -42,8 +42,10 @@ import com.taostudio.tapaccounting.logic.BudgetCategoryOptions
 import com.taostudio.tapaccounting.logic.MemberBudgetAllocation
 import com.taostudio.tapaccounting.logic.SharedBudgetDisplayDefaultPolicy
 import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flatMapLatest
@@ -85,6 +87,7 @@ class BudgetManageActivity : AppCompatActivity() {
     private lateinit var rvBudgets: RecyclerView
     private lateinit var tvEmpty: TextView
     private lateinit var tvMonth: TextView
+    private lateinit var tvBook: TextView
     private lateinit var layoutSummary: View
     private lateinit var layoutSummaryEmpty: View
     private lateinit var tvSummaryStatus: TextView
@@ -94,6 +97,7 @@ class BudgetManageActivity : AppCompatActivity() {
     private lateinit var tvSummaryRemaining: TextView
     private lateinit var tvSummaryDetail: TextView
     private lateinit var progressSummary: ProgressBar
+    private var aiAnalysisJob: Job? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -118,6 +122,7 @@ class BudgetManageActivity : AppCompatActivity() {
         rvBudgets.layoutManager = LinearLayoutManager(this)
         tvEmpty = findViewById(R.id.tv_budget_empty)
         tvMonth = findViewById(R.id.tv_budget_month)
+        tvBook = findViewById(R.id.tv_budget_book)
         layoutSummary = findViewById(R.id.layout_budget_summary)
         layoutSummaryEmpty = findViewById(R.id.layout_budget_summary_empty)
         tvSummaryStatus = findViewById(R.id.tv_budget_summary_status)
@@ -132,7 +137,8 @@ class BudgetManageActivity : AppCompatActivity() {
         val btnAiBudget = findViewById<View>(R.id.btn_ai_budget)
         val btnAdd = findViewById<View>(R.id.btn_add_budget)
 
-        tvMonth.text = yearMonth
+        tvMonth.text = formatMonthLabel(yearMonth)
+        tvBook.text = currentBook.ifBlank { getString(R.string.all_books) }
         findViewById<View>(R.id.btn_prev_month).setOnClickListener { shiftMonth(-1) }
         findViewById<View>(R.id.btn_next_month).setOnClickListener { shiftMonth(1) }
         findViewById<View>(R.id.btn_budget_year).apply {
@@ -281,7 +287,16 @@ class BudgetManageActivity : AppCompatActivity() {
         yearMonthFlow.value = String.format(
             Locale.US, "%04d-%02d", calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1
         )
-        tvMonth.text = yearMonth
+        tvMonth.text = formatMonthLabel(yearMonth)
+    }
+
+    /** S-05: 月度预算页明确显示「YYYY 年 M 月预算」，而不是裸 "2026-03"。 */
+    private fun formatMonthLabel(raw: String): String {
+        val parts = raw.split('-')
+        if (parts.size < 2) return raw
+        val year = parts[0].toIntOrNull() ?: return raw
+        val month = parts[1].toIntOrNull() ?: return raw
+        return getString(R.string.budget_month_title_fmt, year, month)
     }
 
     private fun loadBudgets() {
@@ -483,27 +498,67 @@ class BudgetManageActivity : AppCompatActivity() {
             Toast.makeText(this, getString(R.string.budget_ai_no_key), Toast.LENGTH_SHORT).show()
             return
         }
-        lifecycleScope.launch {
-            Toast.makeText(this@BudgetManageActivity, getString(R.string.budget_ai_loading), Toast.LENGTH_SHORT).show()
-            val result = runCatching {
-                val (prompt, expenseCategories) = withContext(Dispatchers.IO) {
-                    val db = AppDatabase.getDatabase(this@BudgetManageActivity)
-                    val categories = CategoryRepository(db.categoryDao()).getCategoriesListByType(0)
-                    buildBudgetAiPrompt() to categories
+        if (aiAnalysisJob?.isActive == true) return
+
+        val density = resources.displayMetrics.density
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                (24 * density).toInt(),
+                (20 * density).toInt(),
+                (24 * density).toInt(),
+                (8 * density).toInt()
+            )
+        }
+        panel.addView(ProgressBar(this).apply {
+            isIndeterminate = true
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { gravity = android.view.Gravity.CENTER_HORIZONTAL }
+        })
+        panel.addView(TextView(this).apply {
+            text = getString(R.string.budget_ai_loading)
+            setTextColor(getColor(R.color.text_secondary))
+            textSize = 13f
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            setPadding(0, (12 * density).toInt(), 0, 0)
+        })
+
+        val loadingDialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.budget_tool_ai_desc))
+            .setView(panel)
+            .setNegativeButton(getString(R.string.cancel)) { _, _ -> aiAnalysisJob?.cancel() }
+            .setCancelable(true)
+            .create()
+        loadingDialog.setOnCancelListener { aiAnalysisJob?.cancel() }
+
+        aiAnalysisJob = lifecycleScope.launch {
+            loadingDialog.show()
+            try {
+                val result = runCatching {
+                    val (prompt, expenseCategories) = withContext(Dispatchers.IO) {
+                        val db = AppDatabase.getDatabase(this@BudgetManageActivity)
+                        val categories = CategoryRepository(db.categoryDao()).getCategoriesListByType(0)
+                        buildBudgetAiPrompt() to categories
+                    }
+                    val content = withContext(Dispatchers.IO) {
+                        AIService.simpleChat(this@BudgetManageActivity, prompt)
+                    }
+                    content to expenseCategories
                 }
-                val content = withContext(Dispatchers.IO) {
-                    AIService.simpleChat(this@BudgetManageActivity, prompt)
+                result.onSuccess { (content, expenseCategories) ->
+                    showAiBudgetResult(content, expenseCategories)
+                }.onFailure { error ->
+                    if (error is CancellationException) throw error
+                    Toast.makeText(
+                        this@BudgetManageActivity,
+                        getString(R.string.budget_ai_failed, error.message ?: error.javaClass.simpleName),
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
-                content to expenseCategories
-            }
-            result.onSuccess { (content, expenseCategories) ->
-                showAiBudgetResult(content, expenseCategories)
-            }.onFailure { error ->
-                Toast.makeText(
-                    this@BudgetManageActivity,
-                    getString(R.string.budget_ai_failed, error.message ?: error.javaClass.simpleName),
-                    Toast.LENGTH_LONG
-                ).show()
+            } finally {
+                runCatching { loadingDialog.dismiss() }
             }
         }
     }

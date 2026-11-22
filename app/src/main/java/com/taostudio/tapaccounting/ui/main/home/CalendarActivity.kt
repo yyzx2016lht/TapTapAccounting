@@ -1067,13 +1067,13 @@ class CalendarActivity : AppCompatActivity() {
                 }
 
                 val density = resources.displayMetrics.density
-                val bgColor = if (selected) getColor(R.color.surface_card) else buildCellBackgroundColor(dateStr, summary)
+                val bgColor = if (selected) getColor(R.color.ai_accent_soft) else buildCellBackgroundColor(dateStr, summary)
                 layoutCell.background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = 10f * density
                     setColor(bgColor)
                     when {
-                        selected -> setStroke((1.5f * density).toInt().coerceAtLeast(1), getColor(R.color.brand_primary))
+                        selected -> setStroke((1.5f * density).toInt().coerceAtLeast(1), getColor(R.color.ai_accent))
                         isToday -> setStroke((1f * density).toInt().coerceAtLeast(1), getColor(R.color.ai_accent))
                     }
                 }
@@ -1081,7 +1081,7 @@ class CalendarActivity : AppCompatActivity() {
                 tvDayNumber.setTextColor(
                     when {
                         isToday -> getColor(R.color.ai_accent)
-                        selected -> getColor(R.color.brand_primary)
+                        selected -> getColor(R.color.text_primary)
                         else -> getColor(R.color.text_primary)
                     }
                 )

@@ -32,6 +32,6 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="@string/name_label"
-        android:textColor="#66758B"
+        android:textColor="@color/text_secondary"
         android:textSize="11sp" />
 </LinearLayout>

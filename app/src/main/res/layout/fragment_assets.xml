@@ -78,7 +78,7 @@
         android:layout_height="match_parent"
         android:clipToPadding="false"
         android:overScrollMode="never"
-        android:paddingBottom="96dp"
+        android:paddingBottom="@dimen/floating_nav_bottom_clearance"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <LinearLayout
@@ -161,7 +161,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
                     android:layout_marginTop="16dp"
-                    android:background="#2E2E32" />
+                    android:background="@color/obsidian_card_divider" />
 
                 <LinearLayout
                     android:id="@+id/layout_assets_summary_row"
@@ -202,7 +202,7 @@
                         android:layout_height="28dp"
                         android:layout_gravity="center_vertical"
                         android:layout_marginHorizontal="14dp"
-                        android:background="#2E2E32" />
+                        android:background="@color/obsidian_card_divider" />
 
                     <LinearLayout
                         android:layout_width="0dp"

@@ -34,6 +34,7 @@
     <color name="ai_accent">#2DD4BF</color>
     <color name="ai_accent_soft">#132B28</color>
     <color name="ai_accent_border">#1F4A45</color>
+    <color name="on_ai_accent">#131312</color>
 
     <!-- Domain: accounting semantic colors (dark-mode high contrast) -->
     <color name="expense_color">#F87171</color>
@@ -48,11 +49,11 @@
     <color name="success_color">#4ADE80</color>
     <color name="danger_color">#F87171</color>
 
-    <!-- Switch tokens -->
+    <!-- Switch tokens: 3-state on warm charcoal -->
     <color name="switch_thumb_checked">#131312</color>
-    <color name="switch_thumb_unchecked">#D4D3CE</color>
-    <color name="switch_track_checked">#F4F3EE</color>
-    <color name="switch_track_unchecked">#3E3D37</color>
+    <color name="switch_thumb_unchecked">#A8A29A</color>
+    <color name="switch_track_checked">#2DD4BF</color>
+    <color name="switch_track_unchecked">#343430</color>
 
     <!-- Form: accounting workbench -->
     <color name="form_row_press">#14FFFFFF</color>
@@ -77,8 +78,8 @@
     <color name="nav_item_unselected">#8E8C85</color>
 
     <!-- Obsidian financial card -->
-    <color name="obsidian_card_start">#1C1C1A</color>
-    <color name="obsidian_card_end">#2B2B28</color>
+    <color name="obsidian_card_start">#232320</color>
+    <color name="obsidian_card_end">#1B1B19</color>
     <color name="obsidian_card_stroke">#3E3D37</color>
     <color name="obsidian_card_label">#9C9A93</color>
     <color name="obsidian_card_text">#F4F3EE</color>
@@ -89,7 +90,7 @@
     <!-- Home -->
     <color name="home_empty_subtitle">#9C9A93</color>
     <color name="home_empty_title">#D4D3CE</color>
-    <color name="home_sticky_topbar_bg">#131312</color>
+    <color name="home_sticky_topbar_bg">#F2131312</color>
     <color name="home_header_label">#D4D3CE</color>
     <color name="home_header_value">#FFFFFF</color>
     <color name="home_item_press_bg">#12FFFFFF</color>
@@ -173,6 +174,10 @@
     <color name="shared_dialog_note">#9C9A93</color>
 
     <!-- Chat (dark, warm charcoal aligned) -->
+    <color name="avatar_user_bg">#3A3833</color>
+    <color name="avatar_user_icon">#F4F3EE</color>
+    <color name="avatar_ai_bg">#232320</color>
+    <color name="avatar_ai_icon">@color/ai_accent</color>
     <color name="chat_page_bg">#131312</color>
     <color name="chat_toolbar_bg">#131312</color>
     <color name="chat_input_bar_bg">#131312</color>

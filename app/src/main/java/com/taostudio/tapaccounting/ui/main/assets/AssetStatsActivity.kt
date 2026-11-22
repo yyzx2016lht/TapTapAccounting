@@ -219,8 +219,8 @@ class AssetStatsActivity : AppCompatActivity() {
         )
     }
     private val piePalette = listOf(
-        "#26C6DA", "#66BB6A", "#42A5F5", "#FFB74D", "#FF7043", "#7E57C2",
-        "#29B6F6", "#9CCC65", "#5C6BC0", "#EC407A", "#AB47BC", "#FFA726"
+        "#0D9488", "#DC4C3E", "#D97706", "#15803D", "#7C3AED", "#A16207",
+        "#C2410C", "#52525B", "#2DD4BF", "#F87171", "#FBBF24", "#A1A1AA"
     ).map { Color.parseColor(it) }
 
     private data class PieRenderModel(
@@ -360,13 +360,19 @@ class AssetStatsActivity : AppCompatActivity() {
 
         btnBarExpense.setOnClickListener {
             barMode = ChartMode.EXPENSE
+            pieMode = ChartMode.EXPENSE
             updateBarToggleState()
+            updatePieToggleState()
             renderBarChart(filteredBills())
+            renderPieChartAsync(currentFilterCacheKey(), filteredBills())
         }
         btnBarIncome.setOnClickListener {
             barMode = ChartMode.INCOME
+            pieMode = ChartMode.INCOME
             updateBarToggleState()
+            updatePieToggleState()
             renderBarChart(filteredBills())
+            renderPieChartAsync(currentFilterCacheKey(), filteredBills())
         }
         btnPieExpense.setOnClickListener {
             pieMode = ChartMode.EXPENSE
@@ -557,7 +563,7 @@ class AssetStatsActivity : AppCompatActivity() {
         barChart.axisRight.isEnabled = false
         barChart.legend.isEnabled = false
         barChart.setNoDataText(getString(R.string.no_chart_data))
-        barChart.setNoDataTextColor(Color.parseColor("#9AA0A6"))
+        barChart.setNoDataTextColor(getColor(R.color.text_tertiary))
         barChart.setDrawGridBackground(false)
         barChart.setTouchEnabled(true)
         barChart.isDragEnabled = false
@@ -576,17 +582,21 @@ class AssetStatsActivity : AppCompatActivity() {
 
         barChart.xAxis.position = XAxis.XAxisPosition.BOTTOM
         barChart.xAxis.gridColor = Color.TRANSPARENT
-        barChart.xAxis.textColor = Color.parseColor("#757D88")
+        barChart.xAxis.textColor = getColor(R.color.text_tertiary)
         barChart.xAxis.textSize = 10f
         barChart.xAxis.setGranularityEnabled(true)
         barChart.xAxis.granularity = 1f
         barChart.xAxis.setDrawAxisLine(true)
-        barChart.xAxis.axisLineColor = Color.parseColor("#B7BEC7")
+        barChart.xAxis.axisLineColor = getColor(R.color.divider_soft)
         barChart.xAxis.axisLineWidth = 0.8f
         barChart.xAxis.setCenterAxisLabels(false)
         barChart.xAxis.setAvoidFirstLastClipping(false)
         barChart.xAxis.setDrawGridLines(false)
         barChart.setExtraOffsets(0f, 0f, 0f, 0f)
+        // A-06: 复用首页同一套顶部圆角柱状渲染器，保证全站图表风格一致。
+        barChart.renderer = com.taostudio.tapaccounting.ui.main.home.RoundedBarChartRenderer(
+            barChart, barChart.animator, barChart.viewPortHandler
+        )
 
         barMarker = AssetBarMarkerView(this) { index ->
             buildBarMarkerText(index)
@@ -620,8 +630,9 @@ class AssetStatsActivity : AppCompatActivity() {
         pieChart.description.isEnabled = false
         pieChart.legend.isEnabled = false
         pieChart.isDrawHoleEnabled = true
-        pieChart.setHoleColor(Color.TRANSPARENT)
+        pieChart.setHoleColor(getColor(R.color.surface_card))
         pieChart.setUsePercentValues(true)
+        pieChart.setTransparentCircleColor(getColor(R.color.surface_card))
         pieChart.setTransparentCircleAlpha(0)
         pieChart.holeRadius = 58f
         pieChart.rotationAngle = 270f
@@ -629,7 +640,7 @@ class AssetStatsActivity : AppCompatActivity() {
         pieChart.setEntryLabelColor(Color.TRANSPARENT)
         pieChart.setExtraOffsets(20f, 14f, 20f, 16f)
         pieChart.setNoDataText(getString(R.string.no_chart_data))
-        pieChart.setNoDataTextColor(Color.parseColor("#9AA0A6"))
+        pieChart.setNoDataTextColor(getColor(R.color.text_tertiary))
         pieChart.setOnChartValueSelectedListener(object : OnChartValueSelectedListener {
             override fun onValueSelected(e: Entry?, h: Highlight?) {
                 val label = (e as? PieEntry)?.label ?: return
@@ -846,11 +857,11 @@ class AssetStatsActivity : AppCompatActivity() {
         fun updateDateField(view: TextView, value: Long?, placeholder: String) {
             if (value == null) {
                 view.text = placeholder
-                view.setTextColor(Color.parseColor("#8A97A8"))
+                view.setTextColor(view.context.getColor(R.color.text_tertiary))
                 view.setTypeface(null, Typeface.BOLD)
             } else {
                 view.text = dfDateLabel.format(Date(value))
-                view.setTextColor(Color.parseColor("#22324A"))
+                view.setTextColor(view.context.getColor(R.color.text_primary))
                 view.setTypeface(null, Typeface.BOLD)
             }
         }
@@ -1397,9 +1408,9 @@ class AssetStatsActivity : AppCompatActivity() {
         tvBalance.text = BillDisplayFormatter.formatMoney(balance, currentAsset?.currency ?: "CNY")
         tvBalance.setTextColor(
             when {
-                balance > 0 -> Color.parseColor("#159C5B")
-                balance < 0 -> Color.parseColor("#D64545")
-                else -> Color.parseColor("#111827")
+                balance > 0 -> getColor(R.color.income_color)
+                balance < 0 -> getColor(R.color.expense_color)
+                else -> getColor(R.color.text_primary)
             }
         )
     }
@@ -1440,16 +1451,16 @@ class AssetStatsActivity : AppCompatActivity() {
         val entries = values.mapIndexed { index, amount -> BarEntry(index.toFloat(), amount) }
         val dataSet = BarDataSet(entries, "")
         dataSet.color = if (barMode == ChartMode.EXPENSE) {
-            Color.parseColor("#E85A67")
+            getColor(R.color.expense_color)
         } else {
-            Color.parseColor("#2DB875")
+            getColor(R.color.income_color)
         }
         dataSet.setDrawValues(periodMode == PeriodMode.YEAR)
         dataSet.valueTextSize = 7.5f
         dataSet.valueTextColor = if (barMode == ChartMode.EXPENSE) {
-            Color.parseColor("#B95D68")
+            getColor(R.color.expense_color)
         } else {
-            Color.parseColor("#2D8F62")
+            getColor(R.color.income_color)
         }
         dataSet.valueFormatter = object : ValueFormatter() {
             override fun getBarLabel(barEntry: BarEntry?): String {
@@ -1457,7 +1468,7 @@ class AssetStatsActivity : AppCompatActivity() {
                 return shortenAmount(barEntry.y.toDouble())
             }
         }
-        dataSet.highLightColor = Color.parseColor("#7F2D3A")
+        dataSet.highLightColor = getColor(R.color.ai_accent)
         dataSet.highLightAlpha = 255
 
         val barData = BarData(dataSet).apply { barWidth = if (periodMode == PeriodMode.YEAR) 0.86f else 0.82f }
@@ -1954,13 +1965,13 @@ class AssetStatsActivity : AppCompatActivity() {
         if (barMode == ChartMode.EXPENSE) {
             btnBarExpense.background = getDrawable(R.drawable.bg_stats_toggle_selected)
             btnBarIncome.background = ColorDrawable(Color.TRANSPARENT)
-            btnBarExpense.setTextColor(Color.parseColor("#111827"))
-            btnBarIncome.setTextColor(Color.parseColor("#8B93A1"))
+            btnBarExpense.setTextColor(getColor(R.color.text_primary))
+            btnBarIncome.setTextColor(getColor(R.color.text_secondary))
         } else {
             btnBarIncome.background = getDrawable(R.drawable.bg_stats_toggle_selected)
             btnBarExpense.background = ColorDrawable(Color.TRANSPARENT)
-            btnBarIncome.setTextColor(Color.parseColor("#111827"))
-            btnBarExpense.setTextColor(Color.parseColor("#8B93A1"))
+            btnBarIncome.setTextColor(getColor(R.color.text_primary))
+            btnBarExpense.setTextColor(getColor(R.color.text_secondary))
         }
     }
 
@@ -1968,13 +1979,13 @@ class AssetStatsActivity : AppCompatActivity() {
         if (pieMode == ChartMode.EXPENSE) {
             btnPieExpense.background = getDrawable(R.drawable.bg_stats_toggle_selected)
             btnPieIncome.background = ColorDrawable(Color.TRANSPARENT)
-            btnPieExpense.setTextColor(Color.parseColor("#111827"))
-            btnPieIncome.setTextColor(Color.parseColor("#8B93A1"))
+            btnPieExpense.setTextColor(getColor(R.color.text_primary))
+            btnPieIncome.setTextColor(getColor(R.color.text_secondary))
         } else {
             btnPieIncome.background = getDrawable(R.drawable.bg_stats_toggle_selected)
             btnPieExpense.background = ColorDrawable(Color.TRANSPARENT)
-            btnPieIncome.setTextColor(Color.parseColor("#111827"))
-            btnPieExpense.setTextColor(Color.parseColor("#8B93A1"))
+            btnPieIncome.setTextColor(getColor(R.color.text_primary))
+            btnPieExpense.setTextColor(getColor(R.color.text_secondary))
         }
     }
 
@@ -2204,7 +2215,7 @@ class AssetStatsActivity : AppCompatActivity() {
                     ColorDrawable(Color.TRANSPARENT)
                 }
                 tvChip.setTextColor(
-                    if (selected) Color.parseColor("#2B7DE9") else Color.parseColor("#7D8694")
+                    if (selected) tvChip.context.getColor(R.color.ai_accent) else tvChip.context.getColor(R.color.text_secondary)
                 )
                 itemView.setOnClickListener { onClick(item) }
             }
@@ -2549,16 +2560,16 @@ class AssetStatsActivity : AppCompatActivity() {
                 }
                 tvAmount.setTextColor(
                     when {
-                        bill.excludeFromStats -> Color.parseColor("#9AA1AA")
-                        isRefund -> Color.parseColor("#9AA1AA")
+                        bill.excludeFromStats -> itemView.context.getColor(R.color.text_tertiary)
+                        isRefund -> itemView.context.getColor(R.color.text_tertiary)
                         bill.type == Bill.TYPE_EXPENSE -> BillColors.expense
                         bill.type == Bill.TYPE_INCOME -> BillColors.income
-                        else -> Color.parseColor("#757575")
+                        else -> itemView.context.getColor(R.color.text_secondary)
                     }
                 )
-                tvCategory.setTextColor(if (isRefund) Color.parseColor("#8E98A3") else Color.parseColor("#333333"))
-                tvDetail.setTextColor(if (isRefund) Color.parseColor("#A1A8AF") else Color.parseColor("#999999"))
-                tvAsset.setTextColor(if (isRefund) Color.parseColor("#A1A8AF") else Color.parseColor("#999999"))
+                tvCategory.setTextColor(if (isRefund) itemView.context.getColor(R.color.text_secondary) else itemView.context.getColor(R.color.text_primary))
+                tvDetail.setTextColor(if (isRefund) itemView.context.getColor(R.color.text_tertiary) else itemView.context.getColor(R.color.text_tertiary))
+                tvAsset.setTextColor(if (isRefund) itemView.context.getColor(R.color.text_tertiary) else itemView.context.getColor(R.color.text_tertiary))
 
                 tvAsset.text = transferFlow
 
@@ -2588,10 +2599,10 @@ class AssetStatsActivity : AppCompatActivity() {
                     setIconContainerSizeDp(44, 44)
                     setIconSizeDp(21)
                     val iconTint = when {
-                        isRefund -> Color.parseColor("#8E98A3")
+                        isRefund -> itemView.context.getColor(R.color.text_secondary)
                         bill.type == Bill.TYPE_EXPENSE -> BillColors.expense
                         bill.type == Bill.TYPE_INCOME -> BillColors.income
-                        else -> Color.parseColor("#9E9E9E")
+                        else -> itemView.context.getColor(R.color.text_tertiary)
                     }
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                         ivIcon.imageTintList = null

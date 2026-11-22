@@ -326,6 +326,7 @@ class HomeFragment : Fragment() {
         capturePendingObserver = observer
         tracker.addObserver(observer)
         rvTransactions = view.findViewById(R.id.rvTransactions)
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(rvTransactions)
         layoutEmptyView = layoutInflater.inflate(R.layout.item_home_empty, null, false)
         btnEmptyAddBill = layoutEmptyView.findViewById(R.id.btnEmptyAddBill)
         tvEmptyTitle = layoutEmptyView.findViewById(R.id.tv_empty_title)

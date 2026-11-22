@@ -12,7 +12,7 @@
         android:text="@string/select_chat_model"
         android:textSize="16sp"
         android:textStyle="bold"
-        android:textColor="#25344A"
+        android:textColor="@color/text_primary"
         android:paddingHorizontal="12dp"
         android:paddingTop="4dp"
         android:paddingBottom="10dp" />
@@ -51,7 +51,7 @@
         android:layout_height="120dp"
         android:gravity="center"
         android:text="@string/no_matching_model"
-        android:textColor="#8A98AD"
+        android:textColor="@color/text_tertiary"
         android:textSize="14sp"
         android:visibility="gone" />
 
@@ -63,7 +63,7 @@
         android:gravity="center"
         android:text="@string/cancel"
         android:textSize="14sp"
-        android:textColor="#6F7E95"
+        android:textColor="@color/text_secondary"
         android:paddingVertical="10dp" />
 
 </LinearLayout>

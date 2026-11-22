@@ -162,11 +162,13 @@ class BudgetYearActivity : AppCompatActivity() {
                         neutral
                     )
                     tvBudgetLabel.setText(R.string.budget_amount_short)
-                    tvBudget.text = "—"
-                    tvSpent.text = "—"
+                    tvBudget.text = context.getString(R.string.budget_not_set_short)
+                    tvBudget.setTextColor(context.getColor(R.color.text_secondary))
+                    tvSpent.text = context.getString(R.string.budget_not_set_short)
+                    tvSpent.setTextColor(context.getColor(R.color.text_secondary))
                     tvRemainingLabel.setText(R.string.budget_surplus_short)
-                    tvRemaining.text = "—"
-                    tvRemaining.setTextColor(context.getColor(R.color.stats_segmented_text_active))
+                    tvRemaining.text = context.getString(R.string.budget_not_set_short)
+                    tvRemaining.setTextColor(context.getColor(R.color.text_secondary))
                     BudgetUi.bindProgress(progress, 0.0, 0.0, neutral)
                     tvHint.setText(
                         if (summary.mixedCurrency) R.string.budget_period_mixed_currency

@@ -63,7 +63,7 @@
         android:layout_height="48dp"
         android:layout_marginTop="14dp"
         android:text="@string/save"
-        android:textColor="#FFFFFF"
+        android:textColor="@color/on_brand_primary"
         android:textSize="@dimen/text_size_14"
         app:backgroundTint="@color/brand_primary"
         app:cornerRadius="12dp" />

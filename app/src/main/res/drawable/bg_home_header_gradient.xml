@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 默认回退底：沉稳靛蓝，不再刺眼荧光蓝；账本自定义色由代码覆盖 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <gradient
         android:angle="305"
-        android:startColor="#5F8DFF"
-        android:centerColor="#4B72F0"
-        android:endColor="#3658D9" />
+        android:startColor="#4866B0"
+        android:centerColor="#375197"
+        android:endColor="#2B417E" />
 </shape>

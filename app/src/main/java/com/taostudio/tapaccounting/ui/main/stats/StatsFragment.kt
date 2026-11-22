@@ -208,12 +208,14 @@ class StatsFragment : Fragment() {
         }
     }
 
+    // 方案 B 暖色序列（浅色）：鼠尾草青 / 赤陶红 / 琥珀 / 松针绿 / 紫 / 赭黄 / 砖橙 / 石墨
     private val lightChartColors = listOf(
-        "#3B5BDB", "#0284C7", "#12A150", "#D97706", "#E5484D", "#7C3AED", "#0D9488", "#EA580C"
+        "#0D9488", "#DC4C3E", "#D97706", "#15803D", "#7C3AED", "#A16207", "#C2410C", "#52525B"
     ).map { Color.parseColor(it) }
 
+    // 深色对应提亮版，保证深色底上仍清晰可辨
     private val darkChartColors = listOf(
-        "#6C8CFF", "#38BDF8", "#34D399", "#FBBF24", "#F87171", "#A78BFA", "#2DD4BF", "#FB923C"
+        "#2DD4BF", "#F87171", "#FBBF24", "#4ADE80", "#A78BFA", "#FCD34D", "#FB923C", "#A1A1AA"
     ).map { Color.parseColor(it) }
 
     private val chartColors: List<Int>
@@ -1246,9 +1248,11 @@ class StatsFragment : Fragment() {
         pieChart.description.isEnabled = false
         pieChart.legend.isEnabled = false
         pieChart.isDrawHoleEnabled = true
-        pieChart.setHoleColor(Color.TRANSPARENT)
+        pieChart.setHoleColor(ContextCompat.getColor(requireContext(), R.color.surface_card))
         pieChart.setUsePercentValues(true)
+        pieChart.setTransparentCircleColor(ContextCompat.getColor(requireContext(), R.color.surface_card))
         pieChart.setTransparentCircleAlpha(0)
+        pieChart.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.text_primary))
         pieChart.holeRadius = 58f
         pieChart.rotationAngle = 270f
         pieChart.isRotationEnabled = true

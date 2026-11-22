@@ -47,10 +47,18 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:text="·"
+                        android:textColor="@color/text_tertiary"
+                        android:textSize="@dimen/text_size_13" />
+
+                    <TextView
                         android:id="@+id/tvChartTotal"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
+                        android:layout_marginStart="6dp"
                         android:fontFeatureSettings="tnum"
                         android:text="¥0.00"
                         android:textColor="@color/text_secondary"

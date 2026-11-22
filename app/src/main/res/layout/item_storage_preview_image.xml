@@ -9,7 +9,7 @@
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="110dp"
-        app:cardBackgroundColor="#FFFFFF"
+        app:cardBackgroundColor="@color/surface_card"
         app:cardCornerRadius="12dp"
         app:cardElevation="0dp"
         app:strokeColor="#DEE6F2"

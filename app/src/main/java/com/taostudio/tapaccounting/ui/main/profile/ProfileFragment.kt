@@ -85,7 +85,7 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         scroll?.let {
             com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(
                 it,
-                extraBottomPx = (92f * resources.displayMetrics.density).toInt()
+                extraBottomPx = (112f * resources.displayMetrics.density).toInt()
             )
         }
     }

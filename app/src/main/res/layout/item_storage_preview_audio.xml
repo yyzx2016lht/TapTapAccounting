@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="4dp"
     android:layout_marginVertical="5dp"
-    app:cardBackgroundColor="#FFFFFF"
+    app:cardBackgroundColor="@color/surface_card"
     app:cardCornerRadius="14dp"
     app:cardElevation="0dp"
     app:strokeColor="#DEE6F2"
@@ -54,7 +54,7 @@
             android:textAllCaps="false"
             android:text="@string/play"
             android:textSize="12sp"
-            android:textColor="#44556E"
+            android:textColor="@color/text_secondary"
             app:backgroundTint="#EAF0FB"
             app:cornerRadius="10dp" />
     </LinearLayout>

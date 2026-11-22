@@ -1,6 +1,7 @@
 package com.taostudio.tapaccounting.ui.main.home
 
 import android.app.Dialog
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -157,15 +158,33 @@ internal class HomeBannerController(
     }
 
     private fun buildDashboardGradient(baseColor: Int): GradientDrawable {
+        // 深色模式自动压暗：保留 15 色与封面图辨识度，只把主色与炭黑做 38% 混合，
+        // 避免任何账本色在夜间变成刺眼荧光块。
+        val isNight = isNightMode()
+        val effectiveBase = if (isNight) {
+            androidx.core.graphics.ColorUtils.blendARGB(baseColor, 0xFF1A1A18.toInt(), 0.38f)
+        } else {
+            baseColor
+        }
         val hsv = FloatArray(3)
-        Color.colorToHSV(baseColor, hsv)
+        Color.colorToHSV(effectiveBase, hsv)
         val endHsv = floatArrayOf(
             hsv[0],
             (hsv[1] * 1.06f).coerceIn(0f, 1f),
             (hsv[2] * 0.78f).coerceIn(0.08f, 1f)
         )
         val endColor = Color.HSVToColor(endHsv)
-        return GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(baseColor, endColor))
+        return GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(effectiveBase, endColor)).apply {
+            if (isNight) {
+                val strokePx = fragment.resources.displayMetrics.density.coerceAtLeast(1f).toInt()
+                setStroke(strokePx, 0x24FFFFFF)
+            }
+        }
+    }
+
+    private fun isNightMode(): Boolean {
+        val mode = fragment.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return mode == Configuration.UI_MODE_NIGHT_YES
     }
 
     private fun showColorPickerDialog() {
@@ -234,7 +253,8 @@ internal class HomeBannerController(
                     shape = GradientDrawable.OVAL
                     setColor(color)
                     if (selected) {
-                        setStroke(px(2), ctx.getColor(R.color.text_primary))
+                        // H-08: 当前主题色加清晰外环，任意深浅底色都能一眼定位。
+                        setStroke(px(3), ctx.getColor(R.color.text_primary))
                     } else {
                         setStroke(px(1), 0x22000000)
                     }
@@ -242,9 +262,11 @@ internal class HomeBannerController(
             }
 
             if (selected) {
+                val luminance = 0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)
+                val checkTint = if (luminance > 150f) 0xFF18181B.toInt() else Color.WHITE
                 val checkIcon = ImageView(ctx).apply {
                     setImageResource(R.drawable.ic_check)
-                    imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+                    imageTintList = android.content.res.ColorStateList.valueOf(checkTint)
                     layoutParams = android.widget.FrameLayout.LayoutParams(px(18), px(18), Gravity.CENTER)
                 }
                 swatchFrame.addView(checkIcon)

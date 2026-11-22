@@ -62,7 +62,7 @@
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardCornerRadius="@dimen/radius_12"
+                app:cardCornerRadius="@dimen/radius_16"
                 app:cardElevation="0dp">
 
                 <LinearLayout
@@ -377,7 +377,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                app:cardCornerRadius="@dimen/radius_12"
+                app:cardCornerRadius="@dimen/radius_16"
                 app:cardElevation="0dp">
 
                 <LinearLayout
@@ -462,7 +462,9 @@
                                 android:layout_height="wrap_content"
                                 android:layout_alignParentEnd="true"
                                 android:layout_centerVertical="true"
-                                android:checked="true"/>
+                                android:checked="true"
+                                app:thumbTint="@color/switch_thumb_tint"
+                                app:trackTint="@color/switch_track_tint" />
                         </RelativeLayout>
                         <TextView
                             android:id="@+id/tv_include_net_hint"
@@ -484,7 +486,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                app:cardCornerRadius="@dimen/radius_12"
+                app:cardCornerRadius="@dimen/radius_16"
                 app:cardElevation="0dp">
                 <EditText
                     android:id="@+id/et_remark"

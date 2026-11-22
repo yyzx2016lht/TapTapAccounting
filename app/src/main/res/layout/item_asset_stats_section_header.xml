@@ -31,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="03月"
-            android:textColor="#1F2937"
+            android:textColor="@color/text_primary"
             android:textSize="@dimen/text_size_18"
             android:textStyle="bold" />
 
@@ -50,7 +50,7 @@
         android:layout_height="20dp"
         android:layout_gravity="start|center_vertical"
         android:layout_marginEnd="6dp"
-        android:buttonTint="@color/brand_primary"
+        android:buttonTint="@color/ai_accent"
         android:clickable="false"
         android:focusable="false"
         android:gravity="center_vertical|start"

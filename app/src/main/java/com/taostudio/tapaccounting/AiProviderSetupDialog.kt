@@ -15,6 +15,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +43,7 @@ object AiProviderSetupDialog {
         val tvHint = TextView(activity).apply {
             text = activity.getString(R.string.ai_provider_setup_hint)
             textSize = 13f
-            setTextColor(Color.parseColor("#9AA4B2"))
+            setTextColor(ContextCompat.getColor(activity, R.color.text_tertiary))
             setPadding(0, 0, 0, dp(12))
         }
 
@@ -63,8 +64,8 @@ object AiProviderSetupDialog {
         fun rowBackground(selected: Boolean): GradientDrawable = GradientDrawable().apply {
             cornerRadius = dp(10).toFloat()
             if (selected) {
-                setColor(Color.parseColor("#EEF0FB"))
-                setStroke(dp(1), Color.parseColor("#C5CAE9"))
+                setColor(ContextCompat.getColor(activity, R.color.ai_accent_soft))
+                setStroke(dp(1), ContextCompat.getColor(activity, R.color.ai_accent_border))
             } else {
                 setColor(Color.TRANSPARENT)
             }
@@ -75,7 +76,7 @@ object AiProviderSetupDialog {
         val tvKeyLabel = TextView(activity).apply {
             text = activity.getString(R.string.api_key)
             textSize = 12f
-            setTextColor(Color.parseColor("#666666"))
+            setTextColor(ContextCompat.getColor(activity, R.color.text_secondary))
             setPadding(0, dp(14), 0, dp(6))
         }
 
@@ -90,7 +91,7 @@ object AiProviderSetupDialog {
 
         val tvHowToGet = TextView(activity).apply {
             textSize = 12f
-            setTextColor(Color.parseColor("#5C6BC0"))
+            setTextColor(ContextCompat.getColor(activity, R.color.ai_accent))
             setPadding(0, dp(10), 0, 0)
             isClickable = true
             isFocusable = true
@@ -127,13 +128,13 @@ object AiProviderSetupDialog {
                 val nameView = TextView(activity).apply {
                     text = preset.displayName
                     textSize = 15f
-                    setTextColor(Color.parseColor("#333333"))
+                    setTextColor(ContextCompat.getColor(activity, R.color.text_primary))
                     setTypeface(typeface, Typeface.BOLD)
                 }
                 val capabilityView = TextView(activity).apply {
                     text = AiProviderRegistry.capabilitySummary(preset)
                     textSize = 11f
-                    setTextColor(Color.parseColor("#667085"))
+                    setTextColor(ContextCompat.getColor(activity, R.color.text_secondary))
                     setPadding(0, dp(2), 0, 0)
                 }
                 val labelColumn = LinearLayout(activity).apply {
@@ -146,10 +147,10 @@ object AiProviderSetupDialog {
                 val configuredView = TextView(activity).apply {
                     text = activity.getString(R.string.ai_provider_configured)
                     textSize = 10f
-                    setTextColor(Color.parseColor("#1976D2"))
+                    setTextColor(ContextCompat.getColor(activity, R.color.ai_accent))
                     background = GradientDrawable().apply {
                         cornerRadius = dp(6).toFloat()
-                        setColor(Color.parseColor("#E3F2FD"))
+                        setColor(ContextCompat.getColor(activity, R.color.ai_accent_soft))
                     }
                     setPadding(dp(6), dp(2), dp(6), dp(2))
                     visibility = if (hasKey) View.VISIBLE else View.GONE
@@ -157,7 +158,7 @@ object AiProviderSetupDialog {
                 val checkView = TextView(activity).apply {
                     text = "✓"
                     textSize = 16f
-                    setTextColor(Color.parseColor("#5C6BC0"))
+                    setTextColor(ContextCompat.getColor(activity, R.color.ai_accent))
                     setPadding(dp(8), 0, 0, 0)
                     visibility = if (index == selectedIndex) View.VISIBLE else View.GONE
                 }
@@ -200,11 +201,8 @@ object AiProviderSetupDialog {
 
         rebuildProviderRows()
         updateSelectionUi()
-        // 让当前已选提供商始终可见（列表较长时滚动到它的位置）。
-        scroll.post {
-            val target = rowRoots.getOrNull(selectedIndex)
-            if (target != null) scroll.scrollTo(0, target.top)
-        }
+        // 弹窗打开时回到列表顶部，避免首行被标题/间距裁切。
+        scroll.post { scroll.scrollTo(0, 0) }
 
         layout.addView(tvHint)
         layout.addView(scroll)

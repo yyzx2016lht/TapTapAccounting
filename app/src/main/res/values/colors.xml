@@ -37,6 +37,7 @@
     <color name="ai_accent">#0D9488</color>
     <color name="ai_accent_soft">#E6F7F5</color>
     <color name="ai_accent_border">#99E2DA</color>
+    <color name="on_ai_accent">#FFFFFF</color>
 
     <!-- Domain: accounting semantic colors -->
     <color name="expense_color">#DC4C3E</color>
@@ -51,11 +52,11 @@
     <color name="success_color">#15803D</color>
     <color name="danger_color">#DC4C3E</color>
 
-    <!-- Switch tokens -->
+    <!-- Switch tokens: 3-state on light paper -->
     <color name="switch_thumb_checked">#FFFFFF</color>
     <color name="switch_thumb_unchecked">#FFFFFF</color>
     <color name="switch_track_checked">#18181B</color>
-    <color name="switch_track_unchecked">#D6D1C6</color>
+    <color name="switch_track_unchecked">#E3DFD4</color>
 
     <!-- Form: accounting workbench -->
     <color name="form_row_press">#0A18181B</color>
@@ -90,6 +91,10 @@
     <color name="obsidian_debt_text">#FCA5A5</color>
 
     <!-- ==================== Chat Page ==================== -->
+    <color name="avatar_user_bg">#EFECE5</color>
+    <color name="avatar_user_icon">#18181B</color>
+    <color name="avatar_ai_bg">#18181B</color>
+    <color name="avatar_ai_icon">@color/ai_accent</color>
     <color name="chat_page_bg">#F6F5F1</color>
     <color name="chat_toolbar_bg">#F6F5F1</color>
     <color name="chat_input_bar_bg">#F6F5F1</color>
@@ -158,7 +163,7 @@
     <!-- ==================== Home Page ==================== -->
     <color name="home_empty_subtitle">#71717A</color>
     <color name="home_empty_title">#3F3F46</color>
-    <color name="home_sticky_topbar_bg">#F6F5F1</color>
+    <color name="home_sticky_topbar_bg">#F2F6F5F1</color>
     <color name="home_header_label">#D4D4D8</color>
     <color name="home_header_value">#FFFFFF</color>
     <color name="home_item_press_bg">#0A18181B</color>

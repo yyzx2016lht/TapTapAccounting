@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.PorterDuff
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -312,6 +313,16 @@ class SettingsActivity : AppCompatActivity() {
     private fun renderCategoryList(allCats: List<CategoryNode>) {
         container.removeAllViews()
         val spanCount = 4
+        val density = resources.displayMetrics.density
+        val cardContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                (8 * density).toInt(),
+                (8 * density).toInt(),
+                (8 * density).toInt(),
+                (8 * density).toInt()
+            )
+        }
 
         allCats.chunked(spanCount).forEach { row ->
             val rowLayout = createRowLayout(spanCount)
@@ -332,14 +343,29 @@ class SettingsActivity : AppCompatActivity() {
                 rowLayout.addView(itemView)
             }
             fillPlaceholder(rowLayout, spanCount - row.size)
-            container.addView(rowLayout)
+            cardContent.addView(rowLayout)
 
             val matchedParent = row.find { it.name == expandedParentName }
             if (matchedParent != null) {
                 val anchorIndex = row.indexOfFirst { it.name == matchedParent.name }.coerceAtLeast(0)
-                container.addView(createSubPanel(matchedParent, anchorIndex, allCats))
+                cardContent.addView(createSubPanel(matchedParent, anchorIndex, allCats))
             }
         }
+
+        // ST-03: 分类网格套 surface_card 卡片容器，和周边设置页保持同一层级语言。
+        val card = com.google.android.material.card.MaterialCardView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            radius = 20 * density
+            cardElevation = 0f
+            setCardBackgroundColor(ContextCompat.getColor(context, R.color.surface_card))
+            strokeWidth = density.toInt().coerceAtLeast(1)
+            strokeColor = ContextCompat.getColor(context, R.color.card_stroke)
+            addView(cardContent)
+        }
+        container.addView(card)
     }
 
     private fun createSubPanel(parent: CategoryNode, anchorIndexInRow: Int, allCats: List<CategoryNode>): View {
@@ -444,6 +470,16 @@ class SettingsActivity : AppCompatActivity() {
 
         val nameView = view.findViewById<TextView>(R.id.tv_category_name)
         val iconContainer = view.findViewById<View>(R.id.layout_category_icon_container)
+        // ST-03: 图标柔圆底，与卡片容器形成 layers 而不刺眼。
+        iconContainer.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(
+                ContextCompat.getColor(
+                    this@SettingsActivity,
+                    if (isSelected) R.color.ai_accent_soft else R.color.surface_slot
+                )
+            )
+        }
         nameView.text = cat.name
         val iv = view.findViewById<ImageView>(R.id.iv_category_icon)
         if (isSelected) {

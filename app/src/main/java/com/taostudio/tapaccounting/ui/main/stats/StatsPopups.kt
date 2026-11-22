@@ -189,7 +189,8 @@ class SubCategoryBottomSheet(
         pieChart.description.isEnabled = false
         pieChart.legend.isEnabled = false
         pieChart.isDrawHoleEnabled = true
-        pieChart.setHoleColor(Color.TRANSPARENT)
+        pieChart.setHoleColor(ContextCompat.getColor(requireContext(), R.color.surface_card))
+        pieChart.setTransparentCircleColor(ContextCompat.getColor(requireContext(), R.color.surface_card))
         pieChart.setTransparentCircleAlpha(0)
         pieChart.holeRadius = 56f
         pieChart.rotationAngle = 270f

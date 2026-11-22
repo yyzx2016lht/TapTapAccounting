@@ -649,7 +649,7 @@ class BillDetailActivity : AppCompatActivity() {
 
     private fun applyTypeChipStyle(view: TextView, selected: Boolean) {
         view.setBackgroundResource(if (selected) R.drawable.bg_bill_detail_type_selected else android.R.color.transparent)
-        view.setTextColor(if (selected) getColor(R.color.on_brand_primary) else getColor(R.color.text_secondary))
+        view.setTextColor(if (selected) getColor(R.color.text_primary) else getColor(R.color.text_secondary))
     }
 
     private fun onTypeChipClicked(isPrimary: Boolean) {

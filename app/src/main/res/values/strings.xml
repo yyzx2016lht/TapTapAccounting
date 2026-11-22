@@ -2235,6 +2235,7 @@
     <string name="budget_display_settings_title">显示设置</string>
     <string name="budget_year_entry">年度</string>
     <string name="budget_year_title_fmt">%1$d 年</string>
+    <string name="budget_month_title_fmt">%1$d 年 %2$d 月预算</string>
     <string name="budget_year_hint_fmt">只统计已设预算且已开始的 %1$d 个月，点月份可单独设置</string>
     <string name="budget_year_hint_empty">已开始的月份还没有设置预算，点下方月份去设置</string>
     <string name="budget_year_all_ok">均未超支</string>

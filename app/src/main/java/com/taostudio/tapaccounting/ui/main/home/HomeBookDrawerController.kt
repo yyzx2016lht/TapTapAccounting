@@ -85,6 +85,7 @@ internal class HomeBookDrawerController(
     private val applyHomeFabDrawerProgress: (Float) -> Unit,
     private val dismissKeyboardForDialog: () -> Unit,
     private val configureDialogWindow: (Dialog, Int, Float) -> Unit,
+    private val onLaunchBookOverview: (Intent) -> Unit = { intent -> fragment.startActivity(intent) },
 ) {
     private lateinit var bookAccountAdapter: BookAccountAdapter
     private var bookOrderTouchHelper: ItemTouchHelper? = null
@@ -181,7 +182,7 @@ internal class HomeBookDrawerController(
                 putExtra(BookOverviewActivity.EXTRA_SELECTED_YEAR, getSelectedYear())
                 putExtra(BookOverviewActivity.EXTRA_SELECTED_MONTH, getSelectedMonth())
             }
-            fragment.startActivity(intent)
+            onLaunchBookOverview(intent)
         }
 
         btnViewScope.setOnClickListener {
@@ -518,25 +519,26 @@ internal class HomeBookDrawerController(
     }
 
     private fun updateBookRenameActionButton() {
+        val ctx = fragment.requireContext()
         (btnAddBookAccount as? TextView)?.apply {
-            if (isBookNameEditing) {
-                text = "保存名字"
-                setTextColor(android.graphics.Color.parseColor("#2FA36B"))
-            } else {
-                text = "+ 新增账本"
-                setTextColor(android.graphics.Color.parseColor("#3D67DA"))
-            }
+            text = if (isBookNameEditing) "保存名字" else ctx.getString(R.string.add_new_book)
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.on_brand_primary))
         }
     }
 
     private fun updateAddBookSetDefaultToggleUi() {
+        val ctx = fragment.requireContext()
         btnAddBookSetDefaultToggle.isSelected = addBookSetDefaultEnabled
         if (addBookSetDefaultEnabled) {
-            btnAddBookSetDefaultToggle.text = "创建后设为默认账本 · 已开启"
-            btnAddBookSetDefaultToggle.setTextColor(android.graphics.Color.parseColor("#3D67DA"))
+            btnAddBookSetDefaultToggle.text = "设为默认账本 · 已开启"
+            btnAddBookSetDefaultToggle.setTextColor(
+                androidx.core.content.ContextCompat.getColor(ctx, R.color.ai_accent)
+            )
         } else {
-            btnAddBookSetDefaultToggle.text = "创建后设为默认账本 · 未开启"
-            btnAddBookSetDefaultToggle.setTextColor(android.graphics.Color.parseColor("#6E7D94"))
+            btnAddBookSetDefaultToggle.text = "设为默认账本"
+            btnAddBookSetDefaultToggle.setTextColor(
+                androidx.core.content.ContextCompat.getColor(ctx, R.color.text_secondary)
+            )
         }
     }
 
@@ -599,6 +601,37 @@ internal class HomeBookDrawerController(
             updateHeaderBanner()
             setPendingBookSwitchName(target)
             drawerBooks.closeDrawer(GravityCompat.START)
+        }
+    }
+
+    fun selectBookFromOverview(bookName: String) {
+        val target = BookAccountManager.normalizeBookName(bookName)
+        if (target == BookAccountManager.COLLAPSED_BOOK_GROUP || target.isBlank()) return
+        fragment.lifecycleScope.launch {
+            val context = fragment.requireContext().applicationContext
+            val resolved = withContext(Dispatchers.IO) {
+                LedgerViewScopeStore.saveLegacySelection(context, AppDatabase.getDatabase(context), target)
+            }
+            if (!fragment.isAdded) return@launch
+            setSelectedBookName(target)
+            setAnimateNextBookDataReveal(true)
+            BookAccountManager.setSelectedBook(fragment.requireContext(), target)
+            applyViewScopeRow(resolved)
+            bookAccountAdapter.submitList(
+                books = drawerDisplayBooks,
+                selected = drawerSelectedBook(),
+                defaultBookName = BookAccountManager.getDefaultBook(fragment.requireContext()),
+                collapsedBookNames = BookAccountManager.getCollapsedBookAccounts(fragment.requireContext())
+            )
+            updateHeaderBanner()
+            homeViewModel.syncAndLoad(
+                bookName = target,
+                year = getSelectedYear(),
+                month = getSelectedMonth(),
+                timeRange = getCurrentTimeRange(),
+                type = getCurrentType(),
+                isChartHidden = !Prefs.isShowHomeTrendCard(fragment.requireContext())
+            )
         }
     }
 

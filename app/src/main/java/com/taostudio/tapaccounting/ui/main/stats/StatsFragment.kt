@@ -142,6 +142,8 @@ class StatsFragment : Fragment() {
     private lateinit var indicatorModeMonth: View
     private lateinit var indicatorModeYear: View
 
+    private lateinit var rowTotalExpense: View
+    private lateinit var rowTotalIncome: View
     private lateinit var rowTransfer: View
     private lateinit var rowRepayment: View
     private lateinit var rowRefund: View
@@ -400,6 +402,8 @@ class StatsFragment : Fragment() {
         indicatorModeMonth = root.findViewById(R.id.indicator_mode_month)
         indicatorModeYear = root.findViewById(R.id.indicator_mode_year)
 
+        rowTotalExpense = root.findViewById(R.id.row_total_expense)
+        rowTotalIncome = root.findViewById(R.id.row_total_income)
         rowTransfer = root.findViewById(R.id.row_total_transfer)
         rowRepayment = root.findViewById(R.id.row_total_repayment)
         rowRefund = root.findViewById(R.id.row_total_refund)
@@ -503,6 +507,20 @@ class StatsFragment : Fragment() {
             updateOverviewExpandState()
         }
 
+        rowTotalExpense.setOnClickListener {
+            showOverviewBillList(
+                title = "支出账单",
+                bills = viewModel.getExpenseBills().filter { matchesSelectedCategories(it) },
+                emptyMessage = "暂无支出账单"
+            )
+        }
+        rowTotalIncome.setOnClickListener {
+            showOverviewBillList(
+                title = "收入账单",
+                bills = viewModel.getIncomeBills().filter { matchesSelectedCategories(it) },
+                emptyMessage = "暂无收入账单"
+            )
+        }
         rowTransfer.setOnClickListener {
             showOverviewBillList(
                 title = "转账账单",
@@ -1257,7 +1275,7 @@ class StatsFragment : Fragment() {
         pieChart.rotationAngle = 270f
         pieChart.isRotationEnabled = true
         pieChart.setEntryLabelColor(Color.TRANSPARENT)
-        pieChart.setExtraOffsets(28f, 18f, 28f, 18f)
+        pieChart.setExtraOffsets(36f, 20f, 36f, 20f)
         pieChart.setNoDataText("暂无图表数据")
         pieChart.setNoDataTextColor(ContextCompat.getColor(requireContext(), R.color.text_tertiary))
         pieChart.useSmallSliceLabelRenderer()
@@ -1297,9 +1315,9 @@ class StatsFragment : Fragment() {
             val pieEntries = sortedStats.map { PieEntry(it.amount.toFloat(), it.categoryName) }
             val sliceColors = sortedStats.map { colorByName[it.categoryName] ?: palette[0] }
             val labelSize = when {
-                labeledCount >= 12 -> 7.5f
-                labeledCount >= 9 -> 8.0f
-                else -> 9.0f
+                labeledCount >= 12 -> 8.0f
+                labeledCount >= 9 -> 8.5f
+                else -> 9.5f
             }
 
             val pieDataSet = SmallSliceLabelPieDataSet(pieEntries, total).apply {

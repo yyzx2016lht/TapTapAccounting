@@ -130,13 +130,11 @@
                     android:paddingVertical="14dp">
 
                     <FrameLayout
-                        style="@style/SettingsBadge"
-                        android:background="@drawable/bg_settings_icon_circle_ai">
+                        style="@style/SettingsBadge">
 
                         <ImageView
                             style="@style/SettingsBadgeIcon"
-                            android:src="@drawable/ic_capture"
-                            app:tint="@color/ai_accent" />
+                            android:src="@drawable/ic_capture" />
                     </FrameLayout>
 
                     <LinearLayout style="@style/SettingsTextBlock">
@@ -600,12 +598,10 @@
                             style="@style/SettingsRow.Clickable">
 
                             <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_settings_icon_circle_ai">
+                                style="@style/SettingsBadge">
                                 <ImageView
                                     style="@style/SettingsBadgeIcon"
-                                    android:src="@drawable/ic_set_ai"
-                                    app:tint="@color/ai_accent" />
+                                    android:src="@drawable/ic_set_ai" />
                             </FrameLayout>
 
                             <LinearLayout style="@style/SettingsTextBlock">
@@ -700,12 +696,10 @@
 
                         <LinearLayout style="@style/SettingsRow">
                             <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_settings_icon_circle_ai">
+                                style="@style/SettingsBadge">
                                 <ImageView
                                     style="@style/SettingsBadgeIcon"
-                                    android:src="@drawable/ic_set_ai"
-                                    app:tint="@color/ai_accent" />
+                                    android:src="@drawable/ic_set_ai" />
                             </FrameLayout>
                             <LinearLayout style="@style/SettingsTextBlock">
                                 <TextView
@@ -740,12 +734,10 @@
                     style="@style/SettingsRow.Clickable">
 
                     <FrameLayout
-                        style="@style/SettingsBadge"
-                        android:background="@drawable/bg_settings_icon_circle_ai">
+                        style="@style/SettingsBadge">
                         <ImageView
                             style="@style/SettingsBadgeIcon"
-                            android:src="@drawable/ic_set_ai"
-                            app:tint="@color/ai_accent" />
+                            android:src="@drawable/ic_set_ai" />
                     </FrameLayout>
 
                     <LinearLayout style="@style/SettingsTextBlock">

@@ -41,7 +41,7 @@
             android:layout_width="@dimen/chat_avatar_size"
             android:layout_height="@dimen/chat_avatar_size"
             android:layout_marginEnd="@dimen/chat_avatar_margin_end"
-            android:scaleType="centerCrop"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_ai_default_avatar" />
 
         <LinearLayout

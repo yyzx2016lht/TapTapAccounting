@@ -58,6 +58,12 @@ class SecondaryPageHeaderView @JvmOverloads constructor(
             )
             if (secondaryActionIcon != 0) {
                 btnActionSecondary.setImageResource(secondaryActionIcon)
+                androidx.core.widget.ImageViewCompat.setImageTintList(
+                    btnActionSecondary,
+                    android.content.res.ColorStateList.valueOf(
+                        androidx.core.content.ContextCompat.getColor(context, R.color.text_primary)
+                    )
+                )
             }
 
             val actionVisible = ta.getBoolean(

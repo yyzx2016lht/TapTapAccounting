@@ -13,7 +13,7 @@
         android:background="@color/page_background"
         android:orientation="vertical">
 
-        <!-- 浅色暖白沉浸顶栏：外层承接状态栏 paddingTop，内层 52dp RelativeLayout 垂直居中防顶栏被状态栏裁切 -->
+        <!-- 浅色暖白沉浸顶栏：外层承接状态栏 paddingTop，内层 52dp ConstraintLayout 防账本胶囊与年月胶囊重叠 -->
         <LinearLayout
             android:id="@+id/layoutStickyTopBar"
             android:layout_width="match_parent"
@@ -21,105 +21,118 @@
             android:background="@color/home_sticky_topbar_bg"
             android:orientation="vertical">
 
-            <RelativeLayout
+            <androidx.constraintlayout.widget.ConstraintLayout
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:paddingHorizontal="16dp">
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp">
 
-            <!-- 左上：账本色点 + 账本名 ▾ 药丸按钮 -->
-            <LinearLayout
-                android:id="@+id/layoutBookPill"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:layout_alignParentStart="true"
-                android:layout_centerVertical="true"
-                android:background="@drawable/bg_home_top_pill"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp">
-
-                <View
-                    android:id="@+id/vBookColorDot"
-                    android:layout_width="9dp"
-                    android:layout_height="9dp"
-                    android:background="@drawable/bg_capture_source_dot" />
-
-                <TextView
-                    android:id="@+id/tvCurrentBookName"
+                <!-- 左上：账本色点 + 账本名 ▾ 药丸按钮 -->
+                <LinearLayout
+                    android:id="@+id/layoutBookPill"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="7dp"
-                    android:ellipsize="end"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_home_top_pill"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    app:layout_constrainedWidth="true"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toStartOf="@id/tvMonthSelector"
+                    app:layout_constraintHorizontal_bias="0"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent">
+
+                    <View
+                        android:id="@+id/vBookColorDot"
+                        android:layout_width="9dp"
+                        android:layout_height="9dp"
+                        android:background="@drawable/bg_capture_source_dot" />
+
+                    <TextView
+                        android:id="@+id/tvCurrentBookName"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="7dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/daily_book"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/ivBookSwitcher"
+                        android:layout_width="14dp"
+                        android:layout_height="14dp"
+                        android:layout_marginStart="4dp"
+                        android:contentDescription="@string/switch_book"
+                        android:src="@drawable/ic_chevron_down_home"
+                        app:tint="@color/text_secondary" />
+                </LinearLayout>
+
+                <!-- 中间：年月药丸 -->
+                <TextView
+                    android:id="@+id/tvMonthSelector"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_home_top_pill"
+                    android:clickable="true"
+                    android:drawableEnd="@drawable/ic_chevron_down_home"
+                    android:drawablePadding="4dp"
+                    android:focusable="true"
+                    android:fontFeatureSettings="tnum"
+                    android:gravity="center"
                     android:maxLines="1"
-                    android:maxWidth="104dp"
-                    android:text="@string/daily_book"
+                    android:paddingStart="13dp"
+                    android:paddingEnd="13dp"
+                    android:text="2026-11"
                     android:textColor="@color/text_primary"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    app:drawableTint="@color/text_secondary"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent" />
+
+                <!-- 右上：日历 + 搜索圆形轻钮 -->
+                <ImageView
+                    android:id="@+id/ivCalendarView"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_home_top_circle_btn"
+                    android:clickable="true"
+                    android:contentDescription="日历视图"
+                    android:focusable="true"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_calendar_outline"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toStartOf="@id/ivSearchBill"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:tint="@color/text_primary" />
 
                 <ImageView
-                    android:id="@+id/ivBookSwitcher"
-                    android:layout_width="14dp"
-                    android:layout_height="14dp"
-                    android:layout_marginStart="4dp"
-                    android:contentDescription="@string/switch_book"
-                    android:src="@drawable/ic_chevron_down_home"
-                    app:tint="@color/text_secondary" />
-            </LinearLayout>
-
-            <!-- 中间：年月药丸 -->
-            <TextView
-                android:id="@+id/tvMonthSelector"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:layout_centerInParent="true"
-                android:background="@drawable/bg_home_top_pill"
-                android:clickable="true"
-                android:drawableEnd="@drawable/ic_chevron_down_home"
-                android:drawablePadding="4dp"
-                android:focusable="true"
-                android:fontFeatureSettings="tnum"
-                android:gravity="center"
-                android:paddingHorizontal="13dp"
-                android:text="2026-11"
-                android:textColor="@color/text_primary"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                app:drawableTint="@color/text_secondary" />
-
-            <!-- 右上：日历 + 搜索圆形轻钮 -->
-            <ImageView
-                android:id="@+id/ivCalendarView"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_centerVertical="true"
-                android:layout_marginEnd="8dp"
-                android:layout_toStartOf="@id/ivSearchBill"
-                android:background="@drawable/bg_home_top_circle_btn"
-                android:clickable="true"
-                android:contentDescription="日历视图"
-                android:focusable="true"
-                android:padding="9dp"
-                android:src="@drawable/ic_calendar_outline"
-                app:tint="@color/text_primary" />
-
-            <ImageView
-                android:id="@+id/ivSearchBill"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_alignParentEnd="true"
-                android:layout_centerVertical="true"
-                android:background="@drawable/bg_home_top_circle_btn"
-                android:clickable="true"
-                android:contentDescription="@string/search_bills"
-                android:focusable="true"
-                android:padding="9dp"
-                android:src="@drawable/ic_search_outline"
-                app:tint="@color/text_primary" />
-            </RelativeLayout>
+                    android:id="@+id/ivSearchBill"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_home_top_circle_btn"
+                    android:clickable="true"
+                    android:contentDescription="@string/search_bills"
+                    android:focusable="true"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_search_outline"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:tint="@color/text_primary" />
+            </androidx.constraintlayout.widget.ConstraintLayout>
 
             <View
                 android:layout_width="match_parent"
@@ -813,7 +826,7 @@
                     android:id="@+id/btnAddBookAccount"
                     android:layout_width="match_parent"
                     android:layout_height="46dp"
-                    android:background="@drawable/bg_dialog_button_primary"
+                    android:background="@drawable/bg_book_drawer_primary_btn"
                     android:gravity="center"
                     android:text="@string/add_new_book"
                     android:textColor="@color/on_brand_primary"
@@ -825,7 +838,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="44dp"
                     android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_book_item_normal"
+                    android:background="@drawable/bg_book_drawer_secondary_btn"
                     android:gravity="center"
                     android:text="加入共享账本"
                     android:textColor="@color/text_primary"
@@ -835,13 +848,13 @@
                 <LinearLayout
                     android:id="@+id/layoutAddBookInput"
                     android:layout_width="match_parent"
-                    android:layout_height="52dp"
+                    android:layout_height="46dp"
                     android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_book_item_normal"
+                    android:background="@drawable/bg_book_drawer_input"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingStart="12dp"
-                    android:paddingEnd="8dp"
+                    android:paddingEnd="6dp"
                     android:visibility="gone">
 
                     <EditText
@@ -856,25 +869,27 @@
                         android:maxLines="1"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_tertiary"
-                        android:textSize="15sp" />
+                        android:textSize="14sp" />
 
                     <ImageView
                         android:id="@+id/btnConfirmAddBook"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_floating_nav_tab_ripple"
+                        android:clipToOutline="true"
                         android:contentDescription="confirm add account"
-                        android:padding="10dp"
+                        android:padding="8dp"
                         android:src="@drawable/ic_check"
-                        app:tint="@color/income_color" />
+                        app:tint="@color/brand_primary" />
 
                     <ImageView
                         android:id="@+id/btnCancelAddBook"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_floating_nav_tab_ripple"
+                        android:clipToOutline="true"
                         android:contentDescription="cancel add account"
-                        android:padding="10dp"
+                        android:padding="8dp"
                         android:src="@drawable/ic_close"
                         app:tint="@color/text_tertiary" />
                 </LinearLayout>

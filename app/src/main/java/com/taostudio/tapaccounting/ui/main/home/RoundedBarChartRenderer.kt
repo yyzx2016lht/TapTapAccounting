@@ -32,8 +32,8 @@ class RoundedBarChartRenderer(
     var denseValueLabels: Boolean = false
 
     private val barRect = RectF()
-    private val maxCornerRadiusPx = Utils.convertDpToPixel(8f)
-    private val minBarHeightPx = Utils.convertDpToPixel(6f)
+    private val maxCornerRadiusPx = Utils.convertDpToPixel(6f)
+    private val minBarHeightPx = Utils.convertDpToPixel(4.5f)
 
     private class LabelCandidate(
         val label: String,
@@ -99,7 +99,7 @@ class RoundedBarChartRenderer(
             // 圆角半径随实际柱宽收敛，窄柱也不会变成胶囊。
             val radius = min(
                 maxCornerRadiusPx,
-                min(barRect.width() * 0.35f, min(barRect.width() / 2f, barRect.height()))
+                min(barRect.width() * 0.42f, min(barRect.width() / 2f, barRect.height()))
             )
             val radii = floatArrayOf(
                 radius, radius, // Top-left

@@ -1032,11 +1032,11 @@ class CalendarActivity : AppCompatActivity() {
                     }
                     MODE_BALANCE -> {
                         val balance = summary.income - summary.expense
-                        if (balance != 0.0) {
+                        if (kotlin.math.abs(balance) >= 0.005) {
                             tvTopValue.visibility = View.VISIBLE
                             tvTopValue.text = if (balance > 0) "+${formatAmt(balance)}" else "-${formatAmt(kotlin.math.abs(balance))}"
                             tvTopValue.setTextColor(if (balance > 0) BillColors.income else BillColors.expense)
-                        } else if (summary.expense <= 0 && summary.income <= 0) {
+                        } else {
                             tvTopValue.visibility = View.VISIBLE
                             tvTopValue.text = lunarOrFestivalText(date.year, date.monthValue, date.dayOfMonth)
                             tvTopValue.setTextColor(getColor(R.color.text_tertiary))
@@ -1047,7 +1047,7 @@ class CalendarActivity : AppCompatActivity() {
                             tvTopValue.visibility = View.VISIBLE
                             tvTopValue.text = "+${formatAmt(summary.income)}"
                             tvTopValue.setTextColor(BillColors.income)
-                        } else if (summary.expense <= 0 && summary.income <= 0) {
+                        } else {
                             tvTopValue.visibility = View.VISIBLE
                             tvTopValue.text = lunarOrFestivalText(date.year, date.monthValue, date.dayOfMonth)
                             tvTopValue.setTextColor(getColor(R.color.text_tertiary))
@@ -1058,7 +1058,7 @@ class CalendarActivity : AppCompatActivity() {
                             tvTopValue.visibility = View.VISIBLE
                             tvTopValue.text = "-${formatAmt(summary.expense)}"
                             tvTopValue.setTextColor(BillColors.expense)
-                        } else if (summary.expense <= 0 && summary.income <= 0) {
+                        } else {
                             tvTopValue.visibility = View.VISIBLE
                             tvTopValue.text = lunarOrFestivalText(date.year, date.monthValue, date.dayOfMonth)
                             tvTopValue.setTextColor(getColor(R.color.text_tertiary))

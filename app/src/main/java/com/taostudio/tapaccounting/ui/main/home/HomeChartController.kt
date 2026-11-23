@@ -426,14 +426,14 @@ internal class HomeChartController(
         }
 
         if (currentType == 2) {
-            // 2 * 0.34 + 0.04 + 0.24 = 0.96 ≈ 1.0，柱组与日期刻度对齐
-            barData.barWidth = 0.34f
+            // (0.24 + 0.06) * 2 + 0.40 = 1.00f，每组稳居日期刻度正中，组内 6% 呼吸缝、组间 40% 留白
+            barData.barWidth = 0.24f
             barChart.xAxis.setCenterAxisLabels(true)
-            barChart.groupBars(0f, 0.24f, 0.04f)
+            barChart.groupBars(0f, 0.40f, 0.06f)
             barChart.xAxis.axisMinimum = 0f
             barChart.xAxis.axisMaximum = dates.size.toFloat()
         } else {
-            barData.barWidth = if (isDenseRange) 0.46f else 0.52f
+            barData.barWidth = if (isDenseRange) 0.32f else 0.36f
             barChart.xAxis.setCenterAxisLabels(false)
             barChart.xAxis.axisMinimum = -0.5f
             barChart.xAxis.axisMaximum = dates.size - 0.5f

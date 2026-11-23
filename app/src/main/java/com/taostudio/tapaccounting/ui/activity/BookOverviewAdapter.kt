@@ -111,10 +111,11 @@ class BookOverviewAdapter(
             }
 
             val ctx = itemView.context
-            val balance = item.income - item.expense
+            val rawBalance = item.income - item.expense
+            val balance = if (kotlin.math.abs(rawBalance) < 0.005) 0.0 else rawBalance
             tvExpense.text = AmountFormatHelper.formatMoney(item.expense)
             tvIncome.text = AmountFormatHelper.formatMoney(item.income)
-            tvBalance?.text = AmountFormatHelper.formatMoney(balance)
+            tvBalance?.text = AmountFormatHelper.formatMoney(balance, includePlus = balance > 0.005)
             tvExpense.setTextColor(amountColor(ctx, item.expense))
             tvIncome.setTextColor(amountColor(ctx, item.income))
             tvBalance?.setTextColor(

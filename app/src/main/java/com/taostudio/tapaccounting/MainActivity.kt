@@ -1035,9 +1035,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupNavMotion() {
         navPill = findViewById(R.id.view_nav_active_pill)
-        val tv = android.util.TypedValue()
-        theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
-        tabContainers.forEach { it.setBackgroundResource(tv.resourceId) }
+        tabContainers.forEach { it.setBackgroundResource(R.drawable.bg_floating_nav_tab_ripple) }
         navCapsule?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val running = pillAnimator?.isRunning == true || peekFragment != null
             val t = tabContainers.getOrNull(currentTabIndex)

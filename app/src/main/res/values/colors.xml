@@ -24,6 +24,7 @@
     <!-- Dividers & outlines -->
     <color name="divider_soft">#EAE6DD</color>
     <color name="card_stroke">#EAE6DD</color>
+    <color name="ripple_soft">#1418181B</color>
 
     <!-- Brand primary: Obsidian Ink Black -->
     <color name="brand_primary">#18181B</color>
@@ -101,8 +102,10 @@
     <!-- ==================== Chat Page ==================== -->
     <color name="avatar_user_bg">#EFECE5</color>
     <color name="avatar_user_icon">#18181B</color>
-    <color name="avatar_ai_bg">#18181B</color>
-    <color name="avatar_ai_icon">@color/ai_accent</color>
+    <color name="avatar_ai_bg">#EAE7DF</color>
+    <color name="avatar_ai_ring">#D6D1C4</color>
+    <color name="avatar_ai_icon">#18181B</color>
+    <color name="avatar_ai_spark">@color/ai_accent</color>
     <color name="chat_page_bg">#F6F5F1</color>
     <color name="chat_toolbar_bg">#F6F5F1</color>
     <color name="chat_input_bar_bg">#F6F5F1</color>

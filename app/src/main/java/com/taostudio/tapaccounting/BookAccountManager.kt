@@ -33,20 +33,20 @@ object BookAccountManager {
      */
     val BOOK_COLOR_PALETTE = intArrayOf(
         0xFF1E2025.toInt(), // 曜石炭黑
+        0xFF3B5998.toInt(), // 温和石板蓝
+        0xFFB84A39.toInt(), // 暖赤陶
+        0xFF2E6F4E.toInt(), // 深松针
+        0xFFB4691E.toInt(), // 焦糖琥珀
+        0xFF6B4E8A.toInt(), // 暮紫
+        0xFF2C6E75.toInt(), // 深海青
         0xFF0D9488.toInt(), // 鼠尾草绿
-        0xFF2563EB.toInt(), // 钴蓝
-        0xFFC84B3E.toInt(), // 赤陶红
-        0xFF1F7A53.toInt(), // 松针绿
-        0xFFC96A2B.toInt(), // 暖赭橙
-        0xFF6D4AC9.toInt(), // 暮光紫
-        0xFF1E40AF.toInt(), // 普鲁士蓝
-        0xFF0E7490.toInt(), // 湖水青
-        0xFF9F2D3B.toInt(), // 勃艮第
-        0xFFB84B78.toInt(), // 烟熏粉
-        0xFF4C2C85.toInt(), // 深紫罗兰
-        0xFF7C4D2B.toInt(), // 焦糖棕
-        0xFF4A6B41.toInt(), // 苔藓绿
-        0xFF4B4E54.toInt(), // 暖石板
+        0xFF8C3B4A.toInt(), // 勃艮第
+        0xFF9E516F.toInt(), // 烟熏梅
+        0xFF56427A.toInt(), // 深紫罗兰
+        0xFF7A5234.toInt(), // 胡桃棕
+        0xFF4F6B46.toInt(), // 苔藓绿
+        0xFF3A527A.toInt(), // 普鲁士蓝
+        0xFF52565E.toInt(), // 暖石板
     )
 
     /** 获取账本封面图路径，null 表示未设置 */

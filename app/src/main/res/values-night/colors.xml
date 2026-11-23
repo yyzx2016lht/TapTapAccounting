@@ -21,6 +21,7 @@
     <!-- Dividers & outlines -->
     <color name="divider_soft">#2E2D29</color>
     <color name="card_stroke">#2E2D29</color>
+    <color name="ripple_soft">#1AF4F3EE</color>
 
     <!-- Brand primary: Warm Ivory in dark mode -->
     <color name="brand_primary">#F4F3EE</color>
@@ -184,8 +185,10 @@
     <!-- Chat (dark, warm charcoal aligned) -->
     <color name="avatar_user_bg">#3A3833</color>
     <color name="avatar_user_icon">#F4F3EE</color>
-    <color name="avatar_ai_bg">#232320</color>
-    <color name="avatar_ai_icon">@color/ai_accent</color>
+    <color name="avatar_ai_bg">#252522</color>
+    <color name="avatar_ai_ring">#3A3A35</color>
+    <color name="avatar_ai_icon">#F4F3EE</color>
+    <color name="avatar_ai_spark">@color/ai_accent</color>
     <color name="chat_page_bg">#131312</color>
     <color name="chat_toolbar_bg">#131312</color>
     <color name="chat_input_bar_bg">#131312</color>

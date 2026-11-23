@@ -19,7 +19,7 @@
             android:id="@+id/iv_ai_profile_avatar"
             android:layout_width="96dp"
             android:layout_height="96dp"
-            android:scaleType="centerCrop"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_ai_default_avatar"
             android:background="@drawable/bg_circle_gray"
             android:clipToOutline="true" />

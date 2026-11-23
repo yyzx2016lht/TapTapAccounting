@@ -84,8 +84,11 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         // 右上角排序入口
-        findViewById<View>(R.id.btn_header_action_secondary).setOnClickListener {
-            if (!isSortMode) enterSortMode(null)
+        findViewById<View>(R.id.btn_header_action_secondary).apply {
+            contentDescription = getString(R.string.sort_category)
+            setOnClickListener {
+                if (!isSortMode) enterSortMode(null)
+            }
         }
 
         // 右上角添加按钮

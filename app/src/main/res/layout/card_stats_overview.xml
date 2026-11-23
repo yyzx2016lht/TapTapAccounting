@@ -35,17 +35,25 @@
             android:paddingVertical="@dimen/space_8">
 
             <LinearLayout
+                android:id="@+id/row_total_expense"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:background="@drawable/bg_overview_stat_item_ripple"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingHorizontal="6dp">
+                android:paddingStart="6dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="6dp">
 
                 <TextView
                     android:id="@+id/tv_total_expense_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:drawablePadding="2dp"
                     android:text="@string/total_expense"
                     android:textColor="@color/stats_header_label"
                     android:textSize="@dimen/text_size_11" />
@@ -67,17 +75,25 @@
                 android:background="@color/stats_card_stroke" />
 
             <LinearLayout
+                android:id="@+id/row_total_income"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:background="@drawable/bg_overview_stat_item_ripple"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingHorizontal="6dp">
+                android:paddingStart="6dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="6dp">
 
                 <TextView
                     android:id="@+id/tv_total_income_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:drawablePadding="2dp"
                     android:text="@string/total_income"
                     android:textColor="@color/stats_header_label"
                     android:textSize="@dimen/text_size_11" />

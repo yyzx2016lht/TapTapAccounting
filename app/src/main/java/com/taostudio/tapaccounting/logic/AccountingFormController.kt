@@ -23,9 +23,11 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
@@ -786,6 +788,7 @@ class AccountingFormController(
     private val etFee: EditText = rootView.findViewById(R.id.et_fee)
     private val tvTime: TextView = rootView.findViewById(R.id.tv_time)
     private val etRemark: EditText = rootView.findViewById(R.id.et_remark)
+    private val btnExpandRemark: ImageView? = rootView.findViewById(R.id.btn_expand_remark)
     private val tvSaveDisabledHint: TextView? = rootView.findViewById(R.id.tv_save_disabled_hint)
     private val layoutFormActions: LinearLayout? = rootView.findViewById(R.id.layout_form_actions)
     private val layoutAiConfirmBar: LinearLayout? = rootView.findViewById(R.id.layout_ai_confirm_bar)
@@ -1241,13 +1244,11 @@ class AccountingFormController(
                 addUpdateListener {
                     val c = it.animatedValue as Int
                     etMoney.setTextColor(c)
-                    tvAmountCurrencyPrefix?.setTextColor(c)
                 }
                 start()
             }
         } else {
             etMoney.setTextColor(amountColor)
-            tvAmountCurrencyPrefix?.setTextColor(amountColor)
         }
 
         // 转账/还款：显示转入账户
@@ -1334,7 +1335,8 @@ class AccountingFormController(
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val v = super.getView(position, convertView, parent) as TextView
                 val code = enabledCodes[position]
-                v.text = code
+                val info = CurrencyData.getInfo(code)
+                v.text = info?.let { "${it.flagEmoji} ${it.code}" } ?: code
                 v.textSize = 13f
                 v.setTextColor(ctx.getColor(R.color.text_primary))
                 v.gravity = Gravity.CENTER
@@ -1344,7 +1346,7 @@ class AccountingFormController(
                 val v = super.getDropDownView(position, convertView, parent) as TextView
                 val code = enabledCodes[position]
                 val info = CurrencyData.getInfo(code)
-                v.text = info?.let { "${it.code} · ${it.nameZh}" } ?: code
+                v.text = info?.let { "${it.flagEmoji} ${it.code} · ${it.nameZh}" } ?: code
                 v.textSize = 15f
                 v.setPadding(32, 32, 32, 32)
                 return v
@@ -1354,7 +1356,14 @@ class AccountingFormController(
         
         val defaultIdx = enabledCodes.indexOf("CNY")
         if (defaultIdx >= 0) spCurrency.setSelection(defaultIdx)
+        updateCurrencyPrefix(enabledCodes.getOrNull(defaultIdx.coerceAtLeast(0)) ?: "CNY")
         // 初始状态不设置 onItemSelectedListener，由 updateCurrencySpinnerMode 控制行为
+    }
+
+    private fun updateCurrencyPrefix(currencyCode: String?) {
+        val code = currencyCode?.takeIf { it.isNotBlank() } ?: "CNY"
+        val symbol = CurrencyData.getInfo(code)?.symbol ?: CurrencyManager.getSymbol(code)
+        tvAmountCurrencyPrefix?.text = symbol.ifBlank { code }
     }
 
     /**
@@ -1377,6 +1386,7 @@ class AccountingFormController(
             // 非转账模式：监听用户手动切换币种，重置跨币种汇率确认状态
             spCurrency.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    updateCurrencyPrefix(spCurrency.selectedItem as? String)
                     if (!isProgrammaticCurrencyChange) {
                         // 用户主动切换了币种，重置汇率确认状态，下次保存时重新弹汇率窗口
                         hasConfirmedCurrencyRate = false
@@ -1822,13 +1832,83 @@ class AccountingFormController(
             override fun afterTextChanged(s: Editable?) {
                 hideAiConfirmBar()
                 updateSaveButtonState()
+                updateRemarkExpandIndicator()
                 if (!suppressRemarkCallback) {
                     onRemarkChanged?.invoke(s?.toString().orEmpty())
                 }
             }
         })
+        btnExpandRemark?.setOnClickListener { showExpandRemarkDialog() }
+        updateRemarkExpandIndicator()
         updateCategoryBadge()
         updateSaveButtonState()
+    }
+
+    private fun updateRemarkExpandIndicator() {
+        val text = etRemark.text?.toString().orEmpty()
+        val highlighted = text.length >= 14 || text.contains('\n')
+        val tintColor = ContextCompat.getColor(
+            ctx,
+            if (highlighted) R.color.ai_accent else R.color.text_tertiary
+        )
+        btnExpandRemark?.let {
+            androidx.core.widget.ImageViewCompat.setImageTintList(
+                it,
+                android.content.res.ColorStateList.valueOf(tintColor)
+            )
+        }
+    }
+
+    private fun showExpandRemarkDialog() {
+        val view = LayoutInflater.from(ctx).inflate(R.layout.dialog_edit_remark, null)
+        val tvCount = view.findViewById<TextView>(R.id.tv_remark_char_count)
+        val etMulti = view.findViewById<EditText>(R.id.et_remark_multiline)
+        val btnClear = view.findViewById<View>(R.id.btn_remark_clear)
+        val btnCancel = view.findViewById<View>(R.id.btn_remark_cancel)
+        val btnDone = view.findViewById<View>(R.id.btn_remark_done)
+
+        val initial = etRemark.text?.toString().orEmpty()
+        etMulti.setText(initial)
+        etMulti.setSelection(initial.length)
+        tvCount.text = "${initial.length} 字"
+
+        etMulti.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                tvCount.text = "${s?.length ?: 0} 字"
+            }
+        })
+
+        val dialog = AlertDialog.Builder(ctx)
+            .setView(view)
+            .create()
+
+        btnClear.setOnClickListener {
+            etMulti.setText("")
+            etMulti.requestFocus()
+        }
+        btnCancel.setOnClickListener { dialog.dismiss() }
+        btnDone.setOnClickListener {
+            val updated = etMulti.text?.toString().orEmpty()
+            etRemark.setText(updated)
+            etRemark.setSelection(updated.length.coerceAtMost(etRemark.text?.length ?: 0))
+            updateRemarkExpandIndicator()
+            dialog.dismiss()
+        }
+
+        OverlayDialogs.showOverlayCenterDialog(
+            dialog = dialog,
+            ctx = ctx,
+            widthRatio = 0.90f,
+            cancelOnTouchOutside = true,
+            useSolidPanelBackground = true
+        )
+        etMulti.post {
+            etMulti.requestFocus()
+            val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(etMulti, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     /** 输入法从可见变为收起时回调一次（用户按返回键/手势收起键盘）。 */
@@ -1896,16 +1976,20 @@ class AccountingFormController(
         val currentDay = dayFmt.format(Date(millis))
         val today = dayFmt.format(Date())
         val yesterday = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }.let { dayFmt.format(it.time) }
-        val activeColor = ctx.getColor(R.color.text_primary)
-        val idleColor = ctx.getColor(R.color.text_secondary)
+        val activeTextColor = ctx.getColor(R.color.on_brand_primary)
+        val idleTextColor = ctx.getColor(R.color.text_secondary)
         btnTimeToday?.apply {
             val isToday = currentDay == today
-            setTextColor(if (isToday) activeColor else idleColor)
+            if (isToday) setBackgroundResource(R.drawable.bg_time_quick_chip_active)
+            else setBackgroundColor(Color.TRANSPARENT)
+            setTextColor(if (isToday) activeTextColor else idleTextColor)
             setTypeface(null, if (isToday) Typeface.BOLD else Typeface.NORMAL)
         }
         btnTimeYesterday?.apply {
             val isYesterday = currentDay == yesterday
-            setTextColor(if (isYesterday) activeColor else idleColor)
+            if (isYesterday) setBackgroundResource(R.drawable.bg_time_quick_chip_active)
+            else setBackgroundColor(Color.TRANSPARENT)
+            setTextColor(if (isYesterday) activeTextColor else idleTextColor)
             setTypeface(null, if (isYesterday) Typeface.BOLD else Typeface.NORMAL)
         }
     }
@@ -3702,6 +3786,7 @@ class AccountingFormController(
             isProgrammaticCurrencyChange = true
             spCurrency.setSelection(index)
             isProgrammaticCurrencyChange = false
+            updateCurrencyPrefix(normalized)
         }
     }
 

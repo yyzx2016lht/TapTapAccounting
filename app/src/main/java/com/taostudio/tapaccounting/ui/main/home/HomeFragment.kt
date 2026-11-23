@@ -169,6 +169,17 @@ class HomeFragment : Fragment() {
     }
 
     /** 申请读图权限，授权后直接启动图片选取器 */
+    private val bookOverviewLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val chosenBook = result.data?.getStringExtra(
+                com.taostudio.tapaccounting.ui.activity.BookOverviewActivity.EXTRA_CURRENT_BOOK
+            )
+            if (!chosenBook.isNullOrBlank()) {
+                bookDrawerController.selectBookFromOverview(chosenBook)
+            }
+        }
+    }
+
     private val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) pickImageLauncher.launch("image/*")
         else Toast.makeText(requireContext(), "需要相册权限才能选择图片", Toast.LENGTH_SHORT).show()
@@ -406,6 +417,7 @@ class HomeFragment : Fragment() {
             applyHomeFabDrawerProgress = { slideOffset -> applyHomeFabDrawerProgress(slideOffset) },
             dismissKeyboardForDialog = { dismissKeyboardForDialog() },
             configureDialogWindow = { dialog, width, dim -> configureDialogWindow(dialog, width, dim) },
+            onLaunchBookOverview = { intent -> bookOverviewLauncher.launch(intent) },
         )
 
         // 操作栏已上移到 Activity 层（activity_main.xml）：进入/退出多选时 fragment 容器

@@ -82,11 +82,11 @@
                 android:layout_height="40dp"
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
-                android:background="@drawable/bg_settings_icon_circle"
+                android:background="@drawable/bg_settings_icon_circle_ripple"
                 android:clickable="true"
+                android:clipToOutline="true"
                 android:contentDescription="Settings"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:padding="10dp"
                 android:src="@drawable/ic_tune_outline"
                 app:tint="@color/text_secondary" />
@@ -95,7 +95,7 @@
         <com.github.mikephil.charting.charts.BarChart
             android:id="@+id/barChart"
             android:layout_width="match_parent"
-            android:layout_height="92dp"
+            android:layout_height="104dp"
             android:layout_marginTop="8dp" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -7,7 +7,7 @@ import com.github.mikephil.charting.data.PieDataSet
 import com.github.mikephil.charting.data.PieEntry
 import com.github.mikephil.charting.renderer.PieChartRenderer
 
-internal const val PIE_MIN_LABEL_PERCENT = 6f
+internal const val PIE_MIN_LABEL_PERCENT = 2f
 
 /**
  * 占比低于 [PIE_MIN_LABEL_PERCENT] 的扇区照常绘制，但不画外部引线和标签，避免小分类标签挤在一起。

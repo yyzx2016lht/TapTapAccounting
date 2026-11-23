@@ -270,61 +270,63 @@
                 android:inputType="none"
                 android:longClickable="false"
                 android:minHeight="44dp"
-                android:paddingVertical="4dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
                 android:textColor="@color/expense_color"
                 android:textColorHint="@color/text_tertiary"
-                android:textSize="32sp"
+                android:textSize="34sp"
                 android:textStyle="bold" />
 
             <!-- 鼠尾草绿 AI 助手条（识图 / 语音 / 智能识别） -->
             <LinearLayout
                 android:id="@+id/layout_ai_entry"
                 android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:layout_marginStart="8dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="10dp"
                 android:background="@drawable/bg_ai_strip_sage"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
+                android:paddingStart="6dp"
+                android:paddingEnd="8dp">
 
                 <ImageView
                     android:id="@+id/btn_ai_screenshot"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
                     android:layout_marginEnd="2dp"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:clickable="true"
                     android:contentDescription="@string/screenshot_recognition"
                     android:focusable="true"
-                    android:padding="6dp"
+                    android:padding="7dp"
                     android:src="@drawable/ic_screenshot"
                     android:visibility="gone"
                     app:tint="@color/ai_accent" />
 
                 <ImageView
                     android:id="@+id/btn_ai_image"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
                     android:layout_marginEnd="2dp"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:clickable="true"
                     android:contentDescription="@string/image_accounting"
                     android:focusable="true"
-                    android:padding="6dp"
+                    android:padding="7dp"
                     android:src="@drawable/ic_picture_button"
                     android:visibility="gone"
                     app:tint="@color/ai_accent" />
 
                 <ImageView
                     android:id="@+id/btn_ai_voice"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
                     android:layout_marginEnd="2dp"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:clickable="true"
                     android:contentDescription="@string/voice_input"
                     android:focusable="true"
-                    android:padding="6dp"
+                    android:padding="7dp"
                     android:src="@android:drawable/ic_btn_speak_now"
                     app:tint="@color/ai_accent" />
 
@@ -393,12 +395,13 @@
                         <LinearLayout
                             android:id="@+id/layout_account"
                             android:layout_width="match_parent"
-                            android:layout_height="40dp"
-                            android:background="@drawable/bg_home_top_pill"
+                            android:layout_height="42dp"
+                            android:background="@drawable/bg_form_field_surface"
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center_vertical"
-                            android:paddingHorizontal="12dp">
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp">
 
                             <FrameLayout
                                 android:layout_width="20dp"
@@ -452,12 +455,13 @@
                         <LinearLayout
                             android:id="@+id/layout_account_2"
                             android:layout_width="match_parent"
-                            android:layout_height="40dp"
-                            android:background="@drawable/bg_home_top_pill"
+                            android:layout_height="42dp"
+                            android:background="@drawable/bg_form_field_surface"
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center_vertical"
-                            android:paddingHorizontal="12dp"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="12dp"
                             android:visibility="gone">
 
                             <FrameLayout
@@ -533,13 +537,14 @@
                     <LinearLayout
                         android:id="@+id/layout_category"
                         android:layout_width="0dp"
-                        android:layout_height="38dp"
-                        android:layout_weight="1.35"
-                        android:background="@drawable/bg_home_top_pill"
+                        android:layout_height="42dp"
+                        android:layout_weight="1.15"
+                        android:background="@drawable/bg_form_field_surface"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
-                        android:paddingHorizontal="11dp">
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp">
 
                         <FrameLayout
                             android:layout_width="18dp"
@@ -607,14 +612,15 @@
                     <LinearLayout
                         android:id="@+id/layout_book"
                         android:layout_width="0dp"
-                        android:layout_height="38dp"
+                        android:layout_height="42dp"
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_home_top_pill"
+                        android:background="@drawable/bg_form_field_surface"
                         android:clickable="true"
                         android:focusable="true"
                         android:gravity="center_vertical"
-                        android:paddingHorizontal="11dp">
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp">
 
                         <ImageView
                             android:layout_width="16dp"
@@ -636,13 +642,13 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- 时间胶囊 + 今天 / 昨天快选 -->
+                <!-- 时间暖槽 + 今天 / 昨天胶囊微轨 -->
                 <LinearLayout
                     android:id="@+id/layout_time"
                     android:layout_width="match_parent"
-                    android:layout_height="38dp"
+                    android:layout_height="42dp"
                     android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_home_top_pill"
+                    android:background="@drawable/bg_form_field_surface"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
@@ -662,39 +668,45 @@
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
                         android:fontFeatureSettings="tnum"
-                        android:text="2026-02-07 12:00"
                         android:textColor="@color/text_primary"
-                        android:textSize="13sp" />
+                        android:textSize="13sp"
+                        tools:text="2026-02-07 12:00" />
 
-                    <TextView
-                        android:id="@+id/btn_time_today"
+                    <LinearLayout
                         android:layout_width="wrap_content"
-                        android:layout_height="36dp"
-                        android:background="@drawable/shape_tag_bg"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackgroundBorderless"
-                        android:gravity="center"
-                        android:paddingHorizontal="10dp"
-                        android:text="今天"
-                        android:textColor="@color/text_primary"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
+                        android:layout_height="30dp"
+                        android:background="@drawable/bg_time_quick_track"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="2dp">
 
-                    <TextView
-                        android:id="@+id/btn_time_yesterday"
-                        android:layout_width="wrap_content"
-                        android:layout_height="36dp"
-                        android:layout_marginStart="6dp"
-                        android:background="@drawable/shape_tag_bg"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:foreground="?attr/selectableItemBackgroundBorderless"
-                        android:gravity="center"
-                        android:paddingHorizontal="10dp"
-                        android:text="昨天"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11sp" />
+                        <TextView
+                            android:id="@+id/btn_time_today"
+                            android:layout_width="wrap_content"
+                            android:layout_height="26dp"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:text="今天"
+                            android:textColor="@color/on_brand_primary"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btn_time_yesterday"
+                            android:layout_width="wrap_content"
+                            android:layout_height="26dp"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center"
+                            android:paddingStart="10dp"
+                            android:paddingEnd="10dp"
+                            android:text="昨天"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11.5sp" />
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
 
@@ -710,13 +722,15 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_home_top_pill"
+                    android:background="@drawable/bg_form_field_surface"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:minHeight="40dp"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="6dp"
+                    android:minHeight="42dp"
+                    android:paddingStart="12dp"
+                    android:paddingTop="6dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="6dp"
                     android:visibility="gone">
 
                     <ImageView
@@ -754,11 +768,12 @@
                 <LinearLayout
                     android:id="@+id/layout_fee"
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="42dp"
                     android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_home_top_pill"
+                    android:background="@drawable/bg_form_field_surface"
                     android:gravity="center_vertical"
-                    android:paddingHorizontal="12dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
                     android:visibility="gone">
 
                     <TextView
@@ -828,7 +843,7 @@
                         android:visibility="gone" />
                 </LinearLayout>
 
-                <!-- 备注 + 可选多币种行 -->
+                <!-- 备注（含一键扩展编辑） + 可选多币种行 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -836,19 +851,43 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <EditText
-                        android:id="@+id/et_remark"
+                    <LinearLayout
                         android:layout_width="0dp"
-                        android:layout_height="40dp"
+                        android:layout_height="42dp"
                         android:layout_weight="1"
-                        android:background="@drawable/shape_edit_bg"
+                        android:background="@drawable/bg_form_field_surface"
                         android:gravity="center_vertical"
-                        android:hint="@string/hint_remark"
-                        android:maxLines="1"
-                        android:paddingHorizontal="12dp"
-                        android:textColor="@color/text_primary"
-                        android:textColorHint="@color/text_tertiary"
-                        android:textSize="13.5sp" />
+                        android:orientation="horizontal"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="4dp">
+
+                        <EditText
+                            android:id="@+id/et_remark"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:background="@null"
+                            android:ellipsize="end"
+                            android:gravity="center_vertical"
+                            android:hint="@string/hint_remark"
+                            android:singleLine="true"
+                            android:textColor="@color/text_primary"
+                            android:textColorHint="@color/text_tertiary"
+                            android:textSize="13.5sp" />
+
+                        <ImageView
+                            android:id="@+id/btn_expand_remark"
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
+                            android:background="@drawable/bg_floating_nav_tab_ripple"
+                            android:clickable="true"
+                            android:clipToOutline="true"
+                            android:contentDescription="展开编辑备注"
+                            android:focusable="true"
+                            android:padding="8dp"
+                            android:src="@drawable/ic_expand_remark"
+                            app:tint="@color/text_tertiary" />
+                    </LinearLayout>
 
                     <LinearLayout
                         android:id="@+id/layout_form_footer_tools"
@@ -860,11 +899,11 @@
                         <Spinner
                             android:id="@+id/spinner_currency"
                             android:layout_width="wrap_content"
-                            android:layout_height="40dp"
+                            android:layout_height="42dp"
                             android:layout_marginStart="8dp"
-                            android:background="@drawable/shape_tag_bg"
+                            android:background="@drawable/bg_currency_spinner_pill"
                             android:paddingStart="10dp"
-                            android:paddingEnd="22dp"
+                            android:paddingEnd="26dp"
                             android:spinnerMode="dropdown"
                             android:visibility="gone"
                             tools:listitem="@android:layout/simple_spinner_dropdown_item" />
@@ -908,24 +947,30 @@
                         android:id="@+id/btn_cancel"
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="46dp"
                         android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="@string/cancel"
-                        android:textColor="@color/text_secondary"
-                        app:cornerRadius="14dp"
-                        app:strokeColor="@color/divider_soft" />
+                        android:textColor="@color/text_primary"
+                        app:backgroundTint="@color/surface_slot"
+                        app:cornerRadius="999dp"
+                        app:strokeColor="@color/card_stroke"
+                        app:strokeWidth="1dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_save"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="46dp"
                         android:layout_marginStart="10dp"
-                        android:layout_weight="1.6"
+                        android:layout_weight="1.35"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="@string/save_and_record"
                         android:textColor="@color/on_brand_primary"
                         android:textStyle="bold"
                         app:backgroundTint="@color/brand_primary"
-                        app:cornerRadius="14dp" />
+                        app:cornerRadius="999dp" />
                 </LinearLayout>
 
                 <LinearLayout

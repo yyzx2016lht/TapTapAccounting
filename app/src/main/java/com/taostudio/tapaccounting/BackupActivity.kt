@@ -34,6 +34,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.json.JSONTokener
 import com.taostudio.tapaccounting.data.backup.AutoBackupWorker
+import com.taostudio.tapaccounting.data.local.DatabaseDowngradeHelper
 import com.taostudio.tapaccounting.data.backup.BackupDefaultDirHelper
 import com.taostudio.tapaccounting.data.backup.BackupAuthenticationException
 import com.taostudio.tapaccounting.data.backup.BackupArtifactNames
@@ -235,6 +236,44 @@ class BackupActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
+        checkAndShowDowngradeBackupPrompt()
+    }
+
+    private fun checkAndShowDowngradeBackupPrompt() {
+        if (!DatabaseDowngradeHelper.hasPendingDowngradeBackup(this)) return
+        val info = DatabaseDowngradeHelper.getLastBackupInfo(this) ?: return
+        val (_, backupVersion) = info
+        val canRestore = backupVersion <= AppDatabase.CODE_VERSION
+        AlertDialog.Builder(this)
+            .setTitle(R.string.downgrade_backup_detected_title)
+            .setMessage(getString(R.string.downgrade_backup_detected_message, backupVersion))
+            .apply {
+                if (canRestore) {
+                    setPositiveButton(R.string.downgrade_restore) { _, _ ->
+                        val result = DatabaseDowngradeHelper.restoreFromDowngradeBackup(
+                            this@BackupActivity, "TapAccount_database", AppDatabase.CODE_VERSION
+                        )
+                        if (result.success) {
+                            Utils.toast(this@BackupActivity, getString(R.string.downgrade_restore_success))
+                        } else {
+                            Utils.toast(this@BackupActivity, result.message)
+                        }
+                    }
+                } else {
+                    setPositiveButton(R.string.downgrade_restore) { _, _ ->
+                        Utils.toast(
+                            this@BackupActivity,
+                            getString(R.string.downgrade_restore_need_upgrade, backupVersion)
+                        )
+                    }
+                }
+            }
+            .setNeutralButton(R.string.downgrade_dismiss, null)
+            .setNegativeButton(R.string.downgrade_dismiss_forever) { _, _ ->
+                DatabaseDowngradeHelper.dismissPendingBackup(this)
+            }
+            .setCancelable(false)
+            .show()
     }
 
     override fun onDestroy() {
@@ -1277,10 +1316,10 @@ class BackupActivity : AppCompatActivity() {
                 else -> getString(R.string.private_backup_legacy)
             }
             val (iconBackground, iconTint) = when (mode) {
-                "full" -> Color.parseColor("#EAF7EF") to Color.parseColor("#2E8B57")
-                "custom" -> Color.parseColor("#F3EEFF") to Color.parseColor("#7656C9")
-                "lite" -> Color.parseColor("#EAF1FF") to Color.parseColor("#4F6EDB")
-                else -> Color.parseColor("#F1F3F6") to Color.parseColor("#6F7B8D")
+                "full" -> getColor(R.color.income_soft) to getColor(R.color.income_color)
+                "custom" -> getColor(R.color.ai_accent_soft) to getColor(R.color.ai_accent)
+                "lite" -> getColor(R.color.surface_slot) to getColor(R.color.text_primary)
+                else -> getColor(R.color.surface_slot) to getColor(R.color.text_secondary)
             }
             row.findViewById<MaterialCardView>(R.id.card_backup_type_icon)
                 .setCardBackgroundColor(iconBackground)

@@ -13,7 +13,9 @@ import androidx.appcompat.app.AppCompatActivity
 import com.taostudio.tapaccounting.logic.BillAssetImpactService
 import com.taostudio.tapaccounting.logic.CurrencyManager
 import com.taostudio.tapaccounting.logic.CurrencyUtils
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import java.util.Locale
 import kotlin.math.abs
 
@@ -62,7 +64,13 @@ class BalanceAdjustmentActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        EdgeToEdgeInsets.applySurfaceStatusBar(window, decorFitsSystemWindows = false)
         setContentView(R.layout.activity_balance_adjustment)
+        findViewById<SecondaryPageHeaderView>(R.id.header_balance_adjustment).apply {
+            EdgeToEdgeInsets.applyStatusBarTopPadding(this)
+            setOnBackClickListener { finish() }
+        }
+        EdgeToEdgeInsets.applyBottomNavPadding(findViewById(R.id.layout_bottom_actions))
 
         assetId = intent.getLongExtra(EXTRA_ASSET_ID, -1)
         oldBalance = BillAssetImpactService.roundMoney(intent.getDoubleExtra(EXTRA_OLD_BALANCE, 0.0))
@@ -92,7 +100,6 @@ class BalanceAdjustmentActivity : AppCompatActivity() {
 
         etRemark.dismissKeyboardOnEnter()
 
-        findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
         findViewById<View>(R.id.row_category).setOnClickListener { showCategoryDialog() }
         findViewById<View>(R.id.row_tag).setOnClickListener { showTagDialog() }
 

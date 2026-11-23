@@ -12,7 +12,8 @@
         android:layout_height="wrap_content"
         android:minHeight="56dp"
         android:background="@color/surface_card"
-        android:paddingHorizontal="12dp">
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp">
 
         <ImageView
             android:id="@+id/btn_back"
@@ -45,7 +46,8 @@
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="6dp"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
                 android:gravity="center"
                 android:orientation="vertical">
 
@@ -84,10 +86,11 @@
             android:layout_height="40dp"
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_ripple_pill"
             android:gravity="center"
             android:minWidth="48dp"
-            android:paddingHorizontal="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:text="@string/budget_year_entry"
             android:textColor="@color/brand_primary"
             android:textSize="@dimen/text_size_14"
@@ -112,7 +115,8 @@
                 android:id="@+id/card_budget_summary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="@dimen/stats_card_margin_h"
+                android:layout_marginStart="@dimen/stats_card_margin_h"
+                android:layout_marginEnd="@dimen/stats_card_margin_h"
                 android:layout_marginTop="@dimen/stats_card_margin_top"
                 android:clickable="true"
                 android:focusable="true"
@@ -146,10 +150,14 @@
 
                         <TextView
                             android:id="@+id/tv_budget_summary_status"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:paddingHorizontal="8dp"
-                            android:paddingVertical="2dp"
+                            android:paddingStart="8dp"
+                            android:paddingEnd="8dp"
+                            android:paddingTop="2dp"
+                            android:paddingBottom="2dp"
                             android:textSize="@dimen/text_size_11"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -165,7 +173,8 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="@dimen/space_12"
                             android:orientation="horizontal"
-                            android:paddingVertical="@dimen/space_4">
+                            android:paddingTop="@dimen/space_4"
+                            android:paddingBottom="@dimen/space_4">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -183,6 +192,7 @@
 
                                 <TextView
                                     android:id="@+id/tv_budget_summary_amount"
+        android:fontFeatureSettings="tnum"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="4dp"
@@ -213,6 +223,7 @@
 
                                 <TextView
                                     android:id="@+id/tv_budget_summary_used"
+        android:fontFeatureSettings="tnum"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="4dp"
@@ -244,6 +255,7 @@
 
                                 <TextView
                                     android:id="@+id/tv_budget_summary_remaining"
+        android:fontFeatureSettings="tnum"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="4dp"
@@ -266,6 +278,8 @@
 
                         <TextView
                             android:id="@+id/tv_budget_summary_detail"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="@dimen/space_8"
@@ -297,7 +311,8 @@
                             android:layout_marginTop="@dimen/space_12"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
-                            android:paddingHorizontal="20dp"
+                            android:paddingStart="20dp"
+                            android:paddingEnd="20dp"
                             android:text="@string/budget_set_total"
                             android:textColor="@color/on_brand_primary"
                             android:textSize="@dimen/text_size_13"
@@ -311,7 +326,8 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="@dimen/stats_card_margin_h"
+                android:layout_marginStart="@dimen/stats_card_margin_h"
+                android:layout_marginEnd="@dimen/stats_card_margin_h"
                 android:layout_marginTop="@dimen/stats_card_margin_top"
                 app:cardBackgroundColor="@color/stats_card_bg"
                 app:cardCornerRadius="@dimen/stats_card_radius"
@@ -323,7 +339,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:paddingHorizontal="@dimen/stats_card_padding"
+                    android:paddingStart="@dimen/stats_card_padding"
+                    android:paddingEnd="@dimen/stats_card_padding"
                     android:paddingTop="@dimen/stats_card_padding"
                     android:paddingBottom="6dp">
 
@@ -346,9 +363,10 @@
                             android:id="@+id/btn_add_budget"
                             android:layout_width="wrap_content"
                             android:layout_height="32dp"
-                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:background="@drawable/bg_ripple_pill"
                             android:gravity="center"
-                            android:paddingHorizontal="6dp"
+                            android:paddingStart="6dp"
+                            android:paddingEnd="6dp"
                             android:text="@string/budget_add_category"
                             android:textColor="@color/brand_primary"
                             android:textSize="@dimen/text_size_13"
@@ -367,7 +385,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="center"
-                        android:paddingVertical="@dimen/space_16"
+                        android:paddingTop="@dimen/space_16"
+                        android:paddingBottom="@dimen/space_16"
                         android:text="@string/budget_category_empty"
                         android:textColor="@color/stats_empty_text"
                         android:textSize="@dimen/text_size_12"
@@ -379,7 +398,8 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="@dimen/stats_card_margin_h"
+                android:layout_marginStart="@dimen/stats_card_margin_h"
+                android:layout_marginEnd="@dimen/stats_card_margin_h"
                 android:layout_marginTop="@dimen/stats_card_margin_top"
                 app:cardBackgroundColor="@color/stats_card_bg"
                 app:cardCornerRadius="@dimen/stats_card_radius"
@@ -442,7 +462,8 @@
                             android:id="@+id/btn_suggest_budget"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginHorizontal="8dp"
+                            android:layout_marginStart="8dp"
+                            android:layout_marginEnd="8dp"
                             android:layout_weight="1"
                             android:background="@drawable/bg_stats_entry_tile"
                             android:clickable="true"
@@ -506,7 +527,8 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="@dimen/stats_card_margin_h"
+                android:layout_marginStart="@dimen/stats_card_margin_h"
+                android:layout_marginEnd="@dimen/stats_card_margin_h"
                 android:layout_marginTop="@dimen/stats_card_margin_top"
                 app:cardBackgroundColor="@color/stats_card_bg"
                 app:cardCornerRadius="@dimen/stats_card_radius"
@@ -518,7 +540,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:paddingHorizontal="@dimen/stats_card_padding"
+                    android:paddingStart="@dimen/stats_card_padding"
+                    android:paddingEnd="@dimen/stats_card_padding"
                     android:paddingTop="@dimen/stats_card_padding">
 
                     <TextView
@@ -539,7 +562,8 @@
                         android:gravity="center_vertical"
                         android:minHeight="60dp"
                         android:orientation="horizontal"
-                        android:paddingVertical="10dp">
+                        android:paddingTop="10dp"
+                        android:paddingBottom="10dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -587,7 +611,8 @@
                         android:gravity="center_vertical"
                         android:minHeight="60dp"
                         android:orientation="horizontal"
-                        android:paddingVertical="10dp">
+                        android:paddingTop="10dp"
+                        android:paddingBottom="10dp">
 
                         <LinearLayout
                             android:layout_width="0dp"

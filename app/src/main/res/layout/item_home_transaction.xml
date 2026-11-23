@@ -10,8 +10,10 @@
     android:gravity="center_vertical"
     android:minHeight="66dp"
     android:orientation="horizontal"
-    android:paddingHorizontal="16dp"
-    android:paddingVertical="11dp">
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="11dp"
+    android:paddingBottom="11dp">
 
     <CheckBox
         android:id="@+id/cb_bill_select"

@@ -908,12 +908,12 @@ class OverlayPendingCaptureController(
         fun styleCatBadge(tv: TextView, cat: String?, source: String? = null) {
             if (item.id in splitItemIds) {
                 tv.text = "🔀 逐条分类"
-                tv.setTextColor(Color.parseColor("#2563EB"))
+                tv.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.ai_accent))
                 tv.background = rippleBg(
-                    fillColor = Color.parseColor("#EFF6FF"),
+                    fillColor = androidx.core.content.ContextCompat.getColor(ctx, R.color.ai_accent_soft),
                     radiusPx = dp(7),
                     strokeWidthPx = dp(1),
-                    strokeColor = Color.parseColor("#BFDBFE"),
+                    strokeColor = androidx.core.content.ContextCompat.getColor(ctx, R.color.ai_accent_border),
                 )
                 return
             }

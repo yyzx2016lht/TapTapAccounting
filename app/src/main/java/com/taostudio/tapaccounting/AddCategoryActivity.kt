@@ -68,6 +68,7 @@ class AddCategoryActivity : AppCompatActivity() {
 
         val secondaryHeader = findViewById<SecondaryPageHeaderView>(R.id.secondary_header)
         secondaryHeader.applyEdgeToEdge(window)
+        secondaryHeader.setTitle(if (isEdit) "编辑分类" else "新增分类")
         EdgeToEdgeInsets.applyBottomNavPadding(findViewById(R.id.layout_bottom_save_bar))
 
         val etName = findViewById<EditText>(R.id.et_category_name)

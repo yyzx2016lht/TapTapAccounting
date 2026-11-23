@@ -711,8 +711,9 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
             setShowCropGrid(true)
             setShowCropFrame(true)
             setToolbarTitle(getString(R.string.crop_avatar_title))
-            setToolbarColor(android.graphics.Color.parseColor("#1A73E8"))
-            setStatusBarColor(android.graphics.Color.parseColor("#1A73E8"))
+            val obsidian = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.brand_primary)
+            setToolbarColor(obsidian)
+            setStatusBarColor(obsidian)
             setToolbarWidgetColor(android.graphics.Color.WHITE)
         }
         val intent = UCrop.of(sourceUri, destUri)

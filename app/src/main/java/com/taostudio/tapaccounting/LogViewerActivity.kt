@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -19,6 +20,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -116,12 +118,21 @@ class LogViewerActivity : AppCompatActivity() {
 
         btnShare.setOnClickListener { shareLogs() }
         btnClear.setOnClickListener {
-            if (showingCrash) Logger.getCrashFile(this).delete()
-            else {
-                Logger.getLogFile(this).delete()
-                File(Logger.getLogFile(this).parent, Logger.getLogFile(this).name + ".bak").delete()
-            }
-            loadCurrentLog()
+            val logLabel = if (showingCrash) getString(R.string.crash_log) else getString(R.string.runtime_log)
+            val dialog = AlertDialog.Builder(this)
+                .setTitle("清空$logLabel")
+                .setMessage("确定要清空当前${logLabel}吗？清空后无法恢复。")
+                .setPositiveButton(R.string.delete) { _, _ ->
+                    if (showingCrash) Logger.getCrashFile(this).delete()
+                    else {
+                        Logger.getLogFile(this).delete()
+                        File(Logger.getLogFile(this).parent, Logger.getLogFile(this).name + ".bak").delete()
+                    }
+                    loadCurrentLog()
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .create()
+            OverlayDialogs.showPageCenterDialog(dialog = dialog, ctx = this, isDanger = true)
         }
 
         switchDevFullLogging.isChecked = Prefs.isDeveloperFullLoggingEnabled(this)

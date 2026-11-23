@@ -133,7 +133,7 @@ class HomeFragment : Fragment() {
     private val ucropResultLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         when (result.resultCode) {
             android.app.Activity.RESULT_OK -> {
-                val resultUri = UCrop.getOutput(result.data!!) ?: return@registerForActivityResult
+                val resultUri = result.data?.let { UCrop.getOutput(it) } ?: return@registerForActivityResult
                 try {
                     val destFile = uriToBookBannerFile(selectedBookName)
                     // UCrop 输出的是 file:// URI，直接用 File 操作，避免 ContentResolver 在
@@ -150,7 +150,7 @@ class HomeFragment : Fragment() {
                 }
             }
             UCrop.RESULT_ERROR -> {
-                val error = UCrop.getError(result.data!!)
+                result.data?.let { UCrop.getError(it) }
                 Toast.makeText(requireContext(), "裁剪失败，请重新选择图片", Toast.LENGTH_SHORT).show()
             }
         }

@@ -64,7 +64,6 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
             switchAiChatMode.performClick()
         }
 
-        Prefs.setShowAiChatEntry(this, false)
         findViewById<CompoundButton>(R.id.switch_local_rule_override)?.apply {
             val unifiedLocalRuleEnabled =
                 Prefs.isAiPromptCorrectionEnabled(this@AiFeatureSettingsActivity) ||
@@ -172,7 +171,15 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
                             }
                             .setNeutralButton(R.string.local_import) { _, _ ->
                                 val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "*/*" }
-                                startActivityForResult(intent, 2001)
+                                runCatching {
+                                    startActivityForResult(intent, 2001)
+                                }.onFailure {
+                                    android.widget.Toast.makeText(
+                                        this@AiFeatureSettingsActivity,
+                                        getString(R.string.file_picker_unavailable),
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                }
                             }
                             .setNegativeButton(R.string.cancel, null)
                             .create()

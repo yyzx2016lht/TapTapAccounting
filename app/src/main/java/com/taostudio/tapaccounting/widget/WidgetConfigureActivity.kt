@@ -39,7 +39,8 @@ class WidgetConfigureActivity : AppCompatActivity() {
         tvSelectedBook = findViewById(R.id.tv_widget_selected_book)
         rgPeriod = findViewById(R.id.rg_widget_period)
 
-        findViewById<View>(R.id.btn_widget_config_back).setOnClickListener { finish() }
+        findViewById<com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView>(R.id.header_widget_configure)
+            .setOnBackClickListener { finish() }
         findViewById<View>(R.id.layout_widget_book_selector).setOnClickListener { showBookPicker() }
         findViewById<View>(R.id.btn_save_widget_config).setOnClickListener { save() }
 

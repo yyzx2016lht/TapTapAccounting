@@ -37,10 +37,11 @@
             android:id="@+id/btn_budget_cancel"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_ripple_pill"
             android:gravity="center"
             android:minWidth="48dp"
-            android:paddingHorizontal="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:text="@string/cancel"
             android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_size_14" />
@@ -79,7 +80,8 @@
         android:background="@drawable/bg_stats_field_secondary"
         android:hint="3000"
         android:inputType="numberDecimal"
-        android:paddingHorizontal="12dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
         android:textColor="@color/text_primary"
         android:textColorHint="@color/text_hint"
         android:textSize="16sp" />

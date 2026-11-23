@@ -18,7 +18,8 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="20dp"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
         android:paddingBottom="14dp">
 
         <TextView
@@ -47,7 +48,8 @@
                 android:layout_height="40dp"
                 android:background="@drawable/bg_dialog_button_outline"
                 android:gravity="center"
-                android:paddingHorizontal="12dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
                 android:text="@string/include"
                 android:textColor="@color/text_secondary"
                 android:textSize="@dimen/text_size_13" />
@@ -59,7 +61,8 @@
                 android:layout_marginStart="6dp"
                 android:background="@drawable/bg_dialog_button_outline"
                 android:gravity="center"
-                android:paddingHorizontal="12dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
                 android:text="@string/refund"
                 android:textColor="@color/text_secondary"
                 android:textSize="@dimen/text_size_13" />
@@ -71,7 +74,8 @@
                 android:layout_marginStart="6dp"
                 android:background="@drawable/bg_dialog_button_outline"
                 android:gravity="center"
-                android:paddingHorizontal="12dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
                 android:text="@string/edit"
                 android:textColor="@color/text_secondary"
                 android:textSize="@dimen/text_size_13" />
@@ -83,7 +87,8 @@
                 android:layout_marginStart="6dp"
                 android:background="@drawable/bg_dialog_button_danger"
                 android:gravity="center"
-                android:paddingHorizontal="12dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
                 android:text="@string/delete"
                 android:textColor="@color/danger_color"
                 android:textSize="@dimen/text_size_13" />
@@ -105,7 +110,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="20dp"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
             android:paddingTop="6dp">
 
             <LinearLayout
@@ -398,7 +404,8 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingVertical="16dp">
+                android:paddingTop="16dp"
+                android:paddingBottom="16dp">
 
                 <TextView
                     android:layout_width="80dp"
@@ -430,8 +437,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_segmented_track_warm"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="10dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="10dp"
                     android:text="@string/refund_records"
                     android:textColor="@color/text_primary"
                     android:textSize="@dimen/text_size_14"
@@ -459,8 +468,10 @@
                     android:orientation="horizontal"
                     android:layout_marginBottom="8dp"
                     android:background="@drawable/bg_segmented_container"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="6dp">
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp">
 
                     <TextView
                         android:layout_width="wrap_content"

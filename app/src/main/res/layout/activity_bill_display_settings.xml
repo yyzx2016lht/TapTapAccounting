@@ -35,14 +35,11 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="@dimen/text_size_14" />
 
-            <androidx.cardview.widget.CardView
+            <com.google.android.material.card.MaterialCardView
+                style="@style/WarmPaperCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
-                app:cardBackgroundColor="@color/surface_card"
-                app:cardCornerRadius="@dimen/settings_card_radius"
-                app:cardElevation="0dp"
-                app:cardUseCompatPadding="false">
+                android:layout_marginBottom="14dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -50,8 +47,10 @@
                     android:gravity="center_vertical"
                     android:minHeight="68dp"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="14dp"
-                    android:paddingVertical="12dp">
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp">
 
                     <LinearLayout
                         android:id="@+id/layout_preview_icon_container"
@@ -81,6 +80,8 @@
                             android:id="@+id/tv_preview_title"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:text="@string/sample_dinner"
                             android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_15" />
@@ -101,19 +102,18 @@
                         android:id="@+id/tv_preview_amount"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:fontFeatureSettings="tnum"
+                        android:maxLines="1"
                         android:text="-12.00"
                         android:textColor="@color/expense_color"
                         android:textSize="@dimen/text_size_17" />
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
-            <androidx.cardview.widget.CardView
+            <com.google.android.material.card.MaterialCardView
+                style="@style/WarmPaperCard"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardBackgroundColor="@color/surface_card"
-                app:cardCornerRadius="@dimen/settings_card_radius"
-                app:cardElevation="0dp"
-                app:cardUseCompatPadding="false">
+                android:layout_height="wrap_content">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -130,8 +130,10 @@
                         android:gravity="center_vertical"
                         android:minHeight="68dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="18dp"
-                        android:paddingVertical="12dp">
+                        android:paddingStart="18dp"
+                        android:paddingEnd="18dp"
+                        android:paddingTop="12dp"
+                        android:paddingBottom="12dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -181,8 +183,10 @@
                         android:gravity="center_vertical"
                         android:minHeight="68dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="18dp"
-                        android:paddingVertical="12dp">
+                        android:paddingStart="18dp"
+                        android:paddingEnd="18dp"
+                        android:paddingTop="12dp"
+                        android:paddingBottom="12dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -232,8 +236,10 @@
                         android:gravity="center_vertical"
                         android:minHeight="68dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="18dp"
-                        android:paddingVertical="12dp">
+                        android:paddingStart="18dp"
+                        android:paddingEnd="18dp"
+                        android:paddingTop="12dp"
+                        android:paddingBottom="12dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -283,8 +289,10 @@
                         android:gravity="center_vertical"
                         android:minHeight="68dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="18dp"
-                        android:paddingVertical="12dp">
+                        android:paddingStart="18dp"
+                        android:paddingEnd="18dp"
+                        android:paddingTop="12dp"
+                        android:paddingBottom="12dp">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -318,7 +326,7 @@
                             app:trackTint="@color/switch_track_tint" />
                     </LinearLayout>
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

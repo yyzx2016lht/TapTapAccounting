@@ -4,32 +4,13 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F7F8FA">
+    android:background="@color/page_background">
 
-    <!-- Toolbar -->
-    <RelativeLayout
+    <com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
+        android:id="@+id/header_balance_adjustment"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="@color/surface_card"
-        android:paddingHorizontal="8dp"
-        android:elevation="4dp">
-        <ImageView
-            android:id="@+id/btn_back"
-            android:layout_width="@dimen/icon_size_40"
-            android:layout_height="@dimen/icon_size_40"
-            android:padding="8dp"
-            android:src="@drawable/ic_chevron_left"
-            android:layout_centerVertical="true"
-            app:tint="@color/text_primary"/>
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:text="@string/title_balance_adjustment"
-            android:textSize="@dimen/text_size_18"
-            android:textStyle="bold"
-            android:textColor="@color/text_primary"/>
-    </RelativeLayout>
+        android:layout_height="wrap_content"
+        app:headerTitle="@string/title_balance_adjustment" />
 
     <ScrollView
         android:layout_width="match_parent"
@@ -44,12 +25,11 @@
             android:padding="16dp">
 
             <!-- 璇存槑鍗＄墖 -->
-            <androidx.cardview.widget.CardView
+            <com.google.android.material.card.MaterialCardView
+                style="@style/WarmPaperCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="0dp">
+                android:layout_marginBottom="16dp">
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -85,14 +65,12 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="@dimen/text_size_13"/>
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
-            <!-- 璐﹀崟鍐呭鍗＄墖 -->
-            <androidx.cardview.widget.CardView
+            <com.google.android.material.card.MaterialCardView
+                style="@style/WarmPaperCard"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardCornerRadius="12dp"
-                app:cardElevation="0dp">
+                android:layout_height="wrap_content">
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -101,7 +79,8 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:paddingTop="14dp"
                         android:paddingBottom="8dp"
                         android:text="@string/bill_content"
@@ -113,7 +92,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:paddingBottom="12dp">
                         <RelativeLayout
                             android:layout_width="match_parent"
@@ -132,7 +112,10 @@
                                 android:layout_height="wrap_content"
                                 android:layout_alignParentEnd="true"
                                 android:layout_centerVertical="true"
-                                android:text="+楼0.00"
+                                android:fontFeatureSettings="tnum"
+                                android:maxLines="1"
+                                android:ellipsize="end"
+                                android:text="+¥0.00"
                                 android:textSize="@dimen/text_size_18"
                                 android:textStyle="bold"
                                 android:textColor="@color/text_primary"/>
@@ -154,7 +137,8 @@
                     <RelativeLayout
                         android:layout_width="match_parent"
                         android:layout_height="52dp"
-                        android:paddingHorizontal="16dp">
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -180,7 +164,8 @@
                         android:id="@+id/row_category"
                         android:layout_width="match_parent"
                         android:layout_height="52dp"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:background="?android:attr/selectableItemBackground">
                         <TextView
                             android:layout_width="wrap_content"
@@ -200,6 +185,9 @@
                                 android:id="@+id/tv_category"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:maxWidth="180dp"
+                                android:maxLines="1"
+                                android:ellipsize="end"
                                 android:text="@string/other_category"
                                 android:textColor="@color/brand_primary"
                                 android:textSize="@dimen/text_size_16"/>
@@ -219,7 +207,8 @@
                         android:id="@+id/row_tag"
                         android:layout_width="match_parent"
                         android:layout_height="52dp"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:background="?android:attr/selectableItemBackground">
                         <TextView
                             android:layout_width="wrap_content"
@@ -239,8 +228,11 @@
                                 android:id="@+id/tv_tag"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:maxWidth="180dp"
+                                android:maxLines="1"
+                                android:ellipsize="end"
                                 android:text="@string/not_selected"
-                                android:textColor="#999999"
+                                android:textColor="@color/text_tertiary"
                                 android:textSize="@dimen/text_size_16"/>
                             <ImageView
                                 android:layout_width="@dimen/icon_size_16"
@@ -258,7 +250,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:paddingTop="10dp"
                         android:paddingBottom="14dp">
                         <TextView
@@ -281,21 +274,21 @@
                     </LinearLayout>
 
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
         </LinearLayout>
     </ScrollView>
 
-    <!-- 搴曢儴鎸夐挳 -->
     <LinearLayout
+        android:id="@+id/layout_bottom_actions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="16dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:paddingTop="12dp"
-        android:paddingBottom="24dp"
-        android:background="@color/surface_card"
-        android:elevation="8dp">
+        android:paddingBottom="16dp"
+        android:background="@color/surface_card">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_generate"

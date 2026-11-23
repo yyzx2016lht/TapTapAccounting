@@ -7,8 +7,10 @@
     android:background="@drawable/bg_bill_group_single"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingHorizontal="12dp"
-    android:paddingVertical="10dp">
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp">
 
     <CheckBox
         android:id="@+id/cb_bill_select"

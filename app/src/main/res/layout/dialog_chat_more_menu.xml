@@ -13,7 +13,8 @@
         android:textSize="16sp"
         android:textStyle="bold"
         android:textColor="@color/text_primary"
-        android:paddingHorizontal="12dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
         android:paddingTop="4dp"
         android:paddingBottom="10dp" />
 
@@ -25,8 +26,10 @@
         android:text="@string/search_chat"
         android:textSize="15sp"
         android:textColor="@color/text_primary"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="12dp" />
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp" />
 
     <TextView
         android:id="@+id/item_more_new_conversation"
@@ -37,8 +40,10 @@
         android:text="@string/new_dialog"
         android:textSize="15sp"
         android:textColor="@color/text_primary"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="12dp" />
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp" />
 
     <TextView
         android:id="@+id/item_more_background"
@@ -49,8 +54,10 @@
         android:text="@string/change_chat_bg"
         android:textSize="15sp"
         android:textColor="@color/text_primary"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="12dp" />
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp" />
 
     <TextView
         android:id="@+id/item_more_clear"
@@ -61,8 +68,10 @@
         android:text="@string/clear_current_dialog"
         android:textSize="15sp"
         android:textColor="#B3261E"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="12dp" />
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp" />
 
     <TextView
         android:id="@+id/item_more_copy_debug"
@@ -73,8 +82,10 @@
         android:text="@string/copy_debug_info"
         android:textSize="15sp"
         android:textColor="@color/text_primary"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="12dp" />
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp" />
 
     <TextView
         android:id="@+id/btn_more_cancel"
@@ -85,6 +96,7 @@
         android:text="@string/cancel"
         android:textSize="14sp"
         android:textColor="@color/text_secondary"
-        android:paddingVertical="10dp" />
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp" />
 
 </LinearLayout>

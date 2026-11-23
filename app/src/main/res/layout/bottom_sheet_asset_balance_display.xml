@@ -4,7 +4,8 @@
     android:layout_height="wrap_content"
     android:background="@drawable/bg_bottom_sheet"
     android:orientation="vertical"
-    android:paddingHorizontal="20dp"
+    android:paddingStart="20dp"
+    android:paddingEnd="20dp"
     android:paddingTop="12dp"
     android:paddingBottom="24dp">
 
@@ -63,7 +64,8 @@
         android:focusable="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingVertical="12dp">
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp">
 
         <TextView
             android:layout_width="0dp"
@@ -86,10 +88,11 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/bg_ripple_pill"
         android:clickable="true"
         android:focusable="true"
-        android:paddingVertical="8dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
         android:text="@string/asset_bill_balance_reset_create"
         android:textColor="@color/brand_primary"
         android:textSize="@dimen/text_size_13" />

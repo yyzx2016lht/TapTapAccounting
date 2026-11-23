@@ -1192,10 +1192,10 @@ ${suggestionLines.ifBlank { "无" }}
         else String.format(Locale.US, "%.2f", amount)
 
     private fun showDeleteDialog(budget: Budget) {
-        AlertDialog.Builder(ContextThemeWrapper(this, R.style.Theme_TapAccounting))
+        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, R.style.Theme_TapAccounting))
             .setTitle(getString(R.string.budget_delete))
             .setMessage(getString(R.string.budget_delete_confirm, budget.categoryName ?: getString(R.string.budget_monthly_total)))
-            .setPositiveButton(getString(R.string.rule_learn_confirm)) { _, _ ->
+            .setPositiveButton(getString(R.string.delete)) { _, _ ->
                 lifecycleScope.launch {
                     withContext(Dispatchers.IO) {
                         val db = AppDatabase.getDatabase(this@BudgetManageActivity)
@@ -1205,6 +1205,11 @@ ${suggestionLines.ifBlank { "无" }}
                 }
             }
             .setNegativeButton(getString(R.string.rule_learn_cancel), null)
-            .show()
+            .create()
+        com.taostudio.tapaccounting.ui.dialog.OverlayDialogs.showPageCenterDialog(
+            dialog = dialog,
+            ctx = this,
+            isDanger = true
+        )
     }
 }

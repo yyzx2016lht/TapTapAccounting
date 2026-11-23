@@ -28,6 +28,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.taostudio.tapaccounting.ImagePickerActivity
+import com.taostudio.tapaccounting.ui.common.BillUndoController
 import com.taostudio.tapaccounting.capture.CaptureApp
 import com.taostudio.tapaccounting.capture.CaptureInboxEvents
 import com.taostudio.tapaccounting.capture.bridge.CaptureBridgeClient
@@ -178,9 +179,12 @@ class PendingListActivity : Activity() {
         super.onResume()
         if (skipNextResumeLoad) {
             skipNextResumeLoad = false
-            return
+        } else {
+            load()
         }
-        load()
+        BillUndoController.consumePending(findViewById(android.R.id.content)) {
+            load()
+        }
     }
 
     override fun onStart() {

@@ -28,9 +28,16 @@ class PermissionRequestActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_RECORD_AUDIO) {
             val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-            onPermissionResult?.invoke(granted)
+            val cb = onPermissionResult
+            onPermissionResult = null
+            cb?.invoke(granted)
         }
         finish()
+    }
+
+    override fun onDestroy() {
+        onPermissionResult = null
+        super.onDestroy()
     }
 }
 

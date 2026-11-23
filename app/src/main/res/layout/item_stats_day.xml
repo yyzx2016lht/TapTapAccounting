@@ -3,7 +3,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
-    android:paddingVertical="@dimen/stats_daily_item_padding_v">
+    android:paddingTop="@dimen/stats_daily_item_padding_v"
+    android:paddingBottom="@dimen/stats_daily_item_padding_v">
 
     <TextView
         android:id="@+id/tv_day_date"

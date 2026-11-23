@@ -31,6 +31,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.taostudio.tapaccounting.ui.common.BillUndoController
 import com.github.mikephil.charting.charts.PieChart
 import com.github.mikephil.charting.data.Entry
 import com.github.mikephil.charting.data.PieData
@@ -266,6 +267,11 @@ class StatsFragment : Fragment() {
         updateUI(state)
         playEnterAnimationIfNeeded()
         startJankMonitor("onResume")
+        view?.let { root ->
+            BillUndoController.consumePending(root) {
+                updateUI(viewModel.uiState.value)
+            }
+        }
     }
 
     override fun onPause() {
@@ -722,17 +728,35 @@ class StatsFragment : Fragment() {
         // 处理当前 Tab 的空状态展示
         val layoutTabEmptyState = view?.findViewById<View>(R.id.layout_tab_empty_state)
         val tvTabEmptyText = view?.findViewById<TextView>(R.id.tv_tab_empty_text)
+        val btnTabClearFilter = view?.findViewById<TextView>(R.id.btn_tab_clear_filter)
         val layoutCategoryTip = view?.findViewById<View>(R.id.layout_category_tip)
         
         if (list.isNotEmpty()) {
             pieChart.visibility = View.VISIBLE
             layoutTabEmptyState?.visibility = View.GONE
+            btnTabClearFilter?.visibility = View.GONE
             layoutCategoryTip?.visibility = View.VISIBLE
         } else {
             pieChart.visibility = View.INVISIBLE
             layoutTabEmptyState?.visibility = View.VISIBLE
             layoutCategoryTip?.visibility = View.INVISIBLE
-            tvTabEmptyText?.text = if (isCategoryExpense) "本期暂无支出数据" else "本期暂无收入数据"
+            if (hasActiveFilter) {
+                tvTabEmptyText?.text = "当前筛选条件下暂无数据"
+                btnTabClearFilter?.visibility = View.VISIBLE
+                btnTabClearFilter?.setOnClickListener {
+                    selectedCategories = emptySet()
+                    if (state.forcedStartTime != null) {
+                        viewModel.applyThisMonthFilter()
+                    }
+                    viewModel.setCurrencyFilter(null)
+                    lastScreenRenderKey = null
+                    lastCategoryListRenderKey = null
+                    updateUI(viewModel.uiState.value)
+                }
+            } else {
+                btnTabClearFilter?.visibility = View.GONE
+                tvTabEmptyText?.text = if (isCategoryExpense) "本期暂无支出数据" else "本期暂无收入数据"
+            }
         }
 
         val listRenderKey = buildCategoryListRenderKey(list, isCategoryExpense, symbol)

@@ -29,8 +29,10 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="6dp"
-            android:paddingHorizontal="6dp"
-            android:paddingVertical="1dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:paddingTop="1dp"
+            android:paddingBottom="1dp"
             android:textSize="@dimen/text_size_10"
             android:textStyle="bold" />
 
@@ -102,10 +104,11 @@
             android:layout_width="wrap_content"
             android:layout_height="36dp"
             android:layout_marginStart="8dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            android:background="@drawable/bg_ripple_pill"
             android:gravity="center"
             android:minWidth="48dp"
-            android:paddingHorizontal="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:text="@string/delete"
             android:textColor="@color/text_tertiary"
             android:textSize="@dimen/text_size_12" />

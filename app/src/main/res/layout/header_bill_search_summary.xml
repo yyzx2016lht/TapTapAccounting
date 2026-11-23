@@ -85,6 +85,7 @@
 
                 <TextView
                     android:id="@+id/tv_sum_expense"
+        android:fontFeatureSettings="tnum"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
@@ -124,6 +125,7 @@
 
                 <TextView
                     android:id="@+id/tv_sum_income"
+        android:fontFeatureSettings="tnum"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
@@ -163,6 +165,7 @@
 
                 <TextView
                     android:id="@+id/tv_sum_balance"
+        android:fontFeatureSettings="tnum"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
@@ -204,6 +207,7 @@
 
                 <TextView
                     android:id="@+id/tv_sum_transfer"
+        android:fontFeatureSettings="tnum"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
@@ -240,6 +244,7 @@
 
                 <TextView
                     android:id="@+id/tv_sum_refund"
+        android:fontFeatureSettings="tnum"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"

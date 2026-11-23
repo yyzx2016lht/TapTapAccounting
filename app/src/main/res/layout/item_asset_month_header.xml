@@ -8,7 +8,8 @@
     android:layout_height="wrap_content"
     android:layout_marginTop="8dp"
     android:background="@drawable/bg_bill_group_top"
-    android:paddingHorizontal="12dp"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
     android:paddingTop="9dp"
     android:paddingBottom="9dp">
 
@@ -30,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="03月"
-            android:textColor="#222222"
+            android:textColor="@color/text_primary"
             android:textSize="@dimen/text_size_15"
             android:textStyle="bold" />
 
@@ -41,7 +42,7 @@
             android:gravity="end"
             android:lines="2"
             android:text="流入:¥0.00&#10;流出:¥0.00"
-            android:textColor="#9AA1AA"
+            android:textColor="@color/text_tertiary"
             android:textSize="@dimen/text_size_13" />
     </LinearLayout>
 

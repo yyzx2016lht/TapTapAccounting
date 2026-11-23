@@ -7,29 +7,11 @@
     android:background="@color/settings_page_bg"
     android:fitsSystemWindows="true">
 
-    <RelativeLayout
+    <com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
+        android:id="@+id/header_widget_settings"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="@color/settings_card_bg"
-        android:paddingHorizontal="8dp"
-        android:elevation="4dp">
-        <ImageView
-            android:id="@+id/btn_widget_settings_back"
-            android:layout_width="@dimen/icon_size_40"
-            android:layout_height="@dimen/icon_size_40"
-            android:padding="8dp"
-            android:src="@drawable/ic_chevron_left"
-            android:layout_centerVertical="true"
-            app:tint="@color/settings_item_title" />
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:text="桌面小组件"
-            android:textSize="@dimen/text_size_18"
-            android:textStyle="bold"
-            android:textColor="@color/settings_item_title" />
-    </RelativeLayout>
+        android:layout_height="wrap_content"
+        app:headerTitle="桌面小组件" />
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"

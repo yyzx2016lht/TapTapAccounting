@@ -771,7 +771,7 @@ class AiAssistant(private val ctx: Context) {
             val count = bills.length()
 
             tvResMoney.text = ctx.getString(R.string.recognition_complete_count, count)
-            tvResMoney.setTextColor(android.graphics.Color.parseColor("#5C6BC0"))
+            tvResMoney.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.ai_accent))
 
             if (count > 0) {
                 val first = bills.getJSONObject(0)

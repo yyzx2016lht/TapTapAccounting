@@ -68,7 +68,7 @@
         <item name="android:statusBarColor">@color/surface_card</item>
         <item name="android:windowLightStatusBar">true</item>
         <!-- 选择控件选中态。与 Theme.TapAccounting 保持一致，
-             否则这几个页面里的 RadioButton/CheckBox 会回落�� AppCompat 默认色。 -->
+             否则这几个页面里的 RadioButton/CheckBox 会回落到 AppCompat 默认色。 -->
         <item name="colorAccent">@color/brand_primary</item>
         <item name="colorControlActivated">@color/brand_primary</item>
         <item name="colorSecondary">@color/brand_primary</item>

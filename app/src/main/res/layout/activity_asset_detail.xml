@@ -27,6 +27,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="start|center_vertical"
+                android:layout_marginEnd="180dp"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="@string/account"
                 android:textColor="@color/text_primary"
                 android:textSize="@dimen/text_size_18"
@@ -140,8 +143,10 @@
                 android:focusable="true"
                 android:gravity="center_horizontal"
                 android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="4dp">
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
 
                 <TextView
                     android:id="@+id/tv_balance_label"
@@ -153,6 +158,8 @@
 
                 <TextView
                     android:id="@+id/tv_asset_balance"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
@@ -186,7 +193,8 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
-                    android:paddingHorizontal="10dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
                     android:text="@string/asset_unarchive_short"
                     android:textColor="@color/brand_primary"
                     android:textSize="@dimen/text_size_12" />
@@ -228,7 +236,7 @@
         android:layout_gravity="bottom|end"
         android:layout_margin="24dp"
         android:layout_marginBottom="80dp"
-        android:src="@android:drawable/ic_input_add"
+        android:src="@drawable/ic_add_plus"
         app:backgroundTint="@color/brand_primary"
         app:tint="@android:color/white"
         app:elevation="12dp" />
@@ -241,13 +249,15 @@
         android:background="@color/surface_card"
         android:elevation="16dp"
         android:orientation="vertical"
-        android:paddingHorizontal="16dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:paddingTop="10dp"
         android:paddingBottom="12dp"
         android:visibility="gone">
 
         <TextView
             android:id="@+id/tv_ms_summary"
+        android:fontFeatureSettings="tnum"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"

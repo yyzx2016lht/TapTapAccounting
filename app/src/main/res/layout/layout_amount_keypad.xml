@@ -5,7 +5,8 @@
     android:layout_height="wrap_content"
     android:background="@drawable/bg_amount_keypad_panel"
     android:orientation="vertical"
-    android:paddingHorizontal="10dp"
+    android:paddingStart="10dp"
+    android:paddingEnd="10dp"
     android:paddingTop="10dp"
     android:paddingBottom="12dp"
     android:visibility="gone">

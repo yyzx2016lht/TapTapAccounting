@@ -31,7 +31,7 @@ object TextIconRenderer {
 
     /** 画布边长：与 assets 里主流图标（128×128）保持一致，缩放行为才完全一致。 */
     private const val SIZE = 128
-    private const val TEXT_COLOR = "#5C6BC0"
+    private const val TEXT_COLOR = "#18181B"
 
     /**
      * 字形外接盒高度占画布的比例。

@@ -16,6 +16,7 @@ import android.view.WindowManager
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import android.view.WindowManager.BadTokenException
 import androidx.recyclerview.widget.GridLayoutManager
@@ -235,7 +236,8 @@ object OverlayDialogs {
         widthRatio: Float = 0.88f,
         cancelOnTouchOutside: Boolean = true,
         dimAmount: Float = 0.34f,
-        useSolidPanelBackground: Boolean = true
+        useSolidPanelBackground: Boolean = true,
+        isDanger: Boolean = false
     ) {
         dialog.setCanceledOnTouchOutside(cancelOnTouchOutside)
         showStyledDialog(
@@ -251,6 +253,11 @@ object OverlayDialogs {
         )
         if (useSolidPanelBackground) {
             dialog.window?.setBackgroundDrawableResource(R.drawable.shape_dialog_bg)
+        }
+        if (isDanger) {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(
+                ContextCompat.getColor(ctx, R.color.danger_color)
+            )
         }
     }
 
@@ -377,7 +384,7 @@ object OverlayDialogs {
         val dbType = if (type == Prefs.TYPE_INCOME) 1 else 0
         val normalIconColor = if (dbType == 1) BillColors.income else BillColors.expense
         val normalBgColor   = if (dbType == 1) Color.parseColor("#E8F5E9") else Color.parseColor("#FFEBEE")
-        val selectedIconColor = Color.parseColor("#5C6BC0")
+        val selectedIconColor = ContextCompat.getColor(ctx, R.color.brand_primary)
         val selectedBgColor   = Color.parseColor("#E8EAF6")
         val categoryRepository = CategoryRepository(AppDatabase.getDatabase(ctx).categoryDao())
         fun applyIconStyle(itemView: View, isSelected: Boolean) {
@@ -402,7 +409,7 @@ object OverlayDialogs {
                     val isSelected = cat.name == parent?.name
                     itemView.findViewById<TextView>(R.id.tv_category_name).apply {
                         text = cat.name
-                        setTextColor(if (isSelected) Color.parseColor("#5C6BC0") else Color.parseColor("#333333"))
+                        setTextColor(if (isSelected) ContextCompat.getColor(ctx, R.color.brand_primary) else ContextCompat.getColor(ctx, R.color.text_primary))
                     }
                     applyIconStyle(itemView, isSelected)
                     loadSafeCategoryIcon(ctx, cat.icon, itemView.findViewById(R.id.iv_category_icon))
@@ -449,7 +456,7 @@ object OverlayDialogs {
                     setTextColor(Color.parseColor("#6E7D94"))
                 }
                 clearItem.findViewById<ImageView>(R.id.iv_category_icon).apply {
-                    setColorFilter(Color.parseColor("#90A4AE"))
+                    setColorFilter(ContextCompat.getColor(ctx, R.color.text_tertiary))
                     setImageResource(R.drawable.ic_close_small)
                 }
                 clearItem.findViewById<View>(R.id.layout_category_icon_container).background =
@@ -482,7 +489,7 @@ object OverlayDialogs {
                 ctx = ctx,
                 widthRatio = 0.9f,
                 gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-                y = 150,
+                y = (56 * ctx.resources.displayMetrics.density).toInt(),
                 clearDecorPadding = true
             )
         }
@@ -520,9 +527,9 @@ object OverlayDialogs {
             val normalBgColor = if (dbType == 1) Color.parseColor("#E8F5E9") else Color.parseColor("#FFEBEE")
             val ivIcon = itemView.findViewById<ImageView>(R.id.iv_category_icon)
             itemView.findViewById<TextView>(R.id.tv_category_name).apply {
-                setTextColor(if (isSelected) Color.parseColor("#5C6BC0") else Color.parseColor("#333333"))
+                setTextColor(if (isSelected) ContextCompat.getColor(ctx, R.color.brand_primary) else ContextCompat.getColor(ctx, R.color.text_primary))
             }
-            ivIcon.setColorFilter(if (isSelected) Color.parseColor("#5C6BC0") else normalIconColor)
+            ivIcon.setColorFilter(if (isSelected) ContextCompat.getColor(ctx, R.color.brand_primary) else normalIconColor)
             itemView.findViewById<View>(R.id.layout_category_icon_container).background =
                 android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
@@ -585,11 +592,11 @@ object OverlayDialogs {
                 (node.subs.isEmpty() || node.subs.all { it.name in selected })
             allCell.findViewById<TextView>(R.id.tv_category_name).apply {
                 text = ctx.getString(R.string.select_all)
-                setTextColor(if (allSelected) Color.parseColor("#5C6BC0") else Color.parseColor("#333333"))
+                setTextColor(if (allSelected) ContextCompat.getColor(ctx, R.color.brand_primary) else ContextCompat.getColor(ctx, R.color.text_primary))
             }
             val allIcon = allCell.findViewById<ImageView>(R.id.iv_category_icon)
             allIcon.setColorFilter(
-                if (allSelected) Color.parseColor("#5C6BC0") else Color.parseColor("#90A4AE")
+                if (allSelected) ContextCompat.getColor(ctx, R.color.brand_primary) else ContextCompat.getColor(ctx, R.color.text_tertiary)
             )
             allCell.findViewById<View>(R.id.layout_category_icon_container).background =
                 android.graphics.drawable.GradientDrawable().apply {
@@ -725,7 +732,7 @@ object OverlayDialogs {
                 ctx = ctx,
                 widthRatio = 0.9f,
                 gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-                y = 150,
+                y = (56 * ctx.resources.displayMetrics.density).toInt(),
                 clearDecorPadding = true
             )
         }
@@ -741,7 +748,7 @@ object OverlayDialogs {
     ): View {
         val normalIconColor   = if (dbType == 1) BillColors.income else BillColors.expense
         val normalBgColor     = if (dbType == 1) Color.parseColor("#E8F5E9") else Color.parseColor("#FFEBEE")
-        val selectedIconColor = Color.parseColor("#5C6BC0")
+        val selectedIconColor = ContextCompat.getColor(ctx, R.color.brand_primary)
         val selectedBgColor   = Color.parseColor("#E8EAF6")
         val wrapper = FrameLayout(ctx)
         val panel = LinearLayout(ctx).apply {
@@ -772,7 +779,7 @@ object OverlayDialogs {
                 val isSelected = sub.name == selected
                 item.findViewById<TextView>(R.id.tv_category_name).apply {
                     text = sub.name
-                    setTextColor(if (isSelected) Color.parseColor("#5C6BC0") else Color.parseColor("#333333"))
+                    setTextColor(if (isSelected) ContextCompat.getColor(ctx, R.color.brand_primary) else ContextCompat.getColor(ctx, R.color.text_primary))
                 }
                 val ivIcon = item.findViewById<ImageView>(R.id.iv_category_icon)
                 ivIcon.setColorFilter(if (isSelected) selectedIconColor else normalIconColor)
@@ -895,7 +902,7 @@ object OverlayDialogs {
 
                 val name = TextView(themeContext).apply {
                     id = android.R.id.text1
-                    setTextColor(Color.parseColor("#333333"))
+                    setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
                     textSize = 14f
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 }
@@ -1045,7 +1052,7 @@ object OverlayDialogs {
             container.removeAllViews()
             val normalIconColor   = if (dbType == 1) BillColors.income else BillColors.expense
             val normalBgColor     = if (dbType == 1) Color.parseColor("#E8F5E9") else Color.parseColor("#FFEBEE")
-            val selectedIconColor = Color.parseColor("#5C6BC0")
+            val selectedIconColor = ContextCompat.getColor(ctx, R.color.brand_primary)
             val selectedBgColor   = Color.parseColor("#E8EAF6")
 
             categories.chunked(5).forEach { row ->
@@ -1055,7 +1062,7 @@ object OverlayDialogs {
                     val isSelected = cat.name == selectedParent?.name
                     itemView.findViewById<TextView>(R.id.tv_category_name).apply {
                         text = cat.name
-                        setTextColor(if (isSelected) Color.parseColor("#5C6BC0") else Color.parseColor("#333333"))
+                        setTextColor(if (isSelected) ContextCompat.getColor(ctx, R.color.brand_primary) else ContextCompat.getColor(ctx, R.color.text_primary))
                     }
                     val ivIcon = itemView.findViewById<ImageView>(R.id.iv_category_icon)
                     ivIcon.setColorFilter(if (isSelected) selectedIconColor else normalIconColor)
@@ -1121,7 +1128,7 @@ object OverlayDialogs {
             ctx = ctx,
             widthRatio = 0.9f,
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-            y = 150,
+            y = (56 * ctx.resources.displayMetrics.density).toInt(),
             clearDecorPadding = true
         )
     }
@@ -1187,7 +1194,7 @@ object OverlayDialogs {
                 val ivIcon = itemView.findViewById<ImageView>(R.id.iv_book_icon)
                 val isSelected = book == currentSelection
                 tvName.text = book
-                tvName.setTextColor(if (isSelected) Color.parseColor("#5C6BC0") else Color.parseColor("#333333"))
+                tvName.setTextColor(if (isSelected) ContextCompat.getColor(ctx, R.color.brand_primary) else ContextCompat.getColor(ctx, R.color.text_primary))
                 ivCheck.visibility = if (isSelected) View.VISIBLE else View.GONE
                 ivIcon.alpha = if (isSelected) 1f else 0.75f
                 itemView.background = androidx.core.content.ContextCompat.getDrawable(
@@ -1224,7 +1231,7 @@ object OverlayDialogs {
             ctx = ctx,
             widthRatio = 0.9f,
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-            y = 150,
+            y = (56 * ctx.resources.displayMetrics.density).toInt(),
             clearDecorPadding = true
         )
     }
@@ -1427,7 +1434,7 @@ object OverlayDialogs {
             ctx = ctx,
             widthRatio = 0.9f,
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-            y = 150,
+            y = (56 * ctx.resources.displayMetrics.density).toInt(),
             clearDecorPadding = true
         )
     }
@@ -1519,7 +1526,7 @@ object OverlayDialogs {
                         iv.setImageResource(R.drawable.ic_close_small)
                         iv.alpha = 0.85f
                         iv.colorFilter = android.graphics.PorterDuffColorFilter(
-                            Color.parseColor("#90A4AE"),
+                            ContextCompat.getColor(ctx, R.color.text_tertiary),
                             android.graphics.PorterDuff.Mode.SRC_IN
                         )
                         holder.itemView.setOnClickListener {
@@ -1532,7 +1539,7 @@ object OverlayDialogs {
                         tv.text = asset.name
                         tvType?.text = if (asset.isArchived) ctx.getString(R.string.archived) else ""
                         tvType?.visibility = if (asset.isArchived) View.VISIBLE else View.GONE
-                        tv.setTextColor(if (asset.name == currentSelection) Color.parseColor("#5C6BC0") else Color.parseColor("#333333"))
+                        tv.setTextColor(if (asset.name == currentSelection) ContextCompat.getColor(ctx, R.color.brand_primary) else ContextCompat.getColor(ctx, R.color.text_primary))
                         holder.itemView.alpha = when {
                             asset.name == currentSelection -> 1f
                             asset.isArchived -> 0.72f
@@ -1636,7 +1643,7 @@ object OverlayDialogs {
                 ctx = ctx,
                 widthRatio = 0.9f,
                 gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
-                y = 150,
+                y = (56 * ctx.resources.displayMetrics.density).toInt(),
                 clearDecorPadding = true
             )
         }
@@ -1772,7 +1779,7 @@ object OverlayDialogs {
                     dialog = dialog,
                     ctx = preferredCtx,
                     widthRatio = 0.9f,
-                    y = 150,
+                    y = (56 * ctx.resources.displayMetrics.density).toInt(),
                     cancelOnTouchOutside = true,
                     useSolidPanelBackground = true
                 )
@@ -1781,7 +1788,7 @@ object OverlayDialogs {
                     dialog = dialog,
                     ctx = preferredCtx,
                     widthRatio = 0.9f,
-                    y = 150,
+                    y = (56 * ctx.resources.displayMetrics.density).toInt(),
                     cancelOnTouchOutside = true,
                     useSolidPanelBackground = true
                 )
@@ -1794,7 +1801,7 @@ object OverlayDialogs {
                     dialog = recoveryDialog,
                     ctx = appCtx,
                     widthRatio = 0.9f,
-                    y = 150,
+                    y = (56 * ctx.resources.displayMetrics.density).toInt(),
                     cancelOnTouchOutside = true,
                     useSolidPanelBackground = true
                 )

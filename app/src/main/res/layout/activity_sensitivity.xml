@@ -41,7 +41,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:paddingHorizontal="16dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
                     android:paddingTop="14dp"
                     android:paddingBottom="8dp">
 
@@ -83,7 +84,8 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -133,7 +135,8 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -185,7 +188,8 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -237,7 +241,8 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -289,7 +294,8 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -341,7 +347,8 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -394,7 +401,8 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -468,7 +476,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:paddingHorizontal="16dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
                     android:paddingTop="14dp"
                     android:paddingBottom="14dp">
 
@@ -500,8 +509,10 @@
                         android:layout_marginBottom="4dp"
                         android:background="@drawable/bg_segmented_container"
                         android:gravity="center"
-                        android:paddingHorizontal="12dp"
-                        android:paddingVertical="8dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp"
                         android:text="@string/current_level_medium"
                         android:textColor="@color/brand_primary"
                         android:textSize="@dimen/text_size_15"
@@ -527,7 +538,8 @@
                             android:id="@+id/seekBarFlipSensitivity"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginHorizontal="6dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:max="100"
                             android:progress="50" />
@@ -555,7 +567,8 @@
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="0.5dp"
-                        android:layout_marginVertical="12dp"
+                        android:layout_marginTop="12dp"
+                        android:layout_marginBottom="12dp"
                         android:background="@color/card_stroke" />
 
                     <LinearLayout
@@ -567,7 +580,8 @@
                         android:focusable="true"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingVertical="8dp">
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp">
 
                         <FrameLayout
                             android:layout_width="40dp"
@@ -627,7 +641,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:paddingHorizontal="16dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
                     android:paddingTop="14dp"
                     android:paddingBottom="14dp">
 
@@ -661,8 +676,10 @@
                         android:layout_marginBottom="4dp"
                         android:background="@drawable/bg_segmented_container"
                         android:gravity="center"
-                        android:paddingHorizontal="12dp"
-                        android:paddingVertical="8dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp"
                         android:text="@string/current_level"
                         android:textColor="@color/brand_primary"
                         android:textSize="@dimen/text_size_15"
@@ -689,7 +706,8 @@
                             android:id="@+id/seekBarTapSensitivity"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginHorizontal="6dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:max="10"
                             android:progress="5" />
@@ -731,7 +749,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:paddingHorizontal="16dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
                     android:paddingTop="14dp"
                     android:paddingBottom="14dp">
 
@@ -772,7 +791,8 @@
                             android:focusable="true"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <FrameLayout
                                 android:layout_width="40dp"
@@ -821,7 +841,8 @@
                             android:id="@+id/divider_after_tap_advanced_toggle"
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:layout_marginVertical="4dp"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginBottom="4dp"
                             android:background="@color/card_stroke" />
                     </LinearLayout>
 
@@ -841,7 +862,8 @@
                             android:focusable="true"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <FrameLayout
                                 android:layout_width="40dp"
@@ -889,7 +911,8 @@
                             android:id="@+id/divider_after_tap_model"
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:layout_marginVertical="4dp"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginBottom="4dp"
                             android:background="@color/card_stroke" />
                     </LinearLayout>
 
@@ -906,7 +929,8 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <FrameLayout
                                 android:layout_width="40dp"
@@ -954,7 +978,8 @@
                             android:id="@+id/divider_after_tap_nnapi"
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:layout_marginVertical="4dp"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginBottom="4dp"
                             android:background="@color/card_stroke" />
                     </LinearLayout>
 
@@ -972,7 +997,8 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <FrameLayout
                                 android:layout_width="40dp"
@@ -1019,7 +1045,8 @@
                         <View
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:layout_marginVertical="4dp"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginBottom="4dp"
                             android:background="@color/card_stroke" />
                     </LinearLayout>
 
@@ -1039,7 +1066,8 @@
                             android:focusable="true"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <FrameLayout
                                 android:layout_width="40dp"
@@ -1101,7 +1129,8 @@
                             android:focusable="true"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <FrameLayout
                                 android:layout_width="40dp"
@@ -1162,7 +1191,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:paddingHorizontal="16dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
                     android:paddingTop="14dp"
                     android:paddingBottom="14dp">
 
@@ -1215,7 +1245,8 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <FrameLayout
                                 android:layout_width="40dp"
@@ -1264,7 +1295,8 @@
                         <View
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:layout_marginVertical="4dp"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginBottom="4dp"
                             android:background="@color/card_stroke" />
                     </LinearLayout>
 
@@ -1281,7 +1313,8 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <FrameLayout
                                 android:layout_width="40dp"
@@ -1329,7 +1362,8 @@
                         <View
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:layout_marginVertical="4dp"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginBottom="4dp"
                             android:background="@color/card_stroke" />
                     </LinearLayout>
 
@@ -1346,7 +1380,8 @@
                             android:layout_height="wrap_content"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingVertical="10dp">
+                            android:paddingTop="10dp"
+                            android:paddingBottom="10dp">
 
                             <FrameLayout
                                 android:layout_width="40dp"
@@ -1397,7 +1432,8 @@
                             android:id="@+id/divider_after_accessibility_service"
                             android:layout_width="match_parent"
                             android:layout_height="0.5dp"
-                            android:layout_marginVertical="4dp"
+                            android:layout_marginTop="4dp"
+                            android:layout_marginBottom="4dp"
                             android:background="@color/card_stroke" />
                     </LinearLayout>
 
@@ -1408,7 +1444,8 @@
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingVertical="10dp">
+                        android:paddingTop="10dp"
+                        android:paddingBottom="10dp">
 
                         <FrameLayout
                             android:layout_width="40dp"

@@ -10,7 +10,8 @@
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:gravity="center_vertical"
-        android:paddingHorizontal="8dp">
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp">
 
         <ImageView
             android:id="@+id/btn_back"
@@ -83,7 +84,8 @@
                         android:layout_marginTop="10dp"
                         android:background="@drawable/bg_backup_group"
                         android:hint="@string/hint_webdav_url"
-                        android:paddingHorizontal="12dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:singleLine="true"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_tertiary" />
@@ -95,7 +97,8 @@
                         android:layout_marginTop="8dp"
                         android:background="@drawable/bg_backup_group"
                         android:hint="@string/hint_webdav_account"
-                        android:paddingHorizontal="12dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:singleLine="true"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_tertiary" />
@@ -108,7 +111,8 @@
                         android:background="@drawable/bg_backup_group"
                         android:hint="@string/hint_webdav_password"
                         android:inputType="textPassword"
-                        android:paddingHorizontal="12dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:singleLine="true"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_tertiary" />
@@ -120,7 +124,8 @@
                         android:layout_marginTop="8dp"
                         android:background="@drawable/bg_backup_group"
                         android:hint="@string/hint_webdav_subdir"
-                        android:paddingHorizontal="12dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:singleLine="true"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_tertiary" />
@@ -132,7 +137,8 @@
                         android:layout_marginTop="8dp"
                         android:background="@drawable/bg_backup_group"
                         android:hint="@string/hint_device_name"
-                        android:paddingHorizontal="12dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:singleLine="true"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_tertiary" />

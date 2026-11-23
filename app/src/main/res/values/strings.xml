@@ -1967,6 +1967,7 @@
     <string name="refund_label">退款</string>
     <string name="edit_refund_label">编辑退款</string>
     <string name="refund_prefix">"退款 · "</string>
+    <string name="file_picker_unavailable">未找到可用的文件选择器</string>
 
     <!-- SensitivityActivity -->
     <string name="enable_shizuku_first">请先在设置中开启 Shizuku 模式</string>

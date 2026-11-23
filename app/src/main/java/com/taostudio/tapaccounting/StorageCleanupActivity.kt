@@ -265,7 +265,8 @@ class StorageCleanupActivity : AppCompatActivity() {
             dialog = dialog,
             ctx = this,
             cancelOnTouchOutside = true,
-            useSolidPanelBackground = true
+            useSolidPanelBackground = true,
+            isDanger = true
         )
     }
 

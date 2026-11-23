@@ -54,6 +54,7 @@ class RefundActivity : AppCompatActivity() {
     private var refundAmount: String = "0.00"
     private var currentCategoryIcon: String = ""
     private var iconLoadJob: Job? = null
+    private var isSaving: Boolean = false
 
     private val pickerFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
     private val displayTimeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
@@ -181,6 +182,7 @@ class RefundActivity : AppCompatActivity() {
     }
 
     private fun saveRefund() {
+        if (isSaving) return
         val app = application as TapApplication
         val sourceBill = originalBill ?: return
 
@@ -198,6 +200,10 @@ class RefundActivity : AppCompatActivity() {
         val refundTimeLong = runCatching {
             pickerFormat.parse("$selectedTimeStr:00")?.time ?: System.currentTimeMillis()
         }.getOrDefault(System.currentTimeMillis())
+
+        val btnSave = findViewById<View>(R.id.btn_save)
+        isSaving = true
+        btnSave?.isEnabled = false
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -240,6 +246,13 @@ class RefundActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(this@RefundActivity, getString(R.string.refund_failed), Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isSaving = false
+                    if (!isFinishing && !isDestroyed) {
+                        btnSave?.isEnabled = true
+                    }
                 }
             }
         }

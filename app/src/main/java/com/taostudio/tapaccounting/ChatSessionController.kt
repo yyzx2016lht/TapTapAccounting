@@ -70,9 +70,6 @@ class ChatSessionController(
     private var drawerSearchJob: Job? = null
 
     fun setupSessionDrawer() {
-        drawerContainer.updateLayoutParams<ViewGroup.LayoutParams> {
-            width = (context.resources.displayMetrics.widthPixels * 0.76f).toInt()
-        }
         drawerSessions.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
             override fun onDrawerClosed(drawerView: View) {
                 sessionAdapter.closeSwipeActions()
@@ -181,12 +178,20 @@ class ChatSessionController(
                 desc = "保留关联账单，只删除本会话聊天记录",
                 onClick = {
                     dialog.dismiss()
-                    lifecycleScope.launch {
-                        withContext(Dispatchers.IO) {
-                            db.chatMessageDao().deleteByBookAndConversation(row.bookName, row.conversationId)
+                    val confirmDialog = AlertDialog.Builder(ContextThemeWrapper(context, R.style.Theme_TapAccounting))
+                        .setTitle("确认删除会话")
+                        .setMessage("确定要删除「${row.title}」的聊天记录吗？关联账单将保留。")
+                        .setPositiveButton("删除") { _, _ ->
+                            lifecycleScope.launch {
+                                withContext(Dispatchers.IO) {
+                                    db.chatMessageDao().deleteByBookAndConversation(row.bookName, row.conversationId)
+                                }
+                                onSessionDeleted(row)
+                            }
                         }
-                        onSessionDeleted(row)
-                    }
+                        .setNegativeButton("取消", null)
+                        .create()
+                    com.taostudio.tapaccounting.ui.dialog.OverlayDialogs.showPageCenterDialog(dialog = confirmDialog, ctx = context, isDanger = true)
                 }
             )
             addOption(
@@ -470,13 +475,13 @@ class ChatSessionController(
             val titleView = TextView(context).apply {
                 text = "选择要删除的账单"
                 textSize = 18f
-                setTextColor(Color.parseColor("#1F2937"))
+                setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.text_primary))
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
             }
             val tipView = TextView(context).apply {
                 text = "仅删除你勾选的账单，并同步删除该会话聊天记录"
                 textSize = 12f
-                setTextColor(Color.parseColor("#7B8798"))
+                setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.text_secondary))
                 setPadding(0, dp(6), 0, dp(10))
             }
             panel.addView(titleView)
@@ -492,7 +497,7 @@ class ChatSessionController(
                 gravity = android.view.Gravity.CENTER
                 text = context.getString(R.string.back)
                 textSize = 14f
-                setTextColor(Color.parseColor("#5A677C"))
+                setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.text_secondary))
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setBackgroundResource(R.drawable.bg_delete_dialog_cancel_btn)
             }
@@ -528,7 +533,11 @@ class ChatSessionController(
                         }
                         db.chatMessageDao().deleteByBookAndConversation(row.bookName, row.conversationId)
                     }
-                    if (!deleteFailed) onSessionDeleted(row)
+                    if (deleteFailed) {
+                        android.widget.Toast.makeText(context, "部分账单删除失败，请重试", android.widget.Toast.LENGTH_SHORT).show()
+                    } else {
+                        onSessionDeleted(row)
+                    }
                 }
             }
 

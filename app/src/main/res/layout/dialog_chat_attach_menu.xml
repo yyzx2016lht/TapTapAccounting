@@ -23,8 +23,10 @@
             android:background="@drawable/bg_dialog_action_item"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="14dp">
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="14dp">
 
             <ImageView
                 android:layout_width="28dp"
@@ -52,8 +54,10 @@
             android:background="@drawable/bg_dialog_action_item"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="14dp">
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="14dp">
 
             <ImageView
                 android:layout_width="28dp"
@@ -81,8 +85,10 @@
             android:background="@drawable/bg_dialog_action_item"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="14dp">
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="14dp">
 
             <ImageView
                 android:layout_width="28dp"
@@ -108,7 +114,8 @@
         android:layout_marginTop="10dp"
         android:gravity="center"
         android:lineSpacingExtra="2dp"
-        android:paddingHorizontal="8dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
         android:text="@string/chat_attach_pdf_hint"
         android:textColor="@color/text_tertiary"
         android:textSize="11sp" />

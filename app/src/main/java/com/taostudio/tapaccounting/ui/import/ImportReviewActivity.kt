@@ -42,6 +42,7 @@ class ImportReviewActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
+        setupReviewList()
     }
 
     private fun setupReviewList() {
@@ -90,19 +91,31 @@ class ImportReviewActivity : AppCompatActivity() {
                     .setTitle("合并到已有资产")
                     .setItems(names) { _, which ->
                         val target = allAssets[which]
-                        lifecycleScope.launch {
-                            withContext(Dispatchers.IO) {
-                                // 将临时资产的账单转移到目标资产
-                                val bills = db.billDao().getBillsByAssetIdList(tempAsset.id)
-                                for (bill in bills) {
-                                    db.billDao().updateBill(bill.copy(accountId = target.id, accountName = target.name))
+                        val confirmDialog = AlertDialog.Builder(ContextThemeWrapper(this@ImportReviewActivity, R.style.Theme_TapAccounting))
+                            .setTitle("确认合并资产")
+                            .setMessage("确定将临时资产「${tempAsset.name}」的账单合并到「${target.name}」并删除该临时资产吗？")
+                            .setPositiveButton("确认合并") { _, _ ->
+                                lifecycleScope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        // 将临时资产的账单转移到目标资产
+                                        val bills = db.billDao().getBillsByAssetIdList(tempAsset.id)
+                                        for (bill in bills) {
+                                            db.billDao().updateBill(bill.copy(accountId = target.id, accountName = target.name))
+                                        }
+                                        // 删除临时资产
+                                        db.assetDao().deleteAsset(tempAsset)
+                                    }
+                                    Toast.makeText(this@ImportReviewActivity, "已合并到「${target.name}」", Toast.LENGTH_SHORT).show()
+                                    setupReviewList() // 刷新列表
                                 }
-                                // 删除临时资产
-                                db.assetDao().deleteAsset(tempAsset)
                             }
-                            Toast.makeText(this@ImportReviewActivity, "已合并到「${target.name}」", Toast.LENGTH_SHORT).show()
-                            setupReviewList() // 刷新列表
-                        }
+                            .setNegativeButton("取消", null)
+                            .create()
+                        com.taostudio.tapaccounting.ui.dialog.OverlayDialogs.showPageCenterDialog(
+                            dialog = confirmDialog,
+                            ctx = this@ImportReviewActivity,
+                            isDanger = true
+                        )
                     }
                     .setNegativeButton("取消", null)
                     .show()
@@ -111,9 +124,10 @@ class ImportReviewActivity : AppCompatActivity() {
     }
 
     private fun showRenameDialog(asset: Asset, db: AppDatabase) {
+        val d = resources.displayMetrics.density
         val et = EditText(this).apply {
             setText(asset.name)
-            setPadding(48, 32, 48, 32)
+            setPadding((16 * d).toInt(), (12 * d).toInt(), (16 * d).toInt(), (12 * d).toInt())
         }
         AlertDialog.Builder(ContextThemeWrapper(this, R.style.Theme_TapAccounting))
             .setTitle("重命名资产")

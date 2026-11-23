@@ -68,8 +68,10 @@
                 android:lineSpacingExtra="4dp"
                 android:linksClickable="true"
                 android:maxWidth="@dimen/chat_message_max_width"
-                android:paddingHorizontal="@dimen/chat_bubble_padding_h"
-                android:paddingVertical="@dimen/chat_bubble_padding_v"
+                android:paddingStart="@dimen/chat_bubble_padding_h"
+                android:paddingEnd="@dimen/chat_bubble_padding_h"
+                android:paddingTop="@dimen/chat_bubble_padding_v"
+                android:paddingBottom="@dimen/chat_bubble_padding_v"
                 android:textColor="@color/chat_ai_bubble_text"
                 android:textIsSelectable="false"
                 android:textSize="15sp"
@@ -83,8 +85,10 @@
                 android:background="@drawable/bg_chat_mode_nudge"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="10dp"
-                android:paddingVertical="6dp"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
                 android:visibility="gone">
 
                 <TextView
@@ -100,9 +104,11 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:paddingHorizontal="4dp"
-                    android:paddingVertical="2dp"
+                    android:background="@drawable/bg_ripple_pill"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
                     android:text="@string/chat_switch_conversation_mode"
                     android:textColor="@color/brand_primary"
                     android:textSize="12sp"
@@ -125,8 +131,10 @@
                     android:gravity="center_vertical"
                     android:minHeight="40dp"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="@dimen/chat_bubble_padding_h"
-                    android:paddingVertical="@dimen/chat_bubble_padding_v">
+                    android:paddingStart="@dimen/chat_bubble_padding_h"
+                    android:paddingEnd="@dimen/chat_bubble_padding_h"
+                    android:paddingTop="@dimen/chat_bubble_padding_v"
+                    android:paddingBottom="@dimen/chat_bubble_padding_v">
 
                     <com.taostudio.tapaccounting.ui.chat.ChatTypingDotsView
                         android:id="@+id/typing_dots"

@@ -290,20 +290,20 @@ class HistoryBillActivity : AppCompatActivity() {
 
     private fun amountColorOf(bill: DeletedBill): Int {
         return when {
-            bill.excludeFromStats -> Color.parseColor("#9AA1AA")
-            bill.subType == Bill.SUBTYPE_REFUND -> Color.parseColor("#9AA1AA")
+            bill.excludeFromStats -> androidx.core.content.ContextCompat.getColor(this, R.color.text_tertiary)
+            bill.subType == Bill.SUBTYPE_REFUND -> androidx.core.content.ContextCompat.getColor(this, R.color.text_tertiary)
             bill.type == Bill.TYPE_EXPENSE -> BillColors.expense
             bill.type == Bill.TYPE_INCOME -> BillColors.income
-            else -> Color.parseColor("#757575")
+            else -> androidx.core.content.ContextCompat.getColor(this, R.color.text_secondary)
         }
     }
 
     private fun iconColorOf(bill: DeletedBill): Int {
         return when {
-            bill.subType == Bill.SUBTYPE_REFUND -> Color.parseColor("#9E9E9E")
+            bill.subType == Bill.SUBTYPE_REFUND -> androidx.core.content.ContextCompat.getColor(this, R.color.text_tertiary)
             bill.type == Bill.TYPE_EXPENSE -> BillColors.expense
             bill.type == Bill.TYPE_INCOME -> BillColors.income
-            else -> Color.parseColor("#9E9E9E")
+            else -> androidx.core.content.ContextCompat.getColor(this, R.color.text_tertiary)
         }
     }
 
@@ -480,7 +480,10 @@ class HistoryBillActivity : AppCompatActivity() {
             panel.findViewById<ImageView>(R.id.iv_followup_confirm_icon).apply {
                 setImageResource(iconRes)
                 setColorFilter(
-                    if (isDanger) Color.parseColor("#C13E4A") else Color.parseColor("#5C6BC0")
+                    androidx.core.content.ContextCompat.getColor(
+                        this@HistoryBillActivity,
+                        if (isDanger) R.color.danger_color else R.color.brand_primary
+                    )
                 )
             }
         }

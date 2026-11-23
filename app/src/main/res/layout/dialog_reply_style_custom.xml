@@ -9,7 +9,8 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="4dp"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
         android:paddingTop="2dp"
         android:text="@string/custom_reply_style"
         android:textColor="@color/dialog_title"
@@ -20,7 +21,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:paddingHorizontal="4dp"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
         android:text="@string/custom_reply_hint"
         android:textColor="@color/dialog_subtitle"
         android:textSize="12sp" />
@@ -44,7 +46,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:paddingHorizontal="4dp"
+        android:paddingStart="4dp"
+        android:paddingEnd="4dp"
         android:text="@string/reply_style_custom_tip"
         android:textColor="@color/text_tertiary"
         android:textSize="12sp" />

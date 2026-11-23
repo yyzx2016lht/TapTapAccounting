@@ -56,7 +56,7 @@ object SearchAssetPickerDialog {
 
         // 右上提示位复用为“清空”入口。
         tvHint.text = activity.getString(R.string.search_clear_all)
-        tvHint.setTextColor(Color.parseColor("#5C6BC0"))
+        tvHint.setTextColor(androidx.core.content.ContextCompat.getColor(activity, R.color.brand_primary))
         tvHint.setOnClickListener {
             draft.clear()
             (rv.adapter as? AssetAdapter)?.refresh()
@@ -84,7 +84,7 @@ object SearchAssetPickerDialog {
                 dialog = dialog,
                 ctx = activity,
                 widthRatio = 0.9f,
-                y = 150,
+                y = (56 * activity.resources.displayMetrics.density).toInt(),
                 cancelOnTouchOutside = true,
                 useSolidPanelBackground = false
             )
@@ -126,7 +126,10 @@ object SearchAssetPickerDialog {
             val selected = draft.contains(asset.name)
             tv.text = asset.name
             tv.setTextColor(
-                if (selected) Color.parseColor("#5C6BC0") else Color.parseColor("#333333")
+                androidx.core.content.ContextCompat.getColor(
+                    holder.itemView.context,
+                    if (selected) R.color.brand_primary else R.color.text_primary
+                )
             )
             tvType?.text = if (asset.isArchived) {
                 holder.itemView.context.getString(R.string.archived)

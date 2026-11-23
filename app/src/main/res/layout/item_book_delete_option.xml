@@ -7,8 +7,10 @@
     android:gravity="center_vertical"
     android:minHeight="66dp"
     android:orientation="horizontal"
-    android:paddingHorizontal="14dp"
-    android:paddingVertical="11dp">
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp"
+    android:paddingTop="11dp"
+    android:paddingBottom="11dp">
 
     <LinearLayout
         android:layout_width="0dp"
@@ -20,7 +22,7 @@
             android:id="@+id/tv_delete_option_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="#243146"
+            android:textColor="@color/text_primary"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -29,7 +31,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:textColor="#7F8B9D"
+            android:textColor="@color/text_secondary"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -38,10 +40,12 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_delete_risk_tag"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="4dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
         android:text="@string/risk"
-        android:textColor="#B42318"
+        android:textColor="@color/danger_color"
         android:textSize="11sp"
         android:visibility="gone" />
 

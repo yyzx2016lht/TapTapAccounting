@@ -2,20 +2,20 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <solid android:color="#EAF1FF" />
+            <solid android:color="@color/surface_slot_pressed" />
             <corners android:radius="14dp" />
             <stroke
                 android:width="1dp"
-                android:color="#D6E2FA" />
+                android:color="@color/brand_primary_border" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#F6F8FC" />
+            <solid android:color="@color/surface_slot" />
             <corners android:radius="14dp" />
             <stroke
                 android:width="1dp"
-                android:color="#E6ECF5" />
+                android:color="@color/card_stroke" />
         </shape>
     </item>
 </selector>

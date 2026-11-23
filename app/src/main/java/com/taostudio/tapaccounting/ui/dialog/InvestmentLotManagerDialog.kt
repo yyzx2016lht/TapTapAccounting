@@ -116,7 +116,7 @@ object InvestmentLotManagerDialog {
         if (onAddMissing != null && missing > 0.005) {
             root.addView(TextView(context).apply {
                 text = "还有 ${CurrencyUtils.formatAmount(missing, asset.currency)} 未分配到批次，点击补录"
-                setTextColor(Color.parseColor("#3267E3"))
+                setTextColor(androidx.core.content.ContextCompat.getColor(context, R.color.ai_accent))
                 textSize = 13f
                 gravity = Gravity.CENTER
                 setPadding(dp(activity, 8), dp(activity, 12), dp(activity, 8), dp(activity, 8))
@@ -124,12 +124,13 @@ object InvestmentLotManagerDialog {
             })
         }
 
-        AlertDialog.Builder(context)
+        val dialog = AlertDialog.Builder(context)
             .setTitle(activity.getString(R.string.investment_manage_title))
             .setMessage("固定年化收益会复投到当前本金；自动生成的收益属于本机估算，不计入真实收支统计。")
             .setView(root)
             .setNegativeButton(activity.getString(R.string.close), null)
-            .show()
+            .create()
+        OverlayDialogs.showPageCenterDialog(dialog = dialog, ctx = context)
     }
 
     private fun showEditDialog(

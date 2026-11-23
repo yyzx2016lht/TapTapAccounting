@@ -25,8 +25,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_search_box"
-        android:paddingVertical="10dp"
-        android:paddingHorizontal="12dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
         android:orientation="horizontal"
         android:gravity="center">
 
@@ -44,7 +46,8 @@
         android:layout_width="36dp"
         android:layout_height="3dp"
         android:layout_gravity="center"
-        android:layout_marginVertical="14dp"
+        android:layout_marginTop="14dp"
+        android:layout_marginBottom="14dp"
         android:background="@color/dialog_divider" />
 
     <LinearLayout
@@ -53,8 +56,10 @@
         android:background="@drawable/bg_search_box"
         android:gravity="center"
         android:orientation="horizontal"
-        android:paddingVertical="10dp"
-        android:paddingHorizontal="12dp">
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp">
 
         <NumberPicker android:id="@+id/np_hour" android:layout_width="50dp" android:layout_height="120dp" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/hour_label" android:textSize="@dimen/text_size_14" android:textColor="@color/brand_primary" android:textStyle="bold" android:layout_marginEnd="12dp"/>

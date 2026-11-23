@@ -77,8 +77,10 @@
                 android:background="@drawable/bg_stats_comparison_down"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp"
-                android:paddingVertical="2dp">
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp">
 
                 <ImageView
                     android:id="@+id/iv_comparison_arrow"

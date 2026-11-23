@@ -246,6 +246,9 @@ class BillSearchActivity : AppCompatActivity() {
         } else {
             hasResumedOnce = true
         }
+        BillUndoController.consumePending(findViewById(android.R.id.content)) {
+            loadAllBills()
+        }
     }
 
     override fun onDestroy() {

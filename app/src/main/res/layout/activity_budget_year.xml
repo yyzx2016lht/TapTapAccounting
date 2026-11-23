@@ -12,7 +12,8 @@
         android:layout_height="wrap_content"
         android:minHeight="56dp"
         android:background="@color/surface_card"
-        android:paddingHorizontal="12dp">
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp">
 
         <ImageView
             android:id="@+id/btn_back"
@@ -57,7 +58,8 @@
                 android:id="@+id/tv_budget_year"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="6dp"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
                 android:textColor="@color/stats_segmented_text_active"
                 android:textSize="@dimen/text_size_16"
                 android:textStyle="bold" />
@@ -79,7 +81,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
-        android:paddingHorizontal="8dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
         android:paddingTop="8dp"
         android:paddingBottom="16dp" />
 </LinearLayout>

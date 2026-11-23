@@ -20,7 +20,8 @@
             android:clipChildren="false"
             android:clipToPadding="false"
             android:orientation="vertical"
-            android:paddingHorizontal="18dp">
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp">
 
             <View
                 android:id="@+id/view_assets_status_spacer"
@@ -85,7 +86,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="18dp"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
             android:paddingTop="8dp">
 
             <!-- 曜石金融黑卡：净资产主卡 -->
@@ -96,7 +98,8 @@
                 android:layout_marginBottom="16dp"
                 android:background="@drawable/bg_obsidian_asset_card"
                 android:orientation="vertical"
-                android:paddingHorizontal="20dp"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
                 android:paddingTop="18dp"
                 android:paddingBottom="18dp">
 
@@ -120,8 +123,10 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:background="@drawable/bg_banner_appearance_pill"
-                        android:paddingHorizontal="8dp"
-                        android:paddingVertical="2dp"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:paddingTop="2dp"
+                        android:paddingBottom="2dp"
                         android:text="@string/asset_amount_mode_converted_cny"
                         android:textColor="#E4E4E7"
                         android:textSize="10.5sp" />
@@ -201,7 +206,8 @@
                         android:layout_width="1dp"
                         android:layout_height="28dp"
                         android:layout_gravity="center_vertical"
-                        android:layout_marginHorizontal="14dp"
+                        android:layout_marginStart="14dp"
+                        android:layout_marginEnd="14dp"
                         android:background="@color/obsidian_card_divider" />
 
                     <LinearLayout

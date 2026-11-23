@@ -10,7 +10,8 @@
         android:layout_width="match_parent"
         android:layout_height="56dp"
         android:background="@color/surface_card"
-        android:paddingHorizontal="12dp">
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp">
 
         <ImageView
             android:id="@+id/btn_back_ai_feature"
@@ -43,7 +44,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:paddingTop="16dp"
             android:paddingBottom="32dp">
 
@@ -78,7 +80,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:paddingHorizontal="18dp"
+                        android:paddingStart="18dp"
+                        android:paddingEnd="18dp"
                         android:paddingTop="18dp"
                         android:paddingBottom="18dp">
 
@@ -105,8 +108,10 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
                                 android:background="@drawable/bg_ai_pill_warn"
-                                android:paddingHorizontal="8dp"
-                                android:paddingVertical="2dp"
+                                android:paddingStart="8dp"
+                                android:paddingEnd="8dp"
+                                android:paddingTop="2dp"
+                                android:paddingBottom="2dp"
                                 android:text="@string/ai_page_badge_unconfigured"
                                 android:textColor="@color/warning_color"
                                 android:textSize="@dimen/text_size_11"

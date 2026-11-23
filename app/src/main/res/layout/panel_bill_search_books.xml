@@ -4,7 +4,8 @@
     android:layout_height="match_parent"
     android:background="@color/surface_card"
     android:orientation="vertical"
-    android:paddingHorizontal="24dp"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp"
     android:paddingTop="8dp">
 
     <TextView

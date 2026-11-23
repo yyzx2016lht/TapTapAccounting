@@ -27,7 +27,8 @@
             android:fitsSystemWindows="false"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="18dp">
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp">
 
             <TextView
                 android:id="@+id/tv_profile_title"
@@ -53,7 +54,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="18dp"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
             android:paddingTop="8dp"
             android:paddingBottom="16dp">
 
@@ -73,8 +75,10 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="18dp"
-                    android:paddingVertical="16dp">
+                    android:paddingStart="18dp"
+                    android:paddingEnd="18dp"
+                    android:paddingTop="16dp"
+                    android:paddingBottom="16dp">
 
                     <ImageView
                         android:id="@+id/iv_profile_user_avatar"
@@ -126,8 +130,10 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="16dp"
-                    android:paddingVertical="14dp">
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="14dp"
+                    android:paddingBottom="14dp">
 
                     <FrameLayout
                         style="@style/SettingsBadge">
@@ -171,8 +177,10 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="14dp"
-                    android:paddingVertical="12dp">
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp">
 
                     <ImageView
                         android:layout_width="20dp"
@@ -214,7 +222,8 @@
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minWidth="0dp"
-                        android:paddingHorizontal="12dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:text="@string/enable_now"
                         android:textColor="@color/on_brand_primary"
                         android:textSize="11.5sp"
@@ -231,7 +240,8 @@
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minWidth="0dp"
-                        android:paddingHorizontal="10dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
                         android:text="@string/show_floating_window"
                         android:textColor="@color/text_primary"
                         android:textSize="11.5sp"
@@ -357,7 +367,8 @@
                                 android:id="@+id/switch_show_home_trend_card"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
+                                android:paddingTop="0dp"
+                                android:paddingBottom="0dp"
                                 app:thumbTint="@color/switch_thumb_tint"
                                 app:trackTint="@color/switch_track_tint" />
                         </LinearLayout>
@@ -487,7 +498,8 @@
                                 android:id="@+id/switch_asset_feature"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
+                                android:paddingTop="0dp"
+                                android:paddingBottom="0dp"
                                 app:thumbTint="@color/switch_thumb_tint"
                                 app:trackTint="@color/switch_track_tint" />
                         </LinearLayout>
@@ -523,7 +535,8 @@
                                 android:id="@+id/switch_show_multi_cur"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
+                                android:paddingTop="0dp"
+                                android:paddingBottom="0dp"
                                 app:thumbTint="@color/switch_thumb_tint"
                                 app:trackTint="@color/switch_track_tint" />
                         </LinearLayout>
@@ -959,7 +972,8 @@
                                 android:id="@+id/switch_shizuku_mode"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
+                                android:paddingTop="0dp"
+                                android:paddingBottom="0dp"
                                 app:thumbTint="@color/switch_thumb_tint"
                                 app:trackTint="@color/switch_track_tint" />
                         </LinearLayout>
@@ -1001,7 +1015,8 @@
                                 android:id="@+id/switch_shizuku_persistence"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
+                                android:paddingTop="0dp"
+                                android:paddingBottom="0dp"
                                 app:thumbTint="@color/switch_thumb_tint"
                                 app:trackTint="@color/switch_track_tint" />
                         </LinearLayout>
@@ -1041,7 +1056,8 @@
                                     android:layout_marginStart="-8dp"
                                     android:layout_marginTop="0dp"
                                     android:minHeight="0dp"
-                                    android:paddingVertical="0dp"
+                                    android:paddingTop="0dp"
+                                    android:paddingBottom="0dp"
                                     android:text="@string/view_log"
                                     android:textColor="@color/brand_primary"
                                     android:textSize="@dimen/settings_subtitle_size"
@@ -1052,7 +1068,8 @@
                                 android:id="@+id/switch_logging"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
+                                android:paddingTop="0dp"
+                                android:paddingBottom="0dp"
                                 app:thumbTint="@color/switch_thumb_tint"
                                 app:trackTint="@color/switch_track_tint" />
                         </LinearLayout>

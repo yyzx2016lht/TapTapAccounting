@@ -3,7 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="@dimen/stats_card_margin_h"
+    android:layout_marginStart="@dimen/stats_card_margin_h"
+    android:layout_marginEnd="@dimen/stats_card_margin_h"
     android:layout_marginTop="@dimen/stats_card_margin_top"
     app:cardBackgroundColor="@color/stats_card_bg"
     app:cardCornerRadius="@dimen/stats_card_radius"
@@ -41,7 +42,7 @@
                     android:layout_width="@dimen/icon_size_24"
                     android:layout_height="@dimen/icon_size_24"
                     android:padding="4dp"
-                    android:src="@android:drawable/ic_menu_sort_by_size"
+                    android:src="@drawable/ic_chart_bar_small"
                     app:tint="@color/stats_segmented_text_inactive" />
 
                 <ImageView
@@ -50,7 +51,7 @@
                     android:layout_height="@dimen/icon_size_24"
                     android:layout_marginStart="@dimen/space_8"
                     android:padding="4dp"
-                    android:src="@android:drawable/ic_menu_zoom"
+                    android:src="@drawable/ic_fullscreen"
                     app:tint="@color/stats_segmented_text_inactive" />
             </LinearLayout>
         </RelativeLayout>
@@ -88,7 +89,8 @@
                 android:background="@drawable/bg_stats_segmented_selected"
                 android:gravity="center"
                 android:minWidth="68dp"
-                android:paddingHorizontal="@dimen/space_12"
+                android:paddingStart="@dimen/space_12"
+                android:paddingEnd="@dimen/space_12"
                 android:text="@string/expense"
                 android:textColor="@color/stats_segmented_text_active"
                 android:textSize="@dimen/text_size_13"
@@ -100,7 +102,8 @@
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:minWidth="68dp"
-                android:paddingHorizontal="@dimen/space_12"
+                android:paddingStart="@dimen/space_12"
+                android:paddingEnd="@dimen/space_12"
                 android:text="@string/income"
                 android:textColor="@color/stats_segmented_text_inactive"
                 android:textSize="@dimen/text_size_13" />
@@ -111,7 +114,8 @@
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:minWidth="68dp"
-                android:paddingHorizontal="@dimen/space_12"
+                android:paddingStart="@dimen/space_12"
+                android:paddingEnd="@dimen/space_12"
                 android:text="@string/all"
                 android:textColor="@color/stats_segmented_text_inactive"
                 android:textSize="@dimen/text_size_13" />

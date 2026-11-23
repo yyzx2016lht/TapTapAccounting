@@ -6,7 +6,8 @@
     android:clipToPadding="false"
     android:fillViewport="true"
     android:overScrollMode="never"
-    android:paddingHorizontal="14dp"
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp"
     android:paddingTop="8dp"
     android:paddingBottom="18dp">
 
@@ -82,7 +83,7 @@
                 android:textAllCaps="false"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
-                app:backgroundTint="#EEF4FF"
+                app:backgroundTint="@color/surface_slot"
                 app:cornerRadius="15dp" />
         </LinearLayout>
 
@@ -100,13 +101,13 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:hint="@string/hint_keywords"
-            app:boxBackgroundColor="#F7FAFF"
+            app:boxBackgroundColor="@color/surface_slot"
             app:boxBackgroundMode="outline"
             app:boxCornerRadiusBottomEnd="16dp"
             app:boxCornerRadiusBottomStart="16dp"
             app:boxCornerRadiusTopEnd="16dp"
             app:boxCornerRadiusTopStart="16dp"
-            app:boxStrokeColor="#DCE6F5">
+            app:boxStrokeColor="@color/card_stroke">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/et_keyword"
@@ -114,7 +115,8 @@
                 android:layout_height="wrap_content"
                 android:maxLines="2"
                 android:minHeight="50dp"
-                android:paddingHorizontal="4dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp" />
         </com.google.android.material.textfield.TextInputLayout>
@@ -154,7 +156,8 @@
                     android:layout_marginTop="8dp"
                     android:background="@drawable/bg_model_search_field"
                     android:entries="@array/bill_types"
-                    android:paddingHorizontal="12dp" />
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp" />
             </LinearLayout>
 
             <Space
@@ -182,7 +185,8 @@
                     android:layout_marginTop="8dp"
                     android:background="@drawable/bg_model_search_field"
                     android:gravity="center_vertical"
-                    android:paddingHorizontal="12dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
                     android:text="@string/tap_select_category"
                     android:textColor="@color/text_primary"
                     android:textSize="14sp" />
@@ -205,7 +209,8 @@
             android:layout_height="46dp"
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_model_search_field"
-            android:paddingHorizontal="12dp" />
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp" />
 
         <LinearLayout
             android:id="@+id/layout_account2"
@@ -230,7 +235,8 @@
                 android:layout_height="46dp"
                 android:layout_marginTop="8dp"
                 android:background="@drawable/bg_model_search_field"
-                android:paddingHorizontal="12dp" />
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp" />
         </LinearLayout>
 
         <LinearLayout
@@ -240,8 +246,10 @@
             android:background="@drawable/bg_rule_page_section"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="12dp">
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="12dp">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -287,7 +295,8 @@
                 android:layout_height="@dimen/dialog_button_height"
                 android:background="@drawable/bg_dialog_action_item_danger"
                 android:gravity="center"
-                android:paddingHorizontal="16dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:text="@string/delete"
                 android:textColor="@color/danger_color"
                 android:textSize="14sp"

@@ -11,7 +11,8 @@
         android:layout_width="match_parent"
         android:layout_height="@dimen/toolbar_height"
         android:background="@color/surface_card"
-        android:paddingHorizontal="@dimen/card_padding"
+        android:paddingStart="@dimen/card_padding"
+        android:paddingEnd="@dimen/card_padding"
         android:elevation="4dp">
         <ImageView
             android:id="@+id/btn_back"
@@ -42,7 +43,8 @@
             android:textColor="@color/brand_primary"
             android:textSize="@dimen/text_size_14"
             android:textStyle="bold"
-            android:paddingHorizontal="@dimen/space_12"
+            android:paddingStart="@dimen/space_12"
+            android:paddingEnd="@dimen/space_12"
             android:background="?attr/selectableItemBackground"/>
     </RelativeLayout>
 
@@ -78,7 +80,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="56dp"
                         android:gravity="center_vertical"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:background="?android:attr/selectableItemBackground">
                         <TextView
                             android:layout_width="100dp"
@@ -118,7 +121,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="56dp"
                         android:gravity="center_vertical"
-                        android:paddingHorizontal="16dp">
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
                         <TextView
                             android:layout_width="100dp"
                             android:layout_height="wrap_content"
@@ -144,7 +148,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="56dp"
                         android:gravity="center_vertical"
-                        android:paddingHorizontal="16dp">
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
                         <TextView
                             android:layout_width="100dp"
                             android:layout_height="wrap_content"
@@ -172,7 +177,8 @@
                         android:layout_height="64dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:visibility="gone">
                         <TextView
                             android:layout_width="100dp"
@@ -230,7 +236,8 @@
                         android:layout_height="56dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:visibility="gone">
                         <TextView
                             android:layout_width="100dp"
@@ -270,7 +277,8 @@
                             android:background="?android:attr/selectableItemBackground"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingHorizontal="16dp">
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp">
 
                             <TextView
                                 android:layout_width="100dp"
@@ -305,7 +313,8 @@
                             android:background="?android:attr/selectableItemBackground"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingHorizontal="16dp">
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp">
 
                             <TextView
                                 android:layout_width="100dp"
@@ -340,7 +349,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="56dp"
                         android:gravity="center_vertical"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:background="?android:attr/selectableItemBackground">
                         <TextView
                             android:layout_width="100dp"
@@ -448,7 +458,8 @@
                             android:layout_width="match_parent"
                             android:layout_height="56dp"
                             android:gravity="center_vertical"
-                            android:paddingHorizontal="16dp">
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp">
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
@@ -497,8 +508,10 @@
                     android:hint="@string/remark"
                     android:textColor="@color/brand_primary"
                     android:textColorHint="@color/text_secondary"
-                    android:paddingHorizontal="16dp"
-                    android:paddingVertical="12dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
                     android:textSize="@dimen/text_size_16"
                     android:inputType="textNoSuggestions"
                     android:imeOptions="actionDone|flagNoExtractUi"
@@ -531,7 +544,8 @@
                 android:hint="@string/hint_search_account_type"
                 android:textColor="@color/brand_primary"
                 android:textColorHint="@color/text_secondary"
-                android:paddingHorizontal="16dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:background="@drawable/bg_model_search_field"
                 android:textSize="@dimen/text_size_14"/>
         </RelativeLayout>

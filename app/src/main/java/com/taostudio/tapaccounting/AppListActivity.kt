@@ -161,6 +161,10 @@ class AppListActivity : AppCompatActivity() {
                     strokeWidth = dp(1)
                     strokeColor = ContextCompat.getColor(this@AppListActivity, R.color.card_stroke)
                     setCardBackgroundColor(ContextCompat.getColor(this@AppListActivity, R.color.surface_card))
+                    val outValue = android.util.TypedValue()
+                    if (theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)) {
+                        foreground = ContextCompat.getDrawable(this@AppListActivity, outValue.resourceId)
+                    }
                 }
                 val row = LinearLayout(this@AppListActivity).apply {
                     orientation = LinearLayout.HORIZONTAL

@@ -25,8 +25,10 @@
         android:background="@drawable/bg_trash_action_bill_card"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="12dp">
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp">
 
         <FrameLayout
             android:id="@+id/fl_trash_action_icon"

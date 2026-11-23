@@ -3,7 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="@dimen/stats_card_margin_h"
+    android:layout_marginStart="@dimen/stats_card_margin_h"
+    android:layout_marginEnd="@dimen/stats_card_margin_h"
     android:layout_marginTop="@dimen/stats_card_margin_top"
     app:cardBackgroundColor="@color/stats_card_bg"
     app:cardCornerRadius="@dimen/stats_card_radius"
@@ -42,8 +43,10 @@
             android:layout_marginTop="@dimen/space_16"
             android:background="@drawable/bg_stats_daily_header_row"
             android:orientation="horizontal"
-            android:paddingVertical="@dimen/space_8"
-            android:paddingHorizontal="@dimen/space_4">
+            android:paddingTop="@dimen/space_8"
+            android:paddingBottom="@dimen/space_8"
+            android:paddingStart="@dimen/space_4"
+            android:paddingEnd="@dimen/space_4">
 
             <TextView
                 android:layout_width="0dp"

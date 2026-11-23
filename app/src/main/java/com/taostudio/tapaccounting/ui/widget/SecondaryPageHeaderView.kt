@@ -84,6 +84,8 @@ class SecondaryPageHeaderView @JvmOverloads constructor(
     }
 
     fun setTitle(title: String) {
+        tvTitle.isSingleLine = true
+        tvTitle.ellipsize = android.text.TextUtils.TruncateAt.END
         tvTitle.text = title
     }
 
@@ -120,6 +122,10 @@ class SecondaryPageHeaderView @JvmOverloads constructor(
     val viewModeSwitch: LinearLayout get() = layoutViewModeSwitch
     val viewModeMonthBtn: TextView get() = btnViewModeMonth
     val viewModeYearBtn: TextView get() = btnViewModeYear
+
+    fun setOnBackClickListener(listener: OnClickListener) {
+        findViewById<View>(R.id.btn_back)?.setOnClickListener(listener)
+    }
 
     fun applyEdgeToEdge(window: Window) {
         EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, context)

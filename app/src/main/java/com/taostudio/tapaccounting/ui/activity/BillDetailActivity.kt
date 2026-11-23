@@ -80,6 +80,8 @@ class BillDetailActivity : AppCompatActivity() {
 
     private var billId: Long = -1L
     private var bill: Bill? = null
+    private var isSaving: Boolean = false
+    private var isDeleting: Boolean = false
     private var billProvenance: BillRuleProvenance? = null
     private var matchedRule: AccountingRule? = null
     private var tvCategoryProvenanceBadge: TextView? = null
@@ -203,6 +205,7 @@ class BillDetailActivity : AppCompatActivity() {
 
         switchExcludeStats.setOnCheckedChangeListener { _, isChecked ->
             currentExcludeFromStats = isChecked
+            tvAmount.alpha = if (isChecked) 0.55f else 1.0f
         }
 
         btnTypePrimary.setOnClickListener { onTypeChipClicked(isPrimary = true) }
@@ -739,20 +742,32 @@ class BillDetailActivity : AppCompatActivity() {
     }
 
     private fun deleteBill() {
+        if (isDeleting) return
+        val currentBill = bill ?: run {
+            Toast.makeText(this, getString(R.string.bill_not_exist), Toast.LENGTH_SHORT).show()
+            return
+        }
+        isDeleting = true
         val app = application as TapApplication
         lifecycleScope.launch(Dispatchers.IO) {
-            val currentBill = bill ?: return@launch
-            val rows = BillDeleteUndo.delete(app.database, listOf(currentBill)) ?: return@launch
-            withContext(Dispatchers.Main) {
-                // 本页马上要 finish，Snackbar 挂不住，交给承载页在 onResume 时弹。
-                BillUndoController.request(getString(R.string.bill_deleted_undo), rows)
-                setResult(RESULT_OK)
-                finish()
+            try {
+                val rows = BillDeleteUndo.delete(app.database, listOf(currentBill)) ?: return@launch
+                withContext(Dispatchers.Main) {
+                    // 本页马上要 finish，Snackbar 挂不住，交给承载页在 onResume 时弹。
+                    BillUndoController.request(getString(R.string.bill_deleted_undo), rows)
+                    setResult(RESULT_OK)
+                    finish()
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isDeleting = false
+                }
             }
         }
     }
 
     private fun saveBill() {
+        if (isSaving) return
         val originalBill = bill ?: return
         val amount = currentAmountText.toDoubleOrNull() ?: 0.0
         if (amount <= 0.0) {
@@ -771,6 +786,8 @@ class BillDetailActivity : AppCompatActivity() {
 
         val remark = etRemark.text.toString().trim()
         val app = application as TapApplication
+        isSaving = true
+        btnSave.isEnabled = false
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -865,6 +882,13 @@ class BillDetailActivity : AppCompatActivity() {
             } catch (error: Exception) {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(this@BillDetailActivity, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isSaving = false
+                    if (!isFinishing && !isDestroyed) {
+                        btnSave.isEnabled = true
+                    }
                 }
             }
         }

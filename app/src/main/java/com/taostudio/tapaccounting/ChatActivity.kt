@@ -2396,13 +2396,13 @@ class ChatActivity : AppCompatActivity() {
     override fun onDestroy() {
         messagePipeline.cancelCurrentRequest(showInterruptedMessage = false)
         aiScopeJob.cancel()
-        super.onDestroy()
         clearPendingLongPress()
         stopVoicePlayback()
         releaseTts()
         if (isRecording) {
             stopVoiceRecording { _, _ -> }
         }
+        super.onDestroy()
     }
 
     override fun onBackPressed() {

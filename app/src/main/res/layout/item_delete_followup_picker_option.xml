@@ -7,7 +7,8 @@
     android:background="@drawable/bg_delete_option_item"
     android:gravity="center_vertical"
     android:minHeight="52dp"
-    android:paddingHorizontal="14dp"
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp"
     android:textColor="#243146"
     android:textSize="14sp"
     android:textStyle="bold" />

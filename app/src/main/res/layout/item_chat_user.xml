@@ -49,8 +49,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_chat_bubble_user"
-                android:paddingHorizontal="@dimen/chat_bubble_padding_h"
-                android:paddingVertical="@dimen/chat_bubble_padding_v"
+                android:paddingStart="@dimen/chat_bubble_padding_h"
+                android:paddingEnd="@dimen/chat_bubble_padding_h"
+                android:paddingTop="@dimen/chat_bubble_padding_v"
+                android:paddingBottom="@dimen/chat_bubble_padding_v"
                 android:textSize="15sp"
                 android:textColor="@color/chat_user_bubble_text"
                 android:lineSpacingExtra="4dp"
@@ -106,8 +108,10 @@
                 android:gravity="center_vertical"
                 android:minWidth="168dp"
                 android:orientation="horizontal"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="10dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp"
                 android:visibility="gone">
 
                 <ImageView

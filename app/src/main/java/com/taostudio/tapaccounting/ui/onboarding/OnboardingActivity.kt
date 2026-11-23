@@ -203,7 +203,6 @@ class OnboardingActivity : AppCompatActivity() {
     private fun commitGestureSelection() {
         val flip = gestureFragment.flipSelected
         val tap = gestureFragment.tapSelected
-        if (!flip && !tap) return
         Prefs.setFlipEnabled(this, flip)
         Prefs.setDoubleTapEnabled(this, tap)
         if (tap) {

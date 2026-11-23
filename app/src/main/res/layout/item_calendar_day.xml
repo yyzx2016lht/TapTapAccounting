@@ -24,7 +24,8 @@
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:gravity="center_horizontal|bottom"
-        android:paddingHorizontal="1dp"
+        android:paddingStart="1dp"
+        android:paddingEnd="1dp"
         android:paddingBottom="5dp">
 
         <TextView

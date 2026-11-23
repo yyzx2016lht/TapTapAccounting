@@ -38,8 +38,10 @@
                 android:id="@+id/tv_month_status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingHorizontal="6dp"
-                android:paddingVertical="1dp"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:paddingTop="1dp"
+                android:paddingBottom="1dp"
                 android:textSize="@dimen/text_size_10"
                 android:textStyle="bold" />
         </LinearLayout>

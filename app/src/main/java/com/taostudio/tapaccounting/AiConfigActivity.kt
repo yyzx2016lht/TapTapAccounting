@@ -63,9 +63,13 @@ class AiConfigActivity : AppCompatActivity() {
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applySurfaceStatusBar(window, decorFitsSystemWindows = false)
         setContentView(R.layout.layout_main_ai)
 
-        findViewById<View>(R.id.btn_back_to_settings).setOnClickListener { finish() }
+        findViewById<com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView>(R.id.header_ai_config).apply {
+            com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyStatusBarTopPadding(this)
+            setOnBackClickListener { finish() }
+        }
 
         currentPreset = AiProviderRegistry.resolvePreset(this)
 
@@ -373,7 +377,10 @@ class AiConfigActivity : AppCompatActivity() {
                 modeModels[slot].orEmpty().ifBlank { effectiveModelForMode(slot) }
             }
             valueView.setTextColor(
-                Color.parseColor(if (editable) "#1A2744" else "#9AA4B2")
+                androidx.core.content.ContextCompat.getColor(
+                    this,
+                    if (editable) R.color.text_primary else R.color.text_tertiary
+                )
             )
         }
         render(rowTextModel, tvTextModelValue, R.id.iv_text_model_chevron, "text", true)

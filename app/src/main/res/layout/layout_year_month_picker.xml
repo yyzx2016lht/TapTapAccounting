@@ -11,7 +11,8 @@
         android:layout_height="52dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="14dp">
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
 
         <TextView
             android:layout_width="0dp"
@@ -59,7 +60,8 @@
             android:layout_height="match_parent"
             android:layout_weight="1"
             android:overScrollMode="never"
-            android:paddingHorizontal="6dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
             android:scrollbars="none" />
 
         <View
@@ -73,7 +75,8 @@
             android:layout_height="match_parent"
             android:layout_weight="1.35"
             android:overScrollMode="never"
-            android:paddingHorizontal="8dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:scrollbars="none" />
     </LinearLayout>
 

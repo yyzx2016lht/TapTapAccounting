@@ -47,7 +47,8 @@ class WidgetSettingsActivity : AppCompatActivity() {
         placedTitle = findViewById(R.id.tv_widget_placed_title)
         listContainer = findViewById(R.id.ll_widget_list)
         catalogHint = findViewById(R.id.tv_widget_catalog_hint)
-        findViewById<View>(R.id.btn_widget_settings_back).setOnClickListener { finish() }
+        findViewById<com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView>(R.id.header_widget_settings)
+            .setOnBackClickListener { finish() }
         findViewById<TextView>(R.id.tv_widget_manual_hint).text =
             "没弹出添加窗口？也可以手动添加：回到桌面长按空白处 → 选「小组件」或「添加工具」→ 搜索「$appName」，按上面的样式名挑选。"
 
@@ -269,14 +270,16 @@ class WidgetSettingsActivity : AppCompatActivity() {
     private fun buildRow(appWidgetId: Int, size: WidgetSize): View {
         val config = WidgetConfigStore.load(this, appWidgetId) ?: WidgetConfig.default(this)
 
-        val card = CardView(this).apply {
-            radius = 16f * resources.displayMetrics.density
+        val card = com.google.android.material.card.MaterialCardView(this).apply {
+            radius = dp(20).toFloat()
             cardElevation = 0f
-            setCardBackgroundColor(resources.getColor(R.color.settings_card_bg, theme))
+            strokeWidth = dp(1)
+            strokeColor = androidx.core.content.ContextCompat.getColor(this@WidgetSettingsActivity, R.color.card_stroke)
+            setCardBackgroundColor(androidx.core.content.ContextCompat.getColor(this@WidgetSettingsActivity, R.color.surface_card))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = (12 * resources.displayMetrics.density).toInt() }
+            ).apply { bottomMargin = dp(12) }
             isClickable = true
             isFocusable = true
         }
@@ -309,10 +312,10 @@ class WidgetSettingsActivity : AppCompatActivity() {
             setPadding(0, (4 * resources.displayMetrics.density).toInt(), 0, 0)
         })
 
-        val chevron = TextView(this).apply {
-            text = "›"
-            setTextColor(resources.getColor(R.color.settings_chevron, theme))
-            textSize = 22f
+        val chevron = android.widget.ImageView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
+            setImageResource(R.drawable.ic_chevron_right)
+            setColorFilter(androidx.core.content.ContextCompat.getColor(this@WidgetSettingsActivity, R.color.settings_chevron))
         }
 
         row.addView(textColumn)

@@ -18,7 +18,8 @@
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
         android:layout_marginTop="12dp"
         app:cardBackgroundColor="@color/surface_card"
         app:cardCornerRadius="16dp"
@@ -66,10 +67,13 @@
                 android:background="@drawable/bg_segmented_container"
                 android:clickable="true"
                 android:focusable="true"
+                android:foreground="@drawable/bg_ripple_pill"
                 android:gravity="center_vertical"
                 android:orientation="vertical"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="6dp">
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp">
 
                 <TextView
                     android:layout_width="wrap_content"

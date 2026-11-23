@@ -201,19 +201,19 @@ class StoragePreviewActivity : AppCompatActivity() {
     }
 
     private fun updateTabStyle() {
-        val selectedBg = ContextCompat.getColor(this, R.color.brand_primary)
-        val selectedText = Color.WHITE
-        val normalBg = ContextCompat.getColor(this, R.color.brand_primary_soft)
+        val selectedBg = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this, R.color.brand_primary))
+        val selectedText = ContextCompat.getColor(this, R.color.on_brand_primary)
+        val normalBg = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this, R.color.brand_primary_soft))
         val normalText = ContextCompat.getColor(this, R.color.text_secondary)
         if (currentTab == PreviewTab.IMAGES) {
-            btnImages.setBackgroundColor(selectedBg)
+            btnImages.backgroundTintList = selectedBg
             btnImages.setTextColor(selectedText)
-            btnAudios.setBackgroundColor(normalBg)
+            btnAudios.backgroundTintList = normalBg
             btnAudios.setTextColor(normalText)
         } else {
-            btnAudios.setBackgroundColor(selectedBg)
+            btnAudios.backgroundTintList = selectedBg
             btnAudios.setTextColor(selectedText)
-            btnImages.setBackgroundColor(normalBg)
+            btnImages.backgroundTintList = normalBg
             btnImages.setTextColor(normalText)
         }
     }

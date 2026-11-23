@@ -1328,6 +1328,27 @@ internal class RuleMappingViews(
             if (queryFiltered.isEmpty()) {
                 val hint = if (q.isNotEmpty()) "没有匹配「$q」的分类规则" else "暂无该来源的规则"
                 listHost.addView(buildEmptyHint(hint))
+                if (q.isNotEmpty() || currentSourceFilter != "ALL") {
+                    val resetBtn = TextView(activity).apply {
+                        text = "清除筛选"
+                        textSize = 13f
+                        setTextColor(androidx.core.content.ContextCompat.getColor(activity, com.taostudio.tapaccounting.R.color.brand_primary))
+                        setTypeface(typeface, Typeface.BOLD)
+                        gravity = Gravity.CENTER
+                        setPadding(dp(16), dp(8), dp(16), dp(8))
+                        setOnClickListener {
+                            currentQuery = ""
+                            currentSourceFilter = "ALL"
+                            (searchBox as? ViewGroup)?.let { vg ->
+                                (0 until vg.childCount).forEach { idx ->
+                                    (vg.getChildAt(idx) as? EditText)?.setText("")
+                                }
+                            }
+                            renderList()
+                        }
+                    }
+                    listHost.addView(resetBtn)
+                }
                 return
             }
 
@@ -1772,51 +1793,7 @@ internal class RuleMappingViews(
         val builder = AlertDialog.Builder(activity)
             .setTitle(dialogTitle)
             .setView(layout)
-            .setPositiveButton("保存") { _, _ ->
-                val kw = etKeyword.text?.toString()?.trim().orEmpty()
-                val cat = etCategory.text?.toString()?.trim().orEmpty()
-                if (kw.isEmpty() || cat.isEmpty()) {
-                    toast("关键词与目标分类不能为空")
-                    return@setPositiveButton
-                }
-
-                val isRegex = selectedMode == "REGEX"
-                val matchMode = when (selectedMode) {
-                    "EXACT" -> AccountingRule.MatchMode.EXACT
-                    "ALL_TOKENS" -> AccountingRule.MatchMode.ALL_TOKENS
-                    else -> AccountingRule.MatchMode.SUBSTRING
-                }
-
-                val ruleToSave = AccountingRule(
-                    id = existing?.id ?: 0L,
-                    keyword = kw,
-                    isRegex = isRegex,
-                    matchField = existing?.matchField ?: AccountingRule.MatchField.NOTE,
-                    matchMode = matchMode,
-                    targetCategory = cat,
-                    targetType = existing?.targetType,
-                    targetBook = existing?.targetBook,
-                    targetAccount1 = existing?.targetAccount1,
-                    targetAccount2 = existing?.targetAccount2,
-                    sort = existing?.sort ?: 0,
-                    enabled = existing?.enabled ?: true,
-                    source = AccountingRule.Source.USER,
-                    learnedAt = existing?.learnedAt,
-                    createdAt = existing?.createdAt ?: System.currentTimeMillis(),
-                    updatedAt = System.currentTimeMillis(),
-                )
-
-                scope.launch {
-                    val latestRules = withContext(Dispatchers.IO) {
-                        val dao = AppDatabase.getDatabase(activity).accountingRuleDao()
-                        dao.upsert(ruleToSave)
-                        AccountingRuleEngine.invalidateCache()
-                        dao.listAll()
-                    }
-                    toast("已保存「$kw」规则")
-                    if (onMutated != null) onMutated(latestRules) else onDataChanged()
-                }
-            }
+            .setPositiveButton("保存", null)
             .setNegativeButton("取消", null)
 
         if (existing != null && existing.id != 0L) {
@@ -1842,7 +1819,7 @@ internal class RuleMappingViews(
                         }
                         .show()
                 } else {
-                    AlertDialog.Builder(activity)
+                    val deleteDialog = AlertDialog.Builder(activity)
                         .setTitle("确认删除")
                         .setMessage("确定要删除「${existing.keyword}」规则吗？")
                         .setPositiveButton("删除") { _, _ ->
@@ -1858,12 +1835,75 @@ internal class RuleMappingViews(
                             }
                         }
                         .setNegativeButton("取消", null)
-                        .show()
+                        .create()
+                    deleteDialog.show()
+                    deleteDialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(
+                        androidx.core.content.ContextCompat.getColor(activity, com.taostudio.tapaccounting.R.color.danger_color)
+                    )
                 }
             }
         }
 
-        builder.show()
+        val dialog = builder.create()
+        dialog.show()
+        val positiveBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        var isSavingRule = false
+        positiveBtn?.setOnClickListener {
+            if (isSavingRule) return@setOnClickListener
+            val kw = etKeyword.text?.toString()?.trim().orEmpty()
+            val cat = etCategory.text?.toString()?.trim().orEmpty()
+            if (kw.isEmpty() || cat.isEmpty()) {
+                toast("关键词与目标分类不能为空")
+                return@setOnClickListener
+            }
+
+            val isRegex = selectedMode == "REGEX"
+            val matchMode = when (selectedMode) {
+                "EXACT" -> AccountingRule.MatchMode.EXACT
+                "ALL_TOKENS" -> AccountingRule.MatchMode.ALL_TOKENS
+                else -> AccountingRule.MatchMode.SUBSTRING
+            }
+
+            val ruleToSave = AccountingRule(
+                id = existing?.id ?: 0L,
+                keyword = kw,
+                isRegex = isRegex,
+                matchField = existing?.matchField ?: AccountingRule.MatchField.NOTE,
+                matchMode = matchMode,
+                targetCategory = cat,
+                targetType = existing?.targetType,
+                targetBook = existing?.targetBook,
+                targetAccount1 = existing?.targetAccount1,
+                targetAccount2 = existing?.targetAccount2,
+                sort = existing?.sort ?: 0,
+                enabled = existing?.enabled ?: true,
+                source = AccountingRule.Source.USER,
+                learnedAt = existing?.learnedAt,
+                createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+                updatedAt = System.currentTimeMillis(),
+            )
+
+            isSavingRule = true
+            positiveBtn.isEnabled = false
+            scope.launch {
+                try {
+                    val latestRules = withContext(Dispatchers.IO) {
+                        val dao = AppDatabase.getDatabase(activity).accountingRuleDao()
+                        dao.upsert(ruleToSave)
+                        AccountingRuleEngine.invalidateCache()
+                        dao.listAll()
+                    }
+                    toast("已保存「$kw」规则")
+                    dialog.dismiss()
+                    if (onMutated != null) onMutated(latestRules) else onDataChanged()
+                } finally {
+                    isSavingRule = false
+                    if (dialog.isShowing) {
+                        positiveBtn.isEnabled = true
+                    }
+                }
+            }
+        }
     }
 
     // ════════════════════════════════════════════════════════

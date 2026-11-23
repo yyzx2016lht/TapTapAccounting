@@ -162,7 +162,8 @@
                     <FrameLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:paddingTop="4dp"
                         android:paddingBottom="10dp"
                         app:layout_scrollFlags="scroll|exitUntilCollapsed">
@@ -208,7 +209,8 @@
                                     android:id="@+id/layoutHeaderSummary"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:paddingHorizontal="20dp"
+                                    android:paddingStart="20dp"
+                                    android:paddingEnd="20dp"
                                     android:paddingTop="18dp"
                                     android:paddingBottom="18dp">
 
@@ -242,7 +244,8 @@
                                             android:clickable="true"
                                             android:focusable="true"
                                             android:gravity="center"
-                                            android:paddingHorizontal="10dp"
+                                            android:paddingStart="10dp"
+                                            android:paddingEnd="10dp"
                                             android:text="待记 1 笔"
                                             android:textColor="#FFFFFF"
                                             android:textSize="11sp"
@@ -257,7 +260,8 @@
                                             android:background="@drawable/bg_banner_appearance_pill"
                                             android:fontFeatureSettings="tnum"
                                             android:gravity="center"
-                                            android:paddingHorizontal="8dp"
+                                            android:paddingStart="8dp"
+                                            android:paddingEnd="8dp"
                                             android:textColor="#FFFFFF"
                                             android:textSize="11sp"
                                             android:textStyle="bold"
@@ -446,8 +450,10 @@
                                         android:background="@drawable/bg_sync_error"
                                         android:gravity="center_vertical"
                                         android:orientation="horizontal"
-                                        android:paddingHorizontal="12dp"
-                                        android:paddingVertical="6dp"
+                                        android:paddingStart="12dp"
+                                        android:paddingEnd="12dp"
+                                        android:paddingTop="6dp"
+                                        android:paddingBottom="6dp"
                                         android:visibility="gone"
                                         app:layout_constraintEnd_toEndOf="parent"
                                         app:layout_constraintStart_toStartOf="parent"
@@ -478,7 +484,8 @@
                                     android:layout_height="match_parent"
                                     android:minHeight="176dp"
                                     android:orientation="vertical"
-                                    android:paddingHorizontal="20dp"
+                                    android:paddingStart="20dp"
+                                    android:paddingEnd="20dp"
                                     android:paddingTop="18dp"
                                     android:paddingBottom="18dp"
                                     android:visibility="gone">
@@ -632,7 +639,8 @@
                     android:layout_height="match_parent"
                     android:clipToPadding="false"
                     android:nestedScrollingEnabled="true"
-                    android:paddingHorizontal="16dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
                     android:paddingTop="4dp"
                     android:paddingBottom="@dimen/floating_nav_bottom_clearance"
                     app:layout_behavior="@string/appbar_scrolling_view_behavior"
@@ -674,8 +682,10 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="14dp">
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp">
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -709,7 +719,8 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="12dp">
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp">
 
                     <ImageView
                         android:layout_width="15dp"
@@ -764,7 +775,8 @@
                     android:layout_height="0dp"
                     android:layout_weight="1"
                     android:clipToPadding="false"
-                    android:paddingHorizontal="10dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
                     android:paddingTop="2dp"
                     android:paddingBottom="2dp"
                     tools:listitem="@layout/item_book_account" />
@@ -790,7 +802,8 @@
                 android:ellipsize="end"
                 android:gravity="center_vertical"
                 android:maxLines="1"
-                android:paddingHorizontal="16dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:text="合并查看多个账本"
                 android:textColor="@color/text_body"
                 android:textSize="14sp"

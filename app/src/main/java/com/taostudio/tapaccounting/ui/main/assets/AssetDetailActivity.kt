@@ -168,6 +168,13 @@ class AssetDetailActivity : AppCompatActivity() {
 
     data class GroupRow(val groupId: String, val bills: List<Bill>)
 
+    override fun onResume() {
+        super.onResume()
+        BillUndoController.consumePending(findViewById(android.R.id.content)) {
+            // Room Flow 自动刷新资产与交易列表
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_asset_detail)

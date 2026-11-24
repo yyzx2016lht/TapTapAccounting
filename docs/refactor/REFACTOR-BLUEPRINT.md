@@ -3,7 +3,21 @@
 > 基准分支：`refactor/clean-arch`（源自合并提交 `cd5cb38`，即标签 `archive/tap-20261124-merged`）。
 > 行号均以合并提交 `cd5cb38` 为准，后续漂移请按函数名定位。
 > 原则：零行为变更。每个切片独立、可验证；先纯函数，后状态机，最后大编排。
-> 本文档未提交，待 Chief Designer 评审。
+> 状态：**Phase 2A 全部 6 切片已完成并通过独立只读终审（0 BLOCKER）**。
+
+## Phase 2A 执行完成记录
+
+| 顺序 | 切片 | Commit | 交付概要 |
+|---|---|---|---|
+| 0 | 文档基线 | `52c3bc2` | 提交本蓝图与疑似逻辑问题台账 |
+| 1 | 切片 1：纯决策/映射/预览/AI 后处理 | `8cbdcb6` | 拆出 `TransferConstraintGuard`、`BubbleImportMapper`、`BillPreviewFormatter`、`AccountingResponsePostProcessor` + 56 项单测 |
+| 2 | 切片 6：死代码删除 | `04e6b4c` | 删不可达 `BackupHomeActivity` + 3 孤儿资源（确认 `ImportOnboarding` 仍有活入口） |
+| 3 | 切片 5：颜色 Token 与视图助手收敛 | `8a26c71` | 删除 `OverlayPending` 重复 helpers，收敛高频 `Color.parseColor` 为成对 `R.color.*` |
+| 4 | 切片 2：退款链状态机 | `e0ad0b2` | 拆出 `RefundModeController`、`RefundLinkController` + 13 项单测 |
+| 5 | 切片 3：待记批量编排 + 分账草稿 | `15d9952` | 拆出 `BatchImportOrchestrator`、`SplitDraftStore` + 20 项单测 |
+| 6 | 切片 4：气泡 Peek 与窗口管理 | `0087c5b` | 拆出 `BubblePeekController`、`BubbleWindowManager` + 14 项单测 |
+
+> 说明：本阶段严守“零行为变更 / 不碰 View 闭包”策略，三大类内 View 构建闭包与其余拆分候选留待 Phase 2B（详见终审非阻塞观察）。
 
 文件规模（合并后实测，约数）：
 - `logic/AccountingFormController.kt` 约 4300 行

@@ -35,6 +35,9 @@ class AmountKeypad(
     /** 键盘上的“确定”键，宿主自行设置点击行为。 */
     val confirmButton: View? = container.findViewById(R.id.btn_key_confirm)
 
+    /** 输入或状态刷新后的回调（用于主表单动态切换 "=" / "保存" 文案与可用态）。 */
+    var onStateChanged: (() -> Unit)? = null
+
     init {
         val digitIds = linkedMapOf(
             R.id.btn_key_0 to "0",
@@ -152,6 +155,7 @@ class AmountKeypad(
         confirmButton?.isEnabled = enabled
         confirmButton?.alpha = if (enabled) 1f else 0.45f
         updatePreview()
+        onStateChanged?.invoke()
     }
 
     /** 键盘容器隐藏时调用，停止长按连删等后台任务。 */
@@ -166,9 +170,8 @@ class AmountKeypad(
             view.text = "= ${AmountExpression.format(evaluated)}"
             view.visibility = View.VISIBLE
         } else {
-            // 占位隐藏：写回空格保持高度，只换文字不触发布局变化。
-            view.text = " "
-            view.visibility = View.INVISIBLE
+            view.text = ""
+            view.visibility = View.GONE
         }
     }
 

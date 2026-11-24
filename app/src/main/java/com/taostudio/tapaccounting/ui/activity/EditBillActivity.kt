@@ -1,10 +1,15 @@
 package com.taostudio.tapaccounting.ui.activity
 
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
@@ -41,7 +46,17 @@ class EditBillActivity : AppCompatActivity() {
     private fun showBottomSheet() {
         bottomSheet = BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.layout_floating_window, null)
-        
+        val scrollHost = NestedScrollView(this).apply {
+            isFillViewport = false
+            addView(
+                view,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
+
         formController = AccountingFormController(
             ctx = this,
             rootView = view,
@@ -59,12 +74,27 @@ class EditBillActivity : AppCompatActivity() {
             loadBillData()
         }
 
+        view.findViewById<EditText?>(R.id.et_remark)?.setOnFocusChangeListener { remark, hasFocus ->
+            if (!hasFocus) return@setOnFocusChangeListener
+            scrollHost.postDelayed({
+                val extra = (remark.resources.displayMetrics.density * 64f).toInt()
+                remark.requestRectangleOnScreen(
+                    Rect(0, 0, remark.width, remark.height + extra),
+                    true,
+                )
+            }, 220L)
+        }
+
         bottomSheet?.setOnShowListener {
+            bottomSheet?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
             bottomSheet?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
                 sheet.setBackgroundColor(Color.TRANSPARENT)
                 BottomSheetBehavior.from(sheet).apply {
                     state = BottomSheetBehavior.STATE_EXPANDED
                     skipCollapsed = true
+                    isFitToContents = true
+                    isHideable = true
+                    isDraggable = true
                 }
             }
             EdgeToEdgeInsets.prepareBottomSheetWindow(bottomSheet?.window, view)
@@ -83,7 +113,7 @@ class EditBillActivity : AppCompatActivity() {
         }
 
         EdgeToEdgeInsets.applyBottomNavInsets(view)
-        bottomSheet?.setContentView(view)
+        bottomSheet?.setContentView(scrollHost)
         bottomSheet?.show()
     }
 

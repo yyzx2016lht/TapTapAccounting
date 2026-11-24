@@ -981,7 +981,7 @@ class AddAssetActivity : AppCompatActivity() {
                 .inflate(R.layout.item_dialog_option_picker, parent, false)
             val titleView = view.findViewById<TextView>(R.id.tv_option_title)
             val subtitleView = view.findViewById<TextView>(R.id.tv_option_subtitle)
-            val checkView = view.findViewById<TextView>(R.id.tv_option_check)
+            val checkView = view.findViewById<ImageView>(R.id.iv_option_check)
             val riskView = view.findViewById<TextView>(R.id.tv_option_risk)
             val arrowView = view.findViewById<ImageView>(R.id.iv_option_arrow)
 

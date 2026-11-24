@@ -2,7 +2,6 @@ package com.taostudio.tapaccounting
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -11,6 +10,7 @@ import android.widget.ImageView
 import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -194,7 +194,10 @@ class CategorySortActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        StatusBarStyle.applyByColor(window, Color.WHITE)
+        StatusBarStyle.applyByColor(
+            window = window,
+            statusBarColor = ContextCompat.getColor(this, R.color.page_background)
+        )
     }
 
     private fun isParentMode(): Boolean = parentId == null
@@ -254,7 +257,7 @@ class CategorySortActivity : AppCompatActivity() {
         val title: TextView = view.findViewById(R.id.tv_sort_name)
         val subtitle: TextView = view.findViewById(R.id.tv_sort_subtitle)
         val arrow: ImageView = view.findViewById(R.id.iv_sort_arrow)
-        val dragHint: TextView = view.findViewById(R.id.tv_sort_drag)
+        val dragHint: ImageView = view.findViewById(R.id.iv_sort_drag)
     }
 }
 

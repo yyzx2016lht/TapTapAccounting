@@ -31,7 +31,7 @@
         android:paddingTop="3dp"
         android:paddingBottom="3dp"
         android:text="@string/current"
-        android:textColor="#2F5BDA"
+        android:textColor="@color/ai_accent"
         android:textSize="11sp"
         android:visibility="gone" />
 

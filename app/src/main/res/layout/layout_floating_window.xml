@@ -6,6 +6,8 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_bottom_sheet"
+    android:clipChildren="true"
+    android:clipToPadding="true"
     android:elevation="0dp"
     android:focusable="true"
     android:focusableInTouchMode="true">
@@ -14,17 +16,19 @@
         android:id="@+id/layout_form_content"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:clipChildren="true"
+        android:clipToPadding="true"
         android:orientation="vertical"
-        android:paddingStart="18dp"
-        android:paddingEnd="18dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="16dp">
+        android:paddingStart="16dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="12dp">
 
-        <!-- 顶部拖拽把手：外层 28dp 高便于抓握，真实下拉手势见 SheetDragDismissHelper -->
+        <!-- 顶部拖拽把手：外层 22dp 高便于抓握，真实下拉手势见 SheetDragDismissHelper -->
         <FrameLayout
             android:id="@+id/view_sheet_drag_handle"
             android:layout_width="match_parent"
-            android:layout_height="28dp"
+            android:layout_height="22dp"
             android:layout_marginBottom="2dp">
 
             <View
@@ -163,7 +167,7 @@
             <FrameLayout
                 android:id="@+id/layout_type_segmented"
                 android:layout_width="0dp"
-                android:layout_height="36dp"
+                android:layout_height="34dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_segmented_track_warm"
                 android:padding="3dp">
@@ -242,14 +246,16 @@
                 android:visibility="gone" />
         </LinearLayout>
 
-        <!-- 中央大号焦点金额 + 右侧鼠尾草绿 AI 助手条 -->
+        <!-- 焦点金额区（¥ 0.00 + 可选表达式预览） -->
         <LinearLayout
             android:id="@+id/layout_amount_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="8dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingStart="2dp"
+            android:paddingEnd="2dp">
 
             <TextView
                 android:id="@+id/tv_amount_currency_prefix"
@@ -274,121 +280,50 @@
                 android:hint="0.00"
                 android:inputType="none"
                 android:longClickable="false"
-                android:minHeight="44dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp"
+                android:minHeight="40dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp"
+                android:singleLine="true"
                 android:textColor="@color/expense_color"
                 android:textColorHint="@color/text_tertiary"
-                android:textSize="34sp"
+                android:textSize="32sp"
                 android:textStyle="bold" />
 
-            <!-- 鼠尾草绿 AI 助手条（识图 / 语音 / 智能识别） -->
-            <LinearLayout
-                android:id="@+id/layout_ai_entry"
+            <TextView
+                android:id="@+id/tv_amount_expr_preview"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:layout_marginStart="10dp"
-                android:background="@drawable/bg_ai_strip_sage"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="6dp"
-                android:paddingEnd="8dp">
-
-                <ImageView
-                    android:id="@+id/btn_ai_screenshot"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="2dp"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:contentDescription="@string/screenshot_recognition"
-                    android:focusable="true"
-                    android:padding="7dp"
-                    android:src="@drawable/ic_screenshot"
-                    android:visibility="gone"
-                    app:tint="@color/ai_accent" />
-
-                <ImageView
-                    android:id="@+id/btn_ai_image"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="2dp"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:contentDescription="@string/image_accounting"
-                    android:focusable="true"
-                    android:padding="7dp"
-                    android:src="@drawable/ic_picture_button"
-                    android:visibility="gone"
-                    app:tint="@color/ai_accent" />
-
-                <ImageView
-                    android:id="@+id/btn_ai_voice"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="2dp"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:contentDescription="@string/voice_input"
-                    android:focusable="true"
-                    android:padding="7dp"
-                    android:src="@drawable/ic_mic"
-                    app:tint="@color/ai_accent" />
-
-                <LinearLayout
-                    android:id="@+id/layout_ai_text_entry"
-                    android:layout_width="wrap_content"
-                    android:layout_height="match_parent"
-                    android:background="@drawable/bg_ripple_pill"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="4dp"
-                    android:paddingEnd="4dp">
-
-                    <ImageView
-                        android:id="@+id/btn_ai_magic"
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:contentDescription="@string/ai_assistant_btn"
-                        android:src="@drawable/ic_ai_robot"
-                        app:tint="@color/ai_accent" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="4dp"
-                        android:text="@string/smart_recognition"
-                        android:textColor="@color/ai_accent"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-            </LinearLayout>
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:fontFeatureSettings="tnum"
+                android:singleLine="true"
+                android:textColor="@color/ai_accent"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
 
         <View
             android:id="@+id/view_form_divider"
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginTop="10dp"
-            android:layout_marginBottom="8dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="4dp"
             android:background="@color/divider_soft" />
 
-        <LinearLayout
-            android:id="@+id/layout_form_body"
+        <!-- 原位切换舞台：表单主体与数字键盘共用等高空间，切换时弹窗总高度 0 跳动 -->
+        <FrameLayout
+            android:id="@+id/layout_body_keypad_stage"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:layout_height="wrap_content">
 
-            <!-- 核心上下文：即使展开计算器键盘也保持可见（账户 · 分类 · 账本 · 时间） -->
             <LinearLayout
-                android:id="@+id/layout_core_context"
+                android:id="@+id/layout_form_body"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:visibility="visible">
 
-                <!-- 账户选择（转账/还款时展开账户 2 与交换按钮） -->
+                <!-- 1. 账户行（单账户 / 转账还款双账户 + 中心互换键） -->
                 <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content">
@@ -401,17 +336,16 @@
                         <LinearLayout
                             android:id="@+id/layout_account"
                             android:layout_width="match_parent"
-                            android:layout_height="42dp"
-                            android:background="@drawable/bg_form_field_surface"
+                            android:layout_height="46dp"
+                            android:background="?android:attr/selectableItemBackground"
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center_vertical"
-                            android:paddingStart="12dp"
-                            android:paddingEnd="12dp">
+                            android:orientation="horizontal">
 
                             <FrameLayout
-                                android:layout_width="20dp"
-                                android:layout_height="20dp">
+                                android:layout_width="22dp"
+                                android:layout_height="22dp">
 
                                 <TextView
                                     android:id="@+id/tv_account_icon_emoji"
@@ -426,53 +360,54 @@
                                     android:layout_height="match_parent"
                                     android:adjustViewBounds="true"
                                     android:scaleType="fitCenter"
-                                    android:src="@drawable/ic_set_asset"
-                                    app:tint="@color/text_secondary" />
+                                    android:src="@drawable/ic_set_asset" />
                             </FrameLayout>
 
                             <TextView
                                 android:id="@+id/tv_account"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
+                                android:layout_marginStart="12dp"
                                 android:layout_weight="1"
                                 android:ellipsize="end"
                                 android:maxLines="1"
                                 android:text="@string/select_asset_dialog"
                                 android:textColor="@color/text_primary"
-                                android:textSize="13sp" />
+                                android:textSize="14sp" />
 
                             <TextView
                                 android:id="@+id/tv_account_amount"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
                                 android:fontFeatureSettings="tnum"
                                 android:text="--"
                                 android:textColor="@color/text_tertiary"
-                                android:textSize="12sp" />
+                                android:textSize="13sp"
+                                android:visibility="gone" />
                         </LinearLayout>
 
                         <View
                             android:id="@+id/line_account_2"
                             android:layout_width="match_parent"
-                            android:layout_height="6dp"
+                            android:layout_height="1dp"
+                            android:background="@color/divider_soft"
                             android:visibility="gone" />
 
                         <LinearLayout
                             android:id="@+id/layout_account_2"
                             android:layout_width="match_parent"
-                            android:layout_height="42dp"
-                            android:background="@drawable/bg_form_field_surface"
+                            android:layout_height="46dp"
+                            android:background="?android:attr/selectableItemBackground"
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center_vertical"
-                            android:paddingStart="12dp"
-                            android:paddingEnd="12dp"
+                            android:orientation="horizontal"
                             android:visibility="gone">
 
                             <FrameLayout
-                                android:layout_width="20dp"
-                                android:layout_height="20dp">
+                                android:layout_width="22dp"
+                                android:layout_height="22dp">
 
                                 <TextView
                                     android:id="@+id/tv_account_2_icon_emoji"
@@ -487,30 +422,31 @@
                                     android:layout_height="match_parent"
                                     android:adjustViewBounds="true"
                                     android:scaleType="fitCenter"
-                                    android:src="@drawable/ic_set_asset"
-                                    app:tint="@color/text_secondary" />
+                                    android:src="@drawable/ic_set_asset" />
                             </FrameLayout>
 
                             <TextView
                                 android:id="@+id/tv_account_2"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
+                                android:layout_marginStart="12dp"
                                 android:layout_weight="1"
                                 android:ellipsize="end"
                                 android:maxLines="1"
                                 android:text="@string/to_account"
                                 android:textColor="@color/text_primary"
-                                android:textSize="13sp" />
+                                android:textSize="14sp" />
 
                             <TextView
                                 android:id="@+id/tv_account_2_amount"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
                                 android:fontFeatureSettings="tnum"
                                 android:text="--"
                                 android:textColor="@color/text_tertiary"
-                                android:textSize="12sp" />
+                                android:textSize="13sp"
+                                android:visibility="gone" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -524,166 +460,223 @@
                         android:contentDescription="@string/swap_accounts"
                         android:elevation="2dp"
                         android:focusable="true"
-                        android:padding="8dp"
+                        android:padding="7dp"
                         android:rotation="90"
                         android:src="@drawable/ic_swap_arrows"
-                        app:tint="@color/text_secondary"
+                        android:tint="@color/text_secondary"
                         android:visibility="gone" />
                 </FrameLayout>
 
-                <!-- 分类 + 账本紧凑胶囊行 -->
-                <LinearLayout
+                <View
+                    android:id="@+id/line_account_divider"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:layout_height="1dp"
+                    android:background="@color/divider_soft" />
 
-                    <LinearLayout
-                        android:id="@+id/layout_category"
-                        android:layout_width="0dp"
-                        android:layout_height="42dp"
-                        android:layout_weight="1.15"
-                        android:background="@drawable/bg_form_field_surface"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_vertical"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp">
-
-                        <FrameLayout
-                            android:layout_width="18dp"
-                            android:layout_height="18dp">
-
-                            <TextView
-                                android:id="@+id/tv_category_icon_emoji"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:gravity="center"
-                                android:visibility="gone" />
-
-                            <ImageView
-                                android:id="@+id/iv_category_icon"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:adjustViewBounds="true"
-                                android:scaleType="fitCenter"
-                                android:src="@drawable/ic_set_category"
-                                app:tint="@color/text_secondary" />
-                        </FrameLayout>
-
-                        <TextView
-                            android:id="@+id/tv_category"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="7dp"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="@string/select_category"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:id="@+id/tv_category_source_badge"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="4dp"
-                            android:background="@drawable/shape_tag_bg"
-                            android:paddingStart="6dp"
-                            android:paddingEnd="6dp"
-                            android:paddingTop="2dp"
-                            android:paddingBottom="2dp"
-                            android:textColor="@color/ai_accent"
-                            android:textSize="10sp"
-                            android:textStyle="bold"
-                            android:visibility="gone" />
-
-                        <TextView
-                            android:id="@+id/tv_refund_toggle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="4dp"
-                            android:background="@drawable/shape_tag_bg"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:paddingStart="8dp"
-                            android:paddingEnd="8dp"
-                            android:paddingTop="3dp"
-                            android:paddingBottom="3dp"
-                            android:text="@string/bill_refund"
-                            android:textColor="@color/brand_primary"
-                            android:textSize="11sp"
-                            android:textStyle="bold"
-                            android:visibility="gone" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/layout_book"
-                        android:layout_width="0dp"
-                        android:layout_height="42dp"
-                        android:layout_marginStart="8dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_form_field_surface"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_vertical"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp">
-
-                        <ImageView
-                            android:layout_width="16dp"
-                            android:layout_height="16dp"
-                            android:src="@drawable/ic_book_outline"
-                            app:tint="@color/text_secondary" />
-
-                        <TextView
-                            android:id="@+id/tv_book"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:layout_weight="1"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:text="@string/daily_book"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13sp" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- 时间暖槽 + 今天 / 昨天胶囊微轨 -->
+                <!-- 2. 分类行 -->
                 <LinearLayout
-                    android:id="@+id/layout_time"
+                    android:id="@+id/layout_category"
                     android:layout_width="match_parent"
-                    android:layout_height="42dp"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_form_field_surface"
+                    android:layout_height="46dp"
+                    android:background="?android:attr/selectableItemBackground"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="6dp">
+                    android:orientation="horizontal">
+
+                    <FrameLayout
+                        android:layout_width="22dp"
+                        android:layout_height="22dp">
+
+                        <TextView
+                            android:id="@+id/tv_category_icon_emoji"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:gravity="center"
+                            android:visibility="gone" />
+
+                        <ImageView
+                            android:id="@+id/iv_category_icon"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:adjustViewBounds="true"
+                            android:scaleType="fitCenter"
+                            android:src="@drawable/ic_set_category" />
+                    </FrameLayout>
+
+                    <TextView
+                        android:id="@+id/tv_category"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/select_category"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tv_category_source_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/shape_tag_bg"
+                        android:paddingStart="8dp"
+                        android:paddingTop="3dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="3dp"
+                        android:textColor="@color/ai_accent"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/tv_refund_toggle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="4dp"
+                        android:background="@drawable/shape_tag_bg"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:paddingStart="12dp"
+                        android:paddingTop="5dp"
+                        android:paddingEnd="12dp"
+                        android:paddingBottom="5dp"
+                        android:text="@string/bill_refund"
+                        android:textColor="@color/brand_primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <!-- 3. 退款来源行 -->
+                <LinearLayout
+                    android:id="@+id/layout_refund_source"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:minHeight="46dp"
+                    android:orientation="horizontal"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp"
+                    android:visibility="gone">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:padding="3dp"
+                        android:src="@drawable/ic_chevron_left"
+                        android:tint="@color/text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tv_refund_source_bill"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:maxLines="2"
+                        android:text="@string/select_refund_bill"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/tv_refund_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="4dp"
+                        android:background="@drawable/shape_tag_bg"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:paddingStart="10dp"
+                        android:paddingTop="3dp"
+                        android:paddingEnd="10dp"
+                        android:paddingBottom="3dp"
+                        android:text="@string/cancel_refund"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <View
+                    android:id="@+id/line_fee"
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/divider_soft"
+                    android:visibility="gone" />
+
+                <!-- 4. 手续费行（转账时显示） -->
+                <LinearLayout
+                    android:id="@+id/layout_fee"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:padding="2dp"
+                        android:src="@drawable/ic_fee_coin"
+                        android:tint="@color/text_secondary" />
+
+                    <EditText
+                        android:id="@+id/et_fee"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:fontFeatureSettings="tnum"
+                        android:hint="@string/hint_fee"
+                        android:inputType="numberDecimal"
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_tertiary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/divider_soft" />
+
+                <!-- 5. 时间行（向量时钟 + 时间 + 今天/昨天快捷胶囊） -->
+                <LinearLayout
+                    android:id="@+id/layout_time"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:background="?android:attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:padding="2dp"
                         android:src="@drawable/ic_clock_outline"
-                        app:tint="@color/text_secondary" />
+                        android:tint="@color/text_secondary" />
 
                     <TextView
                         android:id="@+id/tv_time"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
+                        android:layout_marginStart="12dp"
                         android:layout_weight="1"
+                        android:ellipsize="end"
                         android:fontFeatureSettings="tnum"
-                        android:textColor="@color/text_primary"
-                        android:textSize="13sp"
-                        tools:text="2026-02-07 12:00" />
+                        android:maxLines="1"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13.5sp"
+                        tools:text="02-07 12:00" />
 
                     <LinearLayout
                         android:layout_width="wrap_content"
-                        android:layout_height="30dp"
+                        android:layout_height="28dp"
                         android:background="@drawable/bg_time_quick_track"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -692,7 +685,8 @@
                         <TextView
                             android:id="@+id/btn_time_today"
                             android:layout_width="wrap_content"
-                            android:layout_height="26dp"
+                            android:layout_height="match_parent"
+                            android:background="@drawable/bg_time_quick_chip_active"
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
@@ -706,7 +700,8 @@
                         <TextView
                             android:id="@+id/btn_time_yesterday"
                             android:layout_width="wrap_content"
-                            android:layout_height="26dp"
+                            android:layout_height="match_parent"
+                            android:background="@android:color/transparent"
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
@@ -717,99 +712,45 @@
                             android:textSize="11.5sp" />
                     </LinearLayout>
                 </LinearLayout>
-            </LinearLayout>
 
-            <!-- 次级扩展项（备注/退款/手续费/拆单/多币种/操作按钮）：计算器键盘展开时收起 -->
-            <LinearLayout
-                android:id="@+id/layout_secondary_fields"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <LinearLayout
-                    android:id="@+id/layout_refund_source"
+                <View
+                    android:id="@+id/line_book"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_form_field_surface"
+                    android:layout_height="1dp"
+                    android:background="@color/divider_soft" />
+
+                <!-- 6. 账本行 -->
+                <LinearLayout
+                    android:id="@+id/layout_book"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:background="?android:attr/selectableItemBackground"
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center_vertical"
-                    android:minHeight="42dp"
-                    android:paddingStart="12dp"
-                    android:paddingTop="6dp"
-                    android:paddingEnd="12dp"
-                    android:paddingBottom="6dp"
-                    android:visibility="gone">
+                    android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="16dp"
-                        android:layout_height="16dp"
-                        android:src="@drawable/ic_chevron_left"
-                        app:tint="@color/text_secondary" />
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:padding="2dp"
+                        android:src="@drawable/ic_book_outline"
+                        android:tint="@color/text_secondary" />
 
                     <TextView
-                        android:id="@+id/tv_refund_source_bill"
+                        android:id="@+id/tv_book"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
+                        android:layout_marginStart="12dp"
                         android:layout_weight="1"
-                        android:maxLines="2"
-                        android:text="@string/select_refund_bill"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12.5sp" />
-
-                    <TextView
-                        android:id="@+id/tv_refund_badge"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="6dp"
-                        android:background="@drawable/shape_tag_bg"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:paddingStart="10dp"
-                        android:paddingEnd="10dp"
-                        android:paddingTop="3dp"
-                        android:paddingBottom="3dp"
-                        android:text="@string/cancel_refund"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="11.5sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/layout_fee"
-                    android:layout_width="match_parent"
-                    android:layout_height="42dp"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_form_field_surface"
-                    android:gravity="center_vertical"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:visibility="gone">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="手续费"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-
-                    <EditText
-                        android:id="@+id/et_fee"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_marginStart="10dp"
-                        android:layout_weight="1"
-                        android:background="@null"
-                        android:fontFeatureSettings="tnum"
-                        android:hint="@string/hint_fee"
-                        android:inputType="numberDecimal"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/daily_book"
                         android:textColor="@color/text_primary"
-                        android:textColorHint="@color/text_tertiary"
-                        android:textSize="13sp" />
+                        android:textSize="14sp" />
                 </LinearLayout>
 
+                <!-- 7. 拆分记账开关行 -->
                 <LinearLayout
                     android:id="@+id/layout_split_toggle_row"
                     android:layout_width="match_parent"
@@ -840,7 +781,7 @@
                     <TextView
                         android:id="@+id/btn_split_preview"
                         android:layout_width="wrap_content"
-                        android:layout_height="36dp"
+                        android:layout_height="30dp"
                         android:background="@drawable/shape_tag_bg"
                         android:clickable="true"
                         android:focusable="true"
@@ -855,73 +796,151 @@
                         android:visibility="gone" />
                 </LinearLayout>
 
-                <!-- 备注（含一键扩展编辑） + 可选多币种行 -->
+                <!-- 8. 备注槽（全卡片唯一暖纸圆角槽） -->
                 <LinearLayout
                     android:layout_width="match_parent"
+                    android:layout_height="42dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_panel_remark_row"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="4dp">
+
+                    <EditText
+                        android:id="@+id/et_remark"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:ellipsize="end"
+                        android:gravity="center_vertical"
+                        android:hint="@string/hint_remark"
+                        android:singleLine="true"
+                        android:textColor="@color/text_primary"
+                        android:textColorHint="@color/text_tertiary"
+                        android:textSize="14sp" />
+
+                    <ImageView
+                        android:id="@+id/btn_expand_remark"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:background="@drawable/bg_floating_nav_tab_ripple"
+                        android:clickable="true"
+                        android:clipToOutline="true"
+                        android:contentDescription="展开编辑备注"
+                        android:focusable="true"
+                        android:padding="7dp"
+                        android:src="@drawable/ic_expand_remark"
+                        android:tint="@color/text_tertiary" />
+                </LinearLayout>
+
+                <!-- 9. 经典底部工具行（左侧币种胶囊 + 右侧截屏/相册/语音 + [智能识别 ✨] 鼠尾草绿胶囊） -->
+                <LinearLayout
+                    android:id="@+id/layout_form_footer_tools"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="12dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <LinearLayout
+                    <Spinner
+                        android:id="@+id/spinner_currency"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:background="@drawable/bg_currency_spinner_pill"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="24dp"
+                        android:spinnerMode="dropdown"
+                        android:visibility="gone"
+                        tools:listitem="@android:layout/simple_spinner_dropdown_item" />
+
+                    <Space
                         android:layout_width="0dp"
-                        android:layout_height="42dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_form_field_surface"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="4dp">
-
-                        <EditText
-                            android:id="@+id/et_remark"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            android:background="@null"
-                            android:ellipsize="end"
-                            android:gravity="center_vertical"
-                            android:hint="@string/hint_remark"
-                            android:singleLine="true"
-                            android:textColor="@color/text_primary"
-                            android:textColorHint="@color/text_tertiary"
-                            android:textSize="13.5sp" />
-
-                        <ImageView
-                            android:id="@+id/btn_expand_remark"
-                            android:layout_width="34dp"
-                            android:layout_height="34dp"
-                            android:background="@drawable/bg_floating_nav_tab_ripple"
-                            android:clickable="true"
-                            android:clipToOutline="true"
-                            android:contentDescription="展开编辑备注"
-                            android:focusable="true"
-                            android:padding="8dp"
-                            android:src="@drawable/ic_expand_remark"
-                            app:tint="@color/text_tertiary" />
-                    </LinearLayout>
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1" />
 
                     <LinearLayout
-                        android:id="@+id/layout_form_footer_tools"
+                        android:id="@+id/layout_ai_entry"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <Spinner
-                            android:id="@+id/spinner_currency"
+                        <ImageView
+                            android:id="@+id/btn_ai_screenshot"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_marginEnd="4dp"
+                            android:background="?android:attr/selectableItemBackgroundBorderless"
+                            android:clickable="true"
+                            android:contentDescription="@string/screenshot_recognition"
+                            android:focusable="true"
+                            android:padding="4dp"
+                            android:src="@drawable/ic_screenshot"
+                            android:tint="@color/text_primary"
+                            android:visibility="gone" />
+
+                        <ImageView
+                            android:id="@+id/btn_ai_image"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_marginEnd="4dp"
+                            android:background="?android:attr/selectableItemBackgroundBorderless"
+                            android:clickable="true"
+                            android:contentDescription="@string/image_accounting"
+                            android:focusable="true"
+                            android:padding="4dp"
+                            android:src="@drawable/ic_picture_button"
+                            android:tint="@color/text_primary"
+                            android:visibility="gone" />
+
+                        <ImageView
+                            android:id="@+id/btn_ai_voice"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_marginEnd="6dp"
+                            android:background="?android:attr/selectableItemBackgroundBorderless"
+                            android:clickable="true"
+                            android:contentDescription="@string/voice_input"
+                            android:focusable="true"
+                            android:padding="4dp"
+                            android:src="@drawable/ic_mic"
+                            android:tint="@color/text_primary" />
+
+                        <LinearLayout
+                            android:id="@+id/layout_ai_text_entry"
                             android:layout_width="wrap_content"
-                            android:layout_height="42dp"
-                            android:layout_marginStart="8dp"
-                            android:background="@drawable/bg_currency_spinner_pill"
+                            android:layout_height="34dp"
+                            android:background="@drawable/bg_ai_strip_sage"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
                             android:paddingStart="10dp"
-                            android:paddingEnd="26dp"
-                            android:spinnerMode="dropdown"
-                            android:visibility="gone"
-                            tools:listitem="@android:layout/simple_spinner_dropdown_item" />
+                            android:paddingEnd="10dp">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/smart_recognition"
+                                android:textColor="@color/ai_accent"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <ImageView
+                                android:id="@+id/btn_ai_magic"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_marginStart="4dp"
+                                android:contentDescription="@string/ai_assistant_btn"
+                                android:src="@drawable/ic_ai_robot"
+                                android:tint="@color/ai_accent" />
+                        </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>
 
+                <!-- 10. 多笔合并扣款勾选 & 待记缺分类提示 -->
                 <CheckBox
                     android:id="@+id/cb_queue_payment_group"
                     android:layout_width="match_parent"
@@ -949,12 +968,14 @@
                     android:textSize="12sp"
                     android:visibility="gone" />
 
+                <!-- 11. 底部主操作栏（默认可见：取消 + 保存并记账） -->
                 <LinearLayout
                     android:id="@+id/layout_form_actions"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:orientation="horizontal">
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal"
+                    android:visibility="visible">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_cancel"
@@ -976,7 +997,7 @@
                         android:layout_width="0dp"
                         android:layout_height="46dp"
                         android:layout_marginStart="10dp"
-                        android:layout_weight="1.35"
+                        android:layout_weight="1.45"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:text="@string/save_and_record"
@@ -986,11 +1007,12 @@
                         app:cornerRadius="999dp" />
                 </LinearLayout>
 
+                <!-- 12. AI 确认条 & 打开 AI 对话按钮 -->
                 <LinearLayout
                     android:id="@+id/layout_ai_confirm_bar"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
+                    android:layout_marginTop="12dp"
                     android:orientation="horizontal"
                     android:visibility="gone">
 
@@ -998,7 +1020,7 @@
                         android:id="@+id/btn_ai_change_category"
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="46dp"
                         android:layout_weight="1"
                         android:text="@string/btn_change_category"
                         android:textColor="@color/brand_primary"
@@ -1008,7 +1030,7 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_ai_confirm_save"
                         android:layout_width="0dp"
-                        android:layout_height="48dp"
+                        android:layout_height="46dp"
                         android:layout_marginStart="10dp"
                         android:layout_weight="1.6"
                         android:text="@string/btn_confirm_record"
@@ -1022,8 +1044,8 @@
                     android:id="@+id/btn_open_ai_chat"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                     android:layout_width="match_parent"
-                    android:layout_height="44dp"
-                    android:layout_marginTop="10dp"
+                    android:layout_height="42dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/switch_to_ai_chat"
                     android:textColor="@color/brand_primary"
                     android:textSize="13sp"
@@ -1031,13 +1053,13 @@
                     app:cornerRadius="14dp"
                     app:strokeColor="@color/divider_soft" />
             </LinearLayout>
-        </LinearLayout>
 
-        <include
-            layout="@layout/layout_amount_keypad"
-            android:layout_width="match_parent"
-            android:layout_height="248dp"
-            android:layout_marginTop="8dp" />
+            <include
+                layout="@layout/layout_amount_keypad"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone" />
+        </FrameLayout>
 
     </LinearLayout>
 

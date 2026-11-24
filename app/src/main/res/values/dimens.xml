@@ -122,7 +122,7 @@
     <dimen name="stats_card_radius">14dp</dimen>
     <dimen name="stats_card_padding">14dp</dimen>
     <dimen name="stats_category_icon_size">30dp</dimen>
-    <dimen name="stats_category_icon_padding">7dp</dimen>
+    <dimen name="stats_category_icon_padding">6dp</dimen>
     <dimen name="stats_daily_item_padding_v">11dp</dimen>
     <dimen name="stats_segmented_height">36dp</dimen>
     <dimen name="stats_segmented_radius">10dp</dimen>

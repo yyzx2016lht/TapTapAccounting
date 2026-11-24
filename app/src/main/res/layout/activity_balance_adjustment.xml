@@ -84,7 +84,7 @@
                         android:paddingTop="14dp"
                         android:paddingBottom="8dp"
                         android:text="@string/bill_content"
-                        android:textColor="#999999"
+                        android:textColor="@color/text_secondary"
                         android:textSize="@dimen/text_size_13"/>
 
                     <!-- 宸琛?-->
@@ -126,12 +126,12 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:text="0.0 - 0.0 = 0.0"
-                            android:textColor="#999999"
+                            android:textColor="@color/text_secondary"
                             android:textSize="@dimen/text_size_12"
                             android:gravity="end"/>
                     </LinearLayout>
 
-                    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="#F0F0F0"/>
+                    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/divider_soft"/>
 
                     <!-- 绫诲瀷琛?-->
                     <RelativeLayout
@@ -157,7 +157,7 @@
                             android:textSize="@dimen/text_size_16"/>
                     </RelativeLayout>
 
-                    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="#F0F0F0"/>
+                    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/divider_soft"/>
 
                     <!-- 鍒嗙被琛?-->
                     <RelativeLayout
@@ -196,11 +196,11 @@
                                 android:layout_height="@dimen/icon_size_16"
                                 android:layout_marginStart="4dp"
                                 android:src="@drawable/ic_chevron_right"
-                                app:tint="#CCCCCC"/>
+                                app:tint="@color/text_tertiary"/>
                         </LinearLayout>
                     </RelativeLayout>
 
-                    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="#F0F0F0"/>
+                    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/divider_soft"/>
 
                     <!-- 璐﹀崟鏍囪琛?-->
                     <RelativeLayout
@@ -239,11 +239,11 @@
                                 android:layout_height="@dimen/icon_size_16"
                                 android:layout_marginStart="4dp"
                                 android:src="@drawable/ic_chevron_right"
-                                app:tint="#CCCCCC"/>
+                                app:tint="@color/text_tertiary"/>
                         </LinearLayout>
                     </RelativeLayout>
 
-                    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="#F0F0F0"/>
+                    <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="@color/divider_soft"/>
 
                     <!-- 澶囨敞琛?-->
                     <LinearLayout
@@ -258,7 +258,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/remark"
-                            android:textColor="#999999"
+                            android:textColor="@color/text_secondary"
                             android:textSize="@dimen/text_size_12"/>
                         <EditText
                             android:id="@+id/et_remark"
@@ -296,7 +296,7 @@
             android:layout_height="52dp"
             android:text="@string/generate_record"
             android:textSize="@dimen/text_size_16"
-            android:textColor="@android:color/white"
+            android:textColor="@color/on_brand_primary"
             app:cornerRadius="26dp"
             app:backgroundTint="@color/brand_primary"
             android:layout_marginBottom="10dp"/>

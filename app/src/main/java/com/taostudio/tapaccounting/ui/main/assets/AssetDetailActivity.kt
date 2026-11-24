@@ -115,6 +115,7 @@ class AssetDetailActivity : AppCompatActivity() {
     private var moreTipPopup: PopupWindow? = null
     private var moreMenuPopup: PopupWindow? = null
     private lateinit var toolbar: androidx.appcompat.widget.Toolbar
+    private lateinit var layoutToolbarActions: View
     private lateinit var layoutBalancePanelTap: View
     private lateinit var tvAssetBalance: TextView
     private lateinit var layoutArchivedStatus: View
@@ -206,6 +207,7 @@ class AssetDetailActivity : AppCompatActivity() {
         tvMsSummary = findViewById(R.id.tv_ms_summary)
 
         toolbar = findViewById(R.id.toolbar)
+        layoutToolbarActions = findViewById(R.id.layout_toolbar_actions)
         toolbar.setNavigationOnClickListener { finish() }
         toolbar.title = ""
         setupToolbarDoubleTapToHome()
@@ -222,12 +224,6 @@ class AssetDetailActivity : AppCompatActivity() {
                 applyBillSearch()
             }
         })
-
-        findViewById<View>(R.id.tv_btn_edit).setOnClickListener {
-            val intent = Intent(this, AddAssetActivity::class.java)
-            intent.putExtra("ASSET_ID", assetId)
-            startActivity(intent)
-        }
 
         findViewById<View>(R.id.tv_btn_manage).setOnClickListener {
             showAssetManageDialog()
@@ -285,7 +281,10 @@ class AssetDetailActivity : AppCompatActivity() {
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (::toolbarDoubleTapDetector.isInitialized && isEventInsideView(ev, toolbar)) {
+        if (::toolbarDoubleTapDetector.isInitialized &&
+            isEventInsideView(ev, toolbar) &&
+            (!::layoutToolbarActions.isInitialized || !isEventInsideView(ev, layoutToolbarActions))
+        ) {
             val localX = ev.rawX - toolbar.screenX()
             val localY = ev.rawY - toolbar.screenY()
             if (!toolbar.isTouchInsideChild(localX, localY)) {
@@ -321,7 +320,10 @@ class AssetDetailActivity : AppCompatActivity() {
             val child = group.getChildAt(i)
             if (child.visibility != View.VISIBLE) continue
             if (x >= child.left && x <= child.right && y >= child.top && y <= child.bottom) {
-                return true
+                if (child.isClickable) return true
+                if (child is ViewGroup && child.isTouchInsideChild(x - child.left, y - child.top)) {
+                    return true
+                }
             }
         }
         return false
@@ -1025,6 +1027,15 @@ class AssetDetailActivity : AppCompatActivity() {
         )
 
         val options = listOf(
+            ManageOption(
+                title = "编辑资产",
+                desc = "修改名称、图标、余额、币种或统计设置",
+                onClick = {
+                    val intent = Intent(this, AddAssetActivity::class.java)
+                    intent.putExtra("ASSET_ID", assetId)
+                    startActivity(intent)
+                }
+            ),
             if (asset.isArchived) {
                 ManageOption(
                     title = getString(R.string.asset_action_unarchive),

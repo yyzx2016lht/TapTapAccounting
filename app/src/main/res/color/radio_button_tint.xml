@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 选择控件（RadioButton / CheckBox）选中态：统一鼠尾草青勾选，未选中性灰。 -->
+<!-- 选择控件（RadioButton）选中态：统一品牌主色（亮色黑曜石 / 暗色暖象牙），未选中性灰。 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_checked="true" android:color="@color/ai_accent" />
+    <item android:state_checked="true" android:color="@color/brand_primary" />
     <item android:color="@color/text_tertiary" />
 </selector>

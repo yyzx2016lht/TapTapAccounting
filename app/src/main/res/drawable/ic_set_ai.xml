@@ -4,20 +4,32 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- 主星芒线框 -->
     <path
         android:fillColor="#00000000"
-        android:pathData="M11,3.5L12.6,8.4L17.5,10L12.6,11.6L11,16.5L9.4,11.6L4.5,10L9.4,8.4Z"
         android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.8"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:strokeWidth="1.8" />
-    <!-- 右下副星芒线框 -->
+        android:pathData="M 11.017 2.814 a 1 1 0 0 1 1.966 0 l 1.051 5.558 a 2 2 0 0 0 1.594 1.594 l 5.558 1.051 a 1 1 0 0 1 0 1.966 l -5.558 1.051 a 2 2 0 0 0 -1.594 1.594 l -1.051 5.558 a 1 1 0 0 1 -1.966 0 l -1.051 -5.558 a 2 2 0 0 0 -1.594 -1.594 l -5.558 -1.051 a 1 1 0 0 1 0 -1.966 l 5.558 -1.051 a 2 2 0 0 0 1.594 -1.594 z" />
     <path
         android:fillColor="#00000000"
-        android:pathData="M18,14.5L18.8,16.7L21,17.5L18.8,18.3L18,20.5L17.2,18.3L15,17.5L17.2,16.7Z"
         android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.8"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:strokeWidth="1.6" />
+        android:pathData="M 20 2 v 4" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 22 4 h -4" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 2 20 a 2 2 0 1 0 4 0 a 2 2 0 1 0 -4 0" />
 </vector>

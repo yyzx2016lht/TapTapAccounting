@@ -6,51 +6,13 @@
     android:background="@color/page_background"
     android:orientation="vertical">
 
-    <RelativeLayout
-        android:id="@+id/recurring_top_bar"
+    <com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
+        android:id="@+id/secondary_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="56dp"
-        android:background="@color/surface_card"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp">
-
-        <ImageView
-            android:id="@+id/btn_back"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_centerVertical="true"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/back"
-            android:padding="8dp"
-            android:src="@drawable/ic_chevron_left"
-            app:tint="@color/text_primary" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:text="@string/recurring_bills_title"
-            android:textColor="@color/text_primary"
-            android:textSize="@dimen/text_size_18"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/btn_add_recurring"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
-            android:background="@drawable/bg_ripple_pill"
-            android:gravity="center"
-            android:minWidth="48dp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:text="@string/recurring_add"
-            android:textColor="@color/brand_primary"
-            android:textSize="@dimen/text_size_14"
-            android:textStyle="bold" />
-    </RelativeLayout>
+        android:background="@color/page_background"
+        app:headerActionText="@string/recurring_add"
+        app:headerTitle="@string/recurring_bills_title" />
 
     <LinearLayout
         android:id="@+id/layout_recurring_auto_detect"

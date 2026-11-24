@@ -79,7 +79,7 @@
                             app:backgroundTint="@color/surface_slot"
                             app:cornerRadius="10dp"
                             app:icon="@android:drawable/ic_menu_save"
-                            app:iconTint="#5C80EA" />
+                            app:iconTint="@color/brand_primary" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_quick_restore"
@@ -93,7 +93,7 @@
                             app:backgroundTint="@color/surface_slot"
                             app:cornerRadius="10dp"
                             app:icon="@android:drawable/ic_menu_upload"
-                            app:iconTint="#5C80EA" />
+                            app:iconTint="@color/brand_primary" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -115,7 +115,7 @@
                             app:backgroundTint="@color/surface_slot"
                             app:cornerRadius="10dp"
                             app:icon="@android:drawable/ic_menu_edit"
-                            app:iconTint="#5C80EA" />
+                            app:iconTint="@color/brand_primary" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_quick_csv"
@@ -129,7 +129,7 @@
                             app:backgroundTint="@color/surface_slot"
                             app:cornerRadius="10dp"
                             app:icon="@android:drawable/ic_menu_sort_by_size"
-                            app:iconTint="#5C80EA" />
+                            app:iconTint="@color/brand_primary" />
                     </LinearLayout>
 
                     <!-- 从其他 App 迁移入口 -->
@@ -144,7 +144,7 @@
                         app:backgroundTint="@color/surface_slot"
                         app:cornerRadius="10dp"
                         app:icon="@android:drawable/ic_menu_upload"
-                        app:iconTint="#5C80EA" />
+                        app:iconTint="@color/brand_primary" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

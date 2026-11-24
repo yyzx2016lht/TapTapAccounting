@@ -46,6 +46,18 @@
     <color name="income_color">#15803D</color>
     <color name="income_soft">#ECFDF3</color>
 
+    <!-- Category icon pastel palette (Mode B: low-saturation Morandi tones on Warm Paper) -->
+    <color name="cat_pastel_terracotta_fg">#C85A32</color>
+    <color name="cat_pastel_terracotta_bg">#FDF1EC</color>
+    <color name="cat_pastel_slate_blue_fg">#2F6F9F</color>
+    <color name="cat_pastel_slate_blue_bg">#EDF5FA</color>
+    <color name="cat_pastel_amber_fg">#B47318</color>
+    <color name="cat_pastel_amber_bg">#FCF6E8</color>
+    <color name="cat_pastel_plum_fg">#A84B78</color>
+    <color name="cat_pastel_plum_bg">#FAF0F5</color>
+    <color name="cat_pastel_sage_fg">#1E7E74</color>
+    <color name="cat_pastel_sage_bg">#EAF6F4</color>
+
     <!-- Semantic feedback -->
     <color name="warning_color">#D97706</color>
     <color name="warning_soft">#FFFBEB</color>

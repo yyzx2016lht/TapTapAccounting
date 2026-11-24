@@ -1,6 +1,8 @@
 package com.taostudio.tapaccounting.ui.main.home
 
 import com.taostudio.tapaccounting.BillColors
+import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Color
 import android.text.SpannableStringBuilder
 import android.os.Build
@@ -29,6 +31,7 @@ import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.TapApplication
 import com.taostudio.tapaccounting.TextIconRenderer
 import com.taostudio.tapaccounting.data.local.entity.Bill
+import com.taostudio.tapaccounting.logic.CategoryIconPalette
 import com.taostudio.tapaccounting.logic.CategoryIconUrlCache
 import com.taostudio.tapaccounting.logic.BillDisplayFormatter
 import com.taostudio.tapaccounting.logic.BillStatsContribution
@@ -123,6 +126,21 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private var lastSubmittedShowEmptyState: Boolean = false
     private var lastSubmittedGroupMode: GroupMode = GroupMode.DAY
     private var lastSubmittedSortDescending: Boolean = true
+    private var lastSubmittedDisplaySettingsKey: String = ""
+    private var attachedRecyclerView: RecyclerView? = null
+    private val displayPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == Prefs.KEY_CATEGORY_ICON_COLOR_MODE ||
+            key == "bill_show_category_icon_v1" ||
+            key == "bill_show_full_category_v1" ||
+            key == "bill_remark_priority_v1"
+        ) {
+            attachedRecyclerView?.post {
+                if (attachedRecyclerView != null) {
+                    notifyDataSetChanged()
+                }
+            }
+        }
+    }
 
     var isMultiSelectMode: Boolean = false
     val selectedBills = mutableSetOf<Bill>()
@@ -226,12 +244,14 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             if (sortDescending) list.sortedByDescending { it.bill.time }
             else list.sortedBy { it.bill.time }
         }
+        val displaySettingsKey = currentDisplaySettingsKey(TapApplication.app())
         // 数据和展示状态都没变时，直接跳过，避免无效刷新。
         if (rawBills == combinedBills &&
             lastSubmittedShowChart == showChart &&
             lastSubmittedShowEmptyState == showEmptyState &&
             lastSubmittedGroupMode == groupMode &&
-            lastSubmittedSortDescending == sortDescending
+            lastSubmittedSortDescending == sortDescending &&
+            lastSubmittedDisplaySettingsKey == displaySettingsKey
         ) {
             Log.d("HomePerf", "submitList: skip (list unchanged)")
             onListDispatched?.invoke()
@@ -269,6 +289,7 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 lastSubmittedShowEmptyState = includeEmptyState
                 lastSubmittedGroupMode = groupMode
                 lastSubmittedSortDescending = sortDescending
+                lastSubmittedDisplaySettingsKey = displaySettingsKey
                 items.clear()
                 items.addAll(newItems)
 
@@ -564,7 +585,25 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         }
     }
 
+    private fun currentDisplaySettingsKey(ctx: Context): String {
+        return "${Prefs.isShowBillCategoryIcon(ctx)}|${Prefs.isShowBillFullCategory(ctx)}|${Prefs.isBillRemarkPriority(ctx)}|${Prefs.getCategoryIconColorMode(ctx)}"
+    }
+
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        attachedRecyclerView = recyclerView
+        recyclerView.context.applicationContext
+            .getSharedPreferences("flip_prefs", Context.MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(displayPrefsListener)
+    }
+
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        recyclerView.context.applicationContext
+            .getSharedPreferences("flip_prefs", Context.MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(displayPrefsListener)
+        if (attachedRecyclerView === recyclerView) {
+            attachedRecyclerView = null
+        }
         submitJob?.cancel()
         super.onDetachedFromRecyclerView(recyclerView)
     }
@@ -810,13 +849,6 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                     hasHeaderAbove = hasHeaderAbove
                 )
             )
-            iconContainer?.setBackgroundResource(
-                when {
-                    !isRefund && bill.type == Bill.TYPE_EXPENSE -> R.drawable.bg_circle_expense_soft
-                    !isRefund && bill.type == Bill.TYPE_INCOME -> R.drawable.bg_circle_income_soft
-                    else -> R.drawable.bg_circle_soft
-                }
-            )
             val ctx = itemView.context
             val normalTextColor = ctx.getColor(R.color.text_primary)
             val detailTextColor = ctx.getColor(R.color.text_secondary)
@@ -878,18 +910,6 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             } else {
                 tvAmount.setTextColor(normalTextColor)
             }
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                ivIcon.imageTintList = null
-            }
-
-            val tintColor = when {
-                isRefund -> textColorRefund
-                bill.type == Bill.TYPE_EXPENSE -> amountColorExpense
-                bill.type == Bill.TYPE_INCOME -> amountColorIncome
-                else -> mutedTextColor
-            }
-            ivIcon.setColorFilter(tintColor)
 
             tvTime.text = itemTimeFormatter.format(Date(bill.time))
 
@@ -979,6 +999,7 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             val iconCacheKey = buildIconCacheKey(iconLookupName, iconLookupType)
             iconJob?.cancel()
             if (!showCategoryIcon) {
+                iconContainer?.backgroundTintList = null
                 iconContainer?.setBackgroundColor(Color.TRANSPARENT)
                 setIconContainerSizeDp(10, 44)
                 ivIcon.clearColorFilter()
@@ -995,13 +1016,14 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 // 点模式与图标模式互切时强制重载
                 boundIconUrl = null
             } else {
-                iconContainer?.setBackgroundResource(
-                    when {
-                        !isRefund && bill.type == Bill.TYPE_EXPENSE -> R.drawable.bg_circle_expense_soft
-                        !isRefund && bill.type == Bill.TYPE_INCOME -> R.drawable.bg_circle_income_soft
-                        else -> R.drawable.bg_circle_soft
-                    }
+                val iconColors = CategoryIconPalette.resolve(
+                    ctx = ctx,
+                    categoryName = baseCategoryName,
+                    billType = bill.type,
+                    isRefund = isRefund,
+                    isTransfer = isTransfer
                 )
+                CategoryIconPalette.applyBadgeAndIconTint(iconContainer, ivIcon, iconColors)
                 setIconContainerSizeDp(44, 44)
                 setIconSizeDp(21)
                 // 分类换图标后由共享缓存按 revision 整表作废（见 CategoryIconUrlCache.get），这里不用再手动比对
@@ -1042,6 +1064,7 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                                         .into(ivIcon)
                                 }
                             }
+                            ivIcon.setColorFilter(iconColors.iconTint)
                         }
                     }
                 }

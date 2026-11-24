@@ -1,0 +1,3016 @@
+{
+  "tabler_version": "3.52.0",
+  "stroke": "#18181B",
+  "stroke_width": "1.9",
+  "viewBox": "0 0 24 24",
+  "size": 128,
+  "part_a_count": 391,
+  "part_b_count": 131,
+  "part_a": {
+    "cat_petpill.png": {
+      "tabler": "pill",
+      "name": "宠物药品",
+      "source": "icon-map-v2"
+    },
+    "cate_711.png": {
+      "tabler": "shoe",
+      "name": "鞋类",
+      "source": "icon-map-v2"
+    },
+    "cate_accordion.png": {
+      "tabler": "music",
+      "name": "手风琴",
+      "source": "icon-map-v2"
+    },
+    "cate_acfun.png": {
+      "tabler": "player-play",
+      "name": "视频平台",
+      "source": "icon-map-v2"
+    },
+    "cate_arcteryx.png": {
+      "tabler": "backpack",
+      "name": "户外装备",
+      "source": "icon-map-v2"
+    },
+    "cate_awatch.png": {
+      "tabler": "device-watch",
+      "name": "手表",
+      "source": "icon-map-v2"
+    },
+    "cate_baojianpin.png": {
+      "tabler": "pill",
+      "name": "保健品",
+      "source": "icon-map-v2"
+    },
+    "cate_biwa.png": {
+      "tabler": "guitar-pick",
+      "name": "琵琶",
+      "source": "icon-map-v2"
+    },
+    "cate_boots.png": {
+      "tabler": "shoe",
+      "name": "靴子",
+      "source": "icon-map-v2"
+    },
+    "cate_cake.png": {
+      "tabler": "cake",
+      "name": "蛋糕",
+      "source": "icon-map-v2"
+    },
+    "cate_candy.png": {
+      "tabler": "candy",
+      "name": "糖果",
+      "source": "icon-map-v2"
+    },
+    "cate_catfood.png": {
+      "tabler": "fish",
+      "name": "猫粮",
+      "source": "icon-map-v2"
+    },
+    "cate_catlitter.png": {
+      "tabler": "cat",
+      "name": "猫砂",
+      "source": "icon-map-v2"
+    },
+    "cate_cattoys.png": {
+      "tabler": "fish",
+      "name": "猫玩具",
+      "source": "icon-map-v2"
+    },
+    "cate_cello.png": {
+      "tabler": "music",
+      "name": "大提琴",
+      "source": "icon-map-v2"
+    },
+    "cate_chanjian.png": {
+      "tabler": "baby-carriage",
+      "name": "产检",
+      "source": "icon-map-v2"
+    },
+    "cate_chocolate.png": {
+      "tabler": "candy",
+      "name": "巧克力",
+      "source": "icon-map-v2"
+    },
+    "cate_cixuanfu.png": {
+      "tabler": "train",
+      "name": "磁悬浮",
+      "source": "icon-map-v2"
+    },
+    "cate_condom.png": {
+      "tabler": "shield",
+      "name": "避孕套",
+      "source": "icon-map-v2"
+    },
+    "cate_dance.png": {
+      "tabler": "walk",
+      "name": "舞蹈",
+      "source": "icon-map-v2"
+    },
+    "cate_dianpc.png": {
+      "tabler": "device-laptop",
+      "name": "电脑",
+      "source": "icon-map-v2"
+    },
+    "cate_dkn.png": {
+      "tabler": "shoe",
+      "name": "鞋类",
+      "source": "icon-map-v2"
+    },
+    "cate_dogfood.png": {
+      "tabler": "bone",
+      "name": "狗粮",
+      "source": "icon-map-v2"
+    },
+    "cate_dogtoys.png": {
+      "tabler": "bone",
+      "name": "狗玩具",
+      "source": "icon-map-v2"
+    },
+    "cate_douyu.png": {
+      "tabler": "microphone-2",
+      "name": "直播平台",
+      "source": "icon-map-v2"
+    },
+    "cate_douzhipin.png": {
+      "tabler": "seedling",
+      "name": "豆制品",
+      "source": "icon-map-v2"
+    },
+    "cate_ecco.png": {
+      "tabler": "shoe",
+      "name": "鞋类",
+      "source": "icon-map-v2"
+    },
+    "cate_egg.png": {
+      "tabler": "egg",
+      "name": "鸡蛋",
+      "source": "icon-map-v2"
+    },
+    "cate_erhu.png": {
+      "tabler": "music",
+      "name": "二胡",
+      "source": "icon-map-v2"
+    },
+    "cate_erke.png": {
+      "tabler": "baby-carriage",
+      "name": "儿童",
+      "source": "icon-map-v2"
+    },
+    "cate_exchange.png": {
+      "tabler": "currency-dollar",
+      "name": "外汇",
+      "source": "icon-map-v2"
+    },
+    "cate_fapiao.png": {
+      "tabler": "receipt",
+      "name": "发票",
+      "source": "icon-map-v2"
+    },
+    "cate_feipan.png": {
+      "tabler": "disc",
+      "name": "飞盘",
+      "source": "icon-map-v2"
+    },
+    "cate_fencizhen.png": {
+      "tabler": "needle",
+      "name": "粉刺针",
+      "source": "icon-map-v2"
+    },
+    "cate_flute.png": {
+      "tabler": "music",
+      "name": "长笛",
+      "source": "icon-map-v2"
+    },
+    "cate_fuwufei.png": {
+      "tabler": "receipt",
+      "name": "服务费",
+      "source": "icon-map-v2"
+    },
+    "cate_fuyin.png": {
+      "tabler": "printer",
+      "name": "复印",
+      "source": "icon-map-v2"
+    },
+    "cate_guanshui.png": {
+      "tabler": "receipt-tax",
+      "name": "关税",
+      "source": "icon-map-v2"
+    },
+    "cate_guitar.png": {
+      "tabler": "guitar-pick",
+      "name": "吉他",
+      "source": "icon-map-v2"
+    },
+    "cate_guzheng.png": {
+      "tabler": "music",
+      "name": "古筝",
+      "source": "icon-map-v2"
+    },
+    "cate_hanfu.png": {
+      "tabler": "shirt",
+      "name": "汉服",
+      "source": "icon-map-v2"
+    },
+    "cate_harmonica.png": {
+      "tabler": "music",
+      "name": "口琴",
+      "source": "icon-map-v2"
+    },
+    "cate_harp.png": {
+      "tabler": "music",
+      "name": "竖琴",
+      "source": "icon-map-v2"
+    },
+    "cate_hight_boots.png": {
+      "tabler": "shoe",
+      "name": "高筒靴",
+      "source": "icon-map-v2"
+    },
+    "cate_hm.png": {
+      "tabler": "shirt",
+      "name": "服装",
+      "source": "icon-map-v2"
+    },
+    "cate_hoka.png": {
+      "tabler": "shoe",
+      "name": "运动鞋",
+      "source": "icon-map-v2"
+    },
+    "cate_hua.png": {
+      "tabler": "flower",
+      "name": "花卉",
+      "source": "icon-map-v2"
+    },
+    "cate_huolala.png": {
+      "tabler": "truck-delivery",
+      "name": "货拉拉",
+      "source": "icon-map-v2"
+    },
+    "cate_jiaozi.png": {
+      "tabler": "bowl",
+      "name": "饺子",
+      "source": "icon-map-v2"
+    },
+    "cate_jiu.png": {
+      "tabler": "beer",
+      "name": "酒类",
+      "source": "icon-map-v2"
+    },
+    "cate_jiuzhen.png": {
+      "tabler": "building-hospital",
+      "name": "就诊",
+      "source": "icon-map-v2"
+    },
+    "cate_kecheng.png": {
+      "tabler": "book",
+      "name": "课程",
+      "source": "icon-map-v2"
+    },
+    "cate_kw.png": {
+      "tabler": "tag",
+      "name": "关键词",
+      "source": "icon-map-v2"
+    },
+    "cate_liangxie.png": {
+      "tabler": "shoe",
+      "name": "凉鞋",
+      "source": "icon-map-v2"
+    },
+    "cate_ljd.png": {
+      "tabler": "device-tv",
+      "name": "家电",
+      "source": "icon-map-v2"
+    },
+    "cate_lvshifei1.png": {
+      "tabler": "gavel",
+      "name": "律师费",
+      "source": "icon-map-v2"
+    },
+    "cate_lvshifei2.png": {
+      "tabler": "gavel",
+      "name": "律师费",
+      "source": "icon-map-v2"
+    },
+    "cate_meibi.png": {
+      "tabler": "pencil",
+      "name": "眉笔",
+      "source": "icon-map-v2"
+    },
+    "cate_meifa.png": {
+      "tabler": "scissors",
+      "name": "美发",
+      "source": "icon-map-v2"
+    },
+    "cate_meishu.png": {
+      "tabler": "palette",
+      "name": "美术",
+      "source": "icon-map-v2"
+    },
+    "cate_mian.png": {
+      "tabler": "bowl-chopsticks",
+      "name": "面食",
+      "source": "icon-map-v2"
+    },
+    "cate_microsoft.png": {
+      "tabler": "apps",
+      "name": "办公软件",
+      "source": "icon-map-v2"
+    },
+    "cate_mihoyo.png": {
+      "tabler": "device-gamepad-2",
+      "name": "游戏公司",
+      "source": "icon-map-v2"
+    },
+    "cate_miumiu.png": {
+      "tabler": "shirt",
+      "name": "女装",
+      "source": "icon-map-v2"
+    },
+    "cate_mxbc.png": {
+      "tabler": "bread",
+      "name": "面包",
+      "source": "icon-map-v2"
+    },
+    "cate_nianfei.png": {
+      "tabler": "repeat",
+      "name": "年费",
+      "source": "icon-map-v2"
+    },
+    "cate_northface.png": {
+      "tabler": "backpack",
+      "name": "户外装备",
+      "source": "icon-map-v2"
+    },
+    "cate_ochirly.png": {
+      "tabler": "shirt",
+      "name": "女装",
+      "source": "icon-map-v2"
+    },
+    "cate_only.png": {
+      "tabler": "shirt",
+      "name": "女装",
+      "source": "icon-map-v2"
+    },
+    "cate_outdoor_jacket.png": {
+      "tabler": "jacket",
+      "name": "户外夹克",
+      "source": "icon-map-v2"
+    },
+    "cate_pet_guantou.png": {
+      "tabler": "bone",
+      "name": "宠物罐头",
+      "source": "icon-map-v2"
+    },
+    "cate_pet_jiyang.png": {
+      "tabler": "paw",
+      "name": "宠物寄养",
+      "source": "icon-map-v2"
+    },
+    "cate_petbed.png": {
+      "tabler": "paw",
+      "name": "宠物床",
+      "source": "icon-map-v2"
+    },
+    "cate_petclinic.png": {
+      "tabler": "stethoscope",
+      "name": "宠物诊所",
+      "source": "icon-map-v2"
+    },
+    "cate_petvaccine.png": {
+      "tabler": "vaccine",
+      "name": "宠物疫苗",
+      "source": "icon-map-v2"
+    },
+    "cate_petwater.png": {
+      "tabler": "droplet",
+      "name": "宠物饮水",
+      "source": "icon-map-v2"
+    },
+    "cate_phone.png": {
+      "tabler": "device-mobile",
+      "name": "手机",
+      "source": "icon-map-v2"
+    },
+    "cate_piano.png": {
+      "tabler": "piano",
+      "name": "钢琴",
+      "source": "icon-map-v2"
+    },
+    "cate_pingdixie.png": {
+      "tabler": "shoe",
+      "name": "平底鞋",
+      "source": "icon-map-v2"
+    },
+    "cate_primark.png": {
+      "tabler": "shirt",
+      "name": "服装",
+      "source": "icon-map-v2"
+    },
+    "cate_puma.png": {
+      "tabler": "shoe",
+      "name": "运动鞋",
+      "source": "icon-map-v2"
+    },
+    "cate_qianzheng.png": {
+      "tabler": "e-passport",
+      "name": "签证",
+      "source": "icon-map-v2"
+    },
+    "cate_qifu.png": {
+      "tabler": "flame",
+      "name": "祈福",
+      "source": "icon-map-v2"
+    },
+    "cate_qiuku.png": {
+      "tabler": "shirt",
+      "name": "秋裤",
+      "source": "icon-map-v2"
+    },
+    "cate_qiuyi.png": {
+      "tabler": "shirt",
+      "name": "球衣",
+      "source": "icon-map-v2"
+    },
+    "cate_qqny.png": {
+      "tabler": "shirt",
+      "name": "情趣内衣",
+      "source": "icon-map-v2"
+    },
+    "cate_rengongfei.png": {
+      "tabler": "tool",
+      "name": "人工费",
+      "source": "icon-map-v2"
+    },
+    "cate_ruan.png": {
+      "tabler": "guitar-pick",
+      "name": "阮",
+      "source": "icon-map-v2"
+    },
+    "cate_ruixing.png": {
+      "tabler": "coffee",
+      "name": "咖啡",
+      "source": "icon-map-v2"
+    },
+    "cate_saxophone.png": {
+      "tabler": "music",
+      "name": "萨克斯",
+      "source": "icon-map-v2"
+    },
+    "cate_seafood.png": {
+      "tabler": "fish",
+      "name": "海鲜",
+      "source": "icon-map-v2"
+    },
+    "cate_shejian.png": {
+      "tabler": "archery-arrow",
+      "name": "射箭",
+      "source": "icon-map-v2"
+    },
+    "cate_shucai.png": {
+      "tabler": "carrot",
+      "name": "买菜",
+      "source": "icon-map-v2"
+    },
+    "cate_shufa.png": {
+      "tabler": "ballpen",
+      "name": "书法",
+      "source": "icon-map-v2"
+    },
+    "cate_shuiguo.png": {
+      "tabler": "apple",
+      "name": "水果",
+      "source": "icon-map-v2"
+    },
+    "cate_siwa.png": {
+      "tabler": "sock",
+      "name": "丝袜",
+      "source": "icon-map-v2"
+    },
+    "cate_skq.png": {
+      "tabler": "shoe",
+      "name": "鞋类",
+      "source": "icon-map-v2"
+    },
+    "cate_swimsuit1.png": {
+      "tabler": "swimming",
+      "name": "泳衣",
+      "source": "icon-map-v2"
+    },
+    "cate_swimsuit3.png": {
+      "tabler": "swimming",
+      "name": "泳衣",
+      "source": "icon-map-v2"
+    },
+    "cate_switch.png": {
+      "tabler": "device-gamepad-2",
+      "name": "游戏",
+      "source": "icon-map-v2"
+    },
+    "cate_taiqiu.png": {
+      "tabler": "ball-bowling",
+      "name": "台球",
+      "source": "icon-map-v2"
+    },
+    "cate_tampon.png": {
+      "tabler": "woman",
+      "name": "卫生棉条",
+      "source": "icon-map-v2"
+    },
+    "cate_tangyuan.png": {
+      "tabler": "bowl",
+      "name": "汤圆",
+      "source": "icon-map-v2"
+    },
+    "cate_timber.png": {
+      "tabler": "shoe",
+      "name": "鞋类",
+      "source": "icon-map-v2"
+    },
+    "cate_tool.png": {
+      "tabler": "tools",
+      "name": "工具",
+      "source": "icon-map-v2"
+    },
+    "cate_trombone.png": {
+      "tabler": "music",
+      "name": "长号",
+      "source": "icon-map-v2"
+    },
+    "cate_trumpet.png": {
+      "tabler": "music",
+      "name": "小号",
+      "source": "icon-map-v2"
+    },
+    "cate_ugg.png": {
+      "tabler": "shoe",
+      "name": "鞋类",
+      "source": "icon-map-v2"
+    },
+    "cate_uniqlo.png": {
+      "tabler": "shirt",
+      "name": "服装",
+      "source": "icon-map-v2"
+    },
+    "cate_vaccine.png": {
+      "tabler": "vaccine",
+      "name": "疫苗",
+      "source": "icon-map-v2"
+    },
+    "cate_violin.png": {
+      "tabler": "music",
+      "name": "小提琴",
+      "source": "icon-map-v2"
+    },
+    "cate_vm.png": {
+      "tabler": "shirt",
+      "name": "服装",
+      "source": "icon-map-v2"
+    },
+    "cate_watch.png": {
+      "tabler": "device-watch",
+      "name": "手表",
+      "source": "icon-map-v2"
+    },
+    "cate_water.png": {
+      "tabler": "droplet",
+      "name": "水",
+      "source": "icon-map-v2"
+    },
+    "cate_wd.png": {
+      "tabler": "certificate",
+      "name": "问答",
+      "source": "icon-map-v2"
+    },
+    "cate_wenxiong.png": {
+      "tabler": "shirt",
+      "name": "文胸",
+      "source": "icon-map-v2"
+    },
+    "cate_wsj.png": {
+      "tabler": "woman",
+      "name": "卫生巾",
+      "source": "icon-map-v2"
+    },
+    "cate_wyf.png": {
+      "tabler": "building-community",
+      "name": "物业费",
+      "source": "icon-map-v2"
+    },
+    "cate_xbk.png": {
+      "tabler": "burger",
+      "name": "汉堡",
+      "source": "icon-map-v2"
+    },
+    "cate_xbox.png": {
+      "tabler": "device-gamepad-2",
+      "name": "游戏",
+      "source": "icon-map-v2"
+    },
+    "cate_xgao.png": {
+      "tabler": "ice-cream-2",
+      "name": "雪糕",
+      "source": "icon-map-v2"
+    },
+    "cate_xjj.png": {
+      "tabler": "spray",
+      "name": "清洁剂",
+      "source": "icon-map-v2"
+    },
+    "cate_yagao.png": {
+      "tabler": "dental",
+      "name": "牙膏",
+      "source": "icon-map-v2"
+    },
+    "cate_yajin.png": {
+      "tabler": "lock",
+      "name": "押金",
+      "source": "icon-map-v2"
+    },
+    "cate_yan.png": {
+      "tabler": "smoking",
+      "name": "烟草",
+      "source": "icon-map-v2"
+    },
+    "cate_yanjing.png": {
+      "tabler": "eyeglass-2",
+      "name": "眼镜",
+      "source": "icon-map-v2"
+    },
+    "cate_yanjiu.png": {
+      "tabler": "smoking",
+      "name": "烟具",
+      "source": "icon-map-v2"
+    },
+    "cate_yanshuang.png": {
+      "tabler": "bottle",
+      "name": "眼霜",
+      "source": "icon-map-v2"
+    },
+    "cate_yanxianbi.png": {
+      "tabler": "pencil",
+      "name": "眼线笔",
+      "source": "icon-map-v2"
+    },
+    "cate_yinxiang.png": {
+      "tabler": "luggage",
+      "name": "箱包",
+      "source": "icon-map-v2"
+    },
+    "cate_yuesao.png": {
+      "tabler": "baby-carriage",
+      "name": "月嫂",
+      "source": "icon-map-v2"
+    },
+    "cate_yurongfu.png": {
+      "tabler": "jacket",
+      "name": "羽绒服",
+      "source": "icon-map-v2"
+    },
+    "cate_zara.png": {
+      "tabler": "shirt",
+      "name": "服装",
+      "source": "icon-map-v2"
+    },
+    "cateic3_jiaju.png": {
+      "tabler": "sofa",
+      "name": "家具",
+      "source": "icon-map-v2"
+    },
+    "cateic3_jiudian.png": {
+      "tabler": "bed",
+      "name": "酒店",
+      "source": "icon-map-v2"
+    },
+    "cateic3_pinli.png": {
+      "tabler": "users-group",
+      "name": "拼车",
+      "source": "icon-map-v2"
+    },
+    "cateic_applemusic.png": {
+      "tabler": "music",
+      "name": "音乐平台",
+      "source": "icon-map-v2"
+    },
+    "cateic_bangqiu.png": {
+      "tabler": "ball-baseball",
+      "name": "棒球",
+      "source": "icon-map-v2"
+    },
+    "cateic_baobao.png": {
+      "tabler": "briefcase",
+      "name": "包包",
+      "source": "icon-map-v2"
+    },
+    "cateic_baomingfei.png": {
+      "tabler": "clipboard-check",
+      "name": "报名费",
+      "source": "icon-map-v2"
+    },
+    "cateic_bestv.png": {
+      "tabler": "device-tv",
+      "name": "网络电视",
+      "source": "icon-map-v2"
+    },
+    "cateic_bitcoin.png": {
+      "tabler": "currency-bitcoin",
+      "name": "比特币",
+      "source": "icon-map-v2"
+    },
+    "cateic_boji.png": {
+      "tabler": "karate",
+      "name": "搏击",
+      "source": "icon-map-v2"
+    },
+    "cateic_caipiao.png": {
+      "tabler": "ticket",
+      "name": "彩票",
+      "source": "icon-map-v2"
+    },
+    "cateic_canju.png": {
+      "tabler": "tools-kitchen-2",
+      "name": "餐具",
+      "source": "icon-map-v2"
+    },
+    "cateic_cha.png": {
+      "tabler": "cup",
+      "name": "茶",
+      "source": "icon-map-v2"
+    },
+    "cateic_chaimiyouyan.png": {
+      "tabler": "salt",
+      "name": "柴米油盐",
+      "source": "icon-map-v2"
+    },
+    "cateic_chongdianbao.png": {
+      "tabler": "battery-charging",
+      "name": "充电宝",
+      "source": "icon-map-v2"
+    },
+    "cateic_chonglang.png": {
+      "tabler": "wave-sine",
+      "name": "冲浪",
+      "source": "icon-map-v2"
+    },
+    "cateic_chuncai.png": {
+      "tabler": "color-swatch",
+      "name": "唇彩",
+      "source": "icon-map-v2"
+    },
+    "cateic_chungao.png": {
+      "tabler": "color-swatch",
+      "name": "唇膏",
+      "source": "icon-map-v2"
+    },
+    "cateic_cibn.png": {
+      "tabler": "device-tv",
+      "name": "网络电视",
+      "source": "icon-map-v2"
+    },
+    "cateic_coffee.png": {
+      "tabler": "coffee",
+      "name": "咖啡",
+      "source": "icon-map-v2"
+    },
+    "cateic_cryptocurrency.png": {
+      "tabler": "currency-bitcoin",
+      "name": "加密货币",
+      "source": "icon-map-v2"
+    },
+    "cateic_daijia.png": {
+      "tabler": "steering-wheel",
+      "name": "代驾",
+      "source": "icon-map-v2"
+    },
+    "cateic_dangfei.png": {
+      "tabler": "flag",
+      "name": "党费",
+      "source": "icon-map-v2"
+    },
+    "cateic_dianfei.png": {
+      "tabler": "bolt",
+      "name": "电费",
+      "source": "icon-map-v2"
+    },
+    "cateic_dianhua.png": {
+      "tabler": "phone",
+      "name": "电话",
+      "source": "icon-map-v2"
+    },
+    "cateic_diannao.png": {
+      "tabler": "device-laptop",
+      "name": "电脑",
+      "source": "icon-map-v2"
+    },
+    "cateic_diaoyu.png": {
+      "tabler": "fish-hook",
+      "name": "钓鱼",
+      "source": "icon-map-v2"
+    },
+    "cateic_disney.png": {
+      "tabler": "movie",
+      "name": "影视",
+      "source": "icon-map-v2"
+    },
+    "cateic_eleme.png": {
+      "tabler": "package",
+      "name": "外卖平台",
+      "source": "icon-map-v2"
+    },
+    "cateic_erji.png": {
+      "tabler": "headphones",
+      "name": "耳机",
+      "source": "icon-map-v2"
+    },
+    "cateic_fahongbao.png": {
+      "tabler": "gift",
+      "name": "礼金",
+      "source": "icon-map-v2"
+    },
+    "cateic_fangshai.png": {
+      "tabler": "sun-high",
+      "name": "防晒",
+      "source": "icon-map-v2"
+    },
+    "cateic_fendi.png": {
+      "tabler": "bottle",
+      "name": "粉底液",
+      "source": "icon-map-v2"
+    },
+    "cateic_fushi.png": {
+      "tabler": "shirt",
+      "name": "服饰",
+      "source": "icon-map-v2"
+    },
+    "cateic_gaoerfu.png": {
+      "tabler": "golf",
+      "name": "高尔夫",
+      "source": "icon-map-v2"
+    },
+    "cateic_gaogenxie.png": {
+      "tabler": "shoe",
+      "name": "高跟鞋",
+      "source": "icon-map-v2"
+    },
+    "cateic_gaoguang.png": {
+      "tabler": "sparkles",
+      "name": "高光",
+      "source": "icon-map-v2"
+    },
+    "cateic_gongxiangdc.png": {
+      "tabler": "bike",
+      "name": "共享单车",
+      "source": "icon-map-v2"
+    },
+    "cateic_gongzi.png": {
+      "tabler": "cash",
+      "name": "工资",
+      "source": "icon-map-v2"
+    },
+    "cateic_gongzuo.png": {
+      "tabler": "briefcase",
+      "name": "兼职",
+      "source": "icon-map-v2"
+    },
+    "cateic_gouwu2.png": {
+      "tabler": "shopping-cart",
+      "name": "购物",
+      "source": "icon-map-v2"
+    },
+    "cateic_gupiao.png": {
+      "tabler": "chart-candle",
+      "name": "股票",
+      "source": "icon-map-v2"
+    },
+    "cateic_haizi.png": {
+      "tabler": "baby-carriage",
+      "name": "孩子",
+      "source": "icon-map-v2"
+    },
+    "cateic_hbo.png": {
+      "tabler": "device-tv",
+      "name": "影视平台",
+      "source": "icon-map-v2"
+    },
+    "cateic_huaban.png": {
+      "tabler": "skateboarding",
+      "name": "滑板",
+      "source": "icon-map-v2"
+    },
+    "cateic_huabing.png": {
+      "tabler": "ice-skating",
+      "name": "滑冰",
+      "source": "icon-map-v2"
+    },
+    "cateic_huangjin.png": {
+      "tabler": "coin",
+      "name": "黄金",
+      "source": "icon-map-v2"
+    },
+    "cateic_huaxue.png": {
+      "tabler": "snowboarding",
+      "name": "滑雪",
+      "source": "icon-map-v2"
+    },
+    "cateic_huazhuangmian2.png": {
+      "tabler": "brush",
+      "name": "化妆棉",
+      "source": "icon-map-v2"
+    },
+    "cateic_huazhuangshua.png": {
+      "tabler": "brush",
+      "name": "化妆刷",
+      "source": "icon-map-v2"
+    },
+    "cateic_huazhuangshui.png": {
+      "tabler": "bottle",
+      "name": "化妆水",
+      "source": "icon-map-v2"
+    },
+    "cateic_hufasu.png": {
+      "tabler": "bottle",
+      "name": "护肤素",
+      "source": "icon-map-v2"
+    },
+    "cateic_hulu.png": {
+      "tabler": "device-tv",
+      "name": "流媒体平台",
+      "source": "icon-map-v2"
+    },
+    "cateic_huoche.png": {
+      "tabler": "train",
+      "name": "火车",
+      "source": "icon-map-v2"
+    },
+    "cateic_huoguo.png": {
+      "tabler": "soup",
+      "name": "火锅",
+      "source": "icon-map-v2"
+    },
+    "cateic_hushoushuang2.png": {
+      "tabler": "bottle",
+      "name": "护手霜",
+      "source": "icon-map-v2"
+    },
+    "cateic_huya.png": {
+      "tabler": "microphone-2",
+      "name": "直播平台",
+      "source": "icon-map-v2"
+    },
+    "cateic_jianpan.png": {
+      "tabler": "keyboard",
+      "name": "键盘",
+      "source": "icon-map-v2"
+    },
+    "cateic_jianshenfang.png": {
+      "tabler": "barbell",
+      "name": "健身房",
+      "source": "icon-map-v2"
+    },
+    "cateic_jianshenqicai.png": {
+      "tabler": "barbell",
+      "name": "健身器材",
+      "source": "icon-map-v2"
+    },
+    "cateic_jiaotong.png": {
+      "tabler": "car",
+      "name": "交通",
+      "source": "icon-map-v2"
+    },
+    "cateic_jiaren.png": {
+      "tabler": "users-group",
+      "name": "家人",
+      "source": "icon-map-v2"
+    },
+    "cateic_jicun.png": {
+      "tabler": "pig-money",
+      "name": "积存",
+      "source": "icon-map-v2"
+    },
+    "cateic_jiemaogao.png": {
+      "tabler": "eye",
+      "name": "睫毛膏",
+      "source": "icon-map-v2"
+    },
+    "cateic_jijin.png": {
+      "tabler": "chart-line",
+      "name": "基金",
+      "source": "icon-map-v2"
+    },
+    "cateic_jingdong.png": {
+      "tabler": "building-store",
+      "name": "电商平台",
+      "source": "icon-map-v2"
+    },
+    "cateic_jinghua2.png": {
+      "tabler": "bottle",
+      "name": "精华",
+      "source": "icon-map-v2"
+    },
+    "cateic_jingzi2.png": {
+      "tabler": "glass",
+      "name": "镜子",
+      "source": "icon-map-v2"
+    },
+    "cateic_jinianbi.png": {
+      "tabler": "coin",
+      "name": "纪念币",
+      "source": "icon-map-v2"
+    },
+    "cateic_jinianchao.png": {
+      "tabler": "coin",
+      "name": "纪念钞",
+      "source": "icon-map-v2"
+    },
+    "cateic_jiuzhenka.png": {
+      "tabler": "id-badge-2",
+      "name": "就诊卡",
+      "source": "icon-map-v2"
+    },
+    "cateic_kongshoudao.png": {
+      "tabler": "karate",
+      "name": "空手道",
+      "source": "icon-map-v2"
+    },
+    "cateic_kouhong.png": {
+      "tabler": "color-swatch",
+      "name": "口红",
+      "source": "icon-map-v2"
+    },
+    "cateic_kuangquanshui.png": {
+      "tabler": "bottle",
+      "name": "矿泉水",
+      "source": "icon-map-v2"
+    },
+    "cateic_kugou.png": {
+      "tabler": "music",
+      "name": "音乐",
+      "source": "icon-map-v2"
+    },
+    "cateic_kuzi.png": {
+      "tabler": "shirt",
+      "name": "裤子",
+      "source": "icon-map-v2"
+    },
+    "cateic_lanqiu.png": {
+      "tabler": "ball-basketball",
+      "name": "篮球",
+      "source": "icon-map-v2"
+    },
+    "cateic_lianfen.png": {
+      "tabler": "bottle",
+      "name": "粉底",
+      "source": "icon-map-v2"
+    },
+    "cateic_lingshi.png": {
+      "tabler": "cookie",
+      "name": "零食",
+      "source": "icon-map-v2"
+    },
+    "cateic_lixi.png": {
+      "tabler": "trending-up",
+      "name": "利息",
+      "source": "icon-map-v2"
+    },
+    "cateic_lunchuan.png": {
+      "tabler": "ferry",
+      "name": "轮船",
+      "source": "icon-map-v2"
+    },
+    "cateic_lunhua.png": {
+      "tabler": "roller-skating",
+      "name": "轮滑",
+      "source": "icon-map-v2"
+    },
+    "cateic_luying.png": {
+      "tabler": "tent",
+      "name": "露营",
+      "source": "icon-map-v2"
+    },
+    "cateic_lvxing.png": {
+      "tabler": "luggage",
+      "name": "旅行",
+      "source": "icon-map-v2"
+    },
+    "cateic_lvzhi.png": {
+      "tabler": "plant-2",
+      "name": "绿植",
+      "source": "icon-map-v2"
+    },
+    "cateic_majiang.png": {
+      "tabler": "dice",
+      "name": "麻将",
+      "source": "icon-map-v2"
+    },
+    "cateic_manghe.png": {
+      "tabler": "lego",
+      "name": "盲盒",
+      "source": "icon-map-v2"
+    },
+    "cateic_mantou.png": {
+      "tabler": "bread",
+      "name": "馒头",
+      "source": "icon-map-v2"
+    },
+    "cateic_maozi.png": {
+      "tabler": "cap-rounded",
+      "name": "帽子",
+      "source": "icon-map-v2"
+    },
+    "cateic_meat.png": {
+      "tabler": "meat",
+      "name": "肉类",
+      "source": "icon-map-v2"
+    },
+    "cateic_meifa.png": {
+      "tabler": "scissors",
+      "name": "美发",
+      "source": "icon-map-v2"
+    },
+    "cateic_meijia2.png": {
+      "tabler": "hand-finger",
+      "name": "美甲",
+      "source": "icon-map-v2"
+    },
+    "cateic_meijie.png": {
+      "tabler": "eye",
+      "name": "美睫",
+      "source": "icon-map-v2"
+    },
+    "cateic_meirong.png": {
+      "tabler": "sparkles",
+      "name": "美容",
+      "source": "icon-map-v2"
+    },
+    "cateic_meirongyi2.png": {
+      "tabler": "sparkles",
+      "name": "美容仪",
+      "source": "icon-map-v2"
+    },
+    "cateic_meituan.png": {
+      "tabler": "package",
+      "name": "外卖平台",
+      "source": "icon-map-v2"
+    },
+    "cateic_meizhuang.png": {
+      "tabler": "brush",
+      "name": "美妆",
+      "source": "icon-map-v2"
+    },
+    "cateic_mianbao.png": {
+      "tabler": "bread",
+      "name": "面包",
+      "source": "icon-map-v2"
+    },
+    "cateic_mianmo.png": {
+      "tabler": "face-mask",
+      "name": "面膜",
+      "source": "icon-map-v2"
+    },
+    "cateic_mianshuang.png": {
+      "tabler": "bottle",
+      "name": "面霜",
+      "source": "icon-map-v2"
+    },
+    "cateic_migu.png": {
+      "tabler": "music",
+      "name": "音乐",
+      "source": "icon-map-v2"
+    },
+    "cateic_motuo.png": {
+      "tabler": "motorbike",
+      "name": "摩托车",
+      "source": "icon-map-v2"
+    },
+    "cateic_naicha.png": {
+      "tabler": "bubble-tea-2",
+      "name": "奶茶",
+      "source": "icon-map-v2"
+    },
+    "cateic_naifen.png": {
+      "tabler": "baby-bottle",
+      "name": "奶粉",
+      "source": "icon-map-v2"
+    },
+    "cateic_naiping.png": {
+      "tabler": "baby-bottle",
+      "name": "奶瓶",
+      "source": "icon-map-v2"
+    },
+    "cateic_neiyi.png": {
+      "tabler": "shirt",
+      "name": "内衣",
+      "source": "icon-map-v2"
+    },
+    "cateic_netflix.png": {
+      "tabler": "device-tv",
+      "name": "流媒体平台",
+      "source": "icon-map-v2"
+    },
+    "cateic_niunai.png": {
+      "tabler": "milk",
+      "name": "牛奶",
+      "source": "icon-map-v2"
+    },
+    "cateic_other.png": {
+      "tabler": "dots",
+      "name": "其他",
+      "source": "icon-map-v2"
+    },
+    "cateic_panyan.png": {
+      "tabler": "mountain",
+      "name": "攀岩",
+      "source": "icon-map-v2"
+    },
+    "cateic_peixun.png": {
+      "tabler": "school",
+      "name": "培训",
+      "source": "icon-map-v2"
+    },
+    "cateic_pengyou.png": {
+      "tabler": "users",
+      "name": "朋友",
+      "source": "icon-map-v2"
+    },
+    "cateic_pet.png": {
+      "tabler": "paw",
+      "name": "宠物",
+      "source": "icon-map-v2"
+    },
+    "cateic_piaoliu.png": {
+      "tabler": "kayak",
+      "name": "漂流",
+      "source": "icon-map-v2"
+    },
+    "cateic_pingpang.png": {
+      "tabler": "ping-pong",
+      "name": "乒乓球",
+      "source": "icon-map-v2"
+    },
+    "cateic_playstation.png": {
+      "tabler": "device-gamepad-2",
+      "name": "游戏主机",
+      "source": "icon-map-v2"
+    },
+    "cateic_puke.png": {
+      "tabler": "cards",
+      "name": "扑克",
+      "source": "icon-map-v2"
+    },
+    "cateic_qianshui.png": {
+      "tabler": "scuba-diving",
+      "name": "潜水",
+      "source": "icon-map-v2"
+    },
+    "cateic_qiche.png": {
+      "tabler": "car",
+      "name": "汽车",
+      "source": "icon-map-v2"
+    },
+    "cateic_qingke.png": {
+      "tabler": "bus",
+      "name": "轻客",
+      "source": "icon-map-v2"
+    },
+    "cateic_qinziyou.png": {
+      "tabler": "users-group",
+      "name": "亲子游",
+      "source": "icon-map-v2"
+    },
+    "cateic_qiuxie.png": {
+      "tabler": "shoe",
+      "name": "球鞋",
+      "source": "icon-map-v2"
+    },
+    "cateic_qixing.png": {
+      "tabler": "bike",
+      "name": "骑行",
+      "source": "icon-map-v2"
+    },
+    "cateic_qqmusic.png": {
+      "tabler": "music",
+      "name": "音乐",
+      "source": "icon-map-v2"
+    },
+    "cateic_qunuan.png": {
+      "tabler": "flame",
+      "name": "取暖",
+      "source": "icon-map-v2"
+    },
+    "cateic_qunzi.png": {
+      "tabler": "shirt",
+      "name": "裙子",
+      "source": "icon-map-v2"
+    },
+    "cateic_ranqi.png": {
+      "tabler": "flame",
+      "name": "燃气",
+      "source": "icon-map-v2"
+    },
+    "cateic_renqing.png": {
+      "tabler": "heart-handshake",
+      "name": "人情",
+      "source": "icon-map-v2"
+    },
+    "cateic_richang2.png": {
+      "tabler": "dots",
+      "name": "日常",
+      "source": "icon-map-v2"
+    },
+    "cateic_riyongpin.png": {
+      "tabler": "shopping-bag",
+      "name": "日用",
+      "source": "icon-map-v2"
+    },
+    "cateic_ruye2.png": {
+      "tabler": "bottle",
+      "name": "乳液",
+      "source": "icon-map-v2"
+    },
+    "cateic_saihong2.png": {
+      "tabler": "palette",
+      "name": "腮红",
+      "source": "icon-map-v2"
+    },
+    "cateic_sanda.png": {
+      "tabler": "karate",
+      "name": "散打",
+      "source": "icon-map-v2"
+    },
+    "cateic_sangna.png": {
+      "tabler": "bath",
+      "name": "桑拿",
+      "source": "icon-map-v2"
+    },
+    "cateic_shaokao.png": {
+      "tabler": "grill",
+      "name": "烧烤",
+      "source": "icon-map-v2"
+    },
+    "cateic_shenghuofei.png": {
+      "tabler": "currency-yuan",
+      "name": "生活费",
+      "source": "icon-map-v2"
+    },
+    "cateic_shentiru.png": {
+      "tabler": "bottle",
+      "name": "身体乳",
+      "source": "icon-map-v2"
+    },
+    "cateic_shouban.png": {
+      "tabler": "lego",
+      "name": "手包",
+      "source": "icon-map-v2"
+    },
+    "cateic_shuifei.png.png": {
+      "tabler": "droplet",
+      "name": "水电",
+      "source": "icon-map-v2"
+    },
+    "cateic_shuiguangzhen.png": {
+      "tabler": "vaccine",
+      "name": "水光针",
+      "source": "icon-map-v2"
+    },
+    "cateic_shuma.png": {
+      "tabler": "devices",
+      "name": "数码",
+      "source": "icon-map-v2"
+    },
+    "cateic_shuzhuangtai.png": {
+      "tabler": "glass",
+      "name": "梳妆台",
+      "source": "icon-map-v2"
+    },
+    "cateic_spotify.png": {
+      "tabler": "music",
+      "name": "音乐",
+      "source": "icon-map-v2"
+    },
+    "cateic_steam.png": {
+      "tabler": "device-gamepad-2",
+      "name": "游戏",
+      "source": "icon-map-v2"
+    },
+    "cateic_taiquandao.png": {
+      "tabler": "karate",
+      "name": "跆拳道",
+      "source": "icon-map-v2"
+    },
+    "cateic_tengxunjiasu.png": {
+      "tabler": "gauge",
+      "name": "网络加速",
+      "source": "icon-map-v2"
+    },
+    "cateic_tianpin.png": {
+      "tabler": "cake",
+      "name": "甜点",
+      "source": "icon-map-v2"
+    },
+    "cateic_toushi.png": {
+      "tabler": "eyeglass-2",
+      "name": "眼镜",
+      "source": "icon-map-v2"
+    },
+    "cateic_tuanfei.png": {
+      "tabler": "flag",
+      "name": "团费",
+      "source": "icon-map-v2"
+    },
+    "cateic_tubu.png": {
+      "tabler": "trekking",
+      "name": "徒步",
+      "source": "icon-map-v2"
+    },
+    "cateic_twitch.png": {
+      "tabler": "device-gamepad-2",
+      "name": "游戏直播",
+      "source": "icon-map-v2"
+    },
+    "cateic_uujiasuqi.png": {
+      "tabler": "gauge",
+      "name": "网络加速",
+      "source": "icon-map-v2"
+    },
+    "cateic_waihui.png": {
+      "tabler": "currency-dollar",
+      "name": "外汇",
+      "source": "icon-map-v2"
+    },
+    "cateic_waikuai.png": {
+      "tabler": "currency-dollar",
+      "name": "外币",
+      "source": "icon-map-v2"
+    },
+    "cateic_waitao.png": {
+      "tabler": "jacket",
+      "name": "外套",
+      "source": "icon-map-v2"
+    },
+    "cateic_wangluo.png": {
+      "tabler": "wifi",
+      "name": "网络",
+      "source": "icon-map-v2"
+    },
+    "cateic_wangqiu.png": {
+      "tabler": "ball-tennis",
+      "name": "网球",
+      "source": "icon-map-v2"
+    },
+    "cateic_wangyimusic.png": {
+      "tabler": "music",
+      "name": "音乐",
+      "source": "icon-map-v2"
+    },
+    "cateic_wanju.png": {
+      "tabler": "horse-toy",
+      "name": "玩具",
+      "source": "icon-map-v2"
+    },
+    "cateic_wazi.png": {
+      "tabler": "sock",
+      "name": "袜子",
+      "source": "icon-map-v2"
+    },
+    "cateic_wenju.png": {
+      "tabler": "pencil",
+      "name": "文具",
+      "source": "icon-map-v2"
+    },
+    "cateic_wodao.png": {
+      "tabler": "walk",
+      "name": "舞蹈",
+      "source": "icon-map-v2"
+    },
+    "cateic_xiangshui2.png": {
+      "tabler": "spray",
+      "name": "香水",
+      "source": "icon-map-v2"
+    },
+    "cateic_xiezhuangyou2.png": {
+      "tabler": "bottle",
+      "name": "卸妆油",
+      "source": "icon-map-v2"
+    },
+    "cateic_xifalu.png": {
+      "tabler": "bottle",
+      "name": "洗发露",
+      "source": "icon-map-v2"
+    },
+    "cateic_xilianjin.png": {
+      "tabler": "wash",
+      "name": "洗脸巾",
+      "source": "icon-map-v2"
+    },
+    "cateic_ximiannai.png": {
+      "tabler": "wash",
+      "name": "洗面奶",
+      "source": "icon-map-v2"
+    },
+    "cateic_xiyiye.png": {
+      "tabler": "wash-machine",
+      "name": "洗衣液",
+      "source": "icon-map-v2"
+    },
+    "cateic_xizao.png": {
+      "tabler": "bath",
+      "name": "洗浴用品",
+      "source": "icon-map-v2"
+    },
+    "cateic_xuexi.png": {
+      "tabler": "book",
+      "name": "学习",
+      "source": "icon-map-v2"
+    },
+    "cateic_yanchu.png": {
+      "tabler": "masks-theater",
+      "name": "演出",
+      "source": "icon-map-v2"
+    },
+    "cateic_yangniao.png": {
+      "tabler": "feather",
+      "name": "养鸟",
+      "source": "icon-map-v2"
+    },
+    "cateic_yangyu.png": {
+      "tabler": "fish",
+      "name": "养鱼",
+      "source": "icon-map-v2"
+    },
+    "cateic_yanying2.png": {
+      "tabler": "palette",
+      "name": "眼影",
+      "source": "icon-map-v2"
+    },
+    "cateic_yasuiqian.png": {
+      "tabler": "gift",
+      "name": "压岁钱",
+      "source": "icon-map-v2"
+    },
+    "cateic_yifu.png": {
+      "tabler": "shirt",
+      "name": "服装",
+      "source": "icon-map-v2"
+    },
+    "cateic_yiliao.png": {
+      "tabler": "stethoscope",
+      "name": "医疗",
+      "source": "icon-map-v2"
+    },
+    "cateic_yimei.png": {
+      "tabler": "sparkles",
+      "name": "医美",
+      "source": "icon-map-v2"
+    },
+    "cateic_yimiao.png": {
+      "tabler": "vaccine",
+      "name": "疫苗",
+      "source": "icon-map-v2"
+    },
+    "cateic_yinliao.png": {
+      "tabler": "bottle",
+      "name": "饮料",
+      "source": "icon-map-v2"
+    },
+    "cateic_yinshi.png": {
+      "tabler": "tools-kitchen-2",
+      "name": "餐饮",
+      "source": "icon-map-v2"
+    },
+    "cateic_youtube.png": {
+      "tabler": "player-play",
+      "name": "视频平台",
+      "source": "icon-map-v2"
+    },
+    "cateic_youyong.png": {
+      "tabler": "swimming",
+      "name": "游泳",
+      "source": "icon-map-v2"
+    },
+    "cateic_yujia2.png": {
+      "tabler": "yoga",
+      "name": "瑜伽",
+      "source": "icon-map-v2"
+    },
+    "cateic_yule.png": {
+      "tabler": "glass-cocktail",
+      "name": "娱乐",
+      "source": "icon-map-v2"
+    },
+    "cateic_yumaoqiu.png": {
+      "tabler": "ball-tennis",
+      "name": "羽毛球",
+      "source": "icon-map-v2"
+    },
+    "cateic_yundong.png": {
+      "tabler": "run",
+      "name": "运动",
+      "source": "icon-map-v2"
+    },
+    "cateic_zaojiao.png": {
+      "tabler": "horse-toy",
+      "name": "早教",
+      "source": "icon-map-v2"
+    },
+    "cateic_zhaiquan.png": {
+      "tabler": "certificate",
+      "name": "债券",
+      "source": "icon-map-v2"
+    },
+    "cateic_zhanlan.png": {
+      "tabler": "building-pavilion",
+      "name": "展览",
+      "source": "icon-map-v2"
+    },
+    "cateic_zhihuan.png": {
+      "tabler": "arrows-exchange",
+      "name": "置换",
+      "source": "icon-map-v2"
+    },
+    "cateic_zhijiayou.png": {
+      "tabler": "hand-finger",
+      "name": "指甲油",
+      "source": "icon-map-v2"
+    },
+    "cateic_zhijin.png": {
+      "tabler": "toilet-paper",
+      "name": "纸巾",
+      "source": "icon-map-v2"
+    },
+    "cateic_zhiniaoku.png": {
+      "tabler": "diaper",
+      "name": "纸尿裤",
+      "source": "icon-map-v2"
+    },
+    "cateic_zhongjie.png": {
+      "tabler": "home-key",
+      "name": "中介",
+      "source": "icon-map-v2"
+    },
+    "cateic_zuqiu.png": {
+      "tabler": "ball-football",
+      "name": "足球",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_appgoumai.png": {
+      "tabler": "shopping-cart",
+      "name": "购物",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_apphuiyuan.png": {
+      "tabler": "crown",
+      "name": "会员",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_baojian.png": {
+      "tabler": "heart-rate-monitor",
+      "name": "保健",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_baoxian.png": {
+      "tabler": "shield-check",
+      "name": "保险",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_dache.png": {
+      "tabler": "car",
+      "name": "打车",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_dashang.png": {
+      "tabler": "thumb-up",
+      "name": "打赏",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_dianqi.png": {
+      "tabler": "plug",
+      "name": "电器",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_dianying.png": {
+      "tabler": "movie",
+      "name": "电影",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_ditie2.png": {
+      "tabler": "train",
+      "name": "地铁",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_fangdai.png": {
+      "tabler": "home-dollar",
+      "name": "房贷",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_fangzu.png": {
+      "tabler": "home-key",
+      "name": "房租",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_feiji.png": {
+      "tabler": "plane",
+      "name": "飞机",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_fumu.png": {
+      "tabler": "users-heart",
+      "name": "父母",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_gongjiao.png": {
+      "tabler": "bus",
+      "name": "公交",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_gongjijin.png": {
+      "tabler": "pig-money",
+      "name": "公积金",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_gongzi.png": {
+      "tabler": "cash",
+      "name": "工资",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_guahao.png": {
+      "tabler": "clipboard-plus",
+      "name": "挂号",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_jiangjin.png": {
+      "tabler": "trophy",
+      "name": "奖金",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_jiangxuejin.png": {
+      "tabler": "award",
+      "name": "奖学金",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_jiuzhen.png": {
+      "tabler": "building-hospital",
+      "name": "就诊",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_juanzeng.png": {
+      "tabler": "heart-handshake",
+      "name": "捐赠",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_juhui.png": {
+      "tabler": "confetti",
+      "name": "聚会",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_kaoshi.png": {
+      "tabler": "certificate",
+      "name": "考试",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_kuaidi.png": {
+      "tabler": "package",
+      "name": "快递",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_lianai.png": {
+      "tabler": "heart",
+      "name": "恋爱",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_lifa.png": {
+      "tabler": "scissors",
+      "name": "理发",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_linghuaqian.png": {
+      "tabler": "coin-yuan",
+      "name": "零花钱",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_menpiao.png": {
+      "tabler": "ticket",
+      "name": "门票",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_mianfen.png": {
+      "tabler": "bread",
+      "name": "面粉",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_qichebaoxian.png": {
+      "tabler": "car-4wd",
+      "name": "养车",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_qichechongdian.png": {
+      "tabler": "charging-pile",
+      "name": "汽车充电",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_qichefakuan.png": {
+      "tabler": "receipt-2",
+      "name": "汽车罚款",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_qichejiayou.png": {
+      "tabler": "gas-station",
+      "name": "汽车加油",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_qichetingchefei.png": {
+      "tabler": "parking",
+      "name": "汽车停车费",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_shipin.png": {
+      "tabler": "burger",
+      "name": "食品",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_shouijpeijian.png": {
+      "tabler": "usb",
+      "name": "手机配件",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_shouxufei.png": {
+      "tabler": "receipt-2",
+      "name": "手续费",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_shuidianmei.png": {
+      "tabler": "home-heart",
+      "name": "居家",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_shuji.png": {
+      "tabler": "book",
+      "name": "书籍",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_ticheng.png": {
+      "tabler": "percentage",
+      "name": "提成",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_tuishui.png": {
+      "tabler": "receipt-refund",
+      "name": "退税",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_waimai.png": {
+      "tabler": "package",
+      "name": "外卖",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_wucan.png": {
+      "tabler": "tools-kitchen-2",
+      "name": "午餐",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_xiangji.png": {
+      "tabler": "camera",
+      "name": "相机",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_yaoping.png": {
+      "tabler": "pill",
+      "name": "药品",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_yexiao.png": {
+      "tabler": "bowl-chopsticks",
+      "name": "夜宵",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_yibao.png": {
+      "tabler": "shield-check",
+      "name": "医保",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_youxi.png": {
+      "tabler": "device-gamepad-2",
+      "name": "游戏",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_zaocan.png": {
+      "tabler": "egg-fried",
+      "name": "早餐",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_zhuyuan.png": {
+      "tabler": "bed",
+      "name": "住院护理",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_zixingche.png": {
+      "tabler": "bike",
+      "name": "自行车",
+      "source": "icon-map-v2"
+    },
+    "ic_cate2_zujin.png": {
+      "tabler": "home",
+      "name": "住房",
+      "source": "icon-map-v2"
+    },
+    "ic_cate3_butie.png": {
+      "tabler": "cash-banknote",
+      "name": "补贴",
+      "source": "icon-map-v2"
+    },
+    "ic_cate3_qingjie.png": {
+      "tabler": "wash-eco",
+      "name": "清洁",
+      "source": "icon-map-v2"
+    },
+    "ic_cate3_yingshou.png": {
+      "tabler": "arrow-down-left",
+      "name": "应收",
+      "source": "icon-map-v2"
+    },
+    "ic_cate3_zhuanrang.png": {
+      "tabler": "recycle",
+      "name": "二手",
+      "source": "icon-map-v2"
+    },
+    "ic_cate_hesuan.png": {
+      "tabler": "test-pipe",
+      "name": "核酸检测",
+      "source": "icon-map-v2"
+    },
+    "ic_cate_kouzhao.png": {
+      "tabler": "face-mask",
+      "name": "口罩",
+      "source": "icon-map-v2"
+    },
+    "cateic_licai.png": {
+      "tabler": "chart-line",
+      "name": "理财",
+      "source": "raw-category-generic"
+    },
+    "cateic_spa.png": {
+      "tabler": "massage",
+      "name": "SPA",
+      "source": "raw-category-generic"
+    },
+    "ic_cate2_kge.png": {
+      "tabler": "microphone-2",
+      "name": "K歌",
+      "source": "raw-category-generic"
+    },
+    "ic_cate2_wancan.png": {
+      "tabler": "tools-kitchen-2",
+      "name": "晚餐",
+      "source": "raw-category-generic"
+    }
+  },
+  "part_b": {
+    "tabler_dining.png": {
+      "slug": "tabler_dining",
+      "filename": "tabler_dining.png",
+      "name": "餐饮",
+      "tabler": "tools-kitchen-2",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_dining.png"
+    },
+    "tabler_grocery.png": {
+      "slug": "tabler_grocery",
+      "filename": "tabler_grocery.png",
+      "name": "买菜",
+      "tabler": "carrot",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_grocery.png"
+    },
+    "tabler_bubble_tea.png": {
+      "slug": "tabler_bubble_tea",
+      "filename": "tabler_bubble_tea.png",
+      "name": "茶饮",
+      "tabler": "bubble-tea-2",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_bubble_tea.png"
+    },
+    "tabler_dessert.png": {
+      "slug": "tabler_dessert",
+      "filename": "tabler_dessert.png",
+      "name": "甜品",
+      "tabler": "ice-cream-2",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_dessert.png"
+    },
+    "tabler_bakery.png": {
+      "slug": "tabler_bakery",
+      "filename": "tabler_bakery.png",
+      "name": "烘焙",
+      "tabler": "baguette",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_bakery.png"
+    },
+    "tabler_light_meal.png": {
+      "slug": "tabler_light_meal",
+      "filename": "tabler_light_meal.png",
+      "name": "轻食",
+      "tabler": "salad",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_light_meal.png"
+    },
+    "tabler_salad.png": {
+      "slug": "tabler_salad",
+      "filename": "tabler_salad.png",
+      "name": "沙拉",
+      "tabler": "avocado",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_salad.png"
+    },
+    "tabler_fast_food.png": {
+      "slug": "tabler_fast_food",
+      "filename": "tabler_fast_food.png",
+      "name": "快餐",
+      "tabler": "burger",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_fast_food.png"
+    },
+    "tabler_pizza.png": {
+      "slug": "tabler_pizza",
+      "filename": "tabler_pizza.png",
+      "name": "披萨",
+      "tabler": "pizza",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_pizza.png"
+    },
+    "tabler_craft_beer.png": {
+      "slug": "tabler_craft_beer",
+      "filename": "tabler_craft_beer.png",
+      "name": "精酿",
+      "tabler": "beer",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_craft_beer.png"
+    },
+    "tabler_cocktail.png": {
+      "slug": "tabler_cocktail",
+      "filename": "tabler_cocktail.png",
+      "name": "微醺",
+      "tabler": "glass-cocktail",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_cocktail.png"
+    },
+    "tabler_champagne.png": {
+      "slug": "tabler_champagne",
+      "filename": "tabler_champagne.png",
+      "name": "聚餐",
+      "tabler": "glass-champagne",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_champagne.png"
+    },
+    "tabler_treat_meal.png": {
+      "slug": "tabler_treat_meal",
+      "filename": "tabler_treat_meal.png",
+      "name": "请客",
+      "tabler": "chef-hat",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_treat_meal.png"
+    },
+    "tabler_milkshake.png": {
+      "slug": "tabler_milkshake",
+      "filename": "tabler_milkshake.png",
+      "name": "饮品",
+      "tabler": "milkshake",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_milkshake.png"
+    },
+    "tabler_supermarket.png": {
+      "slug": "tabler_supermarket",
+      "filename": "tabler_supermarket.png",
+      "name": "超市",
+      "tabler": "basket",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_supermarket.png"
+    },
+    "tabler_convenience_store.png": {
+      "slug": "tabler_convenience_store",
+      "filename": "tabler_convenience_store.png",
+      "name": "便利店",
+      "tabler": "building-store",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_convenience_store.png"
+    },
+    "tabler_high_speed_rail.png": {
+      "slug": "tabler_high_speed_rail",
+      "filename": "tabler_high_speed_rail.png",
+      "name": "高铁",
+      "tabler": "train",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_high_speed_rail.png"
+    },
+    "tabler_flight_ticket.png": {
+      "slug": "tabler_flight_ticket",
+      "filename": "tabler_flight_ticket.png",
+      "name": "机票",
+      "tabler": "plane-departure",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_flight_ticket.png"
+    },
+    "tabler_transit.png": {
+      "slug": "tabler_transit",
+      "filename": "tabler_transit.png",
+      "name": "出行",
+      "tabler": "route",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_transit.png"
+    },
+    "tabler_car_wash.png": {
+      "slug": "tabler_car_wash",
+      "filename": "tabler_car_wash.png",
+      "name": "洗车",
+      "tabler": "wash-eco",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_car_wash.png"
+    },
+    "tabler_car_maintenance.png": {
+      "slug": "tabler_car_maintenance",
+      "filename": "tabler_car_maintenance.png",
+      "name": "汽车保养",
+      "tabler": "car-lifter",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_car_maintenance.png"
+    },
+    "tabler_car_care.png": {
+      "slug": "tabler_car_care",
+      "filename": "tabler_car_care.png",
+      "name": "养车",
+      "tabler": "car-4wd",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_car_care.png"
+    },
+    "tabler_ev_charger.png": {
+      "slug": "tabler_ev_charger",
+      "filename": "tabler_ev_charger.png",
+      "name": "充电桩",
+      "tabler": "charging-pile",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_ev_charger.png"
+    },
+    "tabler_highway_etc.png": {
+      "slug": "tabler_highway_etc",
+      "filename": "tabler_highway_etc.png",
+      "name": "高速ETC",
+      "tabler": "road",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_highway_etc.png"
+    },
+    "tabler_housing.png": {
+      "slug": "tabler_housing",
+      "filename": "tabler_housing.png",
+      "name": "住房",
+      "tabler": "home",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_housing.png"
+    },
+    "tabler_home_living.png": {
+      "slug": "tabler_home_living",
+      "filename": "tabler_home_living.png",
+      "name": "居家",
+      "tabler": "home-heart",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_home_living.png"
+    },
+    "tabler_rent_house.png": {
+      "slug": "tabler_rent_house",
+      "filename": "tabler_rent_house.png",
+      "name": "租房",
+      "tabler": "home-key",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_rent_house.png"
+    },
+    "tabler_moving.png": {
+      "slug": "tabler_moving",
+      "filename": "tabler_moving.png",
+      "name": "搬家",
+      "tabler": "home-move",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_moving.png"
+    },
+    "tabler_home_repair.png": {
+      "slug": "tabler_home_repair",
+      "filename": "tabler_home_repair.png",
+      "name": "家政维修",
+      "tabler": "home-cog",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_home_repair.png"
+    },
+    "tabler_housekeeping.png": {
+      "slug": "tabler_housekeeping",
+      "filename": "tabler_housekeeping.png",
+      "name": "家政保洁",
+      "tabler": "home-hand",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_housekeeping.png"
+    },
+    "tabler_repair.png": {
+      "slug": "tabler_repair",
+      "filename": "tabler_repair.png",
+      "name": "维修",
+      "tabler": "tools",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_repair.png"
+    },
+    "tabler_utilities.png": {
+      "slug": "tabler_utilities",
+      "filename": "tabler_utilities.png",
+      "name": "水电",
+      "tabler": "bolt",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_utilities.png"
+    },
+    "tabler_internet_fee.png": {
+      "slug": "tabler_internet_fee",
+      "filename": "tabler_internet_fee.png",
+      "name": "网费",
+      "tabler": "wifi",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_internet_fee.png"
+    },
+    "tabler_daily_use.png": {
+      "slug": "tabler_daily_use",
+      "filename": "tabler_daily_use.png",
+      "name": "日用",
+      "tabler": "shopping-bag",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_daily_use.png"
+    },
+    "tabler_online_shopping.png": {
+      "slug": "tabler_online_shopping",
+      "filename": "tabler_online_shopping.png",
+      "name": "网购",
+      "tabler": "package",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_online_shopping.png"
+    },
+    "tabler_window_shopping.png": {
+      "slug": "tabler_window_shopping",
+      "filename": "tabler_window_shopping.png",
+      "name": "逛街",
+      "tabler": "shopping-cart",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_window_shopping.png"
+    },
+    "tabler_mail_post.png": {
+      "slug": "tabler_mail_post",
+      "filename": "tabler_mail_post.png",
+      "name": "邮寄",
+      "tabler": "mail",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_mail_post.png"
+    },
+    "tabler_express_delivery.png": {
+      "slug": "tabler_express_delivery",
+      "filename": "tabler_express_delivery.png",
+      "name": "同城闪送",
+      "tabler": "truck-delivery",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_express_delivery.png"
+    },
+    "tabler_parenting.png": {
+      "slug": "tabler_parenting",
+      "filename": "tabler_parenting.png",
+      "name": "育儿",
+      "tabler": "baby-carriage",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_parenting.png"
+    },
+    "tabler_maternity.png": {
+      "slug": "tabler_maternity",
+      "filename": "tabler_maternity.png",
+      "name": "母婴",
+      "tabler": "diaper",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_maternity.png"
+    },
+    "tabler_pet_vet.png": {
+      "slug": "tabler_pet_vet",
+      "filename": "tabler_pet_vet.png",
+      "name": "宠物医疗",
+      "tabler": "first-aid-kit",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_pet_vet.png"
+    },
+    "tabler_pet_grooming.png": {
+      "slug": "tabler_pet_grooming",
+      "filename": "tabler_pet_grooming.png",
+      "name": "宠物美容",
+      "tabler": "scissors",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_pet_grooming.png"
+    },
+    "tabler_pet_bowl.png": {
+      "slug": "tabler_pet_bowl",
+      "filename": "tabler_pet_bowl.png",
+      "name": "宠物用品",
+      "tabler": "dog-bowl",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_pet_bowl.png"
+    },
+    "tabler_dog_walk.png": {
+      "slug": "tabler_dog_walk",
+      "filename": "tabler_dog_walk.png",
+      "name": "遛狗",
+      "tabler": "dog",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_dog_walk.png"
+    },
+    "tabler_skincare.png": {
+      "slug": "tabler_skincare",
+      "filename": "tabler_skincare.png",
+      "name": "护肤",
+      "tabler": "droplet",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_skincare.png"
+    },
+    "tabler_personal_care.png": {
+      "slug": "tabler_personal_care",
+      "filename": "tabler_personal_care.png",
+      "name": "洗护",
+      "tabler": "wash",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_personal_care.png"
+    },
+    "tabler_dry_clean.png": {
+      "slug": "tabler_dry_clean",
+      "filename": "tabler_dry_clean.png",
+      "name": "干洗",
+      "tabler": "hanger",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_dry_clean.png"
+    },
+    "tabler_accessories.png": {
+      "slug": "tabler_accessories",
+      "filename": "tabler_accessories.png",
+      "name": "饰品",
+      "tabler": "diamond",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_accessories.png"
+    },
+    "tabler_sunglasses.png": {
+      "slug": "tabler_sunglasses",
+      "filename": "tabler_sunglasses.png",
+      "name": "墨镜",
+      "tabler": "sunglasses",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_sunglasses.png"
+    },
+    "tabler_optometry.png": {
+      "slug": "tabler_optometry",
+      "filename": "tabler_optometry.png",
+      "name": "配镜",
+      "tabler": "eyeglass-2",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_optometry.png"
+    },
+    "tabler_subscription.png": {
+      "slug": "tabler_subscription",
+      "filename": "tabler_subscription.png",
+      "name": "会员订阅",
+      "tabler": "repeat",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_subscription.png"
+    },
+    "tabler_ai_tools.png": {
+      "slug": "tabler_ai_tools",
+      "filename": "tabler_ai_tools.png",
+      "name": "AI工具",
+      "tabler": "ai",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_ai_tools.png"
+    },
+    "tabler_cloud_service.png": {
+      "slug": "tabler_cloud_service",
+      "filename": "tabler_cloud_service.png",
+      "name": "云服务",
+      "tabler": "cloud",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_cloud_service.png"
+    },
+    "tabler_server_domain.png": {
+      "slug": "tabler_server_domain",
+      "filename": "tabler_server_domain.png",
+      "name": "域名服务器",
+      "tabler": "server",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_server_domain.png"
+    },
+    "tabler_tech_accessories.png": {
+      "slug": "tabler_tech_accessories",
+      "filename": "tabler_tech_accessories.png",
+      "name": "数码配件",
+      "tabler": "usb",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_tech_accessories.png"
+    },
+    "tabler_tablet.png": {
+      "slug": "tabler_tablet",
+      "filename": "tabler_tablet.png",
+      "name": "平板",
+      "tabler": "device-tablet",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_tablet.png"
+    },
+    "tabler_smartwatch.png": {
+      "slug": "tabler_smartwatch",
+      "filename": "tabler_smartwatch.png",
+      "name": "智能手表",
+      "tabler": "device-watch",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_smartwatch.png"
+    },
+    "tabler_laptop.png": {
+      "slug": "tabler_laptop",
+      "filename": "tabler_laptop.png",
+      "name": "笔记本",
+      "tabler": "device-laptop",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_laptop.png"
+    },
+    "tabler_projector.png": {
+      "slug": "tabler_projector",
+      "filename": "tabler_projector.png",
+      "name": "投影仪",
+      "tabler": "device-projector",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_projector.png"
+    },
+    "tabler_game_topup.png": {
+      "slug": "tabler_game_topup",
+      "filename": "tabler_game_topup.png",
+      "name": "游戏充值",
+      "tabler": "device-gamepad-2",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_game_topup.png"
+    },
+    "tabler_drama_game.png": {
+      "slug": "tabler_drama_game",
+      "filename": "tabler_drama_game.png",
+      "name": "剧本杀",
+      "tabler": "masks-theater",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_drama_game.png"
+    },
+    "tabler_board_game.png": {
+      "slug": "tabler_board_game",
+      "filename": "tabler_board_game.png",
+      "name": "桌游",
+      "tabler": "meeple",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_board_game.png"
+    },
+    "tabler_designer_toy.png": {
+      "slug": "tabler_designer_toy",
+      "filename": "tabler_designer_toy.png",
+      "name": "潮玩",
+      "tabler": "lego",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_designer_toy.png"
+    },
+    "tabler_puzzle.png": {
+      "slug": "tabler_puzzle",
+      "filename": "tabler_puzzle.png",
+      "name": "拼图",
+      "tabler": "puzzle",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_puzzle.png"
+    },
+    "tabler_chess.png": {
+      "slug": "tabler_chess",
+      "filename": "tabler_chess.png",
+      "name": "棋牌",
+      "tabler": "chess",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_chess.png"
+    },
+    "tabler_bowling.png": {
+      "slug": "tabler_bowling",
+      "filename": "tabler_bowling.png",
+      "name": "保龄球",
+      "tabler": "bowling",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_bowling.png"
+    },
+    "tabler_ping_pong.png": {
+      "slug": "tabler_ping_pong",
+      "filename": "tabler_ping_pong.png",
+      "name": "桌球",
+      "tabler": "ping-pong",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_ping_pong.png"
+    },
+    "tabler_photography.png": {
+      "slug": "tabler_photography",
+      "filename": "tabler_photography.png",
+      "name": "摄影",
+      "tabler": "camera",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_photography.png"
+    },
+    "tabler_drone.png": {
+      "slug": "tabler_drone",
+      "filename": "tabler_drone.png",
+      "name": "无人机",
+      "tabler": "drone",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_drone.png"
+    },
+    "tabler_instrument.png": {
+      "slug": "tabler_instrument",
+      "filename": "tabler_instrument.png",
+      "name": "乐器",
+      "tabler": "music",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_instrument.png"
+    },
+    "tabler_vinyl.png": {
+      "slug": "tabler_vinyl",
+      "filename": "tabler_vinyl.png",
+      "name": "黑胶唱片",
+      "tabler": "vinyl",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_vinyl.png"
+    },
+    "tabler_concert.png": {
+      "slug": "tabler_concert",
+      "filename": "tabler_concert.png",
+      "name": "演唱会",
+      "tabler": "microphone-2",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_concert.png"
+    },
+    "tabler_theater_show.png": {
+      "slug": "tabler_theater_show",
+      "filename": "tabler_theater_show.png",
+      "name": "话剧",
+      "tabler": "theater",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_theater_show.png"
+    },
+    "tabler_museum.png": {
+      "slug": "tabler_museum",
+      "filename": "tabler_museum.png",
+      "name": "博物馆",
+      "tabler": "building-pavilion",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_museum.png"
+    },
+    "tabler_theme_park.png": {
+      "slug": "tabler_theme_park",
+      "filename": "tabler_theme_park.png",
+      "name": "游乐园",
+      "tabler": "building-carousel",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_theme_park.png"
+    },
+    "tabler_flowers.png": {
+      "slug": "tabler_flowers",
+      "filename": "tabler_flowers.png",
+      "name": "鲜花",
+      "tabler": "flower",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_flowers.png"
+    },
+    "tabler_floristry.png": {
+      "slug": "tabler_floristry",
+      "filename": "tabler_floristry.png",
+      "name": "花艺",
+      "tabler": "plant-2",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_floristry.png"
+    },
+    "tabler_pilates.png": {
+      "slug": "tabler_pilates",
+      "filename": "tabler_pilates.png",
+      "name": "普拉提",
+      "tabler": "stretching",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_pilates.png"
+    },
+    "tabler_personal_trainer.png": {
+      "slug": "tabler_personal_trainer",
+      "filename": "tabler_personal_trainer.png",
+      "name": "私教",
+      "tabler": "exercise-ball",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_personal_trainer.png"
+    },
+    "tabler_mountaineering.png": {
+      "slug": "tabler_mountaineering",
+      "filename": "tabler_mountaineering.png",
+      "name": "登山",
+      "tabler": "mountain",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_mountaineering.png"
+    },
+    "tabler_campsite.png": {
+      "slug": "tabler_campsite",
+      "filename": "tabler_campsite.png",
+      "name": "野营",
+      "tabler": "campfire",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_campsite.png"
+    },
+    "tabler_scuba_tank.png": {
+      "slug": "tabler_scuba_tank",
+      "filename": "tabler_scuba_tank.png",
+      "name": "潜水装备",
+      "tabler": "scuba-diving-tank",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_scuba_tank.png"
+    },
+    "tabler_helmet.png": {
+      "slug": "tabler_helmet",
+      "filename": "tabler_helmet.png",
+      "name": "骑行装备",
+      "tabler": "helmet",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_helmet.png"
+    },
+    "tabler_health_checkup.png": {
+      "slug": "tabler_health_checkup",
+      "filename": "tabler_health_checkup.png",
+      "name": "体检",
+      "tabler": "heart-rate-monitor",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_health_checkup.png"
+    },
+    "tabler_dental.png": {
+      "slug": "tabler_dental",
+      "filename": "tabler_dental.png",
+      "name": "牙科",
+      "tabler": "dental",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_dental.png"
+    },
+    "tabler_eye_care.png": {
+      "slug": "tabler_eye_care",
+      "filename": "tabler_eye_care.png",
+      "name": "眼科",
+      "tabler": "eye",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_eye_care.png"
+    },
+    "tabler_counseling.png": {
+      "slug": "tabler_counseling",
+      "filename": "tabler_counseling.png",
+      "name": "心理咨询",
+      "tabler": "brain",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_counseling.png"
+    },
+    "tabler_medicine_fee.png": {
+      "slug": "tabler_medicine_fee",
+      "filename": "tabler_medicine_fee.png",
+      "name": "医药费",
+      "tabler": "pills",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_medicine_fee.png"
+    },
+    "tabler_tcm.png": {
+      "slug": "tabler_tcm",
+      "filename": "tabler_tcm.png",
+      "name": "保健按摩",
+      "tabler": "massage",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_tcm.png"
+    },
+    "tabler_office.png": {
+      "slug": "tabler_office",
+      "filename": "tabler_office.png",
+      "name": "办公",
+      "tabler": "briefcase",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_office.png"
+    },
+    "tabler_stationery.png": {
+      "slug": "tabler_stationery",
+      "filename": "tabler_stationery.png",
+      "name": "办公文具",
+      "tabler": "pencil",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_stationery.png"
+    },
+    "tabler_books.png": {
+      "slug": "tabler_books",
+      "filename": "tabler_books.png",
+      "name": "书本",
+      "tabler": "books",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_books.png"
+    },
+    "tabler_reading.png": {
+      "slug": "tabler_reading",
+      "filename": "tabler_reading.png",
+      "name": "阅读",
+      "tabler": "book",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_reading.png"
+    },
+    "tabler_ebook.png": {
+      "slug": "tabler_ebook",
+      "filename": "tabler_ebook.png",
+      "name": "电子书",
+      "tabler": "notebook",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_ebook.png"
+    },
+    "tabler_certification.png": {
+      "slug": "tabler_certification",
+      "filename": "tabler_certification.png",
+      "name": "考证",
+      "tabler": "file-certificate",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_certification.png"
+    },
+    "tabler_language_study.png": {
+      "slug": "tabler_language_study",
+      "filename": "tabler_language_study.png",
+      "name": "外语",
+      "tabler": "language",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_language_study.png"
+    },
+    "tabler_investment.png": {
+      "slug": "tabler_investment",
+      "filename": "tabler_investment.png",
+      "name": "投资",
+      "tabler": "trending-up",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_investment.png"
+    },
+    "tabler_dividend.png": {
+      "slug": "tabler_dividend",
+      "filename": "tabler_dividend.png",
+      "name": "分红",
+      "tabler": "chart-pie",
+      "type": "收入",
+      "url": "https://local.tabler.icons/tabler_dividend.png"
+    },
+    "tabler_auto_invest.png": {
+      "slug": "tabler_auto_invest",
+      "filename": "tabler_auto_invest.png",
+      "name": "定投",
+      "tabler": "chart-area-line",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_auto_invest.png"
+    },
+    "tabler_saving_pig.png": {
+      "slug": "tabler_saving_pig",
+      "filename": "tabler_saving_pig.png",
+      "name": "攒钱",
+      "tabler": "pig-money",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_saving_pig.png"
+    },
+    "tabler_part_time.png": {
+      "slug": "tabler_part_time",
+      "filename": "tabler_part_time.png",
+      "name": "兼职",
+      "tabler": "coin-yuan",
+      "type": "收入",
+      "url": "https://local.tabler.icons/tabler_part_time.png"
+    },
+    "tabler_side_hustle.png": {
+      "slug": "tabler_side_hustle",
+      "filename": "tabler_side_hustle.png",
+      "name": "副业",
+      "tabler": "briefcase-2",
+      "type": "收入",
+      "url": "https://local.tabler.icons/tabler_side_hustle.png"
+    },
+    "tabler_side_income.png": {
+      "slug": "tabler_side_income",
+      "filename": "tabler_side_income.png",
+      "name": "外快",
+      "tabler": "cash-banknote",
+      "type": "收入",
+      "url": "https://local.tabler.icons/tabler_side_income.png"
+    },
+    "tabler_royalty.png": {
+      "slug": "tabler_royalty",
+      "filename": "tabler_royalty.png",
+      "name": "稿费",
+      "tabler": "ballpen",
+      "type": "收入",
+      "url": "https://local.tabler.icons/tabler_royalty.png"
+    },
+    "tabler_reimburse.png": {
+      "slug": "tabler_reimburse",
+      "filename": "tabler_reimburse.png",
+      "name": "报销",
+      "tabler": "receipt-yuan",
+      "type": "收入",
+      "url": "https://local.tabler.icons/tabler_reimburse.png"
+    },
+    "tabler_secondhand.png": {
+      "slug": "tabler_secondhand",
+      "filename": "tabler_secondhand.png",
+      "name": "二手",
+      "tabler": "recycle",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_secondhand.png"
+    },
+    "tabler_cash_gift.png": {
+      "slug": "tabler_cash_gift",
+      "filename": "tabler_cash_gift.png",
+      "name": "礼金",
+      "tabler": "gift-card",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_cash_gift.png"
+    },
+    "tabler_send_red_packet.png": {
+      "slug": "tabler_send_red_packet",
+      "filename": "tabler_send_red_packet.png",
+      "name": "发红包",
+      "tabler": "gift",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_send_red_packet.png"
+    },
+    "tabler_wedding_gift.png": {
+      "slug": "tabler_wedding_gift",
+      "filename": "tabler_wedding_gift.png",
+      "name": "随礼",
+      "tabler": "heart-handshake",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_wedding_gift.png"
+    },
+    "tabler_parents_care.png": {
+      "slug": "tabler_parents_care",
+      "filename": "tabler_parents_care.png",
+      "name": "孝敬父母",
+      "tabler": "users-heart",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_parents_care.png"
+    },
+    "tabler_donation.png": {
+      "slug": "tabler_donation",
+      "filename": "tabler_donation.png",
+      "name": "捐款",
+      "tabler": "heart-plus",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_donation.png"
+    },
+    "tabler_charity.png": {
+      "slug": "tabler_charity",
+      "filename": "tabler_charity.png",
+      "name": "公益",
+      "tabler": "ribbon-health",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_charity.png"
+    },
+    "tabler_business_trip.png": {
+      "slug": "tabler_business_trip",
+      "filename": "tabler_business_trip.png",
+      "name": "差旅",
+      "tabler": "luggage",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_business_trip.png"
+    },
+    "tabler_taxes.png": {
+      "slug": "tabler_taxes",
+      "filename": "tabler_taxes.png",
+      "name": "税费",
+      "tabler": "receipt-tax",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_taxes.png"
+    },
+    "tabler_income_tax.png": {
+      "slug": "tabler_income_tax",
+      "filename": "tabler_income_tax.png",
+      "name": "个税",
+      "tabler": "percentage",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_income_tax.png"
+    },
+    "tabler_fine.png": {
+      "slug": "tabler_fine",
+      "filename": "tabler_fine.png",
+      "name": "罚款",
+      "tabler": "receipt-refund",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_fine.png"
+    },
+    "tabler_legal_advice.png": {
+      "slug": "tabler_legal_advice",
+      "filename": "tabler_legal_advice.png",
+      "name": "法律咨询",
+      "tabler": "scale",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_legal_advice.png"
+    },
+    "tabler_notary.png": {
+      "slug": "tabler_notary",
+      "filename": "tabler_notary.png",
+      "name": "公证",
+      "tabler": "gavel",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_notary.png"
+    },
+    "tabler_borrow_in.png": {
+      "slug": "tabler_borrow_in",
+      "filename": "tabler_borrow_in.png",
+      "name": "借入",
+      "tabler": "arrow-down-left",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_borrow_in.png"
+    },
+    "tabler_lend_out.png": {
+      "slug": "tabler_lend_out",
+      "filename": "tabler_lend_out.png",
+      "name": "借出",
+      "tabler": "arrow-up-right",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_lend_out.png"
+    },
+    "tabler_repayment.png": {
+      "slug": "tabler_repayment",
+      "filename": "tabler_repayment.png",
+      "name": "还款",
+      "tabler": "credit-card-pay",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_repayment.png"
+    },
+    "tabler_refund.png": {
+      "slug": "tabler_refund",
+      "filename": "tabler_refund.png",
+      "name": "退款",
+      "tabler": "credit-card-refund",
+      "type": "收入",
+      "url": "https://local.tabler.icons/tabler_refund.png"
+    },
+    "tabler_return_goods.png": {
+      "slug": "tabler_return_goods",
+      "filename": "tabler_return_goods.png",
+      "name": "退货",
+      "tabler": "package-export",
+      "type": "收入",
+      "url": "https://local.tabler.icons/tabler_return_goods.png"
+    },
+    "tabler_installment.png": {
+      "slug": "tabler_installment",
+      "filename": "tabler_installment.png",
+      "name": "分期",
+      "tabler": "calendar-dollar",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_installment.png"
+    },
+    "tabler_balance.png": {
+      "slug": "tabler_balance",
+      "filename": "tabler_balance.png",
+      "name": "余额",
+      "tabler": "wallet",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_balance.png"
+    },
+    "tabler_team_building.png": {
+      "slug": "tabler_team_building",
+      "filename": "tabler_team_building.png",
+      "name": "团建",
+      "tabler": "confetti",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_team_building.png"
+    },
+    "tabler_birthday_party.png": {
+      "slug": "tabler_birthday_party",
+      "filename": "tabler_birthday_party.png",
+      "name": "庆生",
+      "tabler": "balloon",
+      "type": "支出",
+      "url": "https://local.tabler.icons/tabler_birthday_party.png"
+    },
+    "tabler_bookmark.png": {
+      "slug": "tabler_bookmark",
+      "filename": "tabler_bookmark.png",
+      "name": "书签",
+      "tabler": "bookmark",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_bookmark.png"
+    },
+    "tabler_starred.png": {
+      "slug": "tabler_starred",
+      "filename": "tabler_starred.png",
+      "name": "星标",
+      "tabler": "star",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_starred.png"
+    },
+    "tabler_tag.png": {
+      "slug": "tabler_tag",
+      "filename": "tabler_tag.png",
+      "name": "标签",
+      "tabler": "tags",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_tag.png"
+    },
+    "tabler_wishlist.png": {
+      "slug": "tabler_wishlist",
+      "filename": "tabler_wishlist.png",
+      "name": "心愿",
+      "tabler": "sparkles",
+      "type": "通用",
+      "url": "https://local.tabler.icons/tabler_wishlist.png"
+    }
+  }
+}

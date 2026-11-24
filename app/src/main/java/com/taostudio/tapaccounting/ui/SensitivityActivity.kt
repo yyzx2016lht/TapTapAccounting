@@ -171,7 +171,7 @@ class SensitivityActivity : AppCompatActivity() {
         // 让包含开关的整行都可点击
         makeSwitchRowsClickable()
 
-        switchFlipEnable.post { showInitialOnboardingIfNeeded() }
+        switchTapEnable.post { showInitialOnboardingIfNeeded() }
     }
 
     private fun initGestureSwitches() {
@@ -186,6 +186,7 @@ class SensitivityActivity : AppCompatActivity() {
         switchFlipEnable.isChecked = Prefs.isFlipEnabled(this)
         updateGestureDependentSections()
         switchFlipEnable.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingUi) return@setOnCheckedChangeListener
             Prefs.setFlipEnabled(this, isChecked)
             updateGestureDependentSections()
             val intent = Intent(this, OverlayService::class.java).apply {
@@ -204,6 +205,7 @@ class SensitivityActivity : AppCompatActivity() {
         switchTapEnable.isChecked = Prefs.isDoubleTapEnabled(this)
         updateGestureDependentSections()
         switchTapEnable.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingUi) return@setOnCheckedChangeListener
             Prefs.setDoubleTapEnabled(this, isChecked)
             updateGestureDependentSections()
             val intent = Intent(this, OverlayService::class.java).apply {
@@ -535,7 +537,7 @@ class SensitivityActivity : AppCompatActivity() {
                 .inflate(R.layout.item_dialog_option_picker, parent, false)
             val titleView = view.findViewById<TextView>(R.id.tv_option_title)
             val subtitleView = view.findViewById<TextView>(R.id.tv_option_subtitle)
-            val checkView = view.findViewById<TextView>(R.id.tv_option_check)
+            val checkView = view.findViewById<ImageView>(R.id.iv_option_check)
             val riskView = view.findViewById<TextView>(R.id.tv_option_risk)
 
             val item = getItem(position)
@@ -658,6 +660,18 @@ class SensitivityActivity : AppCompatActivity() {
         super.onResume()
         EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
         KeepAliveDiagnostics.logSnapshot(this, "sensitivity-onResume")
+        isUpdatingUi = true
+        switchTapEnable.isChecked = Prefs.isDoubleTapEnabled(this)
+        switchFlipEnable.isChecked = Prefs.isFlipEnabled(this)
+        isUpdatingUi = false
+        updateGestureDependentSections()
+        loadData()
+        if (::tvTapModelName.isInitialized) {
+            tvTapModelName.text = TapModel.resolve(this).displayName
+        }
+        if (::tvTapActionDoubleName.isInitialized) {
+            tvTapActionDoubleName.text = getVisibleTapActionName(Prefs.getTapActionDouble(this))
+        }
         // 刷新无障碍服务和通知状态
         val tvAccessibilityStatus = findViewById<TextView>(R.id.tv_accessibility_status)
         val btnAccessibility = findViewById<View>(R.id.btn_accessibility_service)

@@ -43,6 +43,18 @@
     <color name="income_color">#4ADE80</color>
     <color name="income_soft">#16291D</color>
 
+    <!-- Category icon pastel palette (Mode B: dark mode) -->
+    <color name="cat_pastel_terracotta_fg">#F08A65</color>
+    <color name="cat_pastel_terracotta_bg">#2D1D18</color>
+    <color name="cat_pastel_slate_blue_fg">#6EB0DE</color>
+    <color name="cat_pastel_slate_blue_bg">#18242E</color>
+    <color name="cat_pastel_amber_fg">#E2A94F</color>
+    <color name="cat_pastel_amber_bg">#2B2316</color>
+    <color name="cat_pastel_plum_fg">#DC82AD</color>
+    <color name="cat_pastel_plum_bg">#2C1B24</color>
+    <color name="cat_pastel_sage_fg">#4DB8AC</color>
+    <color name="cat_pastel_sage_bg">#162927</color>
+
     <!-- Semantic feedback -->
     <color name="warning_color">#FBBF24</color>
     <color name="warning_soft">#2B2214</color>

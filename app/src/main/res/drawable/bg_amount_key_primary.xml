@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 确定键：鼠尾草青完成态，弱化于「保存并记账」主按钮，避免两个巨大纯黑块雷同 -->
+<!-- 确定/= 键：曜石墨黑主按钮，与 AI 鼠尾草绿彻底解耦 -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="@color/ai_accent_soft">
+    android:color="@color/key_confirm_ripple">
     <item>
         <shape>
-            <solid android:color="@color/ai_accent" />
-            <stroke
-                android:width="1dp"
-                android:color="@color/ai_accent_border" />
+            <solid android:color="@color/brand_primary" />
             <corners android:radius="14dp" />
         </shape>
     </item>

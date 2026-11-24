@@ -63,7 +63,7 @@
                 android:contentDescription="@string/ai_panel_collapse"
                 android:padding="7dp"
                 android:src="@drawable/ic_ai_minimize"
-                app:tint="#98A5B6" />
+                app:tint="@color/text_tertiary" />
 
             <ImageView
                 android:id="@+id/btn_close"
@@ -74,13 +74,13 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:padding="7dp"
                 android:src="@drawable/ic_close"
-                app:tint="#98A5B6" />
+                app:tint="@color/text_tertiary" />
         </RelativeLayout>
 
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#EDF1F6" />
+            android:background="@color/divider_soft" />
 
         <LinearLayout
             android:id="@+id/layout_input"
@@ -107,8 +107,8 @@
                 android:paddingTop="13dp"
                 android:paddingBottom="13dp"
                 android:scrollbars="vertical"
-                android:textColor="#22324A"
-                android:textColorHint="#97A5B8"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_tertiary"
                 android:textSize="14sp" />
 
             <LinearLayout
@@ -131,7 +131,7 @@
                         android:layout_height="22dp"
                         android:layout_gravity="center"
                         android:src="@drawable/ic_mic"
-                        app:tint="#4B74F0" />
+                        app:tint="@color/ai_accent" />
                 </FrameLayout>
 
                 <com.google.android.material.button.MaterialButton
@@ -145,6 +145,7 @@
                     android:insetBottom="0dp"
                     android:text="@string/smart_recognition"
                     android:textAllCaps="false"
+                    android:textColor="@color/on_brand_primary"
                     android:textSize="14sp"
                     android:textStyle="bold"
                     app:cornerRadius="14dp"
@@ -181,7 +182,7 @@
                 android:id="@+id/progress_ai_loading"
                 android:layout_width="30dp"
                 android:layout_height="30dp"
-                android:indeterminateTint="#4B74F0" />
+                android:indeterminateTint="@color/ai_accent" />
 
             <TextView
                 android:id="@+id/tv_thinking_log"
@@ -190,7 +191,7 @@
                 android:layout_marginTop="10dp"
                 android:gravity="center"
                 android:text="@string/analyzing"
-                android:textColor="#4B74F0"
+                android:textColor="@color/ai_accent"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -206,7 +207,7 @@
                 android:paddingEnd="4dp"
                 android:paddingBottom="2dp"
                 android:text=""
-                android:textColor="#4B74F0"
+                android:textColor="@color/ai_accent"
                 android:textSize="14sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
@@ -304,7 +305,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="¥0.00"
-                    android:textColor="#E65A75"
+                    android:textColor="@color/expense_color"
                     android:textSize="22sp"
                     android:textStyle="bold" />
 
@@ -314,7 +315,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                 android:text="分类：吃的-三餐"
-                    android:textColor="#203049"
+                    android:textColor="@color/text_primary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
@@ -325,7 +326,7 @@
                     android:layout_marginTop="4dp"
                     android:lineSpacingExtra="2dp"
                     android:text="豆浆油条 · 微信支付"
-                    android:textColor="#718197"
+                    android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
 
                 <TextView
@@ -334,7 +335,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="账户：微信钱包"
-                    android:textColor="#56667D"
+                    android:textColor="@color/text_secondary"
                     android:textSize="13sp" />
             </LinearLayout>
 
@@ -344,7 +345,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="时间：2026-02-15 12:00"
-                android:textColor="#7D8DA4"
+                android:textColor="@color/text_tertiary"
                 android:textSize="12sp" />
 
             <com.google.android.material.button.MaterialButton
@@ -358,6 +359,7 @@
                 android:insetBottom="0dp"
                 android:text="@string/confirm_fill_book"
                 android:textAllCaps="false"
+                android:textColor="@color/on_brand_primary"
                 android:textSize="14sp"
                 android:textStyle="bold"
                 app:cornerRadius="14dp" />

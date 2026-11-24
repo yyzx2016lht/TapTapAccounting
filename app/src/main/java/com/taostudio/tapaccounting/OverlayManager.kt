@@ -49,7 +49,7 @@ import java.util.Locale
 
 class OverlayManager(private val ctx: Context) {
     companion object {
-        private const val OVERLAY_FINAL_Y_DP = 48f
+        private const val OVERLAY_FINAL_Y_DP = 18f
         private const val OVERLAY_ENTER_DURATION_MS = 285L
         private const val OVERLAY_EXIT_DURATION_MS = 190L
         private const val OVERLAY_VISIBILITY_DURATION_MS = 170L
@@ -311,7 +311,7 @@ class OverlayManager(private val ctx: Context) {
         }
         overlayView = LayoutInflater.from(themeContext).inflate(R.layout.layout_floating_window, null)
         overlayHiddenForPicker = false
-        // 悬浮窗离底 48dp，不是贴边 BottomSheet：四角统一用 28dp 设计 token，
+        // 悬浮窗离底 18dp，贴近拇指且保留底部呼吸感：四角统一用 28dp 设计 token，
         // 不要再硬写 24dp 造成与把手/卡片风格不一致。
         val overlayCornerRadius =
             ctx.resources.getDimension(R.dimen.dialog_bottom_sheet_top_radius)
@@ -324,7 +324,7 @@ class OverlayManager(private val ctx: Context) {
         overlayParams = WindowManager.LayoutParams().apply {
             val metrics = ctx.resources.displayMetrics
             width = minOf(
-                (metrics.widthPixels * 0.92f).toInt(),
+                (metrics.widthPixels * 0.94f).toInt(),
                 (440f * metrics.density + 0.5f).toInt(),
             )
             height = WindowManager.LayoutParams.WRAP_CONTENT
@@ -1327,7 +1327,7 @@ class OverlayManager(private val ctx: Context) {
         val params = overlayParams ?: return
         val metrics = ctx.resources.displayMetrics
         params.width = minOf(
-            (metrics.widthPixels * 0.92f).toInt(),
+            (metrics.widthPixels * 0.94f).toInt(),
             (440f * metrics.density + 0.5f).toInt(),
         )
         params.y = overlayFinalY()

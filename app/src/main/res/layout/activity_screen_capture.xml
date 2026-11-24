@@ -10,7 +10,8 @@
         android:layout_width="match_parent"
         android:layout_height="2dp"
         android:layout_gravity="top"
-        android:background="#807C9FF8"
+        android:alpha="0.5"
+        android:background="@color/ai_accent"
         android:translationY="0dp" />
 
     <!-- 中心卡片，初始 alpha=0 scaleX/Y=0.85，入场动画由代码驱动 -->
@@ -34,7 +35,7 @@
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:indeterminate="true"
-            android:indeterminateTint="#7C9FF8" />
+            android:indeterminateTint="@color/ai_accent" />
 
         <TextView
             android:id="@+id/tv_capture_status"

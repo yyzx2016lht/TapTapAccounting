@@ -80,12 +80,12 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
 
     private fun setupProfileInsets(root: View) {
         val statusSpacer = root.findViewById<View>(R.id.view_profile_status_spacer)
-        val scroll = findProfileScrollContainer(root)
+        val scroll = root.findViewById<NestedScrollView>(R.id.nsv_profile) ?: findProfileScrollContainer(root)
         statusSpacer?.let { com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.bindStatusBarSpacer(it) }
         scroll?.let {
             com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(
                 it,
-                extraBottomPx = (112f * resources.displayMetrics.density).toInt()
+                extraBottomPx = (8f * resources.displayMetrics.density).toInt()
             )
         }
     }
@@ -151,7 +151,10 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         super.onHiddenChanged(hidden)
         if (!hidden) {
             applyProfileStatusBarStyle()
-            rootRef?.let { refreshHomeTrendCardSwitch(it) }
+            rootRef?.let {
+                ViewCompat.requestApplyInsets(it)
+                refreshHomeTrendCardSwitch(it)
+            }
             refreshCaptureCenterEntryCount()
         }
     }

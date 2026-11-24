@@ -1702,5 +1702,660 @@
   {
     "icon": "http://res3.qianjiapp.com/cate_yuesao.png",
     "name": "月嫂"
+  },
+  {
+    "name": "餐饮",
+    "icon": "https://local.tabler.icons/tabler_dining.png",
+    "type": "支出"
+  },
+  {
+    "name": "买菜",
+    "icon": "https://local.tabler.icons/tabler_grocery.png",
+    "type": "支出"
+  },
+  {
+    "name": "茶饮",
+    "icon": "https://local.tabler.icons/tabler_bubble_tea.png",
+    "type": "支出"
+  },
+  {
+    "name": "甜品",
+    "icon": "https://local.tabler.icons/tabler_dessert.png",
+    "type": "支出"
+  },
+  {
+    "name": "烘焙",
+    "icon": "https://local.tabler.icons/tabler_bakery.png",
+    "type": "支出"
+  },
+  {
+    "name": "轻食",
+    "icon": "https://local.tabler.icons/tabler_light_meal.png",
+    "type": "支出"
+  },
+  {
+    "name": "沙拉",
+    "icon": "https://local.tabler.icons/tabler_salad.png",
+    "type": "支出"
+  },
+  {
+    "name": "快餐",
+    "icon": "https://local.tabler.icons/tabler_fast_food.png",
+    "type": "支出"
+  },
+  {
+    "name": "披萨",
+    "icon": "https://local.tabler.icons/tabler_pizza.png",
+    "type": "支出"
+  },
+  {
+    "name": "精酿",
+    "icon": "https://local.tabler.icons/tabler_craft_beer.png",
+    "type": "支出"
+  },
+  {
+    "name": "微醺",
+    "icon": "https://local.tabler.icons/tabler_cocktail.png",
+    "type": "支出"
+  },
+  {
+    "name": "聚餐",
+    "icon": "https://local.tabler.icons/tabler_champagne.png",
+    "type": "支出"
+  },
+  {
+    "name": "请客",
+    "icon": "https://local.tabler.icons/tabler_treat_meal.png",
+    "type": "支出"
+  },
+  {
+    "name": "饮品",
+    "icon": "https://local.tabler.icons/tabler_milkshake.png",
+    "type": "支出"
+  },
+  {
+    "name": "超市",
+    "icon": "https://local.tabler.icons/tabler_supermarket.png",
+    "type": "支出"
+  },
+  {
+    "name": "便利店",
+    "icon": "https://local.tabler.icons/tabler_convenience_store.png",
+    "type": "支出"
+  },
+  {
+    "name": "高铁",
+    "icon": "https://local.tabler.icons/tabler_high_speed_rail.png",
+    "type": "支出"
+  },
+  {
+    "name": "机票",
+    "icon": "https://local.tabler.icons/tabler_flight_ticket.png",
+    "type": "支出"
+  },
+  {
+    "name": "出行",
+    "icon": "https://local.tabler.icons/tabler_transit.png",
+    "type": "支出"
+  },
+  {
+    "name": "洗车",
+    "icon": "https://local.tabler.icons/tabler_car_wash.png",
+    "type": "支出"
+  },
+  {
+    "name": "汽车保养",
+    "icon": "https://local.tabler.icons/tabler_car_maintenance.png",
+    "type": "支出"
+  },
+  {
+    "name": "养车",
+    "icon": "https://local.tabler.icons/tabler_car_care.png",
+    "type": "支出"
+  },
+  {
+    "name": "充电桩",
+    "icon": "https://local.tabler.icons/tabler_ev_charger.png",
+    "type": "支出"
+  },
+  {
+    "name": "高速ETC",
+    "icon": "https://local.tabler.icons/tabler_highway_etc.png",
+    "type": "支出"
+  },
+  {
+    "name": "住房",
+    "icon": "https://local.tabler.icons/tabler_housing.png",
+    "type": "支出"
+  },
+  {
+    "name": "居家",
+    "icon": "https://local.tabler.icons/tabler_home_living.png",
+    "type": "支出"
+  },
+  {
+    "name": "租房",
+    "icon": "https://local.tabler.icons/tabler_rent_house.png",
+    "type": "支出"
+  },
+  {
+    "name": "搬家",
+    "icon": "https://local.tabler.icons/tabler_moving.png",
+    "type": "支出"
+  },
+  {
+    "name": "家政维修",
+    "icon": "https://local.tabler.icons/tabler_home_repair.png",
+    "type": "支出"
+  },
+  {
+    "name": "家政保洁",
+    "icon": "https://local.tabler.icons/tabler_housekeeping.png",
+    "type": "支出"
+  },
+  {
+    "name": "维修",
+    "icon": "https://local.tabler.icons/tabler_repair.png",
+    "type": "支出"
+  },
+  {
+    "name": "水电",
+    "icon": "https://local.tabler.icons/tabler_utilities.png",
+    "type": "支出"
+  },
+  {
+    "name": "网费",
+    "icon": "https://local.tabler.icons/tabler_internet_fee.png",
+    "type": "支出"
+  },
+  {
+    "name": "日用",
+    "icon": "https://local.tabler.icons/tabler_daily_use.png",
+    "type": "支出"
+  },
+  {
+    "name": "网购",
+    "icon": "https://local.tabler.icons/tabler_online_shopping.png",
+    "type": "支出"
+  },
+  {
+    "name": "逛街",
+    "icon": "https://local.tabler.icons/tabler_window_shopping.png",
+    "type": "支出"
+  },
+  {
+    "name": "邮寄",
+    "icon": "https://local.tabler.icons/tabler_mail_post.png",
+    "type": "支出"
+  },
+  {
+    "name": "同城闪送",
+    "icon": "https://local.tabler.icons/tabler_express_delivery.png",
+    "type": "支出"
+  },
+  {
+    "name": "育儿",
+    "icon": "https://local.tabler.icons/tabler_parenting.png",
+    "type": "支出"
+  },
+  {
+    "name": "母婴",
+    "icon": "https://local.tabler.icons/tabler_maternity.png",
+    "type": "支出"
+  },
+  {
+    "name": "宠物医疗",
+    "icon": "https://local.tabler.icons/tabler_pet_vet.png",
+    "type": "支出"
+  },
+  {
+    "name": "宠物美容",
+    "icon": "https://local.tabler.icons/tabler_pet_grooming.png",
+    "type": "支出"
+  },
+  {
+    "name": "宠物用品",
+    "icon": "https://local.tabler.icons/tabler_pet_bowl.png",
+    "type": "支出"
+  },
+  {
+    "name": "遛狗",
+    "icon": "https://local.tabler.icons/tabler_dog_walk.png",
+    "type": "支出"
+  },
+  {
+    "name": "护肤",
+    "icon": "https://local.tabler.icons/tabler_skincare.png",
+    "type": "支出"
+  },
+  {
+    "name": "洗护",
+    "icon": "https://local.tabler.icons/tabler_personal_care.png",
+    "type": "支出"
+  },
+  {
+    "name": "干洗",
+    "icon": "https://local.tabler.icons/tabler_dry_clean.png",
+    "type": "支出"
+  },
+  {
+    "name": "饰品",
+    "icon": "https://local.tabler.icons/tabler_accessories.png",
+    "type": "支出"
+  },
+  {
+    "name": "墨镜",
+    "icon": "https://local.tabler.icons/tabler_sunglasses.png",
+    "type": "支出"
+  },
+  {
+    "name": "配镜",
+    "icon": "https://local.tabler.icons/tabler_optometry.png",
+    "type": "支出"
+  },
+  {
+    "name": "会员订阅",
+    "icon": "https://local.tabler.icons/tabler_subscription.png",
+    "type": "支出"
+  },
+  {
+    "name": "AI工具",
+    "icon": "https://local.tabler.icons/tabler_ai_tools.png",
+    "type": "支出"
+  },
+  {
+    "name": "云服务",
+    "icon": "https://local.tabler.icons/tabler_cloud_service.png",
+    "type": "支出"
+  },
+  {
+    "name": "域名服务器",
+    "icon": "https://local.tabler.icons/tabler_server_domain.png",
+    "type": "支出"
+  },
+  {
+    "name": "数码配件",
+    "icon": "https://local.tabler.icons/tabler_tech_accessories.png",
+    "type": "支出"
+  },
+  {
+    "name": "平板",
+    "icon": "https://local.tabler.icons/tabler_tablet.png",
+    "type": "支出"
+  },
+  {
+    "name": "智能手表",
+    "icon": "https://local.tabler.icons/tabler_smartwatch.png",
+    "type": "支出"
+  },
+  {
+    "name": "笔记本",
+    "icon": "https://local.tabler.icons/tabler_laptop.png",
+    "type": "支出"
+  },
+  {
+    "name": "投影仪",
+    "icon": "https://local.tabler.icons/tabler_projector.png",
+    "type": "支出"
+  },
+  {
+    "name": "游戏充值",
+    "icon": "https://local.tabler.icons/tabler_game_topup.png",
+    "type": "支出"
+  },
+  {
+    "name": "剧本杀",
+    "icon": "https://local.tabler.icons/tabler_drama_game.png",
+    "type": "支出"
+  },
+  {
+    "name": "桌游",
+    "icon": "https://local.tabler.icons/tabler_board_game.png",
+    "type": "支出"
+  },
+  {
+    "name": "潮玩",
+    "icon": "https://local.tabler.icons/tabler_designer_toy.png",
+    "type": "支出"
+  },
+  {
+    "name": "拼图",
+    "icon": "https://local.tabler.icons/tabler_puzzle.png",
+    "type": "支出"
+  },
+  {
+    "name": "棋牌",
+    "icon": "https://local.tabler.icons/tabler_chess.png",
+    "type": "支出"
+  },
+  {
+    "name": "保龄球",
+    "icon": "https://local.tabler.icons/tabler_bowling.png",
+    "type": "支出"
+  },
+  {
+    "name": "桌球",
+    "icon": "https://local.tabler.icons/tabler_ping_pong.png",
+    "type": "支出"
+  },
+  {
+    "name": "摄影",
+    "icon": "https://local.tabler.icons/tabler_photography.png",
+    "type": "支出"
+  },
+  {
+    "name": "无人机",
+    "icon": "https://local.tabler.icons/tabler_drone.png",
+    "type": "支出"
+  },
+  {
+    "name": "乐器",
+    "icon": "https://local.tabler.icons/tabler_instrument.png",
+    "type": "支出"
+  },
+  {
+    "name": "黑胶唱片",
+    "icon": "https://local.tabler.icons/tabler_vinyl.png",
+    "type": "支出"
+  },
+  {
+    "name": "演唱会",
+    "icon": "https://local.tabler.icons/tabler_concert.png",
+    "type": "支出"
+  },
+  {
+    "name": "话剧",
+    "icon": "https://local.tabler.icons/tabler_theater_show.png",
+    "type": "支出"
+  },
+  {
+    "name": "博物馆",
+    "icon": "https://local.tabler.icons/tabler_museum.png",
+    "type": "支出"
+  },
+  {
+    "name": "游乐园",
+    "icon": "https://local.tabler.icons/tabler_theme_park.png",
+    "type": "支出"
+  },
+  {
+    "name": "鲜花",
+    "icon": "https://local.tabler.icons/tabler_flowers.png",
+    "type": "支出"
+  },
+  {
+    "name": "花艺",
+    "icon": "https://local.tabler.icons/tabler_floristry.png",
+    "type": "支出"
+  },
+  {
+    "name": "普拉提",
+    "icon": "https://local.tabler.icons/tabler_pilates.png",
+    "type": "支出"
+  },
+  {
+    "name": "私教",
+    "icon": "https://local.tabler.icons/tabler_personal_trainer.png",
+    "type": "支出"
+  },
+  {
+    "name": "登山",
+    "icon": "https://local.tabler.icons/tabler_mountaineering.png",
+    "type": "支出"
+  },
+  {
+    "name": "野营",
+    "icon": "https://local.tabler.icons/tabler_campsite.png",
+    "type": "支出"
+  },
+  {
+    "name": "潜水装备",
+    "icon": "https://local.tabler.icons/tabler_scuba_tank.png",
+    "type": "支出"
+  },
+  {
+    "name": "骑行装备",
+    "icon": "https://local.tabler.icons/tabler_helmet.png",
+    "type": "支出"
+  },
+  {
+    "name": "体检",
+    "icon": "https://local.tabler.icons/tabler_health_checkup.png",
+    "type": "支出"
+  },
+  {
+    "name": "牙科",
+    "icon": "https://local.tabler.icons/tabler_dental.png",
+    "type": "支出"
+  },
+  {
+    "name": "眼科",
+    "icon": "https://local.tabler.icons/tabler_eye_care.png",
+    "type": "支出"
+  },
+  {
+    "name": "心理咨询",
+    "icon": "https://local.tabler.icons/tabler_counseling.png",
+    "type": "支出"
+  },
+  {
+    "name": "医药费",
+    "icon": "https://local.tabler.icons/tabler_medicine_fee.png",
+    "type": "支出"
+  },
+  {
+    "name": "保健按摩",
+    "icon": "https://local.tabler.icons/tabler_tcm.png",
+    "type": "支出"
+  },
+  {
+    "name": "办公",
+    "icon": "https://local.tabler.icons/tabler_office.png",
+    "type": "支出"
+  },
+  {
+    "name": "办公文具",
+    "icon": "https://local.tabler.icons/tabler_stationery.png",
+    "type": "支出"
+  },
+  {
+    "name": "书本",
+    "icon": "https://local.tabler.icons/tabler_books.png",
+    "type": "支出"
+  },
+  {
+    "name": "阅读",
+    "icon": "https://local.tabler.icons/tabler_reading.png",
+    "type": "支出"
+  },
+  {
+    "name": "电子书",
+    "icon": "https://local.tabler.icons/tabler_ebook.png",
+    "type": "支出"
+  },
+  {
+    "name": "考证",
+    "icon": "https://local.tabler.icons/tabler_certification.png",
+    "type": "支出"
+  },
+  {
+    "name": "外语",
+    "icon": "https://local.tabler.icons/tabler_language_study.png",
+    "type": "支出"
+  },
+  {
+    "name": "投资",
+    "icon": "https://local.tabler.icons/tabler_investment.png",
+    "type": "通用"
+  },
+  {
+    "name": "分红",
+    "icon": "https://local.tabler.icons/tabler_dividend.png",
+    "type": "收入"
+  },
+  {
+    "name": "定投",
+    "icon": "https://local.tabler.icons/tabler_auto_invest.png",
+    "type": "通用"
+  },
+  {
+    "name": "攒钱",
+    "icon": "https://local.tabler.icons/tabler_saving_pig.png",
+    "type": "通用"
+  },
+  {
+    "name": "兼职",
+    "icon": "https://local.tabler.icons/tabler_part_time.png",
+    "type": "收入"
+  },
+  {
+    "name": "副业",
+    "icon": "https://local.tabler.icons/tabler_side_hustle.png",
+    "type": "收入"
+  },
+  {
+    "name": "外快",
+    "icon": "https://local.tabler.icons/tabler_side_income.png",
+    "type": "收入"
+  },
+  {
+    "name": "稿费",
+    "icon": "https://local.tabler.icons/tabler_royalty.png",
+    "type": "收入"
+  },
+  {
+    "name": "报销",
+    "icon": "https://local.tabler.icons/tabler_reimburse.png",
+    "type": "收入"
+  },
+  {
+    "name": "二手",
+    "icon": "https://local.tabler.icons/tabler_secondhand.png",
+    "type": "通用"
+  },
+  {
+    "name": "礼金",
+    "icon": "https://local.tabler.icons/tabler_cash_gift.png",
+    "type": "通用"
+  },
+  {
+    "name": "发红包",
+    "icon": "https://local.tabler.icons/tabler_send_red_packet.png",
+    "type": "支出"
+  },
+  {
+    "name": "随礼",
+    "icon": "https://local.tabler.icons/tabler_wedding_gift.png",
+    "type": "支出"
+  },
+  {
+    "name": "孝敬父母",
+    "icon": "https://local.tabler.icons/tabler_parents_care.png",
+    "type": "支出"
+  },
+  {
+    "name": "捐款",
+    "icon": "https://local.tabler.icons/tabler_donation.png",
+    "type": "支出"
+  },
+  {
+    "name": "公益",
+    "icon": "https://local.tabler.icons/tabler_charity.png",
+    "type": "支出"
+  },
+  {
+    "name": "差旅",
+    "icon": "https://local.tabler.icons/tabler_business_trip.png",
+    "type": "通用"
+  },
+  {
+    "name": "税费",
+    "icon": "https://local.tabler.icons/tabler_taxes.png",
+    "type": "支出"
+  },
+  {
+    "name": "个税",
+    "icon": "https://local.tabler.icons/tabler_income_tax.png",
+    "type": "支出"
+  },
+  {
+    "name": "罚款",
+    "icon": "https://local.tabler.icons/tabler_fine.png",
+    "type": "支出"
+  },
+  {
+    "name": "法律咨询",
+    "icon": "https://local.tabler.icons/tabler_legal_advice.png",
+    "type": "支出"
+  },
+  {
+    "name": "公证",
+    "icon": "https://local.tabler.icons/tabler_notary.png",
+    "type": "支出"
+  },
+  {
+    "name": "借入",
+    "icon": "https://local.tabler.icons/tabler_borrow_in.png",
+    "type": "通用"
+  },
+  {
+    "name": "借出",
+    "icon": "https://local.tabler.icons/tabler_lend_out.png",
+    "type": "通用"
+  },
+  {
+    "name": "还款",
+    "icon": "https://local.tabler.icons/tabler_repayment.png",
+    "type": "通用"
+  },
+  {
+    "name": "退款",
+    "icon": "https://local.tabler.icons/tabler_refund.png",
+    "type": "收入"
+  },
+  {
+    "name": "退货",
+    "icon": "https://local.tabler.icons/tabler_return_goods.png",
+    "type": "收入"
+  },
+  {
+    "name": "分期",
+    "icon": "https://local.tabler.icons/tabler_installment.png",
+    "type": "支出"
+  },
+  {
+    "name": "余额",
+    "icon": "https://local.tabler.icons/tabler_balance.png",
+    "type": "通用"
+  },
+  {
+    "name": "团建",
+    "icon": "https://local.tabler.icons/tabler_team_building.png",
+    "type": "支出"
+  },
+  {
+    "name": "庆生",
+    "icon": "https://local.tabler.icons/tabler_birthday_party.png",
+    "type": "支出"
+  },
+  {
+    "name": "书签",
+    "icon": "https://local.tabler.icons/tabler_bookmark.png",
+    "type": "通用"
+  },
+  {
+    "name": "星标",
+    "icon": "https://local.tabler.icons/tabler_starred.png",
+    "type": "通用"
+  },
+  {
+    "name": "标签",
+    "icon": "https://local.tabler.icons/tabler_tag.png",
+    "type": "通用"
+  },
+  {
+    "name": "心愿",
+    "icon": "https://local.tabler.icons/tabler_wishlist.png",
+    "type": "通用"
   }
 ]

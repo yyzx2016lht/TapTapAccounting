@@ -229,10 +229,10 @@
 
     <!-- 新用户引导（首启引导页） -->
     <string name="onboarding_welcome_title">欢迎使用敲敲记账</string>
-    <string name="onboarding_welcome_message">点击首页的 + 按钮即可快速记一笔。\n\n此外，本应用还支持翻转手机、敲击背板等快捷方式记账，前往设置中心即可开启。</string>
+    <string name="onboarding_welcome_message">点击首页的 + 按钮即可快速记一笔。\n\n此外，本应用还支持敲击背板、翻转手机等快捷方式记账，前往设置中心即可开启。</string>
     <string name="onboarding_welcome_dismiss">知道了</string>
     <string name="onboarding_settings_gesture_title">快捷记账设置</string>
-    <string name="onboarding_settings_gesture_desc">在这里开启翻转手机或敲击背板，随时唤出记账界面。</string>
+    <string name="onboarding_settings_gesture_desc">在这里开启敲击背板或翻转手机，随时唤出记账界面。</string>
 
     <!-- 首启引导页 OnboardingActivity -->
     <string name="ob_skip">跳过</string>
@@ -243,7 +243,7 @@
 
     <!-- 第 1 页：欢迎 -->
     <string name="ob_page1_title">记账，只要一瞬间</string>
-    <string name="ob_page1_desc">不用解锁、不用找图标。翻转手机或敲击背板，记账面板立刻弹出。</string>
+    <string name="ob_page1_desc">不用解锁、不用找图标。敲击背板或翻转手机，记账面板立刻弹出。</string>
     <string name="ob_page1_point1">翻转手机即记一笔</string>
     <string name="ob_page1_point2">敲击背板快速唤起</string>
     <string name="ob_page1_point3">数据只存在本机，无需联网</string>
@@ -273,7 +273,7 @@
     <string name="ob_page4_hint">跳过也没关系，随时可以在「设置中心 → 备份与恢复」里导入。</string>
 
     <string name="onboarding_gesture_tip_title">试试快捷记账</string>
-    <string name="onboarding_gesture_tip_desc">开启下方的「翻转手机」或「敲击背板」开关，不用打开 App 也能快速记账。开启后还可以切换功能和调节灵敏度。</string>
+    <string name="onboarding_gesture_tip_desc">开启下方的「敲击背板」或「翻转手机」开关，不用打开 App 也能快速记账。开启后还可以切换功能和调节灵敏度。</string>
     <string name="onboarding_gesture_tip_footer">开启后若无法弹出记账面板，请点击下方“查看快捷记账准备项”完成权限准备。</string>
     <string name="onboarding_flip_enabled_tip">翻转已开启，继续完成准备项后可在任意界面唤起记账</string>
     <string name="onboarding_tap_enabled_tip">敲击已开启，继续完成准备项后可在任意界面唤起记账</string>
@@ -517,7 +517,7 @@
     <string name="multi_currency_rate">多币种与汇率</string>
     <string name="multi_currency_desc_setting">设置货币单位及实时汇率</string>
     <string name="quick_accounting">快捷记账</string>
-    <string name="quick_accounting_desc">翻转、敲击背板、动作选择和后台稳定性</string>
+    <string name="quick_accounting_desc">敲击背板、翻转、动作选择和后台稳定性</string>
     <string name="backup_restore">备份与恢复</string>
     <string name="backup_restore_desc">导出或导入本地账单数据</string>
     <string name="sync_remote_config">同步远程配置</string>
@@ -527,7 +527,7 @@
     <string name="storage_cleanup_desc">按分类查看占用，勾选后清理</string>
     <string name="gesture_and_interaction">手势与交互</string>
     <string name="use_quick_gesture">使用快捷手势</string>
-    <string name="gesture_desc_setting">通过翻转手机或敲击背板快速启动记账</string>
+    <string name="gesture_desc_setting">通过敲击背板或翻转手机快速启动记账</string>
     <string name="show_book_entry">记账面板显示账本</string>
     <string name="book_entry_desc">在记账面板显示账本切换入口</string>
     <string name="enable_asset_feature">记账时启用资产功能</string>
@@ -1484,6 +1484,19 @@
     <string name="prepared_count_pending_fmt">还差 %1$d 个关键项。实心按钮需要先处理，描边按钮可以以后再看。</string>
     <string name="overlay_preview_title">敲击背板，会弹出这个面板</string>
     <string name="overlay_preview_desc">先在这里看一眼面板，再去桌面试。</string>
+    <string name="overlay_preview_desc_tap_ready">敲击已开启，现在就可以轻敲手机背面两下试试，或点下方按钮直接预览面板。</string>
+    <string name="overlay_preview_desc_need_trigger">先在上方开启「敲击背板」，或点下方按钮提前看一眼记账面板。</string>
+    <string name="overlay_preview_desc_need_overlay">先在下方开启悬浮窗权限，完成后即可直接体验；点下方按钮可去授权。</string>
+    <string name="overlay_preview_desc_flip_ready">翻转已开启，可以翻转手机试试，或点下方按钮直接预览面板。</string>
+    <string name="trigger_select_step">第 1 步</string>
+    <string name="trigger_select_title">选择唤出方式</string>
+    <string name="recommended_badge">推荐</string>
+    <string name="trigger_tap_desc">轻敲手机背面两下，随时唤出记账面板</string>
+    <string name="trigger_flip_desc">翻转手机唤出记账面板，可作为备选</string>
+    <string name="adjust_sensitivity_more">调节灵敏度与更多手势设置</string>
+    <string name="prepared_need_trigger">先开启「敲击背板」（或翻转手机）作为唤出方式，并完成下方必要权限。</string>
+    <string name="prepared_all_ready_try_tap">关键项都已就绪！现在就可以轻敲手机背面两下试试，随时唤出记账面板。</string>
+    <string name="prepared_all_ready_try_flip">关键项都已就绪！现在就可以翻转手机试试，随时唤出记账面板。</string>
     <string name="try_overlay">弹出看看</string>
     <string name="try_overlay_need_permission">先开启悬浮窗</string>
     <string name="overlay_permission_title">悬浮窗权限</string>

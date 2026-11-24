@@ -1035,12 +1035,17 @@ class SettingsActivity : AppCompatActivity() {
                 .inflate(R.layout.item_dialog_option_picker, parent, false)
             val titleView = view.findViewById<TextView>(R.id.tv_option_title)
             val subtitleView = view.findViewById<TextView>(R.id.tv_option_subtitle)
-            val checkView = view.findViewById<TextView>(R.id.tv_option_check)
+            val checkView = view.findViewById<ImageView>(R.id.iv_option_check)
             val riskView = view.findViewById<TextView>(R.id.tv_option_risk)
 
             val item = getItem(position)
             titleView.text = item.title
-            titleView.setTextColor(if (item.highRisk) Color.parseColor("#B42318") else Color.parseColor("#1F2A38"))
+            titleView.setTextColor(
+                ContextCompat.getColor(
+                    context,
+                    if (item.highRisk) R.color.danger_color else R.color.text_primary
+                )
+            )
             subtitleView.text = item.desc
             subtitleView.visibility = if (item.desc.isBlank()) View.GONE else View.VISIBLE
             checkView.visibility = View.GONE

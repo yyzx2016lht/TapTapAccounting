@@ -124,7 +124,7 @@
                 android:paddingEnd="10dp"
                 android:paddingTop="8dp"
                 android:paddingBottom="8dp"
-                android:textColor="#1F5EFF"
+                android:textColor="@color/ai_accent"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -192,7 +192,7 @@
                 android:paddingEnd="10dp"
                 android:paddingTop="8dp"
                 android:paddingBottom="8dp"
-                android:textColor="#1F5EFF"
+                android:textColor="@color/ai_accent"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>

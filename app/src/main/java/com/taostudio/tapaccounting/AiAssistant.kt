@@ -31,6 +31,7 @@ import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1670,7 +1671,7 @@ class AiAssistant(private val ctx: Context) {
         btnExpandPreview?.visibility = View.GONE
         progressAiLoading?.visibility = View.VISIBLE
         tvThinkingLog?.text = ctx.getString(R.string.generating_from_image)
-        tvThinkingLog?.setTextColor(android.graphics.Color.parseColor("#7B61FF"))
+        tvThinkingLog?.setTextColor(ContextCompat.getColor(ctx, R.color.ai_accent))
         dialog.setCancelable(true)
         panelCancelable = true
 
@@ -1793,7 +1794,7 @@ class AiAssistant(private val ctx: Context) {
         btnExpandPreview?.visibility = View.GONE
         progressAiLoading?.visibility = View.VISIBLE
         tvThinkingLog?.text = ctx.getString(R.string.sending_to_vision)
-        tvThinkingLog?.setTextColor(android.graphics.Color.parseColor("#7B61FF"))
+        tvThinkingLog?.setTextColor(ContextCompat.getColor(ctx, R.color.ai_accent))
 
         view.findViewById<View>(R.id.btn_close)?.setOnClickListener {
             analyzeJob?.cancel()
@@ -1890,7 +1891,7 @@ class AiAssistant(private val ctx: Context) {
         view.findViewById<View>(R.id.btn_close)?.visibility = View.GONE
         tvRecordedTextPreview?.visibility = View.GONE
         tvThinkingLog?.text = ctx.getString(R.string.retrying_with_vision)
-        tvThinkingLog?.setTextColor(android.graphics.Color.parseColor("#7B61FF"))
+        tvThinkingLog?.setTextColor(ContextCompat.getColor(ctx, R.color.ai_accent))
         dialog.setCancelable(false)
         panelCancelable = false
 

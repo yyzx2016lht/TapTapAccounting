@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -24,8 +25,12 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.widget.ImageViewCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.switchmaterial.SwitchMaterial
+import com.taostudio.tapaccounting.tap.TapModel
+import com.taostudio.tapaccounting.ui.SensitivityActivity
 import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
@@ -36,8 +41,13 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
     }
 
     private lateinit var summaryText: TextView
+    private lateinit var triggerStatusBadge: TextView
+    private lateinit var switchTapTrigger: SwitchMaterial
+    private lateinit var switchFlipTrigger: SwitchMaterial
+    private lateinit var overlayPreviewDescText: TextView
     private lateinit var listContainer: LinearLayout
     private lateinit var tryOverlayButton: MaterialButton
+    private var isUpdatingTriggerSwitches = false
 
     private data class StatusStyle(
         val label: String,
@@ -129,6 +139,13 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
             bottomMargin = dp(12)
         })
 
+        content.addView(buildTriggerSelectionCard(), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomMargin = dp(12)
+        })
+
         listContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
@@ -149,17 +166,266 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
         return root
     }
 
+    private fun buildTriggerSelectionCard(): View {
+        return warmPaperCard().apply {
+            val container = LinearLayout(this@GesturePermissionGuideActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(14), 0, dp(4))
+            }
+
+            container.addView(TextView(this@GesturePermissionGuideActivity).apply {
+                text = getString(R.string.trigger_select_step)
+                setTextColor(color(R.color.ai_accent))
+                textSize = 11f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(dp(16), 0, dp(16), dp(2))
+            })
+
+            val headerRow = LinearLayout(this@GesturePermissionGuideActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), 0, dp(16), dp(10))
+            }
+            headerRow.addView(TextView(this@GesturePermissionGuideActivity).apply {
+                text = getString(R.string.trigger_select_title)
+                setTextColor(color(R.color.text_primary))
+                textSize = 16f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            triggerStatusBadge = TextView(this@GesturePermissionGuideActivity).apply {
+                textSize = 11f
+                gravity = Gravity.CENTER
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+            }
+            headerRow.addView(triggerStatusBadge)
+            container.addView(headerRow)
+
+            container.addView(softDivider(), dividerLayoutParams())
+
+            switchTapTrigger = createThemedSwitch()
+            switchTapTrigger.setOnCheckedChangeListener { _, isChecked ->
+                if (isUpdatingTriggerSwitches) return@setOnCheckedChangeListener
+                onTapTriggerToggled(isChecked)
+            }
+            container.addView(
+                buildTriggerRow(
+                    title = getString(R.string.tap_back),
+                    desc = getString(R.string.trigger_tap_desc),
+                    badgeText = getString(R.string.recommended_badge),
+                    switchView = switchTapTrigger
+                )
+            )
+
+            container.addView(softDivider(), dividerLayoutParams())
+
+            switchFlipTrigger = createThemedSwitch()
+            switchFlipTrigger.setOnCheckedChangeListener { _, isChecked ->
+                if (isUpdatingTriggerSwitches) return@setOnCheckedChangeListener
+                onFlipTriggerToggled(isChecked)
+            }
+            container.addView(
+                buildTriggerRow(
+                    title = getString(R.string.flip_phone),
+                    desc = getString(R.string.trigger_flip_desc),
+                    badgeText = null,
+                    switchView = switchFlipTrigger
+                )
+            )
+
+            container.addView(softDivider(), dividerLayoutParams())
+
+            val footerRow = LinearLayout(this@GesturePermissionGuideActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                isClickable = true
+                isFocusable = true
+                background = selectableItemBackground()
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                setOnClickListener {
+                    startActivity(Intent(this@GesturePermissionGuideActivity, SensitivityActivity::class.java))
+                }
+            }
+            footerRow.addView(TextView(this@GesturePermissionGuideActivity).apply {
+                text = getString(R.string.adjust_sensitivity_more)
+                setTextColor(color(R.color.text_secondary))
+                textSize = 13f
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            footerRow.addView(ImageView(this@GesturePermissionGuideActivity).apply {
+                setImageResource(R.drawable.ic_chevron_right)
+                ImageViewCompat.setImageTintList(
+                    this,
+                    ContextCompat.getColorStateList(this@GesturePermissionGuideActivity, R.color.settings_chevron)
+                )
+            }, LinearLayout.LayoutParams(dp(18), dp(18)))
+            container.addView(footerRow)
+
+            addView(container)
+        }
+    }
+
+    private fun buildTriggerRow(
+        title: String,
+        desc: String,
+        badgeText: String?,
+        switchView: SwitchMaterial
+    ): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            background = selectableItemBackground()
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setOnClickListener { switchView.performClick() }
+        }
+
+        val textCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        val titleLine = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleLine.addView(TextView(this).apply {
+            text = title
+            setTextColor(color(R.color.text_primary))
+            textSize = 15f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        if (!badgeText.isNullOrEmpty()) {
+            titleLine.addView(TextView(this).apply {
+                text = badgeText
+                setTextColor(color(R.color.ai_accent))
+                textSize = 11f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(dp(7), dp(2), dp(7), dp(2))
+                background = roundedBg(color(R.color.ai_accent_soft), dp(999).toFloat())
+            }, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = dp(6)
+            })
+        }
+        textCol.addView(titleLine)
+        textCol.addView(TextView(this).apply {
+            text = desc
+            setTextColor(color(R.color.text_secondary))
+            textSize = 12f
+            setLineSpacing(dp(2).toFloat(), 1f)
+            setPadding(0, dp(3), 0, 0)
+        })
+
+        row.addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(switchView, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            marginStart = dp(12)
+        })
+        return row
+    }
+
+    private fun createThemedSwitch(): SwitchMaterial =
+        SwitchMaterial(this).apply {
+            thumbTintList = ContextCompat.getColorStateList(this@GesturePermissionGuideActivity, R.color.switch_thumb_tint)
+            trackTintList = ContextCompat.getColorStateList(this@GesturePermissionGuideActivity, R.color.switch_track_tint)
+        }
+
+    private fun softDivider(): View = View(this).apply {
+        setBackgroundColor(color(R.color.divider_soft))
+    }
+
+    private fun dividerLayoutParams(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+            marginStart = dp(16)
+            marginEnd = dp(16)
+        }
+
+    private fun selectableItemBackground(): android.graphics.drawable.Drawable? {
+        val outValue = TypedValue()
+        return if (theme.resolveAttribute(android.R.attr.selectableItemBackground, outValue, true)) {
+            ContextCompat.getDrawable(this, outValue.resourceId)
+        } else {
+            null
+        }
+    }
+
+    private fun onTapTriggerToggled(isChecked: Boolean) {
+        Prefs.setDoubleTapEnabled(this, isChecked)
+        if (isChecked) {
+            if (Prefs.getTapModel(this).isEmpty()) {
+                val recommended = TapModel.recommend(this)
+                Prefs.setTapModel(this, recommended.path)
+            }
+            if (Prefs.getTapActionDouble(this).isEmpty()) {
+                Prefs.ensureTapActionsConfigured(this)
+            }
+        }
+        OverlayService.startCompat(
+            this,
+            Intent(this, OverlayService::class.java).apply {
+                action = if (isChecked) {
+                    OverlayService.ACTION_START_DOUBLE_TAP
+                } else {
+                    OverlayService.ACTION_STOP_DOUBLE_TAP
+                }
+            }
+        )
+        renderGuideItems()
+    }
+
+    private fun onFlipTriggerToggled(isChecked: Boolean) {
+        Prefs.setFlipEnabled(this, isChecked)
+        OverlayService.startCompat(
+            this,
+            Intent(this, OverlayService::class.java).apply {
+                action = if (isChecked) {
+                    OverlayService.ACTION_START_FLIP
+                } else {
+                    OverlayService.ACTION_STOP_FLIP
+                }
+            }
+        )
+        renderGuideItems()
+    }
+
     private fun renderGuideItems() {
+        val tapEnabled = Prefs.isDoubleTapEnabled(this)
+        val flipEnabled = Prefs.isFlipEnabled(this)
+        val hasTrigger = tapEnabled || flipEnabled
+
+        isUpdatingTriggerSwitches = true
+        switchTapTrigger.isChecked = tapEnabled
+        switchFlipTrigger.isChecked = flipEnabled
+        isUpdatingTriggerSwitches = false
+
+        val triggerStatus = if (hasTrigger) {
+            ready(getString(R.string.enabled_label))
+        } else {
+            actionNeeded(getString(R.string.pending_label))
+        }
+        triggerStatusBadge.text = triggerStatus.label
+        triggerStatusBadge.setTextColor(triggerStatus.textColor)
+        triggerStatusBadge.background = roundedBg(triggerStatus.bgColor, dp(999).toFloat())
+
         val items = buildGuideItems()
         val verifiedRequired = items.count { it.required && it.autoDetectable && it.status.verified }
         val requiredCount = items.count { it.required && it.autoDetectable }
         val missing = (requiredCount - verifiedRequired).coerceAtLeast(0)
-        summaryText.text = if (missing == 0) {
-            getString(R.string.prepared_count_ready_fmt, verifiedRequired, requiredCount)
-        } else {
-            getString(R.string.prepared_count_missing_fmt, missing)
+        summaryText.text = when {
+            !hasTrigger -> getString(R.string.prepared_need_trigger)
+            missing > 0 -> getString(R.string.prepared_count_missing_fmt, missing)
+            tapEnabled -> getString(R.string.prepared_all_ready_try_tap)
+            else -> getString(R.string.prepared_all_ready_try_flip)
         }
         val overlayReady = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)
+        overlayPreviewDescText.text = when {
+            tapEnabled && overlayReady -> getString(R.string.overlay_preview_desc_tap_ready)
+            !hasTrigger -> getString(R.string.overlay_preview_desc_need_trigger)
+            !overlayReady -> getString(R.string.overlay_preview_desc_need_overlay)
+            else -> getString(R.string.overlay_preview_desc_flip_ready)
+        }
         tryOverlayButton.text = getString(
             if (overlayReady) R.string.try_overlay else R.string.try_overlay_need_permission
         )
@@ -186,12 +452,14 @@ class GesturePermissionGuideActivity : AppCompatActivity() {
                     textSize = 16f
                     setTypeface(typeface, android.graphics.Typeface.BOLD)
                 })
-                addView(TextView(this@GesturePermissionGuideActivity).apply {
+                overlayPreviewDescText = TextView(this@GesturePermissionGuideActivity).apply {
                     text = getString(R.string.overlay_preview_desc)
                     setTextColor(color(R.color.text_secondary))
                     textSize = 12f
+                    setLineSpacing(dp(2).toFloat(), 1f)
                     setPadding(0, dp(4), 0, dp(12))
-                })
+                }
+                addView(overlayPreviewDescText)
                 addView(FrameLayout(this@GesturePermissionGuideActivity).apply {
                     background = roundedBgWithStroke(
                         color(R.color.surface_slot),

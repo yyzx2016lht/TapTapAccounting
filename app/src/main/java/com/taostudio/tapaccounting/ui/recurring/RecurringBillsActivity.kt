@@ -12,6 +12,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -31,6 +32,7 @@ import com.taostudio.tapaccounting.logic.RecurringBillingService
 import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.common.MultiSelectMotion
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,8 +67,12 @@ class RecurringBillsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_recurring_bills)
-        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this, decorFitsSystemWindows = false)
-        EdgeToEdgeInsets.applyTopStatusPadding(findViewById(R.id.recurring_top_bar))
+        findViewById<SecondaryPageHeaderView>(R.id.secondary_header).applyEdgeToEdge(window)
+        EdgeToEdgeInsets.applySurfaceStatusBar(
+            window = window,
+            statusBarColor = ContextCompat.getColor(this, R.color.page_background),
+            decorFitsSystemWindows = false
+        )
 
         findViewById<View>(R.id.btn_back)?.setOnClickListener { finish() }
 
@@ -95,7 +101,7 @@ class RecurringBillsActivity : AppCompatActivity() {
             onSelectionChanged = { count -> bindBulkSelection(count) }
         )
         rvBills.adapter = adapter
-        findViewById<View>(R.id.btn_add_recurring)?.setOnClickListener { showPatternDialog(null) }
+        findViewById<View>(R.id.btn_header_action_text)?.setOnClickListener { showPatternDialog(null) }
         btnBulkConfirm.setOnClickListener {
             bulkUpdateStatus(RecurringStatus.CONFIRMED)
         }

@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Category
 import com.taostudio.tapaccounting.data.repository.CategoryRepository
+import com.taostudio.tapaccounting.logic.CategoryIconAutoMatcher
 import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 
@@ -33,6 +34,7 @@ class AddCategoryActivity : AppCompatActivity() {
     private var selectedIconUrl: String = ""
     private var userPickedIcon = false
     private var parentName: String? = null
+    private var parentIconUrl: String? = null
     private var type: Int = Prefs.TYPE_EXPENSE
 
     private var isEdit = false
@@ -85,24 +87,6 @@ class AddCategoryActivity : AppCompatActivity() {
 
         val typeStr = if (type == Prefs.TYPE_EXPENSE) getString(R.string.expense) else getString(R.string.income)
 
-        if (isEdit) {
-            tvTitle.text = getString(R.string.edit_category_title, typeStr)
-            btn.text = getString(R.string.save_changes)
-            etName.setText(oldName)
-            etName.setSelection(oldName.length)
-            selectedIconUrl = oldIcon
-            // 首字、三个点、四格都是系统自动给的，改名后要跟着新名称变化
-            userPickedIcon = !CategoryIcons.isAutoAssigned(oldIcon)
-            if (userPickedIcon) {
-                Glide.with(this).load(oldIcon).into(ivPreview)
-            } else {
-                syncAutoIcon(oldName, ivPreview)
-            }
-            btnMultiSelect.visibility = View.GONE
-        } else {
-            tvTitle.text = if (parentName != null) getString(R.string.add_subcategory_title, typeStr) else getString(R.string.add_category_title, typeStr)
-        }
-
         ivPreview.setColorFilter(ContextCompat.getColor(this, R.color.text_primary), PorterDuff.Mode.SRC_IN)
 
         allIcons = JsonUtils.getBuiltInCategories(this)
@@ -110,18 +94,30 @@ class AddCategoryActivity : AppCompatActivity() {
             items = allIcons,
             onSelect = { selected ->
                 val currentText = etName.text.toString()
-                if (!isEdit && (currentText.isEmpty() || currentText == lastAutoFilledName)) {
-                    etName.setText(selected.name)
-                    etName.setSelection(selected.name.length)
-                    lastAutoFilledName = selected.name
-                }
                 if (CategoryIcons.isPlaceholder(selected.icon)) {
-                    // 三个点不是可选的真实图标，继续用当前名称的首字
+                    // 三个点不是可选的真实图标，继续用当前名称的自动匹配/首字
                     userPickedIcon = false
-                    syncAutoIcon(etName.text?.toString().orEmpty(), ivPreview)
+                    if (!isEdit && (currentText.isEmpty() || currentText == lastAutoFilledName)) {
+                        etName.setText(selected.name)
+                        etName.setSelection(selected.name.length)
+                        lastAutoFilledName = selected.name
+                    }
+                    syncAutoIcon(
+                        etName.text?.toString().orEmpty(),
+                        ivPreview,
+                        etSearch.text?.toString()?.trim().orEmpty()
+                    )
                 } else {
                     selectedIconUrl = selected.icon
                     userPickedIcon = true
+                    if (!isEdit &&
+                        !selected.name.endsWith("（沿用）") &&
+                        (currentText.isEmpty() || currentText == lastAutoFilledName)
+                    ) {
+                        etName.setText(selected.name)
+                        etName.setSelection(selected.name.length)
+                        lastAutoFilledName = selected.name
+                    }
                     Glide.with(this).load(selected.icon).into(ivPreview)
                 }
             },
@@ -137,8 +133,59 @@ class AddCategoryActivity : AppCompatActivity() {
         )
         rv.layoutManager = GridLayoutManager(this, 5)
         rv.adapter = adapter
-        if (selectedIconUrl.isNotEmpty()) {
-            adapter.setSelectedIcon(selectedIconUrl)
+
+        if (isEdit) {
+            tvTitle.text = getString(R.string.edit_category_title, typeStr)
+            btn.text = getString(R.string.save_changes)
+            etName.setText(oldName)
+            etName.setSelection(oldName.length)
+            selectedIconUrl = oldIcon
+            // 首字、三个点、四格都是系统自动给的，改名后要跟着新名称变化
+            userPickedIcon = !CategoryIcons.isAutoAssigned(oldIcon)
+            if (userPickedIcon) {
+                Glide.with(this).load(oldIcon).into(ivPreview)
+                adapter.setSelectedIcon(selectedIconUrl)
+            } else {
+                syncAutoIcon(oldName, ivPreview)
+            }
+            btnMultiSelect.visibility = View.GONE
+        } else {
+            tvTitle.text = if (parentName != null) getString(R.string.add_subcategory_title, typeStr) else getString(R.string.add_category_title, typeStr)
+        }
+
+        parentName?.let { pName ->
+            lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    val parentCategory = categoryRepository.getCategoryByName(pName)
+                    val resolvedIcon = parentCategory?.iconId?.takeIf {
+                        it.isNotBlank() &&
+                            it != CategoryIcons.OTHER_ICON &&
+                            !CategoryIcons.isPlaceholder(it) &&
+                            !TextIconRenderer.isTextIcon(it)
+                    }
+                    if (resolvedIcon != null) {
+                        withContext(Dispatchers.Main) {
+                            if (!isFinishing && !isDestroyed) {
+                                parentIconUrl = resolvedIcon
+                                if (!userPickedIcon && !isMultiSelect) {
+                                    val currentName = etName.text?.toString().orEmpty()
+                                    if (currentName.isNotBlank()) {
+                                        syncAutoIcon(
+                                            currentName,
+                                            ivPreview,
+                                            etSearch.text?.toString()?.trim().orEmpty()
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (e: Exception) {
+                    Log.w("AddCategoryActivity", "Failed to load parent category icon", e)
+                }
+            }
         }
 
         btnMultiSelect.setOnClickListener {
@@ -153,6 +200,12 @@ class AddCategoryActivity : AppCompatActivity() {
             btn.text = getString(
                 if (isMultiSelect) R.string.add_selected_categories_empty else R.string.save_category
             )
+            val keyword = etSearch.text?.toString()?.trim().orEmpty()
+            if (isMultiSelect) {
+                applyIconListForCurrentState(keyword, emptyList())
+            } else if (!userPickedIcon) {
+                syncAutoIcon(etName.text?.toString().orEmpty(), ivPreview, keyword)
+            }
         }
 
         etSearch.addTextChangedListener(object : TextWatcher {
@@ -160,18 +213,28 @@ class AddCategoryActivity : AppCompatActivity() {
 
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 val keyword = s.toString().trim()
-                val filtered = if (keyword.isEmpty()) {
-                    allIcons
+                val recommendations = if (keyword.isEmpty() && !userPickedIcon && !isMultiSelect) {
+                    val currentName = etName.text?.toString().orEmpty()
+                    if (currentName.isNotBlank()) {
+                        CategoryIconAutoMatcher.match(
+                            rawName = currentName,
+                            builtInIcons = allIcons,
+                            parentIconUrl = parentIconUrl,
+                            parentName = parentName
+                        ).recommendations
+                    } else {
+                        emptyList()
+                    }
                 } else {
-                    allIcons.filter { it.name.contains(keyword, ignoreCase = true) }
+                    emptyList()
                 }
-                adapter.updateList(filtered)
+                applyIconListForCurrentState(keyword, recommendations)
             }
 
             override fun afterTextChanged(s: Editable?) = Unit
         })
 
-        // 名称即图标：没有挑选图标时，跟随输入实时生成「首字图标」预览
+        // 名称即图标：没有挑选图标时，跟随输入实时自动匹配内置图标或回退「首字图标」预览
         etName.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
 
@@ -180,7 +243,11 @@ class AddCategoryActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) {
                 if (userPickedIcon) return
                 if (isMultiSelect) return
-                syncAutoIcon(s?.toString().orEmpty(), ivPreview)
+                syncAutoIcon(
+                    s?.toString().orEmpty(),
+                    ivPreview,
+                    etSearch.text?.toString()?.trim().orEmpty()
+                )
             }
         })
 
@@ -239,21 +306,64 @@ class AddCategoryActivity : AppCompatActivity() {
     }
 
     /**
-     * 用户没有手动挑选图标时，按当前输入的名称生成「首字图标」并预览。
-     * 名称清空则退回原来的占位图。
+     * 用户没有手动挑选图标时，按当前输入的名称自动匹配内置图标（或回落至「首字图标」）并预览。
+     * 名称清空则退回默认占位图，并恢复图标库默认排序。
      */
-    private fun syncAutoIcon(name: String, preview: ImageView) {
-        val icon = CategoryIcons.fallback("", name)
-        if (icon.isEmpty()) {
+    private fun syncAutoIcon(name: String, preview: ImageView, searchKeyword: String = "") {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) {
             selectedIconUrl = ""
             preview.setImageResource(R.drawable.ic_profile_category)
+            adapter.setSelectedIcon(null)
+            applyIconListForCurrentState(searchKeyword, emptyList())
             return
         }
-        selectedIconUrl = icon
-        Glide.with(this)
-            .load(icon)
-            .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
-            .into(preview)
+
+        val matchResult = CategoryIconAutoMatcher.match(
+            rawName = cleanName,
+            builtInIcons = allIcons,
+            parentIconUrl = parentIconUrl,
+            parentName = parentName
+        )
+        val matchedUrl = matchResult.bestIconUrl
+        if (matchedUrl != null) {
+            selectedIconUrl = matchedUrl
+            Glide.with(this)
+                .load(matchedUrl)
+                .into(preview)
+            adapter.setSelectedIcon(matchedUrl)
+        } else {
+            val fallbackIcon = CategoryIcons.fallback("", cleanName)
+            if (fallbackIcon.isEmpty()) {
+                selectedIconUrl = ""
+                preview.setImageResource(R.drawable.ic_profile_category)
+            } else {
+                selectedIconUrl = fallbackIcon
+                Glide.with(this)
+                    .load(fallbackIcon)
+                    .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.NONE)
+                    .into(preview)
+            }
+            adapter.setSelectedIcon(null)
+        }
+        applyIconListForCurrentState(searchKeyword, matchResult.recommendations)
+    }
+
+    private fun applyIconListForCurrentState(
+        searchKeyword: String,
+        recommendations: List<BuiltInCategory>
+    ) {
+        if (searchKeyword.isNotBlank()) {
+            adapter.updateList(allIcons.filter { it.name.contains(searchKeyword, ignoreCase = true) })
+            return
+        }
+        if (isMultiSelect || recommendations.isEmpty()) {
+            adapter.updateList(allIcons)
+            return
+        }
+        val recommendedIcons = recommendations.mapTo(HashSet()) { it.icon }
+        val remaining = allIcons.filterNot { it.icon in recommendedIcons }
+        adapter.updateList(recommendations + remaining)
     }
 
     private fun saveMultipleCategories(button: Button, multiSelectButton: TextView) {

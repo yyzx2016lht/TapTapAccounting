@@ -110,13 +110,13 @@
                         android:paddingStart="8dp"
                         android:paddingEnd="8dp">
 
-                        <TextView android:id="@+id/tvW1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_mon" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
-                        <TextView android:id="@+id/tvW2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_tue" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
-                        <TextView android:id="@+id/tvW3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_wed" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
-                        <TextView android:id="@+id/tvW4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_thu" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
-                        <TextView android:id="@+id/tvW5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_fri" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
-                        <TextView android:id="@+id/tvW6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_sat" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
-                        <TextView android:id="@+id/tvW7" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_sun" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_mon" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_tue" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_wed" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_thu" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_fri" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_sat" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW7" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_sun" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
                     </LinearLayout>
 
                     <com.kizitonwose.calendar.view.CalendarView
@@ -253,7 +253,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_alignParentEnd="true"
                                 android:text="收:¥0.00 支:¥0.00"
-                                android:textColor="#333333"
+                                android:textColor="@color/text_primary"
                                 android:textSize="@dimen/text_size_14"
                                 android:textStyle="bold" />
                         </RelativeLayout>
@@ -273,7 +273,7 @@
                             android:paddingTop="50dp"
                             android:paddingBottom="50dp"
                             android:text="@string/no_bills_today"
-                            android:textColor="#BDBDBD"
+                            android:textColor="@color/text_tertiary"
                             android:textSize="@dimen/text_size_15"
                             android:visibility="gone" />
                     </LinearLayout>
@@ -356,7 +356,7 @@
                 android:background="@drawable/shape_button_outline"
                 android:gravity="center"
                 android:text="@string/exclude"
-                android:textColor="#333333"
+                android:textColor="@color/text_primary"
                 android:textSize="@dimen/text_size_16" />
 
             <TextView

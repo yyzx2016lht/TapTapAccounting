@@ -61,9 +61,9 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_backup_group"
                         android:orientation="vertical"
-                        android:padding="12dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -85,34 +85,34 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:buttonTint="@color/radio_button_tint"
                                 android:checked="true"
                                 android:singleLine="true"
                                 android:text="@string/backup_lite"
                                 android:textColor="@color/text_strong"
-                                android:textSize="13sp" />
+                                android:textSize="13sp"
+                                app:buttonTint="@color/radio_button_tint" />
 
                             <RadioButton
                                 android:id="@+id/rb_backup_preset_full"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:buttonTint="@color/radio_button_tint"
                                 android:singleLine="true"
                                 android:text="@string/backup_full"
                                 android:textColor="@color/text_strong"
-                                android:textSize="13sp" />
+                                android:textSize="13sp"
+                                app:buttonTint="@color/radio_button_tint" />
 
                             <RadioButton
                                 android:id="@+id/rb_backup_preset_custom"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:buttonTint="@color/radio_button_tint"
                                 android:singleLine="true"
                                 android:text="@string/backup_custom"
                                 android:textColor="@color/text_strong"
-                                android:textSize="13sp" />
+                                android:textSize="13sp"
+                                app:buttonTint="@color/radio_button_tint" />
                         </RadioGroup>
 
                         <TextView
@@ -130,10 +130,10 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
                             android:background="@drawable/bg_book_drawer_input"
-                            android:paddingStart="10dp"
-                            android:paddingTop="8dp"
-                            android:paddingEnd="10dp"
-                            android:paddingBottom="8dp"
+                            android:paddingStart="12dp"
+                            android:paddingTop="10dp"
+                            android:paddingEnd="12dp"
+                            android:paddingBottom="10dp"
                             android:text="@string/backup_portable_desc"
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp" />
@@ -144,9 +144,15 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:background="@drawable/bg_backup_group"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:paddingTop="12dp"
+                        android:paddingBottom="4dp">
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="0.5dp"
+                            android:layout_marginBottom="12dp"
+                            android:background="@color/divider_soft" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -220,10 +226,16 @@
                         android:id="@+id/group_backup_chat"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:background="@drawable/bg_backup_group"
+                        android:layout_marginTop="10dp"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:paddingTop="12dp"
+                        android:paddingBottom="4dp">
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="0.5dp"
+                            android:layout_marginBottom="12dp"
+                            android:background="@color/divider_soft" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -283,10 +295,16 @@
                         android:id="@+id/group_backup_settings"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:background="@drawable/bg_backup_group"
+                        android:layout_marginTop="10dp"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:paddingTop="12dp"
+                        android:paddingBottom="4dp">
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="0.5dp"
+                            android:layout_marginBottom="12dp"
+                            android:background="@color/divider_soft" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -559,9 +577,13 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_backup_group"
-                        android:orientation="vertical"
-                        android:padding="12dp">
+                        android:orientation="vertical">
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="0.5dp"
+                            android:layout_marginBottom="12dp"
+                            android:background="@color/divider_soft" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -622,7 +644,8 @@
                                     android:singleLine="true"
                                     android:text="@string/interval_6h"
                                     android:textColor="@color/text_strong"
-                                    android:textSize="13sp" />
+                                    android:textSize="13sp"
+                                    app:buttonTint="@color/radio_button_tint" />
 
                                 <RadioButton
                                     android:id="@+id/rb_interval_12h"
@@ -633,7 +656,8 @@
                                     android:singleLine="true"
                                     android:text="@string/interval_12h"
                                     android:textColor="@color/text_strong"
-                                    android:textSize="13sp" />
+                                    android:textSize="13sp"
+                                    app:buttonTint="@color/radio_button_tint" />
 
                                 <RadioButton
                                     android:id="@+id/rb_interval_24h"
@@ -643,7 +667,8 @@
                                     android:singleLine="true"
                                     android:text="@string/interval_24h"
                                     android:textColor="@color/text_strong"
-                                    android:textSize="13sp" />
+                                    android:textSize="13sp"
+                                    app:buttonTint="@color/radio_button_tint" />
                             </RadioGroup>
 
                             <TextView
@@ -671,7 +696,8 @@
                                     android:singleLine="true"
                                     android:text="@string/backup_lite"
                                     android:textColor="@color/text_strong"
-                                    android:textSize="13sp" />
+                                    android:textSize="13sp"
+                                    app:buttonTint="@color/radio_button_tint" />
 
                                 <RadioButton
                                     android:id="@+id/rb_auto_mode_full"
@@ -681,7 +707,8 @@
                                     android:singleLine="true"
                                     android:text="@string/backup_full"
                                     android:textColor="@color/text_strong"
-                                    android:textSize="13sp" />
+                                    android:textSize="13sp"
+                                    app:buttonTint="@color/radio_button_tint" />
                             </RadioGroup>
 
                             <View

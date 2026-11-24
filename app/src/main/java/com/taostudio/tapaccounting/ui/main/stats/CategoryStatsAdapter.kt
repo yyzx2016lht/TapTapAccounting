@@ -1,5 +1,7 @@
 package com.taostudio.tapaccounting.ui.main.stats
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.SystemClock
@@ -23,7 +25,10 @@ import kotlinx.coroutines.withContext
 import com.taostudio.tapaccounting.AmountFormatHelper
 import com.taostudio.tapaccounting.CategoryIcons
 import com.taostudio.tapaccounting.CategoryIconHelper
+import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
+import com.taostudio.tapaccounting.data.local.entity.Bill
+import com.taostudio.tapaccounting.logic.CategoryIconPalette
 import java.util.Locale
 import kotlin.math.abs
 
@@ -46,6 +51,16 @@ class CategoryStatsAdapter(
     // 缓存对应的分类版本号；分类换图标/被删除后版本号会变，届时整表清空重查。
     private var iconCacheRevision = -1
     private val adapterScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var attachedRecyclerView: RecyclerView? = null
+    private val displayPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == Prefs.KEY_CATEGORY_ICON_COLOR_MODE) {
+            attachedRecyclerView?.post {
+                if (attachedRecyclerView != null) {
+                    notifyDataSetChanged()
+                }
+            }
+        }
+    }
 
     fun setColors(colors: List<Int>) {
         chartColors = colors
@@ -133,25 +148,16 @@ class CategoryStatsAdapter(
         val themeColor = colorMap[stat.categoryName]
             ?: if (chartColors.isNotEmpty()) chartColors[position % chartColors.size] else Color.GRAY
         holder.pbPercent.progressTintList = ColorStateList.valueOf(themeColor)
-        // 图标与普通账单保持一致：支出红色、收入绿色；底色用对应的浅色圆。
-        // 这里不能用分类图表色给图标染色，否则每行颜色都不一样（历史 bug）。
-        holder.ivIcon.setBackgroundResource(
-            if (isExpense) R.drawable.bg_circle_expense_soft else R.drawable.bg_circle_income_soft
-        )
-        holder.ivIcon.backgroundTintList = ColorStateList.valueOf(
-            ContextCompat.getColor(ctx, if (isExpense) R.color.expense_soft else R.color.income_soft)
-        )
-        // 注意：染色必须在 [bindCategoryIcon] 之后设置，因为它在加载前会 clearColorFilter()。
-        val typeTint = ContextCompat.getColor(
-            ctx,
-            if (isExpense) R.color.expense_color else R.color.income_color
-        )
+
+        val billType = if (isExpense) Bill.TYPE_EXPENSE else Bill.TYPE_INCOME
+        val iconColors = CategoryIconPalette.resolve(ctx, stat.categoryName, billType)
 
         val type = if (isExpense) 0 else 1
         val iconKey = iconCacheKey(stat.categoryName, type)
         holder.ivIcon.tag = iconKey
         bindCategoryIcon(holder.ivIcon, ctx, stat.categoryName, type, iconKey)
-        applyIconTint(holder.ivIcon, iconKey, typeTint)
+        // 注意：染色必须在 [bindCategoryIcon] 之后设置，因为它在加载前会 clearColorFilter()。
+        CategoryIconPalette.applyBadgeAndIconTint(holder.ivIcon, holder.ivIcon, iconColors)
 
         holder.divider.visibility = if (position == itemCount - 1) View.GONE else View.VISIBLE
         holder.itemView.setBackgroundColor(Color.TRANSPARENT)
@@ -245,11 +251,16 @@ class CategoryStatsAdapter(
                     .load(iconUrl)
                     .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
                     .into(imageView)
-                // 图标加载是异步的，颜色可能被加载流程清掉，这里按当前类型补回来。
+                // 图标加载是异步的，颜色可能被加载流程清掉，这里按当前配色模式补回来。
+                val resolvedColors = CategoryIconPalette.resolve(
+                    context,
+                    categoryName,
+                    if (type == 0) Bill.TYPE_EXPENSE else Bill.TYPE_INCOME
+                )
                 applyIconTint(
                     imageView,
                     iconKey,
-                    ContextCompat.getColor(context, if (type == 0) R.color.expense_color else R.color.income_color)
+                    resolvedColors.iconTint
                 )
             }
         }
@@ -296,7 +307,21 @@ class CategoryStatsAdapter(
         lastBoundContext = holder.itemView.context.applicationContext
     }
 
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        attachedRecyclerView = recyclerView
+        recyclerView.context.applicationContext
+            .getSharedPreferences("flip_prefs", Context.MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(displayPrefsListener)
+    }
+
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        recyclerView.context.applicationContext
+            .getSharedPreferences("flip_prefs", Context.MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(displayPrefsListener)
+        if (attachedRecyclerView === recyclerView) {
+            attachedRecyclerView = null
+        }
         super.onDetachedFromRecyclerView(recyclerView)
         adapterScope.cancel()
     }

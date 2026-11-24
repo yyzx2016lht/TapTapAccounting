@@ -39,7 +39,7 @@ private class BundledIconLoader(private val context: Context) : ModelLoader<Stri
         // 1) 「其他」的四格图标
         if (model == CategoryIcons.OTHER_ICON) {
             return ModelLoader.LoadData(
-                ObjectKey("square-grid-icon"),
+                ObjectKey("square-grid-icon:v2"),
                 SquareGridIconFetcher()
             )
         }
@@ -48,7 +48,7 @@ private class BundledIconLoader(private val context: Context) : ModelLoader<Stri
         if (TextIconRenderer.isTextIcon(model)) {
             val glyph = TextIconRenderer.glyphOf(model) ?: return null
             return ModelLoader.LoadData<InputStream>(
-                ObjectKey("text-icon:$glyph:$width:$height"),
+                ObjectKey("text-icon:v2:$glyph:$width:$height"),
                 TextIconFetcher(glyph)
             )
         }
@@ -56,7 +56,7 @@ private class BundledIconLoader(private val context: Context) : ModelLoader<Stri
         // 3) 已打包进 assets 的图标
         val assetPath = BundledIcons.bundledAssetPath(context, model) ?: return null
         return ModelLoader.LoadData<InputStream>(
-            ObjectKey("bundled-icon:$assetPath"),
+            ObjectKey("bundled-icon:v3-tabler:$assetPath"),
             BundledAssetFetcher(context.assets, assetPath)
         )
     }

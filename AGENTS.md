@@ -87,3 +87,4 @@
 - 不顺手重构无关代码，不重排 import/格式制造噪音 diff。
 - 不把 `archive/` 当活代码修改。
 - 不虚构命令输出、截图或测试结果。
+- 指派 OpenCode 执行任务时，**只使用 Windows 侧 OpenCode**，禁止调用 WSL 里的 OpenCode。

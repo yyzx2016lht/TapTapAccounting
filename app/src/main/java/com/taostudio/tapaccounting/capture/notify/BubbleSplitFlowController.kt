@@ -23,8 +23,18 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.UUID
 
-/** 图片拆单的客户端超时；文字拆分沿用 bridge 的 45 秒口径。 */
+/** 图片拆单的客户端超时（内层）。 */
 internal const val IMAGE_SPLIT_TIMEOUT_MS = 60_000L
+
+/** 文字拆单的客户端超时，与界面文案「最多 45 秒」及 bridge 口径对齐。 */
+internal const val TEXT_SPLIT_TIMEOUT_MS = 45_000L
+
+/** 图片拆单外层保护超时（比内层 60 秒多 10 秒），确保内层专属超时提示先触发。 */
+internal const val IMAGE_SPLIT_OUTER_GUARD_MS = IMAGE_SPLIT_TIMEOUT_MS + 10_000L
+
+/** 勾选文字拆分时放宽至 45 秒，普通归类维持 25 秒。 */
+internal fun classifyBusyTimeoutMs(splitEnabled: Boolean): Long =
+    if (splitEnabled) TEXT_SPLIT_TIMEOUT_MS else AI_TIMEOUT_MS
 
 /**
  * 拆分（文字 / 图片）预览与确认流程。

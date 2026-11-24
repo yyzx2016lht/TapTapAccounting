@@ -170,21 +170,37 @@ internal object AssetDetailHelpers {
     }
 
     /** 一条账单对本资产造成的（流入, 流出），资产币种；月度小计、多选合计、扣款组合计共用。 */
-    fun assetFlow(bill: Bill, assetId: Long, assetCurrency: String?): Pair<Double, Double> = when {
-        bill.subType == Bill.SUBTYPE_REFUND ->
-            amountInAssetCurrency(bill, assetId, isInflow = true, assetCurrency) to 0.0
-        bill.type == Bill.TYPE_EXPENSE ->
-            0.0 to amountInAssetCurrency(bill, assetId, isInflow = false, assetCurrency)
-        bill.type == Bill.TYPE_INCOME ->
-            amountInAssetCurrency(bill, assetId, isInflow = true, assetCurrency) to 0.0
-        bill.type == Bill.TYPE_TRANSFER -> {
-            val isTransferOut = bill.accountId == assetId && bill.toAccountId != assetId
-            val isTransferIn = bill.toAccountId == assetId && bill.accountId != assetId
-            val inflow = if (isTransferIn) amountInAssetCurrency(bill, assetId, isInflow = true, assetCurrency) else 0.0
-            val outflow = if (isTransferOut) amountInAssetCurrency(bill, assetId, isInflow = false, assetCurrency) else 0.0
-            inflow to outflow
+    fun assetFlow(bill: Bill, assetId: Long, assetCurrency: String?): Pair<Double, Double> {
+        // 兼容旧数据：accountId 为空（按名关联）时视为属于当前查询到的资产，仅拦截明确属于他资产的脏数据。
+        val belongsToAssetOrLegacy = bill.accountId == null || bill.accountId == assetId
+        return when {
+            bill.subType == Bill.SUBTYPE_REFUND ->
+                if (belongsToAssetOrLegacy) {
+                    amountInAssetCurrency(bill, assetId, isInflow = true, assetCurrency) to 0.0
+                } else {
+                    0.0 to 0.0
+                }
+            bill.type == Bill.TYPE_EXPENSE ->
+                if (belongsToAssetOrLegacy) {
+                    0.0 to amountInAssetCurrency(bill, assetId, isInflow = false, assetCurrency)
+                } else {
+                    0.0 to 0.0
+                }
+            bill.type == Bill.TYPE_INCOME ->
+                if (belongsToAssetOrLegacy) {
+                    amountInAssetCurrency(bill, assetId, isInflow = true, assetCurrency) to 0.0
+                } else {
+                    0.0 to 0.0
+                }
+            bill.type == Bill.TYPE_TRANSFER -> {
+                val isTransferOut = bill.accountId == assetId && bill.toAccountId != assetId
+                val isTransferIn = bill.toAccountId == assetId && bill.accountId != assetId
+                val inflow = if (isTransferIn) amountInAssetCurrency(bill, assetId, isInflow = true, assetCurrency) else 0.0
+                val outflow = if (isTransferOut) amountInAssetCurrency(bill, assetId, isInflow = false, assetCurrency) else 0.0
+                inflow to outflow
+            }
+            else -> 0.0 to 0.0
         }
-        else -> 0.0 to 0.0
     }
 
     fun buildAssetDetailFormula(bill: Bill, ownerAssetId: Long): String? {

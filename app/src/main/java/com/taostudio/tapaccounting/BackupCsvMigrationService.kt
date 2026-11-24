@@ -258,7 +258,7 @@ internal class BackupCsvMigrationService(private val activity: BackupActivity) {
             }
             val asset = Asset(
                 name = name,
-                type = "CSV导入待确认",
+                type = CSV_TEMP_ASSET_TYPE,
                 balance = 0.0,
                 initialBalance = 0.0,
                 currency = currency,
@@ -277,7 +277,11 @@ internal class BackupCsvMigrationService(private val activity: BackupActivity) {
     }
 }
 
-private const val CSV_TEMP_ASSET_MARKER = "CSV导入自动创建，请检查资产类型、币种和余额"
+internal const val CSV_TEMP_ASSET_TYPE = "CSV导入待确认"
+internal const val CSV_TEMP_ASSET_MARKER = "CSV导入自动创建，请检查资产类型、币种和余额"
+
+internal fun isCsvTempAsset(asset: Asset): Boolean =
+    asset.type == CSV_TEMP_ASSET_TYPE || asset.remark.contains(CSV_TEMP_ASSET_MARKER)
 
 private data class CsvImportResult(
     val billCount: Int,

@@ -2,6 +2,7 @@ package com.taostudio.tapaccounting
 
 import com.taostudio.tapaccounting.data.backup.BackupModuleId
 import com.taostudio.tapaccounting.data.backup.BackupPasswordKdfParameters
+import com.taostudio.tapaccounting.data.local.entity.Asset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -172,5 +173,18 @@ class BackupServiceHelpersTest {
         assertFalse(localOnly.restoreChatMessages)
         assertFalse(localOnly.restoreChatMedia)
         assertFalse(localOnly.hasAnySelection())
+    }
+
+    @Test
+    fun `isCsvTempAsset matches type or real marker constant and ignores stale literal`() {
+        val byType = Asset(id = 1L, name = "卡A", type = CSV_TEMP_ASSET_TYPE, balance = 0.0)
+        val byRemarkOnly = Asset(id = 2L, name = "卡B", type = "储蓄卡", balance = 0.0, remark = CSV_TEMP_ASSET_MARKER)
+        val staleLiteral = Asset(id = 3L, name = "卡C", type = "储蓄卡", balance = 0.0, remark = "CSV_TEMP_ASSET_MARKER")
+        val normal = Asset(id = 4L, name = "招行", type = "储蓄卡", balance = 100.0, remark = "日常")
+
+        assertTrue(isCsvTempAsset(byType))
+        assertTrue(isCsvTempAsset(byRemarkOnly))
+        assertFalse(isCsvTempAsset(staleLiteral))
+        assertFalse(isCsvTempAsset(normal))
     }
 }

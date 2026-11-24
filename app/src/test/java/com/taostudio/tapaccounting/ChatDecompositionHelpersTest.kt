@@ -181,16 +181,17 @@ class ChatDecompositionHelpersTest {
     // --- 删除级联的用户/助手类型判定 ------------------------------------------
 
     @Test
-    fun cascadeUserTypes_matchOriginalSetWithoutFile() {
+    fun cascadeUserTypes_includeFileMessages() {
         assertEquals(
             listOf(
                 ChatActivity.MSG_TYPE_USER_TEXT,
                 ChatActivity.MSG_TYPE_USER_IMAGE,
-                ChatActivity.MSG_TYPE_USER_VOICE
+                ChatActivity.MSG_TYPE_USER_VOICE,
+                ChatActivity.MSG_TYPE_USER_FILE
             ),
             chatCascadeUserTypes()
         )
-        assertFalse(ChatActivity.MSG_TYPE_USER_FILE in chatCascadeUserTypes())
+        assertTrue(ChatActivity.MSG_TYPE_USER_FILE in chatCascadeUserTypes())
     }
 
     @Test
@@ -202,11 +203,11 @@ class ChatDecompositionHelpersTest {
     }
 
     @Test
-    fun isChatUserMessageType_matchesTextImageVoiceOnly() {
+    fun isChatUserMessageType_matchesAllUserTypesIncludingFile() {
         assertTrue(isChatUserMessageType(ChatActivity.MSG_TYPE_USER_TEXT))
         assertTrue(isChatUserMessageType(ChatActivity.MSG_TYPE_USER_IMAGE))
         assertTrue(isChatUserMessageType(ChatActivity.MSG_TYPE_USER_VOICE))
-        assertFalse(isChatUserMessageType(ChatActivity.MSG_TYPE_USER_FILE))
+        assertTrue(isChatUserMessageType(ChatActivity.MSG_TYPE_USER_FILE))
         assertFalse(isChatUserMessageType(ChatActivity.MSG_TYPE_AI_TEXT))
         assertFalse(isChatUserMessageType(ChatActivity.MSG_TYPE_AI_BILL))
     }

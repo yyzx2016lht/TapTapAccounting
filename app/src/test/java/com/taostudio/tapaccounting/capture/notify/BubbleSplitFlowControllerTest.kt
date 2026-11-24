@@ -12,8 +12,18 @@ import org.junit.Test
 class BubbleSplitFlowControllerTest {
 
     @Test
-    fun `image split keeps its sixty second timeout`() {
+    fun `image split keeps its sixty second timeout and outer guard exceeds it`() {
         assertEquals(60_000L, IMAGE_SPLIT_TIMEOUT_MS)
+        assertTrue(IMAGE_SPLIT_OUTER_GUARD_MS > IMAGE_SPLIT_TIMEOUT_MS)
+        assertEquals(70_000L, IMAGE_SPLIT_OUTER_GUARD_MS)
+    }
+
+    @Test
+    fun `classify busy timeout gives text split 45s and plain classify 25s`() {
+        assertEquals(AI_TIMEOUT_MS, classifyBusyTimeoutMs(splitEnabled = false))
+        assertEquals(25_000L, classifyBusyTimeoutMs(splitEnabled = false))
+        assertEquals(TEXT_SPLIT_TIMEOUT_MS, classifyBusyTimeoutMs(splitEnabled = true))
+        assertEquals(45_000L, classifyBusyTimeoutMs(splitEnabled = true))
     }
 
     @Test

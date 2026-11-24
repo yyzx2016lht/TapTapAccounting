@@ -11,11 +11,12 @@ import kotlinx.coroutines.withContext
 // 从 ChatActivity 原样搬出，仅把 private 成员改为同包 internal 访问。
 // ---------------------------------------------------------------------------
 
-/** 删除级联里被视为“用户发起消息”的类型集合（与重构前完全一致，不含 FILE）。 */
+/** 删除级联里被视为“用户发起消息”的类型集合，与适配器及搜索的用户消息集合一致。 */
 internal fun chatCascadeUserTypes(): List<Int> = listOf(
     ChatActivity.MSG_TYPE_USER_TEXT,
     ChatActivity.MSG_TYPE_USER_IMAGE,
-    ChatActivity.MSG_TYPE_USER_VOICE
+    ChatActivity.MSG_TYPE_USER_VOICE,
+    ChatActivity.MSG_TYPE_USER_FILE
 )
 
 /** 删除级联里被视为“助手回复消息”的类型集合。 */
@@ -27,7 +28,8 @@ internal fun chatCascadeAssistantTypes(): List<Int> = listOf(
 internal fun isChatUserMessageType(msgType: Int): Boolean =
     msgType == ChatActivity.MSG_TYPE_USER_TEXT ||
         msgType == ChatActivity.MSG_TYPE_USER_IMAGE ||
-        msgType == ChatActivity.MSG_TYPE_USER_VOICE
+        msgType == ChatActivity.MSG_TYPE_USER_VOICE ||
+        msgType == ChatActivity.MSG_TYPE_USER_FILE
 
 internal suspend fun ChatActivity.bootstrapConversationState() {
     currentBookName = BookAccountManager.normalizeBookName(currentBookName)

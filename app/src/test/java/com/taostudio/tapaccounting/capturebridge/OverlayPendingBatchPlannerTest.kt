@@ -153,17 +153,17 @@ class OverlayPendingBatchPlannerTest {
     }
 
     @Test
-    fun zeroAmountNotReadyButStaysInMissingCategoryAndSplitItemsExcluded() {
+    fun zeroAmountExcludedFromMissingCategoryAndRoutedToInvalidAmount() {
         val zero = item(id = "zero", amountCents = 0L, categoryName = null, note = "x")
-        val split = item(id = "split", categoryName = "三餐")
+        val split = item(id = "split", amountCents = 0L, categoryName = "三餐")
 
         val result = bucket(listOf(zero, split), splitItemIds = setOf("split"))
 
         assertTrue(result.categorized.isEmpty())
         assertTrue(result.incompleteTransfers.isEmpty())
         assertTrue(result.unlinkedRefunds.isEmpty())
-        // 原实现同样把金额为 0 的缺分类项留在 missingCategory 里提示补分类。
-        assertEquals(listOf("zero"), result.missingCategory.map { it.id })
+        assertTrue(result.missingCategory.isEmpty())
+        assertEquals(listOf("zero"), result.invalidAmount.map { it.id })
     }
 
     @Test

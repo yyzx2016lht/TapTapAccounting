@@ -345,15 +345,36 @@ class AssetDetailHelpersTest {
     }
 
     @Test
-    fun assetFlow_expenseOnOtherAssetStillUsesBillAmount() {
-        // 现状（未修改）：非本资产账户的支出仍按账单金额计入流出，保持与拆解前一致。
+    fun assetFlow_expenseOnOtherAssetContributesNothing() {
         val (inflow, outflow) = AssetDetailHelpers.assetFlow(
             bill(type = Bill.TYPE_EXPENSE, amount = 50.0, accountId = 9L),
             assetId = 1L,
             assetCurrency = "CNY"
         )
         assertEquals(0.0, inflow, 1e-9)
-        assertEquals(50.0, outflow, 1e-9)
+        assertEquals(0.0, outflow, 1e-9)
+    }
+
+    @Test
+    fun assetFlow_legacyNullAccountIdStillCountsForCurrentAsset() {
+        val (_, expenseOutflow) = AssetDetailHelpers.assetFlow(
+            bill(type = Bill.TYPE_EXPENSE, amount = 40.0, accountId = null),
+            assetId = 1L,
+            assetCurrency = "CNY"
+        )
+        val (incomeInflow, _) = AssetDetailHelpers.assetFlow(
+            bill(type = Bill.TYPE_INCOME, amount = 60.0, accountId = null),
+            assetId = 1L,
+            assetCurrency = "CNY"
+        )
+        val (refundInflow, _) = AssetDetailHelpers.assetFlow(
+            bill(type = Bill.TYPE_INCOME, subType = Bill.SUBTYPE_REFUND, amount = 15.0, accountId = null),
+            assetId = 1L,
+            assetCurrency = "CNY"
+        )
+        assertEquals(40.0, expenseOutflow, 1e-9)
+        assertEquals(60.0, incomeInflow, 1e-9)
+        assertEquals(15.0, refundInflow, 1e-9)
     }
 
     // --------------------------------------------------------------- 金额换算

@@ -603,7 +603,7 @@ internal class BubbleCardUi(
         wireGrabber()
 
         imageSplitHandler = { uris ->
-            runBusy(state = BubbleState.CLASSIFYING, timeoutMs = IMAGE_SPLIT_TIMEOUT_MS) {
+            runBusy(state = BubbleState.CLASSIFYING, timeoutMs = IMAGE_SPLIT_OUTER_GUARD_MS) {
                 previewImageSplitThenConfirm(session.capture, uris)
             }
         }
@@ -614,7 +614,7 @@ internal class BubbleCardUi(
             if (actionId == EditorInfo.IME_ACTION_DONE ||
                 (event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
             ) {
-                if (!session.busy) runBusy(state = BubbleState.CLASSIFYING) { classifyThenResult() }
+                if (!session.busy) classifyBusyWithSplitTimeout()
                 true
             } else {
                 false
@@ -835,9 +835,10 @@ internal class BubbleCardUi(
     }
 
     /** 客户端超时：保留备注，回落输入态；已收起则把胶囊切到「待重试」。 */
-    internal fun onBusyTimeout() {
+    internal fun onBusyTimeout(messageOverride: String? = null) {
         if (!isActive()) return
-        session.inputStatusOverride = "AI 超时了，备注已保留，点「记这笔」重试；也可以先「保存备注」"
+        session.inputStatusOverride =
+            messageOverride ?: "AI 超时了，备注已保留，点「记这笔」重试；也可以先「保存备注」"
         session.backgroundStatus = PeekBgStatus.ERROR
         if (runtime.isPeeking) {
             runtime.updatePeekBadge(session)
@@ -848,9 +849,23 @@ internal class BubbleCardUi(
         }
     }
 
+    internal fun classifyBusyWithSplitTimeout() {
+        val isSplit = session.splitEnabled
+        runBusy(
+            state = BubbleState.CLASSIFYING,
+            timeoutMs = classifyBusyTimeoutMs(isSplit),
+            timeoutMessage = if (isSplit) {
+                "拆分超时了，备注已保留，点「记这笔」重试；也可以先「保存备注」"
+            } else {
+                null
+            },
+        ) { classifyThenResult() }
+    }
+
     internal fun runBusy(
         state: BubbleState? = null,
         timeoutMs: Long = AI_TIMEOUT_MS,
+        timeoutMessage: String? = null,
         block: suspend () -> Unit,
     ) {
         if (session.busy) return
@@ -866,7 +881,7 @@ internal class BubbleCardUi(
         session.workJob = runtime.scope.launch {
             try {
                 val completed = withTimeoutOrNull(timeoutMs) { block() } != null
-                if (!completed) onBusyTimeout()
+                if (!completed) onBusyTimeout(timeoutMessage)
             } catch (t: Throwable) {
                 if (t is CancellationException) throw t
                 if (isActive()) {
@@ -1092,7 +1107,7 @@ internal class BubbleCardUi(
             runBusy { saveNoteOnly() }
         }
         views.btnRecordInput.setOnClickListener {
-            runBusy(state = BubbleState.CLASSIFYING) { classifyThenResult() }
+            classifyBusyWithSplitTimeout()
         }
         views.btnRecordResult.setOnClickListener {
             runBusy { importFromResult() }

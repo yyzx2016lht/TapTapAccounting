@@ -93,6 +93,9 @@ import java.util.UUID
  * - 未关联退款拦截走 `shouldBlockUnlinkedRefundImport`。
  */
 
+internal fun formatEmptyAssetImportedToast(importedCount: Int, emptyAssetCount: Int): String =
+    "已入账 $importedCount 笔，其中 $emptyAssetCount 笔账户为空（空账户）"
+
 // ════════════════════════════════════════════════════════
 //  批量一键入账
 // ════════════════════════════════════════════════════════
@@ -405,7 +408,7 @@ internal fun PendingListActivity.batchImportWithMissing(
                         val asked = com.taostudio.tapaccounting.logic.RuleAskCoordinator
                             .showIfNeeded(self, askEntries, showPanel)
                         if (emptyAssetImportedCount > 0) {
-                            toast("已入账 $importedItems 笔，其中 $emptyAssetImportedCount 笔账户为空（空账户）")
+                            toast(formatEmptyAssetImportedToast(importedItems.size, emptyAssetImportedCount))
                         }
                         if (!asked) showPanel()
                     } else {

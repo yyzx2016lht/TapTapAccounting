@@ -15,6 +15,7 @@ import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Asset
+import com.taostudio.tapaccounting.isCsvTempAsset
 import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import kotlinx.coroutines.Dispatchers
@@ -59,9 +60,7 @@ class ImportReviewActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             val tempAssets = withContext(Dispatchers.IO) {
-                db.assetDao().getAllAssetsList().filter {
-                    it.remark.contains("CSV_TEMP_ASSET_MARKER") || it.type == "CSV导入待确认"
-                }
+                db.assetDao().getAllAssetsList().filter { isCsvTempAsset(it) }
             }
 
             val tvEmpty = findViewById<TextView>(R.id.tv_review_empty)
@@ -81,7 +80,7 @@ class ImportReviewActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val allAssets = withContext(Dispatchers.IO) {
                 db.assetDao().getAllAssetsList().filter {
-                    it.id != tempAsset.id && it.type != "CSV导入待确认" && !it.remark.contains("CSV_TEMP_ASSET_MARKER")
+                    it.id != tempAsset.id && !isCsvTempAsset(it)
                 }
             }
             val names = allAssets.map { it.name }.toTypedArray()

@@ -30,6 +30,7 @@ internal data class OverlayPendingBatchBuckets(
     val incompleteTransfers: List<CapturePluginClient.PendingCaptureItem>,
     val unlinkedRefunds: List<CapturePluginClient.PendingCaptureItem>,
     val missingCategory: List<CapturePluginClient.PendingCaptureItem>,
+    val invalidAmount: List<CapturePluginClient.PendingCaptureItem> = emptyList(),
 )
 
 internal object OverlayPendingBatchPlanner {
@@ -48,7 +49,10 @@ internal object OverlayPendingBatchPlanner {
             incompleteTransfers = active.filter { isTransfer(it) && !isTransferBatchReady(it) },
             unlinkedRefunds = active.filter { isRefund(it) && (it.refundSourceBillId ?: 0L) <= 0L },
             missingCategory = active.filter {
-                it.categoryName.isNullOrBlank() && !isTransfer(it) && !isRefund(it)
+                it.amountCents > 0L && it.categoryName.isNullOrBlank() && !isTransfer(it) && !isRefund(it)
+            },
+            invalidAmount = active.filter {
+                it.amountCents <= 0L && !isTransfer(it) && !(isRefund(it) && (it.refundSourceBillId ?: 0L) <= 0L)
             },
         )
     }
@@ -233,6 +237,7 @@ internal class OverlayPendingBatchBarController(private val host: OverlayPending
 
                 val aiTargets = host.pendingItems.filter {
                     it.id !in host.splitItemIds &&
+                        it.amountCents > 0L &&
                         !it.note.isNullOrBlank() &&
                         it.categoryName.isNullOrBlank() &&
                         !host.isTransferItem(it) &&
@@ -332,7 +337,7 @@ internal class OverlayPendingBatchBarController(private val host: OverlayPending
                 } else if (categorized.isEmpty()) {
                     if (noteMissingForPrompt.isNotEmpty()) {
                         promptMissingCategories(noteMissingForPrompt)
-                    } else if (noNoteSkipped.isEmpty()) {
+                    } else if (noNoteSkipped.isEmpty() && buckets.invalidAmount.isEmpty()) {
                         Utils.toast(ctx, "没有已分类的账单可入账")
                     }
                 } else {
@@ -357,6 +362,9 @@ internal class OverlayPendingBatchBarController(private val host: OverlayPending
                 }
                 if (unlinkedRefunds.isNotEmpty()) {
                     Utils.toast(ctx, "${unlinkedRefunds.size} 笔退款未关联原账单，已保留待记")
+                }
+                if (buckets.invalidAmount.isNotEmpty()) {
+                    Utils.toast(ctx, "${buckets.invalidAmount.size} 笔金额无效，已保留待记")
                 }
             } catch (e: Exception) {
                 Utils.toast(ctx, "批量入账失败：${e.message ?: e.javaClass.simpleName}")

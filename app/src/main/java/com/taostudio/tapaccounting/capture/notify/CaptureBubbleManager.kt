@@ -1,10 +1,8 @@
 package com.taostudio.tapaccounting.capture.notify
 
 import android.animation.ValueAnimator
-import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -13,7 +11,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
@@ -107,42 +104,29 @@ object CaptureBubbleManager {
     /** 普通 AI 归类 / 入账的客户端超时；图片拆单另用 60 秒。 */
     private const val AI_TIMEOUT_MS = 25_000L
     private const val IMAGE_SPLIT_TIMEOUT_MS = 60_000L
-    /** 胶囊续期：普通收起剩太少时续到 45 秒；AI 后台完成也开始 45 秒倒计时。 */
-    private const val PEEK_EXTEND_MS = 45_000L
-    private const val PEEK_RENEW_THRESHOLD_MS = 20_000L
 
-    private var currentView: View? = null
-    private var currentParams: WindowManager.LayoutParams? = null
+    /**
+     * 悬浮窗 windows.currentView/windows.peekView 的唯一 owner（窗口挂载状态、移除补删、旋转回调），见 [BubbleWindowManager]。
+     * 本单例不直接持有 View 字段，所有访问经由 `windows`，旋转/重复 showBubble 不泄漏窗口。
+     */
+    private val windows = BubbleWindowManager()
+
+    /**
+     * peek（收起小圈）生命周期的状态机与调度决策唯一归口，见 [BubblePeekController]。
+     * 计时/抑制计数/续期规则等判定归控制器，View/窗口/主线程投递等生效动作仍在此。
+     */
+    private val peekLifecycle = BubblePeekController()
+
     private var dismissRunnable: Runnable? = null
     private var session: BubbleSession? = null
 
-    /** 收起后贴在屏幕右上角的小圈（显示金额），最多停留 60 秒。 */
-    private var peekView: View? = null
-    private var peekParams: WindowManager.LayoutParams? = null
+    /** 收起后贴在屏幕右上角的小圈（显示金额），最多停留 60 秒（计时见 [BubblePeekController]）。 */
     private var peekDismissRunnable: Runnable? = null
-    private var peekHintView: View? = null
-    private var peekHintParams: WindowManager.LayoutParams? = null
-    /** 胶囊当前吸附边（默认右侧）与纵向比例：旋转后按新屏幕尺寸还原。 */
-    private var peekAnchoredRight: Boolean = BubbleWindowGeometry.DEFAULT_ANCHOR_RIGHT
-    private var peekVerticalFraction: Float = BubbleWindowGeometry.DEFAULT_VERTICAL_FRACTION
-    /** 屏幕旋转监听；气泡/胶囊全部消失时注销，避免泄漏 applicationContext。 */
-    private var configCallbacks: ComponentCallbacks? = null
-    private var configCallbacksApp: Context? = null
     /** 「重新拉起卡片」的入场动画；下一次收起前必须取消，避免和收起动画打架。 */
     private var peekEntranceRunnable: Runnable? = null
-    /** 极端情况下 removeView 失败留下的窗口，下次切换时补删。 */
-    private val staleWindows = mutableSetOf<View>()
     /** 收起动画进行中：防止自动收起和手势收起同时跑两遍。 */
     private var collapsing = false
-    /** 胶囊第一次出现就定死的 60 秒硬截止时间（elapsedRealtime）。 */
-    private var peekDeadlineAt = 0L
-    /** 胶囊被临时隐藏的原因（敲击页面 / 图片选择），全部解除才恢复。 */
-    private val peekSuppressors = mutableSetOf<String>()
-    private var peekFlagsBeforeSuppress = 0
-    private var cardHiddenForPicker = false
-    private var cardFlagsBeforePicker = 0
     private var pickerTimeoutRunnable: Runnable? = null
-    private const val PICKER_SUSPEND_TIMEOUT_MS = 60_000L
     private var inboxWatcherJob: Job? = null
     @Volatile
     private var isPeeking: Boolean = false
@@ -257,29 +241,7 @@ object CaptureBubbleManager {
         (value * context.resources.displayMetrics.density + 0.5f).toInt()
 
     // ------------------------------------------------- 屏幕旋转 / 实时尺寸
-
-    private fun ensureConfigCallbacks(app: Context) {
-        if (configCallbacks != null) return
-        val callback = object : ComponentCallbacks {
-            override fun onConfigurationChanged(newConfig: Configuration) {
-                onConfigurationChanged(app)
-            }
-
-            override fun onLowMemory() = Unit
-        }
-        runCatching { app.registerComponentCallbacks(callback) }
-        configCallbacks = callback
-        configCallbacksApp = app
-    }
-
-    private fun releaseConfigCallbacksIfIdle() {
-        if (currentView != null || peekView != null) return
-        val callback = configCallbacks ?: return
-        val app = configCallbacksApp
-        configCallbacks = null
-        configCallbacksApp = null
-        if (app != null) runCatching { app.unregisterComponentCallbacks(callback) }
-    }
+    // 回调注册与窗口移除见 BubbleWindowManager（windows.currentView/windows.peekView 的唯一 owner）。
 
     /**
      * 横竖屏切换：卡片按新屏宽重算宽度并保持输入态/摘要态各自的贴底距离；
@@ -287,23 +249,18 @@ object CaptureBubbleManager {
      */
     fun onConfigurationChanged(context: Context) {
         val app = context.applicationContext
-        val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
         val metrics = app.resources.displayMetrics
         mainHandler.post {
-            val view = currentView
-            val params = currentParams
-            if (view != null && params != null) {
-                val state = session?.state
-                params.width = BubbleWindowGeometry.computeCardWidth(metrics.widthPixels, metrics.density)
-                params.y = if (state == BubbleState.INPUT) dp(app, 14) else dp(app, 68)
-                runCatching { wm.updateViewLayout(view, params) }
-            }
-            val bubble = peekView
-            val peekParams = peekParams
-            if (bubble != null && peekParams != null) {
+            val state = session?.state
+            windows.updateCardLayout(
+                app = app,
+                width = BubbleWindowGeometry.computeCardWidth(metrics.widthPixels, metrics.density),
+                y = if (state == BubbleState.INPUT) dp(app, 14) else dp(app, 68),
+            )
+            windows.peekParams?.let { peekParams ->
                 val (x, y) = BubbleWindowGeometry.clampPeekPosition(
-                    anchorRight = peekAnchoredRight,
-                    verticalFraction = peekVerticalFraction,
+                    anchorRight = peekLifecycle.anchoredRight,
+                    verticalFraction = peekLifecycle.verticalFraction,
                     screenW = metrics.widthPixels,
                     screenH = metrics.heightPixels,
                     windowW = peekParams.width,
@@ -312,46 +269,14 @@ object CaptureBubbleManager {
                     safeTop = dp(app, 24),
                     safeBottom = dp(app, 24),
                 )
-                peekParams.x = x
-                peekParams.y = y
-                runCatching { wm.updateViewLayout(bubble, peekParams) }
+                windows.updatePeekLayout(app, x, y)
             }
             // 提示层用 BOTTOM gravity，本来就是贴新底对齐；这里顺手刷新一次宽度口径。
-            peekHintParams?.let { hintParams ->
-                peekHintView?.let { runCatching { wm.updateViewLayout(it, hintParams) } }
-            }
+            windows.refreshHintLayout(app)
         }
     }
 
-    /**
-     * 移除悬浮窗。removeViewImmediate 在部分 ROM 上会抛异常；
-     * 这里不吞掉结果：确认视图真的脱离窗口才算成功，失败的留着下次补删。
-     */
-    private fun removeWindow(app: Context, view: View): Boolean {
-        if (!view.isAttachedToWindow) {
-            staleWindows.remove(view)
-            return true
-        }
-        val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-            ?: return false
-        runCatching { wm.removeViewImmediate(view) }
-        if (!view.isAttachedToWindow) {
-            staleWindows.remove(view)
-            return true
-        }
-        runCatching { wm.removeView(view) }
-        if (!view.isAttachedToWindow) {
-            staleWindows.remove(view)
-            return true
-        }
-        staleWindows.add(view)
-        return false
-    }
-
-    private fun sweepStaleWindows(app: Context) {
-        if (staleWindows.isEmpty()) return
-        staleWindows.toList().forEach { removeWindow(app, it) }
-    }
+    // 窗口移除与补删见 BubbleWindowManager.removeWindow/sweepStaleWindows（唯一 owner）。
 
     private fun cancelPeekEntrance(): Boolean {
         val pending = peekEntranceRunnable != null
@@ -360,11 +285,11 @@ object CaptureBubbleManager {
         return pending
     }
 
-    /** OverlayService 判断自己是否还被气泡占用。 */
-    fun isShowing(): Boolean = currentView != null || peekView != null
+    /** OverlayService 判断自己是否还被气泡占用（状态归 [BubbleWindowManager]）。 */
+    fun isShowing(): Boolean = windows.isShowing()
 
     /** 当前是否只剩右侧小圈（胶囊）；完整摘要卡不算。 */
-    fun isPeeking(): Boolean = isPeeking && peekView != null
+    fun isPeeking(): Boolean = isPeeking && windows.peekView != null
 
     /**
      * 新事件到达时让胶囊先 pulse 一下，再弹最新摘要：
@@ -376,7 +301,7 @@ object CaptureBubbleManager {
     fun pulsePeek(context: Context) {
         val app = context.applicationContext
         mainHandler.post {
-            val view = peekView ?: return@post
+            val view = windows.peekView ?: return@post
             val label = view.findViewWithTag<TextView>("peek_label")
             view.animate().cancel()
             view.animate()
@@ -386,7 +311,7 @@ object CaptureBubbleManager {
                 .setDuration(180L)
                 .setInterpolator(DecelerateInterpolator())
                 .withEndAction {
-                    if (peekView !== view) return@withEndAction
+                    if (windows.peekView !== view) return@withEndAction
                     view.animate()
                         .scaleX(1f)
                         .scaleY(1f)
@@ -400,7 +325,7 @@ object CaptureBubbleManager {
             if (label != null) {
                 label.text = "新待记"
                 mainHandler.postDelayed({
-                    if (peekView === view) session?.let { updatePeekBadge(it) }
+                    if (windows.peekView === view) session?.let { updatePeekBadge(it) }
                 }, 900L)
             }
         }
@@ -491,10 +416,10 @@ object CaptureBubbleManager {
     private fun showBubbleOnMain(app: Context, capture: PaymentCapture, pendingCount: Int) {
         if (tryMergeNewCapture(app, capture, pendingCount)) return
         dismissImmediate(app, notifyDismissed = false)
-        sweepStaleWindows(app)
+        windows.sweepStaleWindows(app)
         ensureInboxWatcher(app)
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
-        ensureConfigCallbacks(app)
+        windows.ensureConfigCallbacks(app)
 
         val density = app.resources.displayMetrics.density
         fun dp(v: Int): Int = (v * density + 0.5f).toInt()
@@ -1055,9 +980,9 @@ object CaptureBubbleManager {
             if (state != BubbleState.INPUT && previous == BubbleState.INPUT) {
                 hideInput(app, etNote)
                 // 退出输入态恢复正常贴底距离，软键盘收起后卡片回到底部。
-                currentParams?.let { params ->
+                windows.currentParams?.let { params ->
                     params.y = dp(app, 68)
-                    currentView?.let { view -> runCatching { wm.updateViewLayout(view, params) } }
+                    windows.currentView?.let { view -> runCatching { wm.updateViewLayout(view, params) } }
                 }
             }
             when (state) {
@@ -2022,8 +1947,8 @@ object CaptureBubbleManager {
             root.alpha = 0f
             root.translationY = dp(24).toFloat()
             wm.addView(root, params)
-            currentView = root
-            currentParams = params
+            windows.currentView = root
+            windows.currentParams = params
             session = s
             (root.parent as? View)?.setOnTouchListener { _, event ->
                 if (event.action == MotionEvent.ACTION_OUTSIDE && s.state == BubbleState.SUMMARY) {
@@ -2077,10 +2002,10 @@ object CaptureBubbleManager {
                 }
             }
         } catch (_: Throwable) {
-            currentView = null
-            currentParams = null
+            windows.currentView = null
+            windows.currentParams = null
             session = null
-            releaseConfigCallbacksIfIdle()
+            windows.releaseConfigCallbacksIfIdle()
         }
     }
 
@@ -2109,8 +2034,8 @@ object CaptureBubbleManager {
 
     private fun enableWindowFocus(app: Context) {
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
-        val view = currentView ?: return
-        val params = currentParams ?: return
+        val view = windows.currentView ?: return
+        val params = windows.currentParams ?: return
         params.flags = FLAGS_FOCUSABLE_WINDOW
         // 只把窗口变成可聚焦，不主动弹键盘：点「智能记账」时整张卡被键盘顶高太突兀，
         // 让用户点输入框再弹，动作发生在预期里。
@@ -2125,8 +2050,8 @@ object CaptureBubbleManager {
         imm?.hideSoftInputFromWindow(targetEdit.windowToken, 0)
         targetEdit.clearFocus()
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
-        val view = currentView ?: return
-        val params = currentParams ?: return
+        val view = windows.currentView ?: return
+        val params = windows.currentParams ?: return
         params.flags = FLAGS_PASSIVE_WINDOW
         runCatching { wm.updateViewLayout(view, params) }
     }
@@ -2140,30 +2065,30 @@ object CaptureBubbleManager {
         mainHandler.postDelayed(runnable, delayMs)
     }
 
-    private fun peekRemainingMs(): Long =
-        (peekDeadlineAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+    /** 剩余销毁倒计时（判定归 [BubblePeekController]，此处仅转发）。 */
+    private fun peekRemainingMs(): Long = peekLifecycle.remainingMs()
 
-    /** 胶囊续期：AI 后台完成或展开再收起时，把倒计时推到 45 秒。 */
-    private fun extendPeekDeadline() {
-        peekDeadlineAt = SystemClock.elapsedRealtime() + PEEK_EXTEND_MS
-    }
+    /** 胶囊续期：AI 后台完成或展开再收起时，把倒计时推到 45 秒（规则见 [BubblePeekController]）。 */
+    private fun extendPeekDeadline() = peekLifecycle.extendDeadline()
 
     /**
      * 胶囊的 60 秒是硬计时：只在第一次出现时定 deadline，
-     * 拖动、吸附、展开再收起都不续期。
+     * 拖动、吸附、展开再收起都不续期。排期决策见 [BubblePeekController]。
      */
     private fun schedulePeekDismiss(app: Context) {
         cancelPeekDismiss()
-        if (peekSuppressors.isNotEmpty() || peekView == null) return
-        if (peekDeadlineAt <= 0L) return
-        val remain = peekRemainingMs()
-        if (remain <= 0L) {
-            fadePeekOut(app, notifyDismissed = true)
-            return
+        when (val decision = peekLifecycle.peekDismissDecision(hasPeekView = windows.peekView != null)) {
+            BubblePeekController.DismissDecision.Hold -> return
+            BubblePeekController.DismissDecision.FireNow -> {
+                fadePeekOut(app, notifyDismissed = true)
+                return
+            }
+            is BubblePeekController.DismissDecision.Schedule -> {
+                val runnable = Runnable { fadePeekOut(app, notifyDismissed = true) }
+                peekDismissRunnable = runnable
+                mainHandler.postDelayed(runnable, decision.remainMs)
+            }
         }
-        val runnable = Runnable { fadePeekOut(app, notifyDismissed = true) }
-        peekDismissRunnable = runnable
-        mainHandler.postDelayed(runnable, remain)
     }
 
     private fun cancelPeekDismiss() {
@@ -2175,37 +2100,49 @@ object CaptureBubbleManager {
 
     private fun suspendPeek(app: Context, reason: String) {
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
-        if (!peekSuppressors.add(reason)) return
-        cancelPeekDismiss()
-        if (peekSuppressors.size != 1) return
-        val view = peekView ?: return
+        // 压栈对称性与首抑制判定见 BubblePeekController；重复压栈直接忽略（不重排计时）。
+        when (peekLifecycle.suspend(reason)) {
+            BubblePeekController.SuspendOutcome.IGNORED -> return
+            BubblePeekController.SuspendOutcome.SUPPRESSED -> {
+                cancelPeekDismiss()
+                return
+            }
+            BubblePeekController.SuspendOutcome.HIDE -> cancelPeekDismiss()
+        }
+        val view = windows.peekView ?: return
         view.animate().cancel()
-        val params = peekParams ?: return
-        peekFlagsBeforeSuppress = params.flags
+        val params = windows.peekParams ?: return
+        peekLifecycle.saveFlagsBeforeSuppress(params.flags)
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         runCatching { wm.updateViewLayout(view, params) }
         view.visibility = View.INVISIBLE
     }
 
     private fun resumePeek(app: Context, reason: String) {
-        if (!peekSuppressors.remove(reason)) return
-        if (peekSuppressors.isNotEmpty()) return
-        val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
-        val view = peekView ?: return
-        // 已经过了 60 秒：直接收掉，别先闪一下再淡出。
-        if (peekDeadlineAt > 0L && peekRemainingMs() <= 0L) {
-            peekView = null
-            peekParams = null
-            isPeeking = false
-            peekDeadlineAt = 0L
-            removeWindow(app, view)
-            session = null
-            onDismissed?.invoke()
-            return
+        // 弹栈规则见 BubblePeekController：未压过忽略、未清完保持隐藏、过期直接收掉。
+        when (peekLifecycle.resume(reason)) {
+            BubblePeekController.ResumeOutcome.Ignored,
+            BubblePeekController.ResumeOutcome.StayHidden,
+            -> return
+            BubblePeekController.ResumeOutcome.ExpiredDismiss -> {
+                val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
+                val view = windows.peekView ?: return
+                // 已经过了 60 秒：直接收掉，别先闪一下再淡出。
+                windows.peekView = null
+                windows.peekParams = null
+                isPeeking = false
+                windows.removeWindow(app, view)
+                session = null
+                onDismissed?.invoke()
+                return
+            }
+            BubblePeekController.ResumeOutcome.Show -> Unit
         }
-        peekParams?.let { params ->
-            if (peekFlagsBeforeSuppress != 0) {
-                params.flags = peekFlagsBeforeSuppress
+        val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
+        val view = windows.peekView ?: return
+        windows.peekParams?.let { params ->
+            if (peekLifecycle.flagsBeforeSuppress() != 0) {
+                params.flags = peekLifecycle.flagsBeforeSuppress()
                 runCatching { wm.updateViewLayout(view, params) }
             }
         }
@@ -2231,11 +2168,10 @@ object CaptureBubbleManager {
         val app = context.applicationContext
         suspendPeekForPicker(app)
         schedulePickerTimeout(app)
-        val view = currentView ?: return
-        val params = currentParams ?: return
-        if (cardHiddenForPicker) return
-        cardHiddenForPicker = true
-        cardFlagsBeforePicker = params.flags
+        val view = windows.currentView ?: return
+        val params = windows.currentParams ?: return
+        if (peekLifecycle.isCardHiddenForPicker()) return
+        peekLifecycle.markCardHiddenForPicker(params.flags)
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
         runCatching { wm?.updateViewLayout(view, params) }
@@ -2245,12 +2181,11 @@ object CaptureBubbleManager {
     fun resumeFromPicker(context: Context) {
         val app = context.applicationContext
         cancelPickerTimeout()
-        if (cardHiddenForPicker) {
-            cardHiddenForPicker = false
-            val view = currentView
-            val params = currentParams
+        peekLifecycle.consumeCardHiddenForPicker()?.let { flagsBefore ->
+            val view = windows.currentView
+            val params = windows.currentParams
             if (view != null && params != null) {
-                params.flags = cardFlagsBeforePicker
+                params.flags = flagsBefore
                 val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
                 runCatching { wm?.updateViewLayout(view, params) }
                 view.visibility = View.VISIBLE
@@ -2263,12 +2198,12 @@ object CaptureBubbleManager {
         cancelPickerTimeout()
         val runnable = Runnable {
             pickerTimeoutRunnable = null
-            if (cardHiddenForPicker || "picker" in peekSuppressors) {
+            if (peekLifecycle.shouldDismissOnPickerTimeout()) {
                 dismissImmediate(app)
             }
         }
         pickerTimeoutRunnable = runnable
-        mainHandler.postDelayed(runnable, PICKER_SUSPEND_TIMEOUT_MS)
+        mainHandler.postDelayed(runnable, BubblePeekController.PICKER_SUSPEND_TIMEOUT_MS)
     }
 
     private fun cancelPickerTimeout() {
@@ -2279,12 +2214,12 @@ object CaptureBubbleManager {
     /** 摘要 / 输入 / 归类中 / 结果态都可以向下拖动把手：整张卡滑向右边缘、缩成胶囊。 */
     private fun enterPeek(app: Context, baseCenterYOverride: Int? = null) {
         val s = session ?: return
-        val view = currentView ?: return
+        val view = windows.currentView ?: return
         // busy 只阻止重复提交，不阻止收起；归类中收起后 AI 继续在后台跑。
         if (!BubbleStatePolicy.canCollapse(s.state, s.busy)) return
         if (collapsing) return
-        // 已经过了 60 秒：这一轮不再生成胶囊，卡片回弹即可。
-        if (peekDeadlineAt > 0L && peekRemainingMs() <= 0L) {
+        // 已经过了 60 秒：这一轮不再生成胶囊，卡片回弹即可（判定见 BubblePeekController）。
+        if (peekLifecycle.isExpired()) {
             view.animate().translationY(0f).alpha(1f)
                 .scaleX(1f).scaleY(1f)
                 .setDuration(180L)
@@ -2342,7 +2277,7 @@ object CaptureBubbleManager {
             .withLayer()
             .withEndAction {
                 collapsing = false
-                if (session !== s || currentView !== view) {
+                if (session !== s || windows.currentView !== view) {
                     // 被新会话/新窗口顶掉：如果卡片还挂着，先还原，别留一张半透明的卡挡点击。
                     if (view.isAttachedToWindow) {
                         view.animate().translationX(0f).translationY(0f)
@@ -2353,7 +2288,7 @@ object CaptureBubbleManager {
                     return@withEndAction
                 }
                 // 只有确认卡片真的离开窗口，才显示胶囊；否则两张窗会叠在一起。
-                if (!removeWindow(app, view)) {
+                if (!windows.removeWindow(app, view)) {
                     view.animate().translationX(0f).translationY(0f)
                         .scaleX(1f).scaleY(1f).alpha(1f)
                         .setDuration(180L)
@@ -2361,7 +2296,7 @@ object CaptureBubbleManager {
                         .start()
                     return@withEndAction
                 }
-                currentView = null
+                windows.currentView = null
                 view.scaleX = 1f
                 view.scaleY = 1f
                 view.alpha = 1f
@@ -2375,12 +2310,12 @@ object CaptureBubbleManager {
     private fun showPeek(app: Context, s: BubbleSession) {
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
         // 任何残留的胶囊/目标先清掉，避免叠出第二颗。
-        sweepStaleWindows(app)
-        peekView?.let { removeWindow(app, it) }
-        peekView = null
-        peekParams = null
+        windows.sweepStaleWindows(app)
+        windows.peekView?.let { windows.removeWindow(app, it) }
+        windows.peekView = null
+        windows.peekParams = null
         isPeeking = false
-        if (peekHintView != null) hideDropHint(app)
+        if (windows.peekHintView != null) hideDropHint(app)
         val density = app.resources.displayMetrics.density
         fun dp(v: Int): Int = (v * density + 0.5f).toInt()
         // 每次实时读取当前屏幕尺寸，旋转后不沿用旧值。
@@ -2392,13 +2327,9 @@ object CaptureBubbleManager {
         val safeTop = dp(24)
         val safeBottom = dp(24)
         // 第一次出现给 60 秒；普通收起剩余不足 20 秒时续到 45 秒；
-        // AI 后台运行中不启动销毁倒计时，完成后由 runBusy 续期并开始计时。
-        if (peekDeadlineAt <= 0L) {
-            peekDeadlineAt = SystemClock.elapsedRealtime() + 60_000L
-        } else if (!s.busy && peekRemainingMs() < PEEK_RENEW_THRESHOLD_MS) {
-            extendPeekDeadline()
-        }
-        ensureConfigCallbacks(app)
+        // AI 后台运行中不启动销毁倒计时，完成后由 runBusy 续期并开始计时（规则见 BubblePeekController）。
+        peekLifecycle.ensureDeadline(isBusy = s.busy)
+        windows.ensureConfigCallbacks(app)
 
         val bubble = FrameLayout(app).apply {
             setPadding(dp(5), dp(5), dp(5), dp(5))
@@ -2450,8 +2381,8 @@ object CaptureBubbleManager {
         bubble.contentDescription = "待记 ${s.pendingCount.coerceAtLeast(1)} 笔，点按展开，向下拖动可关闭提醒"
 
         val (initialX, initialY) = BubbleWindowGeometry.clampPeekPosition(
-            anchorRight = peekAnchoredRight,
-            verticalFraction = peekVerticalFraction,
+            anchorRight = peekLifecycle.anchoredRight,
+            verticalFraction = peekLifecycle.verticalFraction,
             screenW = screenW,
             screenH = screenH,
             windowW = windowW,
@@ -2608,8 +2539,8 @@ object CaptureBubbleManager {
                     if (wasDragging) {
                         // 记住吸附边与纵向比例，旋转后按新屏幕还原。
                         val metrics = app.resources.displayMetrics
-                        peekAnchoredRight = params.x + windowW / 2 >= metrics.widthPixels / 2
-                        peekVerticalFraction = BubbleWindowGeometry.verticalFractionFor(
+                        peekLifecycle.anchoredRight = params.x + windowW / 2 >= metrics.widthPixels / 2
+                        peekLifecycle.verticalFraction = BubbleWindowGeometry.verticalFractionFor(
                             centerY = params.y + windowH / 2,
                             screenH = metrics.heightPixels,
                             windowH = windowH,
@@ -2670,8 +2601,8 @@ object CaptureBubbleManager {
             bubble.scaleX = 0.86f
             bubble.scaleY = 0.86f
             wm.addView(bubble, params)
-            peekView = bubble
-            peekParams = params
+            windows.peekView = bubble
+            windows.peekParams = params
             isPeeking = true
             updatePeekBadge(s)
             bubble.animate()
@@ -2684,10 +2615,10 @@ object CaptureBubbleManager {
             // AI 后台运行中先不启动销毁倒计时，完成后再计时。
             if (!s.busy) schedulePeekDismiss(app)
         } catch (_: Throwable) {
-            peekView = null
-            peekParams = null
+            windows.peekView = null
+            windows.peekParams = null
             isPeeking = false
-            releaseConfigCallbacksIfIdle()
+            windows.releaseConfigCallbacksIfIdle()
         }
     }
 
@@ -2708,7 +2639,7 @@ object CaptureBubbleManager {
             params.x + windowSize / 2 < screenW / 2 -> margin
             else -> screenW - windowSize - margin
         }
-        peekAnchoredRight = target + windowSize / 2 >= screenW / 2
+        peekLifecycle.anchoredRight = target + windowSize / 2 >= screenW / 2
         ValueAnimator.ofInt(params.x, target).apply {
             duration = 180L
             interpolator = DecelerateInterpolator()
@@ -2722,7 +2653,7 @@ object CaptureBubbleManager {
 
     /** 关闭目标：底部居中的小胶囊 ✕。只有把胶囊拖到它上面松手才会关闭。 */
     private fun showDropHint(app: Context) {
-        if (peekHintView != null) return
+        if (windows.peekHintView != null) return
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
 
         val target = TextView(app).apply {
@@ -2761,22 +2692,22 @@ object CaptureBubbleManager {
             target.alpha = 0f
             target.translationY = dp(app, 10).toFloat()
             wm.addView(target, params)
-            peekHintView = target
-            peekHintParams = params
+            windows.peekHintView = target
+            windows.peekHintParams = params
             target.animate()
                 .alpha(1f)
                 .translationY(0f)
                 .setDuration(150L)
                 .start()
         } catch (_: Throwable) {
-            peekHintView = null
-            peekHintParams = null
+            windows.peekHintView = null
+            windows.peekHintParams = null
         }
     }
 
     /** 只在「进 / 出目标」这一刻调用，避免拖动时每一帧都重建 drawable。 */
     private fun setHintHot(app: Context, hot: Boolean) {
-        val target = peekHintView as? TextView ?: return
+        val target = windows.peekHintView as? TextView ?: return
         target.text = if (hot) "松手关闭" else "✕ 拖到此处关闭"
         target.setTextColor(if (hot) Color.WHITE else Color.parseColor(BubbleStyle.CARD_TEXT_PRIMARY))
         target.background = GradientDrawable().apply {
@@ -2793,7 +2724,7 @@ object CaptureBubbleManager {
             .setDuration(120L)
             .start()
         // 胶囊边框同步变红，明确“松手就关”。
-        val pill = peekView?.findViewWithTag<View>("peek_pill")
+        val pill = windows.peekView?.findViewWithTag<View>("peek_pill")
         if (pill != null) {
             pill.background = GradientDrawable().apply {
                 setColor(Color.parseColor(BubbleStyle.PEEK_BG))
@@ -2807,16 +2738,16 @@ object CaptureBubbleManager {
     }
 
     private fun hideDropHint(app: Context) {
-        val hint = peekHintView ?: return
-        peekHintView = null
-        peekHintParams = null
+        val hint = windows.peekHintView ?: return
+        windows.peekHintView = null
+        windows.peekHintParams = null
         hint.animate().alpha(0f).setDuration(100L)
-            .withEndAction { removeWindow(app, hint) }
+            .withEndAction { windows.removeWindow(app, hint) }
             .start()
     }
 
     private fun updatePeekBadge(s: BubbleSession) {
-        val view = peekView ?: return
+        val view = windows.peekView ?: return
         val label = view.findViewWithTag<TextView>("peek_label") ?: return
         val dot = view.findViewWithTag<View>("peek_dot")
         val sourceColor = when (s.capture.source) {
@@ -2844,27 +2775,27 @@ object CaptureBubbleManager {
     }
 
     private fun exitPeek(app: Context) {
-        val bubble = peekView ?: return
+        val bubble = windows.peekView ?: return
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
         val s = session ?: return
         val root = s.root
-        val params = currentParams ?: return
+        val params = windows.currentParams ?: return
         cancelPeekDismiss()
         bubble.animate().cancel()
         bubble.setOnTouchListener(null)
         // 先确认胶囊真的能移除，再去加卡片；删不掉就保持胶囊原样，
         // 绝不让「卡片 + 胶囊」叠在一起，把下面的按钮点不到。
-        if (!removeWindow(app, bubble)) {
+        if (!windows.removeWindow(app, bubble)) {
             bubble.animate().alpha(1f).scaleX(1f).scaleY(1f)
                 .setDuration(120L).start()
             schedulePeekDismiss(app)
             return
         }
-        peekView = null
-        peekParams = null
+        windows.peekView = null
+        windows.peekParams = null
         isPeeking = false
         collapsing = false
-        if (currentView != null) return
+        if (windows.currentView != null) return
 
         cancelPeekEntrance()
         // 展开前按当前屏幕重算宽度与贴底距离，避免横竖屏切换后沿用旧值。
@@ -2888,10 +2819,10 @@ object CaptureBubbleManager {
         }
         try {
             wm.addView(root, params)
-            currentView = root
+            windows.currentView = root
             val runnable = Runnable {
                 peekEntranceRunnable = null
-                if (currentView !== root || !root.isAttachedToWindow) return@Runnable
+                if (windows.currentView !== root || !root.isAttachedToWindow) return@Runnable
                 root.pivotX = root.width.toFloat()
                 root.pivotY = root.height / 2f
                 root.animate()
@@ -2912,14 +2843,14 @@ object CaptureBubbleManager {
             peekEntranceRunnable = runnable
             root.post(runnable)
         } catch (_: Throwable) {
-            currentView = null
-            releaseConfigCallbacksIfIdle()
+            windows.currentView = null
+            windows.releaseConfigCallbacksIfIdle()
         }
     }
     /** 到期/主动关闭时：胶囊淡出，只留悬浮窗。 */
     fun fadePeekOut(context: Context, notifyDismissed: Boolean = false) {
         val app = context.applicationContext
-        val bubble = peekView ?: return
+        val bubble = windows.peekView ?: return
         cancelPeekDismiss()
         hideDropHint(app)
         isPeeking = false
@@ -2939,28 +2870,28 @@ object CaptureBubbleManager {
     private fun finishPeekDismiss(app: Context, bubble: View, notifyDismissed: Boolean) {
         // 动画期间可能已经有新的气泡顶上来：只有「这颗还是当前胶囊」才清状态，
         // 否则会把新会话一起清掉。
-        val wasCurrent = peekView === bubble
+        val wasCurrent = windows.peekView === bubble
         if (wasCurrent) {
             cancelPeekDismiss()
             hideDropHint(app)
         }
-        val removed = removeWindow(app, bubble)
+        val removed = windows.removeWindow(app, bubble)
         if (removed && wasCurrent) {
-            peekView = null
-            peekParams = null
+            windows.peekView = null
+            windows.peekParams = null
             isPeeking = false
         } else if (!removed) {
             // 极端 ROM 上第一次删不掉，隔一帧再补一刀。
-            mainHandler.postDelayed({ removeWindow(app, bubble) }, 300L)
+            mainHandler.postDelayed({ windows.removeWindow(app, bubble) }, 300L)
         }
         if (removed && notifyDismissed && wasCurrent) {
             session?.workJob?.cancel()
             session = null
-            peekDeadlineAt = 0L
-            releaseConfigCallbacksIfIdle()
+            peekLifecycle.clearDeadline()
+            windows.releaseConfigCallbacksIfIdle()
             onDismissed?.invoke()
         } else if (removed && wasCurrent) {
-            releaseConfigCallbacksIfIdle()
+            windows.releaseConfigCallbacksIfIdle()
         }
     }
 
@@ -2987,27 +2918,26 @@ object CaptureBubbleManager {
         cancelPeekEntrance()
         cancelPickerTimeout()
         hideDropHint(app)
-        val hadPeek = peekView != null
-        peekView?.let { removeWindow(app, it) }
-        peekView = null
-        peekParams = null
+        val hadPeek = windows.peekView != null
+        windows.peekView?.let { windows.removeWindow(app, it) }
+        windows.peekView = null
+        windows.peekParams = null
         isPeeking = false
-        peekDeadlineAt = 0L
-        peekSuppressors.clear()
-        cardHiddenForPicker = false
-        val view = currentView ?: run {
-            sweepStaleWindows(app)
+        // peek 计时/抑制/选图隐藏标记清零（窗口移除动作仍在上下文本函数内执行）。
+        peekLifecycle.clearLifecycle()
+        val view = windows.currentView ?: run {
+            windows.sweepStaleWindows(app)
             session = null
-            releaseConfigCallbacksIfIdle()
+            windows.releaseConfigCallbacksIfIdle()
             if (notifyDismissed && hadPeek) onDismissed?.invoke()
             return
         }
-        currentView = null
-        currentParams = null
+        windows.currentView = null
+        windows.currentParams = null
         session = null
-        removeWindow(app, view)
-        sweepStaleWindows(app)
-        releaseConfigCallbacksIfIdle()
+        windows.removeWindow(app, view)
+        windows.sweepStaleWindows(app)
+        windows.releaseConfigCallbacksIfIdle()
         if (notifyDismissed) {
             onDismissed?.invoke()
         }

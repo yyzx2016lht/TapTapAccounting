@@ -1,15 +1,11 @@
 package com.taostudio.tapaccounting.capture.notify
 
 /**
- * 付款气泡的状态与「能否收起」策略。
+ * 付款气泡的「能否收起」策略。
  *
  * 单独放在纯 Kotlin 文件里，JVM 单测可以直接验证，不必初始化 Android Handler/WindowManager。
+ * 状态枚举见同包 [BubbleState] / [PeekBgStatus]（`BubbleModels.kt`）。
  */
-internal enum class BubbleState { SUMMARY, INPUT, CLASSIFYING, SPLIT, RESULT, RECORDED }
-
-/** 收起后胶囊的后台反馈状态：空闲 / AI 运行中 / 已归类 / 待重试。 */
-internal enum class PeekBgStatus { IDLE, WORKING, READY, ERROR }
-
 internal object BubbleStatePolicy {
 
     /**

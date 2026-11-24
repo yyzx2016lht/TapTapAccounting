@@ -854,8 +854,18 @@ class AccountingFormController(
     private val tvRefundBadge: View? = rootView.findViewById(R.id.tv_refund_badge)
     /** 用户选中的退款来源支出账单，null 表示未选择（普通收入） */
     private var selectedRefundSourceBill: com.taostudio.tapaccounting.data.local.entity.Bill? = null
+    /**
+     * 退款模式状态机（唯一真相源，见 [RefundModeController]）：
+     * 原账单对象仍由 [selectedRefundSourceBill] 持有（Android/DB 侧），模式位转移规则归控制器。
+     * 既有读写点保持 `isRefundMode` 不变，零感知。
+     */
+    private val refundModeController = RefundModeController()
     /** 当前是否处于退款模式（分类行被退款来源行替换） */
-    private var isRefundMode: Boolean = false
+    private var isRefundMode: Boolean
+        get() = refundModeController.isInRefundMode()
+        set(value) {
+            if (value) refundModeController.enterRefundMode() else refundModeController.exitRefundMode()
+        }
     /** 表单填充代次：每次 fillDataToUi / 主动清退款态时 +1，异步回调过期直接丢弃。 */
     private var fillGeneration: Long = 0L
 
@@ -4425,12 +4435,12 @@ class AccountingFormController(
          * 是否应拦截“退款模式但没选原账单”的保存（纯函数，便于单测）：
          * 退款模式（[isRefundMode]）下没选原账单必须弹退款选择器，禁止按普通收入落账；
          * 只有显式退出退款模式（isRefundMode=false）后才按普通收入走。
-         * 实现见 [TransferConstraintGuard.shouldInterceptUnlinkedRefund]，此处仅委托。
+         * 实现见 [RefundModeController.shouldInterceptUnlinkedRefund]，此处仅委托。
          */
         internal fun shouldInterceptUnlinkedRefund(
             isRefundMode: Boolean,
             hasRefundSource: Boolean,
-        ): Boolean = TransferConstraintGuard.shouldInterceptUnlinkedRefund(isRefundMode, hasRefundSource)
+        ): Boolean = RefundModeController.shouldInterceptUnlinkedRefund(isRefundMode, hasRefundSource)
 
         /**
          * 待记单笔保存是否因缺分类拦截（纯函数，便于单测，P1-4 口径）：

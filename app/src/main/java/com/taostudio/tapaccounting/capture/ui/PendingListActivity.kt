@@ -4878,12 +4878,12 @@ class PendingListActivity : Activity() {
     private fun PaymentCapture.needsCategory(): Boolean =
         CaptureTypeRules.needsCategory(billType, subType, needsRefundLink, categoryName, refundSourceBillId)
 
-    /** 已关联原账单的退款：分类由原账单继承，视为已就绪，不再占"待分类"。 */
+    /** 已关联原账单的退款：分类由原账单继承，视为已就绪，不再占"待分类"。实现见 [RefundLinkController]。 */
     private fun PaymentCapture.isLinkedRefund(): Boolean =
-        CaptureTypeRules.isRefundLike(subType, needsRefundLink) && (refundSourceBillId ?: 0L) > 0L
+        RefundLinkController.isLinkedRefund(this)
 
     private fun PaymentCapture.isRefundCapture(): Boolean =
-        CaptureTypeRules.isRefundLike(subType, needsRefundLink)
+        RefundLinkController.isRefundCapture(this)
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 

@@ -4002,13 +4002,13 @@ class AccountingFormController(
         }
     }
 
-    private fun convertAmountBetweenCurrencies(amount: Double, fromCurrency: String, toCurrency: String): Double {
-        if (fromCurrency.equals(toCurrency, ignoreCase = true)) return amount
-        val fromRate = CurrencyManager.getRate(fromCurrency) ?: 1.0
-        val toRate = CurrencyManager.getRate(toCurrency) ?: 1.0
-        if (fromRate == 0.0) return amount
-        return (amount / fromRate) * toRate
-    }
+    private fun convertAmountBetweenCurrencies(amount: Double, fromCurrency: String, toCurrency: String): Double =
+        TransferConstraintGuard.convertAmountBetweenCurrencies(
+            amount,
+            fromCurrency,
+            toCurrency,
+            CurrencyManager::getRate
+        )
 
     private var lastAiSuggestType: Int? = null
     private var lastAiSuggestCategory: String? = null
@@ -4312,18 +4312,25 @@ class AccountingFormController(
     }
 
     private fun enforceTransferAssetConstraintIfNeeded(json: JSONObject, showToast: Boolean) {
-        if (!isAssetFeatureEnabled) return
-        if (json.optInt("type", -1) != Bill.TYPE_TRANSFER) return
-        if (json.optInt("subType", 0) == Bill.SUBTYPE_REPAYMENT) return
+        if (!TransferConstraintGuard.shouldEnforceTransferConstraint(
+                isAssetFeatureEnabled,
+                json.optInt("type", -1),
+                json.optInt("subType", 0)
+            )
+        ) return
 
-        val fromName = json.optString("asset_name", json.optString("account", "")).trim()
-        val toName = json.optString("to_asset_name", json.optString("to_account", "")).trim()
+        val (fromName, toName) = TransferConstraintGuard.transferAssetNames(json)
 
         scope.launch(Dispatchers.IO) {
             val db = AppDatabase.getDatabase(ctx)
             val fromAsset = db.assetDao().getAssetByName(fromName)
             val toAsset = db.assetDao().getAssetByName(toName)
-            val validTransfer = fromName.isNotEmpty() && toName.isNotEmpty() && fromAsset != null && toAsset != null
+            val validTransfer = TransferConstraintGuard.isKnownTransferPair(
+                fromName,
+                toName,
+                fromAsset != null,
+                toAsset != null
+            )
             if (validTransfer) return@launch
 
             withContext(Dispatchers.Main) {
@@ -4362,9 +4369,10 @@ class AccountingFormController(
         /**
          * 数字键盘确认键行为判定（纯函数，便于单测）：
          * 含算术运算符时执行 `=` 就地求值规整，否则显示 `确定` 并收起键盘切回表单。
+         * 实现见 [TransferConstraintGuard.isKeypadEqualsAction]，此处仅委托映射。
          */
         internal fun resolveKeypadConfirmAction(rawAmount: String): KeypadConfirmAction =
-            if (AmountExpression.containsOperator(rawAmount)) {
+            if (TransferConstraintGuard.isKeypadEqualsAction(rawAmount)) {
                 KeypadConfirmAction.EQUALS
             } else {
                 KeypadConfirmAction.CONFIRM
@@ -4373,30 +4381,21 @@ class AccountingFormController(
         /**
          * 快捷日期胶囊高亮判定（纯函数，便于单测）：
          * 将选定时间戳与当前日期对比，归属为今天、昨天或其它日期。
+         * 实现见 [TransferConstraintGuard.resolveQuickDateChip]，此处仅委托映射。
          */
         internal fun resolveQuickDateChip(
             selectedMillis: Long,
             nowMillis: Long = System.currentTimeMillis()
-        ): QuickDateChip {
-            if (selectedMillis <= 0L) return QuickDateChip.NONE
-            val selectedCal = Calendar.getInstance().apply { timeInMillis = selectedMillis }
-            val todayCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
-            if (isSameDay(selectedCal, todayCal)) return QuickDateChip.TODAY
-            val yesterdayCal = Calendar.getInstance().apply {
-                timeInMillis = nowMillis
-                add(Calendar.DAY_OF_YEAR, -1)
-            }
-            if (isSameDay(selectedCal, yesterdayCal)) return QuickDateChip.YESTERDAY
-            return QuickDateChip.NONE
+        ): QuickDateChip = when (TransferConstraintGuard.resolveQuickDateChip(selectedMillis, nowMillis)) {
+            TransferConstraintGuard.QuickDateChip.TODAY -> QuickDateChip.TODAY
+            TransferConstraintGuard.QuickDateChip.YESTERDAY -> QuickDateChip.YESTERDAY
+            TransferConstraintGuard.QuickDateChip.NONE -> QuickDateChip.NONE
         }
-
-        private fun isSameDay(a: Calendar, b: Calendar): Boolean =
-            a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
-                a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
 
         /**
          * DIRECT 结果条出现条件（纯函数，便于单测）：
          * 待记入账（captureId 非空）、收支、已分类、来源为 AI、AI 模式为 DIRECT 且无队列待处理。
+         * 实现见 [TransferConstraintGuard.shouldShowDirectResultBar]，此处仅委托。
          */
         internal fun shouldShowDirectResultBar(
             pendingCaptureId: String?,
@@ -4405,37 +4404,39 @@ class AccountingFormController(
             type: Int,
             aiMode: String,
             hasPendingQueue: Boolean,
-        ): Boolean {
-            if (pendingCaptureId.isNullOrBlank()) return false
-            if (type != 0 && type != 1) return false
-            if (finalCategory.isBlank()) return false
-            if (source != BillRuleProvenance.Source.AI) return false
-            if (aiMode != CapturePrefs.AI_CATEGORY_DIRECT) return false
-            if (hasPendingQueue) return false
-            return true
-        }
+        ): Boolean = TransferConstraintGuard.shouldShowDirectResultBar(
+            pendingCaptureId,
+            finalCategory,
+            source,
+            type,
+            aiMode,
+            hasPendingQueue
+        )
 
-        /** 结果条文案（纯函数）：已入账分类 + 金额。 */
-        internal fun directResultTextFor(info: DirectResultInfo): String {
-            val amount = String.format(Locale.getDefault(), "%.2f", info.amount)
-            val symbol = CurrencyManager.getSymbol(info.currency)
-            return "已记入 ${info.categoryName} ${symbol}${amount}"
-        }
+        /** 结果条文案（纯函数）：已入账分类 + 金额。实现见 [TransferConstraintGuard.directResultText]。 */
+        internal fun directResultTextFor(info: DirectResultInfo): String =
+            TransferConstraintGuard.directResultText(
+                info.categoryName,
+                info.amount,
+                CurrencyManager.getSymbol(info.currency)
+            )
 
         /**
          * 是否应拦截“退款模式但没选原账单”的保存（纯函数，便于单测）：
          * 退款模式（[isRefundMode]）下没选原账单必须弹退款选择器，禁止按普通收入落账；
          * 只有显式退出退款模式（isRefundMode=false）后才按普通收入走。
+         * 实现见 [TransferConstraintGuard.shouldInterceptUnlinkedRefund]，此处仅委托。
          */
         internal fun shouldInterceptUnlinkedRefund(
             isRefundMode: Boolean,
             hasRefundSource: Boolean,
-        ): Boolean = isRefundMode && !hasRefundSource
+        ): Boolean = TransferConstraintGuard.shouldInterceptUnlinkedRefund(isRefundMode, hasRefundSource)
 
         /**
          * 待记单笔保存是否因缺分类拦截（纯函数，便于单测，P1-4 口径）：
          * 待记模式收支缺分类一律拦截弹分类选择器，备注不能替代分类直接写库；
          * 退款模式（分类继承原账单）、转账/还款不拦截。
+         * 实现见 [TransferConstraintGuard.isPendingSaveBlockedByCategory]，此处仅委托。
          */
         internal fun isPendingSaveBlockedByCategory(
             captureId: String?,
@@ -4443,12 +4444,13 @@ class AccountingFormController(
             isRepayment: Boolean,
             isRefundMode: Boolean,
             categoryName: String?,
-        ): Boolean {
-            if (captureId == null) return false
-            if (isRefundMode) return false
-            if (isRepayment || (type != 0 && type != 1)) return false
-            return categoryName.isNullOrBlank()
-        }
+        ): Boolean = TransferConstraintGuard.isPendingSaveBlockedByCategory(
+            captureId,
+            type,
+            isRepayment,
+            isRefundMode,
+            categoryName
+        )
     }
 
 }

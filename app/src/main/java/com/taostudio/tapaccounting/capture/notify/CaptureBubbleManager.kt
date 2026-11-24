@@ -2084,118 +2084,27 @@ object CaptureBubbleManager {
     }
 
     private fun buildPrefill(item: PaymentCapture, context: Context): JSONObject {
-        val timeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-        return JSONObject().apply {
-            put("type", item.billType ?: LocalBillType.TYPE_EXPENSE)
-            put("subType", item.subType ?: LocalBillType.SUBTYPE_NORMAL)
-            put("amount", (item.amountCents ?: 0L) / 100.0)
-            put("currency", item.currency)
-            (item.assetName ?: item.paymentMethodRaw)?.let { put("asset_name", it) }
-            item.toAssetName?.let { put("to_asset_name", it) }
-            item.categoryName?.let { put("category_name", it) }
-            put("time", timeFormat.format(Date(item.paidAt)))
-            put("remarks", item.note?.takeIf { it.isNotBlank() } ?: "")
-            val prefillBook = item.bookName?.takeIf { it.isNotBlank() }
-                ?: if (CaptureTypeRules.isRepayment(item.billType, item.subType)) {
-                    com.taostudio.tapaccounting.BookAccountManager.getDefaultBook(context)
-                } else {
-                    null
-                }
-            prefillBook?.let { put("book_name", it) }
-            put("exclude_from_stats", item.excludeFromStats)
-            val feeCents = com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine.extractFeeCents(item)
-            if (feeCents > 0L) {
-                put("fee", feeCents / 100.0)
-            }
-            if (item.subType == LocalBillType.SUBTYPE_REFUND || item.needsRefundLink) {
-                put("refund_mode", true)
-            }
-            item.refundSourceBillId?.takeIf { it > 0L }?.let {
-                put("refund_source_bill_id", it)
-                put("relatedBillId", it)
-            }
+        val defaultBook = if (CaptureTypeRules.isRepayment(item.billType, item.subType)) {
+            com.taostudio.tapaccounting.BookAccountManager.getDefaultBook(context)
+        } else {
+            null
         }
+        val feeCents = com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine.extractFeeCents(item)
+        return BubbleImportMapper.buildPrefill(item, defaultBook, feeCents)
     }
 
-    private fun PaymentCapture.toImportBill(asNormalIncome: Boolean = false): ImportBill = ImportBill(
-        captureId = id,
-        type = billType ?: LocalBillType.TYPE_EXPENSE,
-        subType = subType ?: LocalBillType.SUBTYPE_NORMAL,
-        needsRefundLink = needsRefundLink,
-        amountCents = amountCents ?: 0L,
-        feeCents = com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine.extractFeeCents(this),
-        currency = currency,
-        paidAt = paidAt,
-        assetName = assetName ?: paymentMethodRaw,
-        toAssetName = toAssetName,
-        categoryName = categoryName,
-        remarks = note?.takeIf { it.isNotBlank() }.orEmpty(),
-        note = note,
-        bookName = bookName,
-        relatedBillId = refundSourceBillId,
-        asNormalIncome = asNormalIncome,
-        excludeFromStats = excludeFromStats,
-    )
+    private fun PaymentCapture.toImportBill(asNormalIncome: Boolean = false): ImportBill =
+        BubbleImportMapper.toImportBill(
+            this,
+            com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine.extractFeeCents(this),
+            asNormalIncome
+        )
 
-    private fun humanizeSplitError(rawError: String?, rawMessage: String?): String {
-        val code = rawError?.trim().orEmpty()
-        val message = rawMessage?.trim().orEmpty()
-        return when {
-            code == "split_empty" -> message.ifEmpty {
-                "没从备注里拆出条目，请补充明细和金额"
-            }
-            code == "split_total_exceeds" -> message.ifEmpty { "明细合计超过付款，请改备注" }
-            code == "split_amount_missing" -> message.ifEmpty { "有多项缺金额，请补金额或改备注" }
-            code == "split_amount_invalid" -> message.ifEmpty { "有条目金额无效，请改备注" }
-            code == "split_total_mismatch" -> message.ifEmpty { "拆分合计与付款不一致，请重新确认" }
-            code == "split_unsupported_type" -> message.ifEmpty { "转账/还款/退款不支持文字拆分" }
-            code == "ai_not_configured" -> message.ifEmpty { "请先在敲敲记账中配置 AI API Key" }
-            code == "ai_timeout" -> message.ifEmpty { "AI 拆分超时，请重试或改备注" }
-            code == "split_ai_failed" -> message.ifEmpty { "AI 拆分失败，请检查 AI 设置或改备注" }
-            code == "bridge_unavailable" -> "暂时无法写入账单，已保留在待记"
-            code == "missing_category" -> message.ifEmpty { "有条目缺少分类，请改备注或配置 AI/规则" }
-            code == "category_not_found" || code.startsWith("category_not_found:") -> {
-                val name = code.removePrefix("category_not_found:")
-                    .ifBlank { message.removePrefix("category_not_found:") }
-                if (name.isNotBlank()) {
-                    "敲敲记账中不存在分类「$name」，请改备注或先建分类"
-                } else {
-                    "敲敲记账中没有对应分类，请改备注或先建分类"
-                }
-            }
-            code == "asset_not_found" || code.startsWith("asset_not_found:") -> {
-                val name = code.removePrefix("asset_not_found:")
-                    .ifBlank { message.removePrefix("asset_not_found:") }
-                if (name.isNotBlank()) {
-                    "敲敲记账中不存在账户「$name」，请先绑定资产"
-                } else {
-                    "敲敲记账中没有对应账户，请先绑定资产"
-                }
-            }
-            code == "missing_asset" -> "缺少账户，请先绑定资产"
-            message.isNotEmpty() -> message
-            code.isNotEmpty() -> code
-            else -> "请检查分类、账户与备注"
-        }
-    }
+    private fun humanizeSplitError(rawError: String?, rawMessage: String?): String =
+        BubbleImportMapper.humanizeSplitError(rawError, rawMessage)
 
-    private fun humanizeImportError(rawError: String?): String {
-        val err = rawError?.trim().orEmpty()
-        return when {
-            err == "missing_category" -> "请先选择分类"
-            err.startsWith("category_not_found:") ->
-                "敲敲记账中不存在分类「${err.removePrefix("category_not_found:")}」，请点「改」重选"
-            err.startsWith("asset_not_found:") ->
-                "敲敲记账中不存在账户「${err.removePrefix("asset_not_found:")}」，请点「改」绑定资产"
-            err == "needs_refund_link" -> "退款账单需在悬浮窗关联原消费账单"
-            err == "missing_asset" -> "缺少账户，请在悬浮窗选择"
-            err == "missing_to_asset" -> "缺少转入账户，请在悬浮窗选择"
-            err == "same_asset" -> "转出与转入账户不能相同"
-            err == "asset_feature_disabled" -> "敲敲记账未开启资产功能"
-            err.isNotEmpty() -> err
-            else -> "请检查分类与账户映射"
-        }
-    }
+    private fun humanizeImportError(rawError: String?): String =
+        BubbleImportMapper.humanizeImportError(rawError)
 
     private fun enableWindowFocus(app: Context) {
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return

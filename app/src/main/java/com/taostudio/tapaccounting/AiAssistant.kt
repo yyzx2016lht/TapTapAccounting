@@ -583,97 +583,37 @@ class AiAssistant(private val ctx: Context) {
         if (miniBubble != null) showBubbleBadge()
     }
 
-    private fun captureTotalDiffCents(bills: JSONArray): Long? {
-        val totalCents = captureExpectedTotalCents?.takeIf { it > 0L } ?: return null
-        var recognizedCents = 0L
-        for (i in 0 until bills.length()) {
-            val bill = bills.optJSONObject(i) ?: continue
-            val amount = bill.optDouble("amount", Double.NaN)
-            if (!amount.isNaN() && amount > 0.0) {
-                recognizedCents += Math.round(amount * 100.0)
-            }
-        }
-        return totalCents - recognizedCents
-    }
+    private fun captureTotalDiffCents(bills: JSONArray): Long? =
+        BillPreviewFormatter.captureTotalDiffCents(bills, captureExpectedTotalCents)
 
     /** capture 模式的结果页顶部：付款 / 识别合计 / 差额（补“其他”或超出拒绝）。 */
-    private fun captureTotalPreviewLine(bills: JSONArray): String? {
-        val totalCents = captureExpectedTotalCents?.takeIf { it > 0L } ?: return null
-        val diff = captureTotalDiffCents(bills) ?: return null
-        var recognizedCents = 0L
-        for (i in 0 until bills.length()) {
-            val bill = bills.optJSONObject(i) ?: continue
-            val amount = bill.optDouble("amount", Double.NaN)
-            if (!amount.isNaN() && amount > 0.0) {
-                recognizedCents += Math.round(amount * 100.0)
-            }
-        }
-        val currency = captureExpectedCurrency
-        val totalText = formatMoneyWithSymbol(totalCents / 100.0, currency)
-        val recognizedText = formatMoneyWithSymbol(recognizedCents / 100.0, currency)
-        return when {
-            diff == 0L -> "付款 $totalText · 识别合计 $recognizedText"
-            diff > 0L -> "付款 $totalText · 识别合计 $recognizedText · 差额 ${formatMoneyWithSymbol(diff / 100.0, currency)} 将补入「其他」"
-            else -> "付款 $totalText · 识别合计 $recognizedText · 已超出，无法入账"
-        }
-    }
+    private fun captureTotalPreviewLine(bills: JSONArray): String? =
+        BillPreviewFormatter.captureTotalPreviewLine(bills, captureExpectedTotalCents, captureExpectedCurrency)
 
-    private fun formatOverlayFinalBillPreview(bills: JSONArray, expanded: Boolean = false): String {
-        val lines = mutableListOf<String>()
-        val limit = if (expanded) bills.length() else 8
-        for (i in 0 until minOf(bills.length(), limit)) {
-            val bill = bills.optJSONObject(i) ?: continue
-            val remark = bill.optString("remarks", bill.optString("remark", "")).ifBlank { ctx.getString(R.string.unnamed_bill) }
-            val category = bill.optString("category_name", "")
-            val amount = bill.optDouble("amount", Double.NaN).takeUnless { it.isNaN() }
-            val currency = bill.optString("currency", "")
-            lines += formatOverlayBillPreviewLine(
-                remark = remark,
-                category = category,
-                amount = amount,
-                currency = currency
-            )
-        }
-        lines += ctx.getString(R.string.recognized_bills_count, bills.length())
-        return lines.joinToString("\n")
-    }
+    private fun formatOverlayFinalBillPreview(bills: JSONArray, expanded: Boolean = false): String =
+        BillPreviewFormatter.formatOverlayFinalBillPreview(
+            bills = bills,
+            expanded = expanded,
+            unnamedBillText = ctx.getString(R.string.unnamed_bill),
+            recognizingText = ctx.getString(R.string.category_recognizing),
+            recognizedCountText = { count -> ctx.getString(R.string.recognized_bills_count, count) }
+        )
 
     private fun formatOverlayBillPreviewLine(
         remark: String,
         category: String,
         amount: Double?,
         currency: String
-    ): String {
-        val amountText = amount?.let { formatMoneyWithSymbol(it, currency) }.orEmpty()
-        val categoryText = category.ifBlank { ctx.getString(R.string.category_recognizing) }
-        return listOf(remark, categoryText, amountText)
-            .filter { it.isNotBlank() }
-            .joinToString("  ")
-    }
+    ): String = BillPreviewFormatter.formatOverlayBillPreviewLine(
+        remark = remark,
+        category = category,
+        amount = amount,
+        currency = currency,
+        recognizingText = ctx.getString(R.string.category_recognizing)
+    )
 
-    private fun formatMoneyWithSymbol(amount: Double, currency: String): String {
-        val code = currency.uppercase(Locale.ROOT)
-        val symbol = when (code) {
-            "CNY", "RMB", "CNH" -> "￥"
-            "USD" -> "$"
-            "EUR" -> "€"
-            "GBP" -> "£"
-            "JPY" -> "¥"
-            "HKD" -> "HK$"
-            "TWD" -> "NT$"
-            "AUD" -> "A$"
-            "CAD" -> "C$"
-            "SGD" -> "S$"
-            "PLN" -> "zł"
-            else -> code.takeIf { it.isNotBlank() }?.let { "$it " }.orEmpty()
-        }
-        val value = if (amount % 1.0 == 0.0) {
-            String.format(Locale.US, "%.0f", amount)
-        } else {
-            String.format(Locale.US, "%.2f", amount)
-        }
-        return "$symbol$value"
-    }
+    private fun formatMoneyWithSymbol(amount: Double, currency: String): String =
+        BillPreviewFormatter.formatMoneyWithSymbol(amount, currency)
 
     private fun startAnalysis(
         text: String,
@@ -868,33 +808,22 @@ class AiAssistant(private val ctx: Context) {
             .trim()
     }
 
-    private fun buildMultiBillSummary(bills: JSONArray, firstAmount: Double, firstRemark: String): String {
-        val previewLines = mutableListOf<String>()
-        previewLines += ctx.getString(R.string.first_bill_preview, firstRemark, "¥${String.format("%.2f", firstAmount)}")
-        val remaining = bills.length() - 1
-        if (remaining > 0) {
-            previewLines += ctx.getString(R.string.remaining_bills_hint, remaining)
-        }
-        return previewLines.joinToString("\n")
-    }
+    private fun buildMultiBillSummary(bills: JSONArray, firstAmount: Double, firstRemark: String): String =
+        BillPreviewFormatter.buildMultiBillSummary(
+            bills = bills,
+            firstAmount = firstAmount,
+            firstRemark = firstRemark,
+            firstBillLine = { remark, amountText -> ctx.getString(R.string.first_bill_preview, remark, amountText) },
+            remainingHint = { count -> ctx.getString(R.string.remaining_bills_hint, count) }
+        )
 
-    private fun buildMultiBillAssetSummary(bills: JSONArray): String {
-        val assets = linkedSetOf<String>()
-        val targets = linkedSetOf<String>()
-        for (i in 0 until bills.length()) {
-            val bill = bills.getJSONObject(i)
-            bill.optString("asset_name", "").takeIf { it.isNotBlank() }?.let { assets += it }
-            bill.optString("to_asset_name", "").takeIf { it.isNotBlank() }?.let { targets += it }
-        }
-        return when {
-            targets.isNotEmpty() && assets.isNotEmpty() ->
-                ctx.getString(R.string.account_transfer_label, assets.joinToString("、"), targets.joinToString("、"))
-            assets.isNotEmpty() ->
-                ctx.getString(R.string.account_label_fmt, assets.joinToString("、"))
-            else ->
-                ctx.getString(R.string.confirm_then_process)
-        }
-    }
+    private fun buildMultiBillAssetSummary(bills: JSONArray): String =
+        BillPreviewFormatter.buildMultiBillAssetSummary(
+            bills = bills,
+            transferLabel = { assets, targets -> ctx.getString(R.string.account_transfer_label, assets, targets) },
+            accountLabel = { assets -> ctx.getString(R.string.account_label_fmt, assets) },
+            emptyText = ctx.getString(R.string.confirm_then_process)
+        )
 
     /** 兼容旧调用：dismiss 现在等价于彻底关闭（含小圆）。 */
     fun dismiss() = closePanel()

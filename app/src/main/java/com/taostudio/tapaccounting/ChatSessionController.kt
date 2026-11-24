@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
 import androidx.core.view.updateLayoutParams
 import androidx.drawerlayout.widget.DrawerLayout
@@ -565,7 +566,7 @@ class ChatSessionController(
         val topHint = TextView(context).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             textSize = 12f
-            setTextColor(Color.parseColor("#5D6E84"))
+            setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
         }
         val refreshTopHint: () -> Unit = {
             topHint.text = if (bills.isEmpty()) {
@@ -577,7 +578,7 @@ class ChatSessionController(
         val btnSelectAll = TextView(context).apply {
             text = context.getString(R.string.select_all)
             textSize = 12f
-            setTextColor(Color.parseColor("#4D79C7"))
+            setTextColor(ContextCompat.getColor(context, R.color.alipay_brand))
             setPadding(dp(8), dp(4), dp(8), dp(4))
             setOnClickListener {
                 selectedIndexes.clear()
@@ -588,7 +589,7 @@ class ChatSessionController(
         val btnClearAll = TextView(context).apply {
             text = "清空"
             textSize = 12f
-            setTextColor(Color.parseColor("#7B8798"))
+            setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
             setPadding(dp(8), dp(4), dp(8), dp(4))
             setOnClickListener {
                 selectedIndexes.clear()
@@ -644,7 +645,7 @@ class ChatSessionController(
                 layoutParams = android.widget.FrameLayout.LayoutParams(dp(16), dp(16), android.view.Gravity.CENTER)
                 val typeColor = when (bill.type) {
                     Bill.TYPE_INCOME -> BillColors.income
-                    Bill.TYPE_TRANSFER -> Color.parseColor("#7A8598")
+                    Bill.TYPE_TRANSFER -> ContextCompat.getColor(context, R.color.text_secondary)
                     else -> BillColors.expense
                 }
                 setImageResource(android.R.drawable.ic_menu_info_details)
@@ -670,14 +671,14 @@ class ChatSessionController(
             val title = TextView(context).apply {
                 text = bill.remark.ifBlank { bill.categoryName.ifBlank { context.getString(R.string.uncategorized) } }
                 textSize = 13f
-                setTextColor(Color.parseColor("#24364D"))
+                setTextColor(ContextCompat.getColor(context, R.color.text_primary))
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             }
             val date = TextView(context).apply {
                 text = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(bill.time))
                 textSize = 11f
-                setTextColor(Color.parseColor("#8A97AB"))
+                setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
             }
             val amount = TextView(context).apply {
                 val prefix = when (bill.type) {
@@ -690,7 +691,7 @@ class ChatSessionController(
                 setTextColor(
                     when (bill.type) {
                         Bill.TYPE_INCOME -> BillColors.income
-                        Bill.TYPE_TRANSFER -> Color.parseColor("#7A8598")
+                        Bill.TYPE_TRANSFER -> ContextCompat.getColor(context, R.color.text_secondary)
                         else -> BillColors.expense
                     }
                 )

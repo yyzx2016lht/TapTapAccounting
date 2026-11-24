@@ -156,10 +156,6 @@
     <activity android:name=".SettingsActivity" android:label="分类管理" />
     <activity android:name=".CategorySortActivity" android:label="排序分类" />
         <activity
-            android:name=".BackupHomeActivity"
-            android:label="备份与恢复"
-            android:exported="false" />
-        <activity
             android:name=".StorageCleanupActivity"
             android:label="存储清理"
             android:exported="false" />

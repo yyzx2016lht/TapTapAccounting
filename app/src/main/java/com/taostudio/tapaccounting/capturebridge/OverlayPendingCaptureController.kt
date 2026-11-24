@@ -6,8 +6,6 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Build
 import android.text.Editable
@@ -36,6 +34,7 @@ import com.taostudio.tapaccounting.capture.contract.CaptureSource
 import com.taostudio.tapaccounting.capture.contract.ImportItemStatus
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
+import com.taostudio.tapaccounting.capture.ui.CaptureUi
 import com.taostudio.tapaccounting.capture.ui.PendingImportPlanner
 import com.taostudio.tapaccounting.logic.AccountingFormController
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
@@ -363,8 +362,8 @@ class OverlayPendingCaptureController(
         val item = currentItem()
         tvCaptureCount?.text = "待记 ${pendingItems.size} 笔"
         val dotColor = when (item?.source) {
-            CaptureSource.ALIPAY -> Color.parseColor("#1677FF")
-            CaptureSource.WECHAT -> Color.parseColor("#07C160")
+            CaptureSource.ALIPAY -> ctx.getColor(R.color.alipay_brand)
+            CaptureSource.WECHAT -> ctx.getColor(R.color.wechat_brand)
             else -> ctx.getColor(R.color.brand_primary)
         }
         sourceDot?.backgroundTintList = ColorStateList.valueOf(dotColor)
@@ -392,7 +391,7 @@ class OverlayPendingCaptureController(
     private fun styleModeSegment(tv: TextView?, selected: Boolean) {
         tv ?: return
         tv.setTextColor(
-            if (selected) ctx.getColor(R.color.brand_primary) else Color.parseColor("#64748B")
+            if (selected) ctx.getColor(R.color.brand_primary) else ctx.getColor(R.color.text_secondary)
         )
         tv.setBackgroundResource(if (selected) R.drawable.bg_capture_mode_segment else 0)
     }
@@ -716,7 +715,7 @@ class OverlayPendingCaptureController(
             text = String.format(Locale.CHINA, "待记速清 · %d 笔 (¥%.2f)", pendingItems.size, totalYuan)
             textSize = 15.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#0F172A"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         header.addView(tvTitle)
@@ -724,8 +723,8 @@ class OverlayPendingCaptureController(
         header.addView(
             smallChipButton(
                 text = "返回单笔",
-                textColor = Color.parseColor("#334155"),
-                bgColor = Color.parseColor("#EEF2F6"),
+                textColor = ctx.getColor(R.color.text_secondary),
+                bgColor = ctx.getColor(R.color.surface_card),
             ) {
                 returnToSinglePendingForm()
             },
@@ -736,8 +735,8 @@ class OverlayPendingCaptureController(
         header.addView(
             smallChipButton(
                 text = "记新账",
-                textColor = Color.parseColor("#475569"),
-                bgColor = Color.parseColor("#EEF2F6"),
+                textColor = ctx.getColor(R.color.text_secondary),
+                bgColor = ctx.getColor(R.color.surface_card),
             ) {
                 switchToNewBillMode()
             }
@@ -747,7 +746,7 @@ class OverlayPendingCaptureController(
         val tvSubHint = TextView(ctx).apply {
             text = "写备注会实时匹配本地分类规则；离开输入框会自动归类。没备注的账单保持待归类。"
             textSize = 11.5f
-            setTextColor(Color.parseColor("#64748B"))
+            setTextColor(ctx.getColor(R.color.text_secondary))
             setPadding(0, 0, 0, dp(8))
         }
         batchSubHint = tvSubHint
@@ -809,7 +808,7 @@ class OverlayPendingCaptureController(
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setPadding(dp(14), dp(11), dp(14), dp(11))
-            background = rippleBg(ctx.getColor(R.color.brand_primary), dp(11))
+            background = CaptureUi.rippleBg(ctx.getColor(R.color.brand_primary), dp(11))
             isEnabled = !isBusy
             setOnClickListener {
                 commitAllPendingBills()
@@ -836,7 +835,7 @@ class OverlayPendingCaptureController(
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = roundedBg(Color.parseColor("#F8FAFC"), dp(12), dp(1), Color.parseColor("#E2E8F0"))
+            background = CaptureUi.roundedBg(ctx.getColor(R.color.surface_card), dp(12), dp(1), ctx.getColor(R.color.card_stroke))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -855,10 +854,10 @@ class OverlayPendingCaptureController(
             text = item.sourceLabel()
             textSize = 10.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor(if (isAlipay) "#1677FF" else "#07C160"))
+            setTextColor(if (isAlipay) ctx.getColor(R.color.alipay_brand) else ctx.getColor(R.color.wechat_brand))
             setPadding(dp(6), dp(2), dp(6), dp(2))
-            background = roundedBg(
-                fillColor = Color.parseColor(if (isAlipay) "#EFF6FF" else "#ECFDF5"),
+            background = CaptureUi.roundedBg(
+                fillColor = if (isAlipay) ctx.getColor(R.color.capture_alipay_soft) else ctx.getColor(R.color.capture_wechat_soft),
                 radiusPx = dp(6),
             )
         })
@@ -870,7 +869,7 @@ class OverlayPendingCaptureController(
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#334155"))
+            setTextColor(ctx.getColor(R.color.text_secondary))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
 
@@ -885,7 +884,7 @@ class OverlayPendingCaptureController(
             text = "$amtPrefix${item.formattedAmount()}"
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor(if (isIncome || isRefund) "#059669" else "#0F172A"))
+            setTextColor(if (isIncome || isRefund) ctx.getColor(R.color.income_color) else ctx.getColor(R.color.text_primary))
         })
         card.addView(topLine)
 
@@ -901,7 +900,7 @@ class OverlayPendingCaptureController(
             textSize = 12f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setTextColor(Color.parseColor("#64748B"))
+            setTextColor(ctx.getColor(R.color.text_secondary))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
 
@@ -909,7 +908,7 @@ class OverlayPendingCaptureController(
             if (item.id in splitItemIds) {
                 tv.text = "🔀 逐条分类"
                 tv.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.ai_accent))
-                tv.background = rippleBg(
+                tv.background = CaptureUi.rippleBg(
                     fillColor = androidx.core.content.ContextCompat.getColor(ctx, R.color.ai_accent_soft),
                     radiusPx = dp(7),
                     strokeWidthPx = dp(1),
@@ -925,19 +924,19 @@ class OverlayPendingCaptureController(
                 else -> ""
             }
             tv.text = if (hasCat) "🏷️ $sourcePrefix$cat" else "待归类"
-            tv.setTextColor(Color.parseColor(if (hasCat) "#059669" else "#D97706"))
-            tv.background = rippleBg(
-                fillColor = Color.parseColor(if (hasCat) "#ECFDF5" else "#FFFBEB"),
+            tv.setTextColor(if (hasCat) ctx.getColor(R.color.income_color) else ctx.getColor(R.color.warning_color))
+            tv.background = CaptureUi.rippleBg(
+                fillColor = if (hasCat) ctx.getColor(R.color.capture_wechat_soft) else ctx.getColor(R.color.warning_soft),
                 radiusPx = dp(7),
                 strokeWidthPx = dp(1),
-                strokeColor = Color.parseColor(if (hasCat) "#A7F3D0" else "#FDE68A"),
+                strokeColor = if (hasCat) ctx.getColor(R.color.capture_success_border) else ctx.getColor(R.color.warning_border),
             )
         }
 
         val catChip = smallChipButton(
             text = "",
-            textColor = Color.parseColor("#059669"),
-            bgColor = Color.parseColor("#ECFDF5"),
+            textColor = ctx.getColor(R.color.income_color),
+            bgColor = ctx.getColor(R.color.capture_wechat_soft),
         ) {
             editItemFromBatch(index)
         }
@@ -982,8 +981,8 @@ class OverlayPendingCaptureController(
         midLine.addView(
             smallChipButton(
                 text = "跳过",
-                textColor = Color.parseColor("#DC2626"),
-                bgColor = Color.parseColor("#FEF2F2"),
+                textColor = ctx.getColor(R.color.danger_color),
+                bgColor = ctx.getColor(R.color.expense_soft),
             ) {
                 ignoreItem(index)
             }
@@ -995,12 +994,12 @@ class OverlayPendingCaptureController(
             setText(item.note.orEmpty())
             hint = "补一句备注，自动归类"
             textSize = 13f
-            setTextColor(Color.parseColor("#0F172A"))
-            setHintTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(ctx.getColor(R.color.text_primary))
+            setHintTextColor(ctx.getColor(R.color.text_tertiary))
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
             setPadding(dp(10), dp(7), dp(10), dp(7))
-            background = roundedBg(Color.WHITE, dp(8), dp(1), Color.parseColor("#CBD5E1"))
+            background = CaptureUi.roundedBg(Color.WHITE, dp(8), dp(1), ctx.getColor(R.color.card_stroke))
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -1083,12 +1082,12 @@ class OverlayPendingCaptureController(
             else -> ""
         }
         tv.text = if (hasCat) "🏷️ $sourcePrefix$cat" else "待归类"
-        tv.setTextColor(Color.parseColor(if (hasCat) "#059669" else "#D97706"))
-        tv.background = rippleBg(
-            fillColor = Color.parseColor(if (hasCat) "#ECFDF5" else "#FFFBEB"),
+        tv.setTextColor(if (hasCat) ctx.getColor(R.color.income_color) else ctx.getColor(R.color.warning_color))
+        tv.background = CaptureUi.rippleBg(
+            fillColor = if (hasCat) ctx.getColor(R.color.capture_wechat_soft) else ctx.getColor(R.color.warning_soft),
             radiusPx = dp(7),
             strokeWidthPx = dp(1),
-            strokeColor = Color.parseColor(if (hasCat) "#A7F3D0" else "#FDE68A"),
+            strokeColor = if (hasCat) ctx.getColor(R.color.capture_success_border) else ctx.getColor(R.color.warning_border),
         )
     }
 
@@ -1525,29 +1524,6 @@ class OverlayPendingCaptureController(
             }
         }
 
-    private fun roundedBg(
-        fillColor: Int,
-        radiusPx: Int,
-        strokeWidthPx: Int = 0,
-        strokeColor: Int = Color.TRANSPARENT,
-    ): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        setColor(fillColor)
-        cornerRadius = radiusPx.toFloat()
-        if (strokeWidthPx > 0) setStroke(strokeWidthPx, strokeColor)
-    }
-
-    private fun rippleBg(
-        fillColor: Int,
-        radiusPx: Int,
-        strokeWidthPx: Int = 0,
-        strokeColor: Int = Color.TRANSPARENT,
-    ): RippleDrawable {
-        val content = roundedBg(fillColor, radiusPx, strokeWidthPx, strokeColor)
-        val mask = roundedBg(Color.WHITE, radiusPx)
-        return RippleDrawable(ColorStateList.valueOf(Color.parseColor("#1A0F172A")), content, mask)
-    }
-
     private fun smallChipButton(
         text: String,
         textColor: Int,
@@ -1559,7 +1535,11 @@ class OverlayPendingCaptureController(
         setTypeface(typeface, Typeface.BOLD)
         setTextColor(textColor)
         setPadding(dp(9), dp(5), dp(9), dp(5))
-        background = rippleBg(bgColor, dp(8))
+        background = CaptureUi.rippleBg(
+            fillColor = bgColor,
+            radiusPx = dp(8),
+            rippleColor = ctx.getColor(R.color.ripple_soft),
+        )
         setOnClickListener { onClick() }
     }
 
@@ -1852,7 +1832,7 @@ class OverlayPendingCaptureController(
         val dialogView = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = roundedBg(Color.WHITE, dp(18), dp(1), Color.parseColor("#E2E8F0"))
+            background = CaptureUi.roundedBg(Color.WHITE, dp(18), dp(1), ctx.getColor(R.color.card_stroke))
         }
 
         val header = LinearLayout(ctx).apply {
@@ -1864,7 +1844,7 @@ class OverlayPendingCaptureController(
             text = "拆分记账预览"
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#0F172A"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         header.addView(titleText)
@@ -1873,7 +1853,7 @@ class OverlayPendingCaptureController(
         val tvSub = TextView(ctx).apply {
             text = "${item.sourceLabel()} · 应付总额: ¥${String.format(Locale.CHINA, "%.2f", totalCents / 100.0)}"
             textSize = 12f
-            setTextColor(Color.parseColor("#64748B"))
+            setTextColor(ctx.getColor(R.color.text_secondary))
             setPadding(0, 0, 0, dp(8))
         }
         dialogView.addView(tvSub)
@@ -1909,7 +1889,7 @@ class OverlayPendingCaptureController(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, dp(10), 0, 0)
         }
-        val btnCancelDialog = smallChipButton("改备注", Color.parseColor("#64748B"), Color.parseColor("#F1F5F9")) {}
+        val btnCancelDialog = smallChipButton("改备注", ctx.getColor(R.color.text_secondary), ctx.getColor(R.color.surface_card)) {}
         btnCancelDialog.textSize = 13f
         btnCancelDialog.setPadding(dp(14), dp(10), dp(14), dp(10))
 
@@ -1920,7 +1900,7 @@ class OverlayPendingCaptureController(
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             setPadding(dp(16), dp(10), dp(16), dp(10))
-            background = rippleBg(ctx.getColor(R.color.brand_primary), dp(10))
+            background = CaptureUi.rippleBg(ctx.getColor(R.color.brand_primary), dp(10))
         }
         footer.addView(btnCancelDialog, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f).apply { marginEnd = dp(8) })
         footer.addView(btnConfirm, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f))
@@ -1940,24 +1920,24 @@ class OverlayPendingCaptureController(
             when {
                 diff == 0L -> {
                     summaryText.text = String.format(Locale.CHINA, "已拆合计 ¥%.2f / 付款 ¥%.2f (已配平)", sumYuan, totalYuan)
-                    summaryText.setTextColor(Color.parseColor("#059669"))
+                    summaryText.setTextColor(ctx.getColor(R.color.income_color))
                     btnConfirm.alpha = 1.0f
                 }
                 diff > 0L -> {
                     summaryText.text = String.format(Locale.CHINA, "已拆合计 ¥%.2f / 付款 ¥%.2f (还差 ¥%.2f)", sumYuan, totalYuan, diffYuan)
-                    summaryText.setTextColor(Color.parseColor("#D97706"))
+                    summaryText.setTextColor(ctx.getColor(R.color.warning_color))
                     btnConfirm.alpha = 0.5f
                 }
                 else -> {
                     summaryText.text = String.format(Locale.CHINA, "已拆合计 ¥%.2f / 付款 ¥%.2f (超出 ¥%.2f)", sumYuan, totalYuan, diffYuan)
-                    summaryText.setTextColor(Color.parseColor("#DC2626"))
+                    summaryText.setTextColor(ctx.getColor(R.color.danger_color))
                     btnConfirm.alpha = 0.5f
                 }
             }
             btnConfirm.text = "确认入账 (${items.size}笔)"
         }
 
-        val btnAddRow = smallChipButton("+ 手动加一项", Color.parseColor("#334155"), Color.parseColor("#F1F5F9")) {
+        val btnAddRow = smallChipButton("+ 手动加一项", ctx.getColor(R.color.text_secondary), ctx.getColor(R.color.surface_card)) {
             items.add(ParsedSplitItem("", 0L, fallbackCategory, false))
             renderItems()
         }
@@ -1991,11 +1971,11 @@ class OverlayPendingCaptureController(
                     setText(subItem.name)
                     hint = "名称"
                     textSize = 12.5f
-                    setTextColor(Color.parseColor("#0F172A"))
-                    setHintTextColor(Color.parseColor("#94A3B8"))
+                    setTextColor(ctx.getColor(R.color.text_primary))
+                    setHintTextColor(ctx.getColor(R.color.text_tertiary))
                     isSingleLine = true
                     setPadding(dp(8), dp(6), dp(8), dp(6))
-                    background = roundedBg(Color.parseColor("#F8FAFC"), dp(6), dp(1), Color.parseColor("#CBD5E1"))
+                    background = CaptureUi.roundedBg(ctx.getColor(R.color.surface_card), dp(6), dp(1), ctx.getColor(R.color.card_stroke))
                     addTextChangedListener(object : TextWatcher {
                         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -2014,11 +1994,11 @@ class OverlayPendingCaptureController(
                     hint = "金额"
                     inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
                     textSize = 12.5f
-                    setTextColor(Color.parseColor("#0F172A"))
-                    setHintTextColor(Color.parseColor("#94A3B8"))
+                    setTextColor(ctx.getColor(R.color.text_primary))
+                    setHintTextColor(ctx.getColor(R.color.text_tertiary))
                     isSingleLine = true
                     setPadding(dp(8), dp(6), dp(8), dp(6))
-                    background = roundedBg(Color.parseColor("#F8FAFC"), dp(6), dp(1), Color.parseColor("#CBD5E1"))
+                    background = CaptureUi.roundedBg(ctx.getColor(R.color.surface_card), dp(6), dp(1), ctx.getColor(R.color.card_stroke))
                     addTextChangedListener(object : TextWatcher {
                         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -2036,8 +2016,8 @@ class OverlayPendingCaptureController(
                 val hasCat = !subItem.categoryName.isNullOrBlank()
                 val catChip = smallChipButton(
                     text = subItem.categoryName?.takeIf { it.isNotBlank() } ?: "选分类",
-                    textColor = Color.parseColor(if (hasCat) "#059669" else "#D97706"),
-                    bgColor = Color.parseColor(if (hasCat) "#ECFDF5" else "#FFFBEB"),
+                    textColor = if (hasCat) ctx.getColor(R.color.income_color) else ctx.getColor(R.color.warning_color),
+                    bgColor = if (hasCat) ctx.getColor(R.color.capture_wechat_soft) else ctx.getColor(R.color.warning_soft),
                 ) {
                     OverlayDialogs.showGridCategoryPicker(
                         ctx = ctx,
@@ -2058,7 +2038,7 @@ class OverlayPendingCaptureController(
                     text = "✕"
                     textSize = 12f
                     gravity = Gravity.CENTER
-                    setTextColor(Color.parseColor("#94A3B8"))
+                    setTextColor(ctx.getColor(R.color.text_tertiary))
                     setPadding(dp(6), dp(6), dp(6), dp(6))
                     setOnClickListener {
                         if (items.size > 1 && index < items.size) {
@@ -2083,7 +2063,7 @@ class OverlayPendingCaptureController(
             TextView(ctx).apply {
                 text = "✕"
                 textSize = 15f
-                setTextColor(Color.parseColor("#64748B"))
+                setTextColor(ctx.getColor(R.color.text_secondary))
                 setPadding(dp(8), dp(4), dp(8), dp(4))
                 setOnClickListener { dialog.dismiss() }
             }

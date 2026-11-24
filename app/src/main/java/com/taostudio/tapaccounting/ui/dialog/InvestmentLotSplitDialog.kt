@@ -54,13 +54,13 @@ object InvestmentLotSplitDialog {
         }
         content.addView(TextView(themeContext).apply {
             text = title
-            setTextColor(Color.parseColor("#1F2A38"))
+            setTextColor(ContextCompat.getColor(activity, R.color.text_primary))
             textSize = 18f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
         content.addView(TextView(themeContext).apply {
             text = message
-            setTextColor(Color.parseColor("#667085"))
+            setTextColor(ContextCompat.getColor(activity, R.color.text_secondary))
             textSize = 14f
             setPadding(0, dp(activity, 8), 0, dp(activity, 10))
         })
@@ -69,7 +69,7 @@ object InvestmentLotSplitDialog {
                 R.string.investment_lot_split_balance_hint,
                 formatMoney(totalAmount, currency)
             )
-            setTextColor(Color.parseColor("#8A9099"))
+            setTextColor(ContextCompat.getColor(activity, R.color.text_tertiary))
             textSize = 13f
             setPadding(0, 0, 0, dp(activity, 14))
         })
@@ -81,7 +81,7 @@ object InvestmentLotSplitDialog {
         }
         countRow.addView(TextView(themeContext).apply {
             text = activity.getString(R.string.investment_lot_split_count_label)
-            setTextColor(Color.parseColor("#1F2A38"))
+            setTextColor(ContextCompat.getColor(activity, R.color.text_primary))
             textSize = 15f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -91,11 +91,11 @@ object InvestmentLotSplitDialog {
             gravity = Gravity.CENTER
             setText("1")
             textSize = 16f
-            setTextColor(Color.parseColor("#1F2A38"))
+            setTextColor(ContextCompat.getColor(activity, R.color.text_primary))
             background = roundedStrokeDrawable(
                 activity,
-                Color.parseColor("#F7F9FC"),
-                Color.parseColor("#E5EAF2"),
+                ContextCompat.getColor(activity, R.color.surface_card),
+                ContextCompat.getColor(activity, R.color.card_stroke),
                 dp(activity, 10)
             )
             layoutParams = LinearLayout.LayoutParams(dp(activity, 70), dp(activity, 40))
@@ -104,7 +104,7 @@ object InvestmentLotSplitDialog {
         content.addView(countRow)
 
         val remainingText = TextView(themeContext).apply {
-            setTextColor(Color.parseColor("#667085"))
+            setTextColor(ContextCompat.getColor(activity, R.color.text_secondary))
             textSize = 13f
             setPadding(0, 0, 0, dp(activity, 10))
         }
@@ -123,7 +123,7 @@ object InvestmentLotSplitDialog {
         fun addField(parent: LinearLayout, label: String, hint: String, text: String = ""): EditText {
             parent.addView(TextView(themeContext).apply {
                 this.text = label
-                setTextColor(Color.parseColor("#667085"))
+                setTextColor(ContextCompat.getColor(activity, R.color.text_secondary))
                 textSize = 12f
                 setPadding(0, dp(activity, 10), 0, dp(activity, 4))
             })
@@ -136,13 +136,13 @@ object InvestmentLotSplitDialog {
                 this.hint = hint
                 setText(text)
                 textSize = 15f
-                setTextColor(Color.parseColor("#1F2A38"))
-                setHintTextColor(Color.parseColor("#A0A7B2"))
+                setTextColor(ContextCompat.getColor(activity, R.color.text_primary))
+                setHintTextColor(ContextCompat.getColor(activity, R.color.text_tertiary))
                 setPadding(dp(activity, 12), 0, dp(activity, 12), 0)
                 background = roundedStrokeDrawable(
                     activity,
-                    Color.parseColor("#F7F9FC"),
-                    Color.parseColor("#E5EAF2"),
+                    ContextCompat.getColor(activity, R.color.surface_card),
+                    ContextCompat.getColor(activity, R.color.card_stroke),
                     dp(activity, 10)
                 )
                 layoutParams = LinearLayout.LayoutParams(
@@ -182,7 +182,7 @@ object InvestmentLotSplitDialog {
                 )
             }
             remainingText.setTextColor(
-                if (remaining < -0.01) Color.parseColor("#D92D20") else Color.parseColor("#667085")
+                if (remaining < -0.01) ContextCompat.getColor(activity, R.color.danger_color) else ContextCompat.getColor(activity, R.color.text_secondary)
             )
         }
 
@@ -212,7 +212,7 @@ object InvestmentLotSplitDialog {
                     background = roundedStrokeDrawable(
                         activity,
                         Color.WHITE,
-                        Color.parseColor("#E8EDF5"),
+                        ContextCompat.getColor(activity, R.color.surface_card),
                         dp(activity, 14)
                     )
                     layoutParams = LinearLayout.LayoutParams(
@@ -222,7 +222,7 @@ object InvestmentLotSplitDialog {
                 }
                 card.addView(TextView(themeContext).apply {
                     text = activity.getString(R.string.investment_lot_split_row_title, index + 1)
-                    setTextColor(Color.parseColor("#1F2A38"))
+                    setTextColor(ContextCompat.getColor(activity, R.color.text_primary))
                     textSize = 15f
                     typeface = android.graphics.Typeface.DEFAULT_BOLD
                 })
@@ -277,20 +277,20 @@ object InvestmentLotSplitDialog {
                 )
                 card.addView(TextView(themeContext).apply {
                     text = activity.getString(R.string.start_earning)
-                    setTextColor(Color.parseColor("#667085"))
+                    setTextColor(ContextCompat.getColor(activity, R.color.text_secondary))
                     textSize = 12f
                     setPadding(0, dp(activity, 10), 0, dp(activity, 4))
                 })
                 row.startInput.apply {
                     text = formatDateForSchedule(row.startEarningAt)
-                    setTextColor(Color.parseColor("#1F2A38"))
+                    setTextColor(ContextCompat.getColor(activity, R.color.text_primary))
                     textSize = 15f
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(dp(activity, 12), 0, dp(activity, 12), 0)
                     background = roundedStrokeDrawable(
                         activity,
-                        Color.parseColor("#F7F9FC"),
-                        Color.parseColor("#E5EAF2"),
+                        ContextCompat.getColor(activity, R.color.surface_card),
+                        ContextCompat.getColor(activity, R.color.card_stroke),
                         dp(activity, 10)
                     )
                     layoutParams = LinearLayout.LayoutParams(
@@ -316,7 +316,7 @@ object InvestmentLotSplitDialog {
                 card.addView(row.startInput)
                 card.addView(TextView(themeContext).apply {
                     text = activity.getString(R.string.investment_settlement_cycle)
-                    setTextColor(Color.parseColor("#667085"))
+                    setTextColor(ContextCompat.getColor(activity, R.color.text_secondary))
                     textSize = 12f
                     setPadding(0, dp(activity, 10), 0, dp(activity, 4))
                 })
@@ -332,7 +332,7 @@ object InvestmentLotSplitDialog {
                     )
                 }
                 row.payoutText.apply {
-                    setTextColor(Color.parseColor("#8A9099"))
+                    setTextColor(ContextCompat.getColor(activity, R.color.text_tertiary))
                     textSize = 12f
                     setPadding(0, dp(activity, 6), 0, 0)
                 }
@@ -382,7 +382,7 @@ object InvestmentLotSplitDialog {
 
         content.addView(TextView(themeContext).apply {
             text = activity.getString(R.string.earning_default_hint)
-            setTextColor(Color.parseColor("#8A9099"))
+            setTextColor(ContextCompat.getColor(activity, R.color.text_tertiary))
             textSize = 12f
             setPadding(0, dp(activity, 10), 0, 0)
         })

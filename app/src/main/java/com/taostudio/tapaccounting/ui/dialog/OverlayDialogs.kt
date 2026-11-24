@@ -383,9 +383,9 @@ object OverlayDialogs {
 
         val dbType = if (type == Prefs.TYPE_INCOME) 1 else 0
         val normalIconColor = if (dbType == 1) BillColors.income else BillColors.expense
-        val normalBgColor   = if (dbType == 1) Color.parseColor("#E8F5E9") else Color.parseColor("#FFEBEE")
+        val normalBgColor = if (dbType == 1) ContextCompat.getColor(ctx, R.color.income_soft) else ContextCompat.getColor(ctx, R.color.expense_soft)
         val selectedIconColor = ContextCompat.getColor(ctx, R.color.brand_primary)
-        val selectedBgColor   = Color.parseColor("#E8EAF6")
+        val selectedBgColor = ContextCompat.getColor(ctx, R.color.brand_primary_soft)
         val categoryRepository = CategoryRepository(AppDatabase.getDatabase(ctx).categoryDao())
         fun applyIconStyle(itemView: View, isSelected: Boolean) {
             val ivIcon = itemView.findViewById<ImageView>(R.id.iv_category_icon)
@@ -453,7 +453,7 @@ object OverlayDialogs {
                 val clearItem = LayoutInflater.from(ctx).inflate(R.layout.item_category_grid, clearRow, false)
                 clearItem.findViewById<TextView>(R.id.tv_category_name).apply {
                     text = ctx.getString(R.string.clear_category)
-                    setTextColor(Color.parseColor("#6E7D94"))
+                    setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
                 }
                 clearItem.findViewById<ImageView>(R.id.iv_category_icon).apply {
                     setColorFilter(ContextCompat.getColor(ctx, R.color.text_tertiary))
@@ -462,7 +462,7 @@ object OverlayDialogs {
                 clearItem.findViewById<View>(R.id.layout_category_icon_container).background =
                     android.graphics.drawable.GradientDrawable().apply {
                         shape = android.graphics.drawable.GradientDrawable.OVAL
-                        setColor(Color.parseColor("#F0F2F5"))
+                        setColor(ContextCompat.getColor(ctx, R.color.surface_card))
                     }
                 clearItem.setOnClickListener {
                     onConfirm("")
@@ -524,7 +524,7 @@ object OverlayDialogs {
 
         fun styleCell(itemView: View, icon: String, isSelected: Boolean, dbType: Int) {
             val normalIconColor = if (dbType == 1) BillColors.income else BillColors.expense
-            val normalBgColor = if (dbType == 1) Color.parseColor("#E8F5E9") else Color.parseColor("#FFEBEE")
+            val normalBgColor = if (dbType == 1) ContextCompat.getColor(ctx, R.color.income_soft) else ContextCompat.getColor(ctx, R.color.expense_soft)
             val ivIcon = itemView.findViewById<ImageView>(R.id.iv_category_icon)
             itemView.findViewById<TextView>(R.id.tv_category_name).apply {
                 setTextColor(if (isSelected) ContextCompat.getColor(ctx, R.color.brand_primary) else ContextCompat.getColor(ctx, R.color.text_primary))
@@ -533,7 +533,7 @@ object OverlayDialogs {
             itemView.findViewById<View>(R.id.layout_category_icon_container).background =
                 android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(if (isSelected) Color.parseColor("#E8EAF6") else normalBgColor)
+                    setColor(if (isSelected) ContextCompat.getColor(ctx, R.color.brand_primary_soft) else normalBgColor)
                 }
             loadSafeCategoryIcon(ctx, icon, ivIcon)
         }
@@ -601,7 +601,7 @@ object OverlayDialogs {
             allCell.findViewById<View>(R.id.layout_category_icon_container).background =
                 android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(if (allSelected) Color.parseColor("#E8EAF6") else Color.parseColor("#F0F2F5"))
+                    setColor(if (allSelected) ContextCompat.getColor(ctx, R.color.brand_primary_soft) else ContextCompat.getColor(ctx, R.color.surface_card))
                 }
             allIcon.setImageResource(R.drawable.ic_select_all)
             allCell.setOnClickListener {
@@ -658,7 +658,7 @@ object OverlayDialogs {
         ) {
             val header = TextView(ctx).apply {
                 text = title
-                setTextColor(Color.parseColor("#8A93A0"))
+                setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
                 textSize = 13f
                 setPadding(4, 10, 4, 2)
             }
@@ -747,9 +747,9 @@ object OverlayDialogs {
         onClick: (CategoryNode) -> Unit
     ): View {
         val normalIconColor   = if (dbType == 1) BillColors.income else BillColors.expense
-        val normalBgColor     = if (dbType == 1) Color.parseColor("#E8F5E9") else Color.parseColor("#FFEBEE")
+        val normalBgColor = if (dbType == 1) ContextCompat.getColor(ctx, R.color.income_soft) else ContextCompat.getColor(ctx, R.color.expense_soft)
         val selectedIconColor = ContextCompat.getColor(ctx, R.color.brand_primary)
-        val selectedBgColor   = Color.parseColor("#E8EAF6")
+        val selectedBgColor = ContextCompat.getColor(ctx, R.color.brand_primary_soft)
         val wrapper = FrameLayout(ctx)
         val panel = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -823,7 +823,7 @@ object OverlayDialogs {
         )
         wrapper.addView(
             View(ctx).apply {
-                setBackgroundColor(Color.parseColor("#F9FBFF"))
+                setBackgroundColor(ContextCompat.getColor(ctx, R.color.surface_card))
             },
             FrameLayout.LayoutParams(borderCutWidth, borderCutHeight).apply {
                 gravity = Gravity.TOP or Gravity.START
@@ -863,7 +863,7 @@ object OverlayDialogs {
 
         val tip = TextView(themeContext).apply {
             text = ctx.getString(R.string.category_sort_tip)
-            setTextColor(Color.parseColor("#8A8A8A"))
+            setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
             textSize = 12f
             setPadding(8, 0, 8, 18)
         }
@@ -910,14 +910,14 @@ object OverlayDialogs {
                     id = android.R.id.button1
                     text = ctx.getString(R.string.promote_to_top_level)
                     textSize = 11f
-                    setTextColor(Color.parseColor("#5E86FF"))
+                    setTextColor(ContextCompat.getColor(ctx, R.color.alipay_brand))
                     setPadding(14, 8, 14, 8)
                     setBackgroundResource(R.drawable.bg_search_box)
                     visibility = View.GONE
                 }
                 val drag = TextView(themeContext).apply {
                     text = "\u2261"
-                    setTextColor(Color.parseColor("#B7B7B7"))
+                    setTextColor(ContextCompat.getColor(ctx, R.color.text_tertiary))
                     textSize = 19f
                     setPadding(18, 0, 0, 0)
                 }
@@ -1051,9 +1051,9 @@ object OverlayDialogs {
         fun render(categories: List<CategoryNode>) {
             container.removeAllViews()
             val normalIconColor   = if (dbType == 1) BillColors.income else BillColors.expense
-            val normalBgColor     = if (dbType == 1) Color.parseColor("#E8F5E9") else Color.parseColor("#FFEBEE")
+            val normalBgColor = if (dbType == 1) ContextCompat.getColor(ctx, R.color.income_soft) else ContextCompat.getColor(ctx, R.color.expense_soft)
             val selectedIconColor = ContextCompat.getColor(ctx, R.color.brand_primary)
-            val selectedBgColor   = Color.parseColor("#E8EAF6")
+            val selectedBgColor = ContextCompat.getColor(ctx, R.color.brand_primary_soft)
 
             categories.chunked(5).forEach { row ->
                 val rowLayout = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
@@ -1507,7 +1507,7 @@ object OverlayDialogs {
                         tv.text = if (item.expanded) ctx.getString(R.string.collapse_assets) else ctx.getString(R.string.archived_assets)
                         tvType?.text = ctx.getString(R.string.count_format, item.count)
                         tvType?.visibility = View.VISIBLE
-                        tv.setTextColor(Color.parseColor("#6E7D94"))
+                        tv.setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
                         holder.itemView.alpha = 0.92f
                         iv.colorFilter = null
                         iv.setImageResource(R.drawable.ic_backup_folder_action)
@@ -1521,7 +1521,7 @@ object OverlayDialogs {
                     is AssetPickerItem.ClearItem -> {
                         tv.text = ctx.getString(R.string.clear_asset)
                         tvType?.visibility = View.GONE
-                        tv.setTextColor(Color.parseColor("#6E7D94"))
+                        tv.setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
                         holder.itemView.alpha = 1f
                         iv.setImageResource(R.drawable.ic_close_small)
                         iv.alpha = 0.85f
@@ -1996,7 +1996,7 @@ object OverlayDialogs {
                             }
                             textSize = 13f
                             gravity = android.view.Gravity.CENTER
-                            setTextColor(android.graphics.Color.parseColor("#BBBBBB"))
+                            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.text_tertiary))
                             layoutParams = android.widget.LinearLayout.LayoutParams(
                                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).also {
@@ -2136,7 +2136,7 @@ object OverlayDialogs {
                             text = ctx.getString(R.string.refund_picker_recent_hint)
                             textSize = 12f
                             gravity = android.view.Gravity.CENTER
-                            setTextColor(android.graphics.Color.parseColor("#BBBBBB"))
+                            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.text_tertiary))
                             layoutParams = android.widget.LinearLayout.LayoutParams(
                                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                                 android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).also {

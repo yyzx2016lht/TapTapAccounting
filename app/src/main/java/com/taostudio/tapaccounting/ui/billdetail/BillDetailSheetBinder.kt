@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import com.bumptech.glide.Glide
 import com.taostudio.tapaccounting.BillColors
@@ -34,12 +35,6 @@ import java.util.Locale
  * [BillDetailSheetActions]，由各入口决定后续行为。
  */
 object BillDetailSheetBinder {
-
-    private const val TEXT_PRIMARY = "#1A1A1A"
-    private const val TEXT_MUTED = "#9AA1AA"
-    private const val TEXT_LINKED = "#8A8A8E"
-    private const val TEXT_LINKED_LIGHT = "#A1A8AF"
-    private const val TEXT_LINKED_CATEGORY = "#8E98A3"
 
     private val dfDetailTime = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
     private val dfDetailTimeShort = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
@@ -154,7 +149,7 @@ object BillDetailSheetBinder {
 
             if (model.isRefund) {
                 tvAmount.text = displayAmountText
-                tvAmount.setTextColor(Color.parseColor(TEXT_MUTED))
+                tvAmount.setTextColor(ContextCompat.getColor(context, R.color.text_tertiary))
                 tvAccountLabel.text = context.getString(R.string.entry_account)
                 tvTimeLabel.text = context.getString(R.string.entry_time)
             } else {
@@ -172,12 +167,12 @@ object BillDetailSheetBinder {
                         } else {
                             "-$displayAmountText"
                         }
-                        tvAmount.setTextColor(amountColor(bill, bill.excludeFromStats))
+                        tvAmount.setTextColor(amountColor(context, bill, bill.excludeFromStats))
                     }
 
                     else -> {
                         tvAmount.text = "+$displayAmountText"
-                        tvAmount.setTextColor(amountColor(bill, bill.excludeFromStats))
+                        tvAmount.setTextColor(amountColor(context, bill, bill.excludeFromStats))
                     }
                 }
             }
@@ -216,11 +211,11 @@ object BillDetailSheetBinder {
     private fun formatMoney(amount: Double, currency: String): String =
         HomeBillFormatHelper.formatMoney(amount, currency)
 
-    private fun amountColor(bill: Bill, excludedFromStats: Boolean): Int = when {
-        excludedFromStats -> Color.parseColor(TEXT_MUTED)
+    private fun amountColor(context: Context, bill: Bill, excludedFromStats: Boolean): Int = when {
+        excludedFromStats -> ContextCompat.getColor(context, R.color.text_tertiary)
         bill.type == Bill.TYPE_INCOME -> BillColors.income
         bill.type == Bill.TYPE_EXPENSE -> BillColors.expense
-        else -> Color.parseColor("#5F6772")
+        else -> ContextCompat.getColor(context, R.color.text_secondary)
     }
 
     /** 分类来源徽标：AI 建议 / 规则命中：X / 用户自选；开关关闭或没有来源时隐藏。 */
@@ -339,21 +334,21 @@ object BillDetailSheetBinder {
         }
 
         if (forceGrayStyle || isRefund) {
-            tvAmount.setTextColor(Color.parseColor(TEXT_MUTED))
-            tvCategory.setTextColor(Color.parseColor(TEXT_LINKED_CATEGORY))
-            tvDetail.setTextColor(Color.parseColor(TEXT_LINKED_LIGHT))
-            tvTime.setTextColor(Color.parseColor(TEXT_LINKED_LIGHT))
+            tvAmount.setTextColor(ContextCompat.getColor(context, R.color.text_tertiary))
+            tvCategory.setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
+            tvDetail.setTextColor(ContextCompat.getColor(context, R.color.text_tertiary))
+            tvTime.setTextColor(ContextCompat.getColor(context, R.color.text_tertiary))
         } else {
-            tvCategory.setTextColor(Color.parseColor(TEXT_PRIMARY))
-            tvDetail.setTextColor(Color.parseColor(TEXT_LINKED))
-            tvTime.setTextColor(Color.parseColor(TEXT_LINKED))
+            tvCategory.setTextColor(ContextCompat.getColor(context, R.color.text_primary))
+            tvDetail.setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
+            tvTime.setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
             if (bill.excludeFromStats) {
-                tvAmount.setTextColor(Color.parseColor(TEXT_MUTED))
+                tvAmount.setTextColor(ContextCompat.getColor(context, R.color.text_tertiary))
             } else {
                 when (bill.type) {
                     Bill.TYPE_EXPENSE -> tvAmount.setTextColor(BillColors.expense)
                     Bill.TYPE_INCOME -> tvAmount.setTextColor(BillColors.income)
-                    else -> tvAmount.setTextColor(Color.parseColor("#5F6772"))
+                    else -> tvAmount.setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
                 }
             }
         }
@@ -428,10 +423,10 @@ object BillDetailSheetBinder {
             val iconLookupName = if (isRefund) baseCategory else bill.categoryName
             val iconLookupType = if (isRefund) Bill.TYPE_EXPENSE else bill.type
             val iconTint = when {
-                forceGrayStyle || isRefund -> Color.parseColor(TEXT_LINKED_CATEGORY)
+                forceGrayStyle || isRefund -> ContextCompat.getColor(context, R.color.text_secondary)
                 bill.type == Bill.TYPE_EXPENSE -> BillColors.expense
                 bill.type == Bill.TYPE_INCOME -> BillColors.income
-                else -> Color.parseColor("#9E9E9E")
+                else -> ContextCompat.getColor(context, R.color.text_secondary)
             }
             ivIcon.layoutParams = ivIcon.layoutParams.apply {
                 val px = (ivIcon.resources.displayMetrics.density * 21).toInt()
@@ -495,7 +490,7 @@ object BillDetailSheetBinder {
                 context = context,
                 scope = scope
             ) { excluded ->
-                tvAmount.setTextColor(amountColor(bill, excluded))
+                tvAmount.setTextColor(amountColor(context, bill, excluded))
                 actions.onToggleExcludeStats(excluded)
             }
         }

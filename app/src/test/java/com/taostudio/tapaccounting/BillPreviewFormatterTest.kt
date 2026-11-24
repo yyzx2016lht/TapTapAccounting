@@ -27,7 +27,17 @@ class BillPreviewFormatterTest {
         .put("to_asset_name", toAsset)
         .apply { if (amount != null) put("amount", amount) else remove("amount") }
 
-    // ---- formatMoneyWithSymbol（SL-02 原样保留） ----
+    // ---- formatMoneyWithSymbol（SL-02 已修复：epsilon 判整） ----
+
+    @Test
+    fun money_epsilonBoundary() {
+        assertEquals("￥50", BillPreviewFormatter.formatMoneyWithSymbol(50.0000000001, "CNY"))
+        assertEquals("￥50", BillPreviewFormatter.formatMoneyWithSymbol(50.0, "CNY"))
+        assertEquals("￥50.50", BillPreviewFormatter.formatMoneyWithSymbol(50.5, "CNY"))
+        assertEquals("￥-12.34", BillPreviewFormatter.formatMoneyWithSymbol(-12.34, "CNY"))
+        assertEquals("￥0", BillPreviewFormatter.formatMoneyWithSymbol(0.0, "CNY"))
+        assertEquals("￥0", BillPreviewFormatter.formatMoneyWithSymbol(-0.0, "CNY"))
+    }
 
     @Test
     fun money_integersDropDecimals() {

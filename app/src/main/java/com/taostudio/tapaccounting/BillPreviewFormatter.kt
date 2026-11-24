@@ -10,8 +10,8 @@ import java.util.Locale
  * 需要 `Context.getString(...)` 的文案由调用方先行解析后传入，
  * 本文件只做纯格式化与纯拼接。
  *
- * 注意（SL-02 原样保留）：[formatMoneyWithSymbol] 用
- * `amount % 1.0 == 0.0` 决定整数/两位小数展示，含已知浮点边界，
+ * 注意（SL-02 已修复 2026-11-24）：[formatMoneyWithSymbol] 用 epsilon 比较
+ * `abs(amount - round(amount)) < 1e-9` 决定整数/两位小数展示（含 `-0.0` 归零），
  * 仅影响预览文案，不影响记账金额。
  */
 object BillPreviewFormatter {
@@ -107,7 +107,8 @@ object BillPreviewFormatter {
     }
 
     /**
-     * 金额 + 币种符号（SL-02：`amount % 1.0 == 0.0` 判整原样保留）。
+     * 金额 + 币种符号（SL-02 已修复：epsilon 判整 `abs(amount - round(amount)) < 1e-9`，
+     * `-0.0` 按 0 显示，避免出现 `-0`）。
      */
     fun formatMoneyWithSymbol(amount: Double, currency: String): String {
         val code = currency.uppercase(Locale.ROOT)
@@ -125,8 +126,11 @@ object BillPreviewFormatter {
             "PLN" -> "zł"
             else -> code.takeIf { it.isNotBlank() }?.let { "$it " }.orEmpty()
         }
-        val value = if (amount % 1.0 == 0.0) {
-            String.format(Locale.US, "%.0f", amount)
+        val rounded = kotlin.math.round(amount)
+        val isWhole = kotlin.math.abs(amount - rounded) < 1e-9
+        val safeAmount = if (isWhole && rounded == 0.0) 0.0 else amount
+        val value = if (isWhole) {
+            String.format(Locale.US, "%.0f", safeAmount)
         } else {
             String.format(Locale.US, "%.2f", amount)
         }

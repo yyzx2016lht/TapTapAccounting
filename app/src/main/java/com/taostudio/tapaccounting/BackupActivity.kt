@@ -102,7 +102,7 @@ import java.util.UUID
  * 备份与恢复 UI 入口。导出/导入的是 [BackupManager] 的 `.bak` 文件。
  *
  * 降级场景：若需提示用户恢复 [com.taostudio.tapaccounting.data.local.DatabaseDowngradeHelper]
- * 的自动 `.db` 备份，可在此或 [BackupHomeActivity] 检测 `listBackups()` / `getLastBackupInfo()`，
+ * 的自动 `.db` 备份，可在此或 [BackupActivity] 检测 `listBackups()` / `getLastBackupInfo()`，
  * 与 `.bak` 流程分开处理。
  */
 class BackupActivity : AppCompatActivity() {

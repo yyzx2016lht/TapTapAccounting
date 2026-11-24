@@ -4012,14 +4012,6 @@ class AccountingFormController(
         }
     }
 
-    private fun convertAmountBetweenCurrencies(amount: Double, fromCurrency: String, toCurrency: String): Double =
-        TransferConstraintGuard.convertAmountBetweenCurrencies(
-            amount,
-            fromCurrency,
-            toCurrency,
-            CurrencyManager::getRate
-        )
-
     private var lastAiSuggestType: Int? = null
     private var lastAiSuggestCategory: String? = null
     private var lastAiSuggestAccount1: String? = null

@@ -199,6 +199,15 @@ class BubbleImportMapperTest {
         assertEquals(LocalBillType.SUBTYPE_NORMAL, viaCopy.subType)
     }
 
+    // ---- toImportBill relatedBillId（SL-05：统一 `> 0L` 口径） ----
+
+    @Test
+    fun importBill_relatedBillIdOnlyWhenPositive() {
+        assertEquals(null, BubbleImportMapper.toImportBill(capture(refundSourceBillId = null), feeCents = 0L).relatedBillId)
+        assertEquals(null, BubbleImportMapper.toImportBill(capture(refundSourceBillId = 0L), feeCents = 0L).relatedBillId)
+        assertEquals(105L, BubbleImportMapper.toImportBill(capture(refundSourceBillId = 105L), feeCents = 0L).relatedBillId)
+    }
+
     // ---- humanizeSplitError ----
 
     @Test
@@ -220,16 +229,32 @@ class BubbleImportMapperTest {
             BubbleImportMapper.humanizeSplitError("category_not_found:餐饮", null)
         )
         assertEquals(
-            "敲敲记账中不存在分类「category_not_found」，请改备注或先建分类",
+            "敲敲记账中没有对应分类，请改备注或先建分类",
             BubbleImportMapper.humanizeSplitError("category_not_found", "")
+        )
+        assertEquals(
+            "敲敲记账中没有对应分类，请改备注或先建分类",
+            BubbleImportMapper.humanizeSplitError("category_not_found", "透传文案")
+        )
+        assertEquals(
+            "敲敲记账中不存在分类「零食」，请改备注或先建分类",
+            BubbleImportMapper.humanizeSplitError("category_not_found", "category_not_found:零食")
         )
         assertEquals(
             "敲敲记账中不存在账户「微信」，请先绑定资产",
             BubbleImportMapper.humanizeSplitError("asset_not_found:微信", null)
         )
         assertEquals(
-            "敲敲记账中不存在账户「asset_not_found」，请先绑定资产",
+            "敲敲记账中没有对应账户，请先绑定资产",
             BubbleImportMapper.humanizeSplitError("asset_not_found", "")
+        )
+        assertEquals(
+            "敲敲记账中没有对应账户，请先绑定资产",
+            BubbleImportMapper.humanizeSplitError("asset_not_found", "透传文案")
+        )
+        assertEquals(
+            "敲敲记账中不存在账户「招行」，请先绑定资产",
+            BubbleImportMapper.humanizeSplitError("asset_not_found", "asset_not_found:招行")
         )
         assertEquals("缺少账户，请先绑定资产", BubbleImportMapper.humanizeSplitError("missing_asset", null))
         assertEquals("透传文案", BubbleImportMapper.humanizeSplitError("unknown_code", "透传文案"))

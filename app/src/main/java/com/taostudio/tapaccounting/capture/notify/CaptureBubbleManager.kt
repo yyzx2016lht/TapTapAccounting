@@ -900,7 +900,9 @@ object CaptureBubbleManager {
          * 拆分开启后再出现「选图」。与悬浮窗口径一致：只有退款不能拆。
          */
         fun refreshLinkSplitRow() {
-            val linked = s.capture.refundSourceBillId != null
+            // SL-05 已修复：全仓统一 `> 0L` 口径（`0L`/null 视为未链），
+            // 与 `RefundLinkController.isLinkedRefund` / `buildPrefill` 一致。
+            val linked = com.taostudio.tapaccounting.capture.ui.RefundLinkController.isLinkedRefund(s.capture)
             styleSplitChip(s.splitEnabled)
             val chips = splitRowVisibility(
                 isRefund = BubbleRecordPolicy.isRefund(s.capture),

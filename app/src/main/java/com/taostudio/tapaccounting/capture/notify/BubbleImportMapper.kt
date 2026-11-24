@@ -60,7 +60,9 @@ object BubbleImportMapper {
     }
 
     /**
-     * 待记转导入账单（与原 `CaptureBubbleManager.toImportBill` 一字对齐）。
+     * 待记转导入账单（与原 `CaptureBubbleManager.toImportBill` 一字对齐；
+     * SL-05 已修复：`relatedBillId` 仅在 `refundSourceBillId > 0L` 时写入，
+     * 与 `buildPrefill` 的 `takeIf { it > 0L }` 口径一致）。
      *
      * @param asNormalIncome 用户显式选择「按普通收入记」时才为 true；
      *   调用方（`importAsNormalIncome`）在归一化为普通收入后以
@@ -85,7 +87,7 @@ object BubbleImportMapper {
         remarks = item.note?.takeIf { it.isNotBlank() }.orEmpty(),
         note = item.note,
         bookName = item.bookName,
-        relatedBillId = item.refundSourceBillId,
+        relatedBillId = item.refundSourceBillId?.takeIf { it > 0L },
         asNormalIncome = asNormalIncome,
         excludeFromStats = item.excludeFromStats,
     )
@@ -109,8 +111,13 @@ object BubbleImportMapper {
             code == "bridge_unavailable" -> "暂时无法写入账单，已保留在待记"
             code == "missing_category" -> message.ifEmpty { "有条目缺少分类，请改备注或配置 AI/规则" }
             code == "category_not_found" || code.startsWith("category_not_found:") -> {
-                val name = code.removePrefix("category_not_found:")
-                    .ifBlank { message.removePrefix("category_not_found:") }
+                // SL-03 已修复：精确码（无冒号后缀）不回显原始码；仅当 code/message
+                // 携带 `category_not_found:<name>` 前缀时才提取 <name>。
+                val fromCode = code.takeIf { it.startsWith("category_not_found:") }
+                    ?.removePrefix("category_not_found:").orEmpty()
+                val fromMessage = message.takeIf { it.startsWith("category_not_found:") }
+                    ?.removePrefix("category_not_found:").orEmpty()
+                val name = fromCode.ifBlank { fromMessage }
                 if (name.isNotBlank()) {
                     "敲敲记账中不存在分类「$name」，请改备注或先建分类"
                 } else {
@@ -118,8 +125,12 @@ object BubbleImportMapper {
                 }
             }
             code == "asset_not_found" || code.startsWith("asset_not_found:") -> {
-                val name = code.removePrefix("asset_not_found:")
-                    .ifBlank { message.removePrefix("asset_not_found:") }
+                // SL-03 已修复：同上，精确码走通用文案，仅前缀携带时提取 <name>。
+                val fromCode = code.takeIf { it.startsWith("asset_not_found:") }
+                    ?.removePrefix("asset_not_found:").orEmpty()
+                val fromMessage = message.takeIf { it.startsWith("asset_not_found:") }
+                    ?.removePrefix("asset_not_found:").orEmpty()
+                val name = fromCode.ifBlank { fromMessage }
                 if (name.isNotBlank()) {
                     "敲敲记账中不存在账户「$name」，请先绑定资产"
                 } else {

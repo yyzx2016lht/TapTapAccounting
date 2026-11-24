@@ -1,6 +1,8 @@
 package com.taostudio.tapaccounting.capture.hook
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -49,5 +51,16 @@ class DataFilterTest {
         assertFalse(DataFilter.isWechatNoticeAllowed("工作群", "张总: 明天下发通知"))
         assertFalse(DataFilter.isWechatNoticeAllowed("腾讯新闻", "今日热点新闻汇总"))
         assertFalse(DataFilter.isWechatNoticeAllowed("订阅号消息", "xxx公众号更新了"))
+    }
+
+    @Test
+    fun parseWalletConsumeCents_readsOnlyRealConsumeNotices() {
+        assertEquals(300L, DataFilter.parseWalletConsumeCents("本次消费：3.00 元"))
+        assertEquals(800L, DataFilter.parseWalletConsumeCents("本次消费：8.00 元"))
+        assertEquals(300L, DataFilter.parseWalletConsumeCents("本次消费 3 元"))
+        assertEquals(1234L, DataFilter.parseWalletConsumeCents("本次消费金额：12.34 元"))
+        assertNull(DataFilter.parseWalletConsumeCents("刷卡成功 当前余额：30.40 元"))
+        assertNull(DataFilter.parseWalletConsumeCents("本次充值：20.00 元，当前余额：30.40 元"))
+        assertNull(DataFilter.parseWalletConsumeCents(null))
     }
 }

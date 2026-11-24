@@ -67,7 +67,7 @@ internal class DataRuleViews(
 
     private fun dp(value: Int): Int = (value * density + 0.5f).toInt()
 
-    enum class RuleCategory(val id: String, val title: String, val emoji: String) {
+    enum class RuleCategory(val id: String, val title: String) {
         ALL("all", "全部", "📋"),
         USER("user", "我的规则", "⭐"),
         WECHAT("wechat", "微信", "🟢"),
@@ -195,7 +195,7 @@ internal class DataRuleViews(
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             titleCol.addView(TextView(activity).apply {
-                text = "${selectedCategory.emoji} ${selectedCategory.title}规则总控"
+                text = "${selectedCategory.title}规则总控"
                 textSize = 13.5f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(CaptureUi.TEXT_PRIMARY)
@@ -253,7 +253,7 @@ internal class DataRuleViews(
                 userRules.forEach { listHost.addView(buildRuleCard(it, currentBundle ?: bundle)) }
             }
             if (systemRules.isNotEmpty()) {
-                val catLabel = if (selectedCategory == RuleCategory.ALL) "系统规则" else "${selectedCategory.emoji} ${selectedCategory.title}规则"
+                val catLabel = if (selectedCategory == RuleCategory.ALL) "系统规则" else "${selectedCategory.title}规则"
                 listHost.addView(sectionTitle("$catLabel (${filtered.size - userRules.size})", "只读 · 可测试/复制并编辑/启停"))
                 systemRules.forEach { listHost.addView(buildRuleCard(it, currentBundle ?: bundle)) }
             }
@@ -292,7 +292,7 @@ internal class DataRuleViews(
 
                 val isSelected = cat == selectedCategory
                 val chip = TextView(activity).apply {
-                    text = "${cat.emoji} ${cat.title} ($count)"
+                    text = "${cat.title} ($count)"
                     textSize = 12f
                     setTypeface(typeface, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
                     setTextColor(if (isSelected) Color.WHITE else CaptureUi.TEXT_PRIMARY)

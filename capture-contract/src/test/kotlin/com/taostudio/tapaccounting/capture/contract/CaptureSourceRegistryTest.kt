@@ -14,6 +14,7 @@ class CaptureSourceRegistryTest {
         assertEquals("微信", registry.displayName(CaptureSource.WECHAT))
         assertEquals("微信", registry.displayName("com.tencent.mm"))
         assertEquals("支付宝", registry.displayNameForPackage("com.eg.android.AlipayGphone"))
+        assertEquals("钱包", registry.displayNameForPackage("com.finshell.wallet"))
         assertEquals(CaptureSource.ALIPAY, registry.findById("alipay")?.id)
         assertNull(registry.findById("UNKNOWN"))
     }
@@ -57,9 +58,9 @@ class CaptureSourceRegistryTest {
         val registry = CaptureSourceRegistry(CaptureSourceRegistry.DEFAULT.all)
 
         assertEquals(
-            listOf(CaptureSource.WECHAT, CaptureSource.ALIPAY),
+            listOf(CaptureSource.WECHAT, CaptureSource.ALIPAY, "FINSHELL_WALLET"),
             registry.all.map { it.id },
         )
-        assertEquals(2, registry.all.size)
+        assertEquals(3, registry.all.size)
     }
 }

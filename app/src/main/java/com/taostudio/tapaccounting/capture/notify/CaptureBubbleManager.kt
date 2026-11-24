@@ -81,6 +81,20 @@ import java.util.UUID
  */
 object CaptureBubbleManager {
 
+    /**
+     * 输入态窗口必须去掉 FLAG_NOT_FOCUSABLE：输入框拿不到窗口焦点时，
+     * 点它不会唤起输入法。摘要/结果态则保持不可聚焦，不抢宿主 App 的输入焦点。
+     */
+    private val FLAGS_FOCUSABLE_WINDOW: Int =
+        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+    private val FLAGS_PASSIVE_WINDOW: Int =
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+    private val INPUT_SOFT_INPUT_MODE: Int =
+        WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -398,7 +412,7 @@ object CaptureBubbleManager {
         val btnClose = TextView(app).apply {
             text = " ✕ "
             textSize = 13f
-            setTextColor(Color.parseColor("#94A3B8"))
+            setTextColor(Color.parseColor(BubbleStyle.CARD_TEXT_SECONDARY))
             setPadding(dp(6), dp(4), dp(2), dp(4))
         }
         topRow.addView(btnClose)
@@ -470,7 +484,7 @@ object CaptureBubbleManager {
         }
         val etNote = EditText(app).apply {
             hint = "补一句备注，方便以后查找"
-            setHintTextColor(Color.parseColor("#94A3B8"))
+            setHintTextColor(Color.parseColor(BubbleStyle.CARD_TEXT_SECONDARY))
             setTextColor(Color.WHITE)
             textSize = 14f
             setSingleLine(true)
@@ -804,7 +818,7 @@ object CaptureBubbleManager {
                     val override = s.inputStatusOverride
                     setStatus(
                         override ?: "写一句备注，自动归类",
-                        if (override != null) "#FCD34D" else "#94A3B8",
+                        if (override != null) "#FCD34D" else BubbleStyle.CARD_TEXT_SECONDARY,
                     )
                     if (previous != BubbleState.INPUT) enableWindowFocus(app)
                     refreshLinkSplitRow()
@@ -812,7 +826,7 @@ object CaptureBubbleManager {
 
                 BubbleState.CLASSIFYING -> {
                     cancelAutoDismiss()
-                    setStatus("正在智能归类…", "#94A3B8")
+                    setStatus("正在智能归类…", BubbleStyle.CARD_TEXT_SECONDARY)
                 }
 
                 BubbleState.SPLIT -> {
@@ -1082,7 +1096,7 @@ object CaptureBubbleManager {
                 fineTune(base.note, BubbleRecordPolicy.Block.AMOUNT_MISSING.message)
                 return
             }
-            if (isActive()) setStatus("正在按备注拆分，最多 45 秒…", "#94A3B8")
+            if (isActive()) setStatus("正在按备注拆分，最多 45 秒…", BubbleStyle.CARD_TEXT_SECONDARY)
             val preview = CaptureBridgeClient(app).previewSplit(
                 captureId = base.id,
                 note = base.note,
@@ -1093,7 +1107,7 @@ object CaptureBubbleManager {
                 if (isActive()) {
                     setStatus(
                         "拆分未完成：${humanizeSplitError(preview.error, preview.message)}",
-                        "#FCA5A5",
+                        BubbleStyle.DANGER,
                     )
                     applyState(BubbleState.INPUT)
                 }
@@ -1114,7 +1128,7 @@ object CaptureBubbleManager {
                 toast("图片拆单只支持普通支出/收入")
                 return
             }
-            if (isActive()) setStatus("正在识别图片并拆分…", "#94A3B8")
+            if (isActive()) setStatus("正在识别图片并拆分…", BubbleStyle.CARD_TEXT_SECONDARY)
             val preview = CaptureBridgeClient(app).previewImageSplitMulti(
                 captureId = base.id,
                 totalCents = amountCents,
@@ -1125,7 +1139,7 @@ object CaptureBubbleManager {
                 if (isActive()) {
                     setStatus(
                         "拆分未完成：${humanizeSplitError(preview.error, preview.message)}",
-                        "#FCA5A5",
+                        BubbleStyle.DANGER,
                     )
                     applyState(BubbleState.INPUT)
                 }
@@ -1229,7 +1243,7 @@ object CaptureBubbleManager {
             val result = bridge.importBills(listOf(latest.toImportBill()), UUID.randomUUID().toString())
             if (result == null) {
                 if (isActive()) {
-                    setStatus("入账失败：敲敲记账桥接不可用\n已保留在待记，可重试或点「改」", "#FCA5A5")
+                    setStatus("入账失败：敲敲记账桥接不可用\n已保留在待记，可重试或点「改」", BubbleStyle.DANGER)
                     applyState(BubbleState.RESULT)
                 }
                 return
@@ -1258,7 +1272,7 @@ object CaptureBubbleManager {
                         dismissImmediate(app)
                     } else if (isActive()) {
                         val cat = latest.categoryName?.takeIf { it.isNotBlank() }
-                        setStatus("✓ 已记" + (cat?.let { " · 归类：$it" } ?: ""), "#6EE7B7")
+                        setStatus("✓ 已记" + (cat?.let { " · 归类：$it" } ?: ""), BubbleStyle.SUCCESS)
                         applyState(BubbleState.RECORDED)
                     }
                 }
@@ -1273,7 +1287,7 @@ object CaptureBubbleManager {
                         dismissImmediate(app)
                     } else if (isActive()) {
                         val cat = latest.categoryName?.takeIf { it.isNotBlank() }
-                        setStatus("✓ 已记" + (cat?.let { " · 归类：$it" } ?: ""), "#6EE7B7")
+                        setStatus("✓ 已记" + (cat?.let { " · 归类：$it" } ?: ""), BubbleStyle.SUCCESS)
                         applyState(BubbleState.RECORDED)
                     }
                 }
@@ -1285,7 +1299,7 @@ object CaptureBubbleManager {
                         val cat = latest.categoryName?.takeIf { it.isNotBlank() }
                         setStatus(
                             "归类：${cat ?: "—"}\n入账未完成：${humanizeImportError(error)}",
-                            "#FCA5A5",
+                            BubbleStyle.DANGER,
                         )
                         applyState(BubbleState.RESULT)
                     }
@@ -1376,7 +1390,7 @@ object CaptureBubbleManager {
             )
             if (result == null) {
                 if (isActive()) {
-                    setStatus("入账失败：敲敲记账桥接不可用\n已保留在待记", "#FCA5A5")
+                    setStatus("入账失败：敲敲记账桥接不可用\n已保留在待记", BubbleStyle.DANGER)
                     applyState(BubbleState.RESULT)
                 }
                 return
@@ -1404,14 +1418,14 @@ object CaptureBubbleManager {
                 }
                 CaptureNotifier.refreshAll(app)
                 if (isActive()) {
-                    setStatus("✓ 已按普通收入记", "#6EE7B7")
+                    setStatus("✓ 已按普通收入记", BubbleStyle.SUCCESS)
                     applyState(BubbleState.RECORDED)
                 }
             } else {
                 val error = first?.optString("error").orEmpty()
                     .ifBlank { result.optString("error", "未知错误") }
                 if (isActive()) {
-                    setStatus("入账未完成：${humanizeImportError(error)}", "#FCA5A5")
+                    setStatus("入账未完成：${humanizeImportError(error)}", BubbleStyle.DANGER)
                     applyState(BubbleState.RESULT)
                 }
             }
@@ -1665,9 +1679,7 @@ object CaptureBubbleManager {
                 @Suppress("DEPRECATION")
                 WindowManager.LayoutParams.TYPE_PHONE
             }
-            flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+            flags = FLAGS_PASSIVE_WINDOW
             format = PixelFormat.TRANSLUCENT
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             y = dp(68)
@@ -1856,11 +1868,10 @@ object CaptureBubbleManager {
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
         val view = currentView ?: return
         val params = currentParams ?: return
-        params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        params.flags = FLAGS_FOCUSABLE_WINDOW
         // 只把窗口变成可聚焦，不主动弹键盘：点「智能记账」时整张卡被键盘顶高太突兀，
         // 让用户点输入框再弹，动作发生在预期里。
-        params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or
-            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        params.softInputMode = INPUT_SOFT_INPUT_MODE
         runCatching { wm.updateViewLayout(view, params) }
     }
 
@@ -1871,9 +1882,7 @@ object CaptureBubbleManager {
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
         val view = currentView ?: return
         val params = currentParams ?: return
-        params.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+        params.flags = FLAGS_PASSIVE_WINDOW
         runCatching { wm.updateViewLayout(view, params) }
     }
 
@@ -2547,6 +2556,15 @@ object CaptureBubbleManager {
         root.scaleY = 0.12f
         root.translationX = 0f
         root.translationY = 0f
+        // 收起输入态时 hideInput 把窗口改成了 NOT_FOCUSABLE，而这边复用的是同一个
+        // LayoutParams。重新拉起后必须按当前状态恢复 flags，否则输入框看得见却拿不到
+        // 窗口焦点，点它不会弹输入法。
+        if (s.state == BubbleState.INPUT) {
+            params.flags = FLAGS_FOCUSABLE_WINDOW
+            params.softInputMode = INPUT_SOFT_INPUT_MODE
+        } else {
+            params.flags = FLAGS_PASSIVE_WINDOW
+        }
         try {
             wm.addView(root, params)
             currentView = root

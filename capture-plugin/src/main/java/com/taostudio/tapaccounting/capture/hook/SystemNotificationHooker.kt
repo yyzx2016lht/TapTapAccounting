@@ -30,6 +30,9 @@ internal object SystemNotificationHooker {
     private const val DEDUP_TTL_MS = 60_000L
     private const val MAX_SEEN = 2048
 
+    /** 本机 OPPO/一加钱包的实际包名。 */
+    private const val WALLET_PACKAGE = "com.finshell.wallet"
+
     /** AutoAccounting DefaultData.APP_FILTER 的完整白名单。 */
     private val WHITELIST: Set<String> = setOf(
         "cmb.pb",
@@ -48,6 +51,8 @@ internal object SystemNotificationHooker {
         "com.mipay.wallet",
         "com.oppo.wallet",
         "com.coloros.wallet",
+        // ColorOS 15 / 一加 13 之后钱包改成了 com.finshell.wallet。
+        "com.finshell.wallet",
         "com.vivo.wallet",
         "com.google.android.apps.walletnfcrel",
         "com.paypal.android.p2pmobile",
@@ -189,7 +194,18 @@ internal object SystemNotificationHooker {
             }
         }
 
-        // 2. 通用账单关键词白名单（等价于 AutoAccounting DATA_FILTER）：
+        // 2. OPPO/一加钱包：只认“消费成功 / 本次消费：3.00 元”，
+        //    “刷卡成功 / 当前余额：30.40 元”没有本次金额，直接跳过，避免生成 needsAmount 的假待记。
+        var walletAmountCents: Long? = null
+        if (normalizedPkg == WALLET_PACKAGE) {
+            walletAmountCents = DataFilter.parseWalletConsumeCents("$title $text")
+            if (walletAmountCents == null) {
+                log("wallet notice skipped (no consume amount) title=${title.take(40)} text=${text.take(80)}")
+                return
+            }
+        }
+
+        // 3. 通用账单关键词白名单（等价于 AutoAccounting DATA_FILTER）：
         // 排除营销通知、快递物流、外卖骑手进度等不含动账金额的通知
         val combined = "$title $text"
         if (!DataFilter.matches(combined)) {
@@ -207,18 +223,31 @@ internal object SystemNotificationHooker {
             "com.eg.android.AlipayGphone" -> CaptureSource.ALIPAY
             else -> normalizedPkg.lowercase(Locale.US)
         }
-        val rawJson = JSONObject()
+        val raw = JSONObject()
             .put("title", title)
             .put("text", text)
             .put("t", System.currentTimeMillis())
-            .toString()
+        walletAmountCents?.let { raw.put("amountCents", it) }
+        val rawJson = raw.toString()
 
-        log("notification pkg=$normalizedPkg title=${title.take(60)} text=${text.take(100)}")
+        // 钱包通知本身不带卡名；先统一记成“钱包交通卡”，主应用里可再用资产映射改成“岭南通·羊城通”。
+        val merchant = when {
+            normalizedPkg == WALLET_PACKAGE -> "钱包交通卡"
+            else -> title.takeIf { it.isNotBlank() }
+        }
+        val paymentMethod = if (normalizedPkg == WALLET_PACKAGE) "OPPO钱包" else null
+
+        log(
+            "notification pkg=$normalizedPkg title=${title.take(60)} text=${text.take(100)} " +
+                "amount=${walletAmountCents ?: "-"}",
+        )
         val eventTime = notification.`when`.takeIf { it > 0L } ?: postTime
         CaptureForwarder.forward(
             source = source,
             rawJson = rawJson,
-            merchant = title.takeIf { it.isNotBlank() },
+            merchant = merchant,
+            paymentMethodRaw = paymentMethod,
+            amountCents = walletAmountCents,
             dataType = "NOTICE",
             contextOverride = systemContext() ?: AndroidAppHelper.currentApplication(),
             paidAt = eventTime,

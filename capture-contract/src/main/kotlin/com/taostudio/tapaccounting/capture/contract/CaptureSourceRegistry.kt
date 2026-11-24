@@ -103,6 +103,11 @@ class CaptureSourceRegistry(entries: List<CaptureSourceEntry> = emptyList()) {
                     packageName = "com.eg.android.AlipayGphone",
                     displayName = "支付宝",
                 ),
+                CaptureSourceEntry(
+                    id = "FINSHELL_WALLET",
+                    packageName = "com.finshell.wallet",
+                    displayName = "钱包",
+                ),
             ),
         )
     }

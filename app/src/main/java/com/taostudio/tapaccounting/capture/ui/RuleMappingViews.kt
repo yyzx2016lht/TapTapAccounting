@@ -1967,7 +1967,7 @@ internal class RuleMappingViews(
         }
         val container = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(14), dp(14), dp(28))
+            setPadding(dp(14), dp(14), dp(14), dp(52))
         }
         scroll.addView(container)
 

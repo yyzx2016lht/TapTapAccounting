@@ -9,7 +9,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
  *
  * 作用域：
  * - 微信 / 支付宝：应用内数据（WCDB、WebView、消息盒子）
- * - android（system_server）：系统通知
+ * - android（system_server）：系统通知（含 OPPO/一加钱包的“消费成功”通知）
  * - com.android.phone（TeleService）：短信
  *
  * 微信/支付宝只 hook 主进程；android/com.android.phone 是常驻系统进程。

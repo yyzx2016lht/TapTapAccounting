@@ -53,4 +53,33 @@ internal object DataFilter {
         if (b.contains("微信转账") || (b.contains("转账") && b.contains("已收"))) return true
         return false
     }
+
+    /**
+     * OPPO / 一加钱包（com.finshell.wallet）交通卡“消费成功”通知的金额。
+     *
+     * 通知历史里真正扣费的那条长这样：
+     *   消费成功 / 本次消费：3.00 元
+     *
+     * 而“刷卡成功 / 当前余额：30.40 元”只是过闸/读卡，没有本次金额，
+     * 不能当消费投递，否则只会生成 needsAmount 的待记。
+     */
+    fun parseWalletConsumeCents(text: String?): Long? {
+        val match = WALLET_CONSUME_PATTERN.find(text.orEmpty()) ?: return null
+        return yuanToCents(match.groupValues[1])
+    }
+
+    private val WALLET_CONSUME_PATTERN =
+        Regex("""本次消费(?:金额)?\s*[：:]?\s*([0-9]+(?:\.[0-9]{1,2})?)\s*元""")
+
+    private fun yuanToCents(value: String): Long? {
+        val parts = value.trim().split('.')
+        val yuan = parts.getOrNull(0)?.toLongOrNull() ?: return null
+        val fraction = parts.getOrNull(1).orEmpty()
+        val fen = when (fraction.length) {
+            0 -> 0L
+            1 -> fraction.toLongOrNull()?.times(10) ?: return null
+            else -> fraction.take(2).toLongOrNull() ?: return null
+        }
+        return yuan * 100 + fen
+    }
 }

@@ -39,12 +39,13 @@
         android:lineSpacingExtra="4dp"
         android:maxLines="9"
         android:minHeight="148dp"
-        android:paddingHorizontal="14dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
         android:paddingTop="13dp"
         android:paddingBottom="13dp"
         android:scrollbars="vertical"
-        android:textColor="#22324A"
-        android:textColorHint="#97A5B8"
+        android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_hint"
         android:textSize="14sp" />
 
     <LinearLayout

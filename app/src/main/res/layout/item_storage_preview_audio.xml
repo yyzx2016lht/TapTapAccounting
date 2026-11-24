@@ -3,12 +3,14 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="4dp"
-    android:layout_marginVertical="5dp"
-    app:cardBackgroundColor="#FFFFFF"
+    android:layout_marginStart="4dp"
+    android:layout_marginEnd="4dp"
+    android:layout_marginTop="5dp"
+    android:layout_marginBottom="5dp"
+    app:cardBackgroundColor="@color/surface_card"
     app:cardCornerRadius="14dp"
     app:cardElevation="0dp"
-    app:strokeColor="#DEE6F2"
+    app:strokeColor="@color/card_stroke"
     app:strokeWidth="1dp">
 
     <LinearLayout
@@ -16,8 +18,10 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="12dp">
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -54,8 +58,8 @@
             android:textAllCaps="false"
             android:text="@string/play"
             android:textSize="12sp"
-            android:textColor="#44556E"
-            app:backgroundTint="#EAF0FB"
+            android:textColor="@color/text_secondary"
+            app:backgroundTint="@color/surface_slot"
             app:cornerRadius="10dp" />
     </LinearLayout>
 

@@ -38,6 +38,7 @@ import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.SharedLedger
 import com.taostudio.tapaccounting.data.local.entity.SharedMember
 import com.taostudio.tapaccounting.data.local.entity.SyncState
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.data.sync.InviteCodec
 import com.taostudio.tapaccounting.data.sync.SharedLedgerService
 import com.taostudio.tapaccounting.data.sync.SharedSyncScheduler
@@ -84,6 +85,7 @@ internal class HomeBookDrawerController(
     private val applyHomeFabDrawerProgress: (Float) -> Unit,
     private val dismissKeyboardForDialog: () -> Unit,
     private val configureDialogWindow: (Dialog, Int, Float) -> Unit,
+    private val onLaunchBookOverview: (Intent) -> Unit = { intent -> fragment.startActivity(intent) },
 ) {
     private lateinit var bookAccountAdapter: BookAccountAdapter
     private var bookOrderTouchHelper: ItemTouchHelper? = null
@@ -180,7 +182,7 @@ internal class HomeBookDrawerController(
                 putExtra(BookOverviewActivity.EXTRA_SELECTED_YEAR, getSelectedYear())
                 putExtra(BookOverviewActivity.EXTRA_SELECTED_MONTH, getSelectedMonth())
             }
-            fragment.startActivity(intent)
+            onLaunchBookOverview(intent)
         }
 
         btnViewScope.setOnClickListener {
@@ -235,6 +237,9 @@ internal class HomeBookDrawerController(
             }
 
             override fun onDrawerOpened(drawerView: View) {
+                if (fragment.isAdded) {
+                    EdgeToEdgeInsets.applySurfaceStatusBar(fragment.requireActivity().window, decorFitsSystemWindows = false)
+                }
                 bookAccountAdapter.closeSwipeActions()
                 updateHomeFabVisibilityByDrawerState()
                 adjustBookListBottomPaddingForWholeRows()
@@ -242,6 +247,9 @@ internal class HomeBookDrawerController(
             }
 
             override fun onDrawerClosed(drawerView: View) {
+                if (fragment.isAdded) {
+                    EdgeToEdgeInsets.applySurfaceStatusBar(fragment.requireActivity().window, decorFitsSystemWindows = false)
+                }
                 bookSummariesRefreshedThisOpen = false
                 hideInlineAddBookInput(clearText = true)
                 bookAccountAdapter.closeSwipeActions()
@@ -328,11 +336,16 @@ internal class HomeBookDrawerController(
     }
 
     fun setupBookDrawerImeInsets() {
+        val basePaddingTop = layoutBookDrawer.paddingTop
         ViewCompat.setOnApplyWindowInsetsListener(layoutBookDrawer) { v, insets ->
+            val sysTop = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
             val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
             val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            val imeExtra = max(0, imeBottom - navBottom)
-            v.updatePadding(bottom = bookDrawerBasePaddingBottom + imeExtra)
+            val bottomExtra = max(navBottom, imeBottom)
+            v.updatePadding(
+                top = basePaddingTop + sysTop,
+                bottom = bookDrawerBasePaddingBottom + bottomExtra
+            )
             rvBookAccounts.post { adjustBookListBottomPaddingForWholeRows() }
             insets
         }
@@ -506,25 +519,26 @@ internal class HomeBookDrawerController(
     }
 
     private fun updateBookRenameActionButton() {
+        val ctx = fragment.requireContext()
         (btnAddBookAccount as? TextView)?.apply {
-            if (isBookNameEditing) {
-                text = "保存名字"
-                setTextColor(android.graphics.Color.parseColor("#2FA36B"))
-            } else {
-                text = "+ 新增账本"
-                setTextColor(android.graphics.Color.parseColor("#3D67DA"))
-            }
+            text = if (isBookNameEditing) "保存名字" else ctx.getString(R.string.add_new_book)
+            setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.on_brand_primary))
         }
     }
 
     private fun updateAddBookSetDefaultToggleUi() {
+        val ctx = fragment.requireContext()
         btnAddBookSetDefaultToggle.isSelected = addBookSetDefaultEnabled
         if (addBookSetDefaultEnabled) {
-            btnAddBookSetDefaultToggle.text = "创建后设为默认账本 · 已开启"
-            btnAddBookSetDefaultToggle.setTextColor(android.graphics.Color.parseColor("#3D67DA"))
+            btnAddBookSetDefaultToggle.text = "设为默认账本 · 已开启"
+            btnAddBookSetDefaultToggle.setTextColor(
+                androidx.core.content.ContextCompat.getColor(ctx, R.color.ai_accent)
+            )
         } else {
-            btnAddBookSetDefaultToggle.text = "创建后设为默认账本 · 未开启"
-            btnAddBookSetDefaultToggle.setTextColor(android.graphics.Color.parseColor("#6E7D94"))
+            btnAddBookSetDefaultToggle.text = "设为默认账本"
+            btnAddBookSetDefaultToggle.setTextColor(
+                androidx.core.content.ContextCompat.getColor(ctx, R.color.text_secondary)
+            )
         }
     }
 
@@ -587,6 +601,37 @@ internal class HomeBookDrawerController(
             updateHeaderBanner()
             setPendingBookSwitchName(target)
             drawerBooks.closeDrawer(GravityCompat.START)
+        }
+    }
+
+    fun selectBookFromOverview(bookName: String) {
+        val target = BookAccountManager.normalizeBookName(bookName)
+        if (target == BookAccountManager.COLLAPSED_BOOK_GROUP || target.isBlank()) return
+        fragment.lifecycleScope.launch {
+            val context = fragment.requireContext().applicationContext
+            val resolved = withContext(Dispatchers.IO) {
+                LedgerViewScopeStore.saveLegacySelection(context, AppDatabase.getDatabase(context), target)
+            }
+            if (!fragment.isAdded) return@launch
+            setSelectedBookName(target)
+            setAnimateNextBookDataReveal(true)
+            BookAccountManager.setSelectedBook(fragment.requireContext(), target)
+            applyViewScopeRow(resolved)
+            bookAccountAdapter.submitList(
+                books = drawerDisplayBooks,
+                selected = drawerSelectedBook(),
+                defaultBookName = BookAccountManager.getDefaultBook(fragment.requireContext()),
+                collapsedBookNames = BookAccountManager.getCollapsedBookAccounts(fragment.requireContext())
+            )
+            updateHeaderBanner()
+            homeViewModel.syncAndLoad(
+                bookName = target,
+                year = getSelectedYear(),
+                month = getSelectedMonth(),
+                timeRange = getCurrentTimeRange(),
+                type = getCurrentType(),
+                isChartHidden = !Prefs.isShowHomeTrendCard(fragment.requireContext())
+            )
         }
     }
 

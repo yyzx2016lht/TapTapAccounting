@@ -445,8 +445,9 @@ class ChatMediaController(
             setShowCropGrid(true)
             setShowCropFrame(true)
             setToolbarTitle(if (isAiAvatar) "裁剪 AI 头像" else "裁剪用户头像")
-            setToolbarColor(Color.parseColor("#1A73E8"))
-            setStatusBarColor(Color.parseColor("#1A73E8"))
+            val obsidian = androidx.core.content.ContextCompat.getColor(context, R.color.brand_primary)
+            setToolbarColor(obsidian)
+            setStatusBarColor(obsidian)
             setToolbarWidgetColor(Color.WHITE)
             setDimmedLayerColor(Color.parseColor("#AA000000").toInt())
         }
@@ -472,8 +473,9 @@ class ChatMediaController(
             setShowCropGrid(true)
             setShowCropFrame(true)
             setToolbarTitle("裁剪聊天背景")
-            setToolbarColor(Color.parseColor("#1A73E8"))
-            setStatusBarColor(Color.parseColor("#1A73E8"))
+            val obsidian = androidx.core.content.ContextCompat.getColor(context, R.color.brand_primary)
+            setToolbarColor(obsidian)
+            setStatusBarColor(obsidian)
             setToolbarWidgetColor(Color.WHITE)
             setDimmedLayerColor(Color.parseColor("#AA000000").toInt())
         }

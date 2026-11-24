@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#CCFFFFFF" />
-    <corners android:radius="0dp" />
-</shape>
+<!-- 首页吸顶栏：暖纸半透明底 + 1px 细底边，滚动时平滑盖住内容 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <solid android:color="@color/home_sticky_topbar_bg" />
+            <corners android:radius="0dp" />
+        </shape>
+    </item>
+    <item
+        android:gravity="bottom"
+        android:height="1px">
+        <shape>
+            <solid android:color="@color/divider_soft" />
+        </shape>
+    </item>
+</layer-list>

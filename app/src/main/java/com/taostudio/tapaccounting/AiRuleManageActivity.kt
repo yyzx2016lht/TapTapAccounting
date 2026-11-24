@@ -1,12 +1,15 @@
 package com.taostudio.tapaccounting
 
 import android.os.Bundle
+import android.view.View
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.taostudio.tapaccounting.capture.ui.RuleMappingViews
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.AccountingRule
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -27,7 +30,16 @@ class AiRuleManageActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         db = AppDatabase.getDatabase(this)
         root = FrameLayout(this)
-        setContentView(root)
+        val header = SecondaryPageHeaderView(this).apply { setTitle(getString(R.string.ai_rule_manage_title)) }
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(getColor(R.color.page_background))
+            addView(header, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(root, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        }
+        setContentView(page)
+        header.applyEdgeToEdge(window)
+        header.findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
         ruleViews = RuleMappingViews(this, lifecycleScope) { loadRules() }
         loadRules()
     }

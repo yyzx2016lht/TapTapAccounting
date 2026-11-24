@@ -7,6 +7,16 @@ import androidx.core.view.WindowInsetsControllerCompat
 
 object StatusBarStyle {
 
+    fun isLightColor(color: Int): Boolean {
+        // Blend translucent colors onto white so alpha colors still produce a stable decision.
+        val alpha = Color.alpha(color) / 255f
+        val r = (Color.red(color) * alpha + 255f * (1f - alpha)).toInt()
+        val g = (Color.green(color) * alpha + 255f * (1f - alpha)).toInt()
+        val b = (Color.blue(color) * alpha + 255f * (1f - alpha)).toInt()
+        val luminance = 0.299 * r + 0.587 * g + 0.114 * b
+        return luminance >= 160
+    }
+
     fun applyByColor(
         window: Window,
         statusBarColor: Int,
@@ -26,17 +36,8 @@ object StatusBarStyle {
             WindowCompat.setDecorFitsSystemWindows(window, decorFitsSystemWindows)
         }
         window.statusBarColor = statusBarColor
-        WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = isLightBackground
-    }
-
-    private fun isLightColor(color: Int): Boolean {
-        // Blend translucent colors onto white so alpha colors still produce a stable decision.
-        val alpha = Color.alpha(color) / 255f
-        val r = (Color.red(color) * alpha + 255f * (1f - alpha)).toInt()
-        val g = (Color.green(color) * alpha + 255f * (1f - alpha)).toInt()
-        val b = (Color.blue(color) * alpha + 255f * (1f - alpha)).toInt()
-        val luminance = 0.299 * r + 0.587 * g + 0.114 * b
-        return luminance >= 160
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = isLightBackground
+        controller.isAppearanceLightNavigationBars = !EdgeToEdgeInsets.isNightMode(window.context)
     }
 }
-

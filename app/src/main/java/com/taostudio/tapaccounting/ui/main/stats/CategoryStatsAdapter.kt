@@ -1,5 +1,7 @@
 package com.taostudio.tapaccounting.ui.main.stats
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.SystemClock
@@ -11,6 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import kotlinx.coroutines.CoroutineScope
@@ -22,7 +25,10 @@ import kotlinx.coroutines.withContext
 import com.taostudio.tapaccounting.AmountFormatHelper
 import com.taostudio.tapaccounting.CategoryIcons
 import com.taostudio.tapaccounting.CategoryIconHelper
+import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
+import com.taostudio.tapaccounting.data.local.entity.Bill
+import com.taostudio.tapaccounting.logic.CategoryIconPalette
 import java.util.Locale
 import kotlin.math.abs
 
@@ -35,9 +41,6 @@ class CategoryStatsAdapter(
 ) : RecyclerView.Adapter<CategoryStatsAdapter.ViewHolder>() {
     companion object {
         private const val TAG = "CategoryStatsAdapter"
-        /** 与普通账单列表一致：支出图标染红、收入图标染绿。 */
-        private const val ICON_TINT_EXPENSE = 0xFFFF5252.toInt()
-        private const val ICON_TINT_INCOME = 0xFF4CAF50.toInt()
     }
 
     private var colorMap: Map<String, Int> = emptyMap()
@@ -48,6 +51,16 @@ class CategoryStatsAdapter(
     // 缓存对应的分类版本号；分类换图标/被删除后版本号会变，届时整表清空重查。
     private var iconCacheRevision = -1
     private val adapterScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var attachedRecyclerView: RecyclerView? = null
+    private val displayPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == Prefs.KEY_CATEGORY_ICON_COLOR_MODE) {
+            attachedRecyclerView?.post {
+                if (attachedRecyclerView != null) {
+                    notifyDataSetChanged()
+                }
+            }
+        }
+    }
 
     fun setColors(colors: List<Int>) {
         chartColors = colors
@@ -131,56 +144,57 @@ class CategoryStatsAdapter(
         holder.pbPercent.progress = stat.percentage.toInt().coerceIn(0, 100)
         holder.tvAmount.text = "$currencySymbol${AmountFormatHelper.formatAmount(stat.amount)}"
 
+        val ctx = holder.itemView.context
         val themeColor = colorMap[stat.categoryName]
             ?: if (chartColors.isNotEmpty()) chartColors[position % chartColors.size] else Color.GRAY
         holder.pbPercent.progressTintList = ColorStateList.valueOf(themeColor)
-        // 图标与普通账单保持一致：支出红色、收入绿色；底色用对应的浅色圆。
-        // 这里不能用分类图表色给图标染色，否则每行颜色都不一样（历史 bug）。
-        holder.ivIcon.backgroundTintList = null
-        holder.ivIcon.setBackgroundResource(
-            if (isExpense) R.drawable.bg_circle_expense_soft else R.drawable.bg_circle_income_soft
-        )
-        // 注意：染色必须在 [bindCategoryIcon] 之后设置，因为它在加载前会 clearColorFilter()。
-        val typeTint = if (isExpense) ICON_TINT_EXPENSE else ICON_TINT_INCOME
+
+        val billType = if (isExpense) Bill.TYPE_EXPENSE else Bill.TYPE_INCOME
+        val iconColors = CategoryIconPalette.resolve(ctx, stat.categoryName, billType)
 
         val type = if (isExpense) 0 else 1
-        val ctx = holder.itemView.context
         val iconKey = iconCacheKey(stat.categoryName, type)
         holder.ivIcon.tag = iconKey
         bindCategoryIcon(holder.ivIcon, ctx, stat.categoryName, type, iconKey)
-        applyIconTint(holder.ivIcon, iconKey, typeTint)
+        // 注意：染色必须在 [bindCategoryIcon] 之后设置，因为它在加载前会 clearColorFilter()。
+        CategoryIconPalette.applyBadgeAndIconTint(holder.ivIcon, holder.ivIcon, iconColors)
 
         holder.divider.visibility = if (position == itemCount - 1) View.GONE else View.VISIBLE
         holder.itemView.setBackgroundColor(Color.TRANSPARENT)
         holder.itemView.alpha = 1f
 
+        val diff = stat.amountDiffFromLastPeriod
         when {
-            stat.amountDiffFromLastPeriod > 0 -> {
-                holder.comparisonContainer.visibility = View.VISIBLE
-                holder.comparisonContainer.setBackgroundResource(R.drawable.bg_stats_comparison_up)
-                holder.ivArrow.setImageResource(R.drawable.ic_trend_up)
-                holder.ivArrow.setColorFilter(Color.parseColor("#DC2626"))
-                holder.tvComparison.setTextColor(Color.parseColor("#DC2626"))
-                holder.tvComparison.text = String.format(
-                    Locale.getDefault(),
-                    "+%s%.2f",
-                    currencySymbol,
-                    stat.amountDiffFromLastPeriod
+            diff > 0 -> {
+                val isGoodTrend = !isExpense
+                val trendColor = ContextCompat.getColor(
+                    ctx,
+                    if (isGoodTrend) R.color.income_color else R.color.expense_color
                 )
+                holder.comparisonContainer.visibility = View.VISIBLE
+                holder.comparisonContainer.setBackgroundResource(
+                    if (isGoodTrend) R.drawable.bg_stats_comparison_down else R.drawable.bg_stats_comparison_up
+                )
+                holder.ivArrow.setImageResource(R.drawable.ic_trend_up)
+                holder.ivArrow.setColorFilter(trendColor)
+                holder.tvComparison.setTextColor(trendColor)
+                holder.tvComparison.text = "+$currencySymbol${AmountFormatHelper.formatAmount(diff)}"
             }
 
-            stat.amountDiffFromLastPeriod < 0 -> {
-                holder.comparisonContainer.visibility = View.VISIBLE
-                holder.comparisonContainer.setBackgroundResource(R.drawable.bg_stats_comparison_down)
-                holder.ivArrow.setImageResource(R.drawable.ic_trend_down)
-                holder.ivArrow.setColorFilter(Color.parseColor("#059669"))
-                holder.tvComparison.setTextColor(Color.parseColor("#059669"))
-                holder.tvComparison.text = String.format(
-                    Locale.getDefault(),
-                    "-%s%.2f",
-                    currencySymbol,
-                    abs(stat.amountDiffFromLastPeriod)
+            diff < 0 -> {
+                val isGoodTrend = isExpense
+                val trendColor = ContextCompat.getColor(
+                    ctx,
+                    if (isGoodTrend) R.color.income_color else R.color.expense_color
                 )
+                holder.comparisonContainer.visibility = View.VISIBLE
+                holder.comparisonContainer.setBackgroundResource(
+                    if (isGoodTrend) R.drawable.bg_stats_comparison_down else R.drawable.bg_stats_comparison_up
+                )
+                holder.ivArrow.setImageResource(R.drawable.ic_trend_down)
+                holder.ivArrow.setColorFilter(trendColor)
+                holder.tvComparison.setTextColor(trendColor)
+                holder.tvComparison.text = "-$currencySymbol${AmountFormatHelper.formatAmount(abs(diff))}"
             }
 
             else -> {
@@ -237,8 +251,17 @@ class CategoryStatsAdapter(
                     .load(iconUrl)
                     .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
                     .into(imageView)
-                // 图标加载是异步的，颜色可能被加载流程清掉，这里按当前类型补回来。
-                applyIconTint(imageView, iconKey, if (type == 0) ICON_TINT_EXPENSE else ICON_TINT_INCOME)
+                // 图标加载是异步的，颜色可能被加载流程清掉，这里按当前配色模式补回来。
+                val resolvedColors = CategoryIconPalette.resolve(
+                    context,
+                    categoryName,
+                    if (type == 0) Bill.TYPE_EXPENSE else Bill.TYPE_INCOME
+                )
+                applyIconTint(
+                    imageView,
+                    iconKey,
+                    resolvedColors.iconTint
+                )
             }
         }
     }
@@ -284,7 +307,21 @@ class CategoryStatsAdapter(
         lastBoundContext = holder.itemView.context.applicationContext
     }
 
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        super.onAttachedToRecyclerView(recyclerView)
+        attachedRecyclerView = recyclerView
+        recyclerView.context.applicationContext
+            .getSharedPreferences("flip_prefs", Context.MODE_PRIVATE)
+            .registerOnSharedPreferenceChangeListener(displayPrefsListener)
+    }
+
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
+        recyclerView.context.applicationContext
+            .getSharedPreferences("flip_prefs", Context.MODE_PRIVATE)
+            .unregisterOnSharedPreferenceChangeListener(displayPrefsListener)
+        if (attachedRecyclerView === recyclerView) {
+            attachedRecyclerView = null
+        }
         super.onDetachedFromRecyclerView(recyclerView)
         adapterScope.cancel()
     }

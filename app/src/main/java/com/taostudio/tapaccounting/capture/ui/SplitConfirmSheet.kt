@@ -67,7 +67,7 @@ internal object SplitConfirmSheet {
                 onConfirm(items)
             },
         )
-        val sheet = Dialog(activity, android.R.style.Theme_Material_Light_NoActionBar).apply {
+        val sheet = Dialog(activity, R.style.Theme_TapAccounting_Transparent).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
             val container = FrameLayout(activity).apply {
                 setBackgroundColor(Color.TRANSPARENT)
@@ -132,8 +132,8 @@ internal object SplitConfirmSheet {
         }
         private val summaryText = TextView(context)
         private val hintText = TextView(context)
-        private val adjustButton = sheetButton("补差额调整", CaptureUi.BRAND_DARK, CaptureUi.BRAND_SOFT, CaptureUi.BRAND_BORDER)
-        private val confirmButton = sheetButton("确认入账", Color.WHITE, CaptureUi.BRAND, Color.TRANSPARENT)
+        private val adjustButton = sheetButton("补差额调整", CaptureUi.brand(context), CaptureUi.brandSoft(context), CaptureUi.brandBorder(context))
+        private val confirmButton = sheetButton("确认入账", CaptureUi.onBrand(context), CaptureUi.brand(context), Color.TRANSPARENT)
 
         val view: LinearLayout = build()
 
@@ -141,10 +141,10 @@ internal object SplitConfirmSheet {
             val root = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(18), dp(10), dp(18), dp(16))
-                background = CaptureUi.roundedBg(Color.WHITE, dp(22), dp(1), CaptureUi.BORDER)
+                background = CaptureUi.roundedBg(CaptureUi.bgSurface(context), dp(22), dp(1), CaptureUi.border(context))
             }
             root.addView(View(context).apply {
-                setBackgroundColor(CaptureUi.BORDER)
+                setBackgroundColor(CaptureUi.border(context))
                 layoutParams = LinearLayout.LayoutParams(dp(38), dp(4)).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
                     topMargin = dp(2)
@@ -160,13 +160,13 @@ internal object SplitConfirmSheet {
                 text = "拆分记账 · ${formatCents(capture.amountCents)}"
                 textSize = 17f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(context))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
             header.addView(CaptureUi.iconButton(
                 context = context,
                 res = R.drawable.ic_close,
-                tint = CaptureUi.TEXT_MUTED,
+                tint = CaptureUi.textMuted(context),
                 sizeDp = 36,
                 iconDp = 18,
                 contentDescription = "关闭",
@@ -176,7 +176,7 @@ internal object SplitConfirmSheet {
             root.addView(TextView(context).apply {
                 text = buildSubtitle()
                 textSize = 11.5f
-                setTextColor(CaptureUi.TEXT_MUTED)
+                setTextColor(CaptureUi.textMuted(context))
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 setPadding(0, dp(3), 0, dp(10))
@@ -197,7 +197,7 @@ internal object SplitConfirmSheet {
             root.addView(summaryText)
 
             hintText.textSize = 12f
-            hintText.setTextColor(CaptureUi.WARNING)
+            hintText.setTextColor(CaptureUi.warning(context))
             hintText.setPadding(0, dp(6), 0, 0)
             root.addView(hintText)
 
@@ -212,7 +212,7 @@ internal object SplitConfirmSheet {
                 },
             )
             adjustRow.addView(
-                sheetButton("改备注", CaptureUi.TEXT_SECONDARY, CaptureUi.BG_SUBTLE) { onEdit() },
+                sheetButton("改备注", CaptureUi.textSecondary(context), CaptureUi.bgSubtle(context)) { onEdit() },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.7f),
             )
             root.addView(adjustRow)
@@ -222,7 +222,7 @@ internal object SplitConfirmSheet {
                 setPadding(0, dp(12), 0, 0)
             }
             footer.addView(
-                sheetButton("取消", CaptureUi.TEXT_SECONDARY, CaptureUi.BG_SUBTLE) { onCancel() },
+                sheetButton("取消", CaptureUi.textSecondary(context), CaptureUi.bgSubtle(context)) { onCancel() },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.8f).apply {
                     marginEnd = dp(8)
                 },
@@ -263,31 +263,31 @@ internal object SplitConfirmSheet {
                 append(" / 付款 ").append(formatCents(totalCents))
                 append(" · ").append(items.size).append(" 项")
             }
-            summaryText.setTextColor(CaptureUi.TEXT_SECONDARY)
+            summaryText.setTextColor(CaptureUi.textSecondary(context))
 
             val adjustCategoryLabel = fallbackCategory ?: "其他"
             when {
                 diff > 0L && missingCount > 0 -> {
                     hintText.text = "还差 ${formatCents(diff)}，可补一笔“$adjustCategoryLabel”；另有 $missingCount 项未归类"
-                    hintText.setTextColor(CaptureUi.WARNING)
+                    hintText.setTextColor(CaptureUi.warning(context))
                     hintText.visibility = View.VISIBLE
                 }
 
                 diff > 0L -> {
-                    hintText.text = "还差 ${formatCents(diff)}：可补一笔“$adjustCategoryLabel”，或点“改”改备注"
-                    hintText.setTextColor(CaptureUi.WARNING)
+                    hintText.text = "还差 ${formatCents(diff)}：可补一笔“$adjustCategoryLabel”，或点“改备注”"
+                    hintText.setTextColor(CaptureUi.warning(context))
                     hintText.visibility = View.VISIBLE
                 }
 
                 diff < 0L -> {
-                    hintText.text = "明细合计超出付款 ${formatCents(-diff)}，请点“改”改备注"
-                    hintText.setTextColor(CaptureUi.DANGER)
+                    hintText.text = "明细合计超出付款 ${formatCents(-diff)}，请点“改备注”"
+                    hintText.setTextColor(CaptureUi.danger(context))
                     hintText.visibility = View.VISIBLE
                 }
 
                 missingCount > 0 -> {
-                    hintText.text = "有 $missingCount 项未归类，请点“改”改备注或先配置 AI/规则"
-                    hintText.setTextColor(CaptureUi.WARNING)
+                    hintText.text = "有 $missingCount 项未归类，请点“改备注”或先配置 AI/规则"
+                    hintText.setTextColor(CaptureUi.warning(context))
                     hintText.visibility = View.VISIBLE
                 }
 
@@ -314,11 +314,11 @@ internal object SplitConfirmSheet {
             val normalized = SplitConfirmSource.effectiveSource(source)
             val (textColor, bgColor, strokeColor) = when (normalized) {
                 CaptureBridgeClient.SplitItemSource.AI ->
-                    Triple(CaptureUi.BRAND_DARK, CaptureUi.BRAND_SOFT, CaptureUi.BRAND_BORDER)
+                    Triple(CaptureUi.brand(context), CaptureUi.brandSoft(context), CaptureUi.brandBorder(context))
                 CaptureBridgeClient.SplitItemSource.RULE ->
-                    Triple(CaptureUi.WARNING, CaptureUi.WARNING_SOFT, CaptureUi.WARNING_BORDER)
+                    Triple(CaptureUi.warning(context), CaptureUi.warningSoft(context), CaptureUi.warningBorder(context))
                 else ->
-                    Triple(CaptureUi.TEXT_SECONDARY, CaptureUi.BG_SUBTLE, CaptureUi.BORDER)
+                    Triple(CaptureUi.textSecondary(context), CaptureUi.bgSubtle(context), CaptureUi.border(context))
             }
             return TextView(context).apply {
                 text = label
@@ -345,7 +345,7 @@ internal object SplitConfirmSheet {
                 text = item.name
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.TEXT_PRIMARY)
+                setTextColor(CaptureUi.textPrimary(context))
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
@@ -358,7 +358,7 @@ internal object SplitConfirmSheet {
                 text = item.categoryName?.takeIf { it.isNotBlank() } ?: "待分类"
                 textSize = 11.5f
                 setTextColor(
-                    if (item.categoryName.isNullOrBlank()) CaptureUi.WARNING else CaptureUi.TEXT_MUTED
+                    if (item.categoryName.isNullOrBlank()) CaptureUi.warning(context) else CaptureUi.textMuted(context)
                 )
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -378,7 +378,7 @@ internal object SplitConfirmSheet {
                 }
                 textSize = 14.5f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(if (item.inferred) CaptureUi.WARNING else CaptureUi.TEXT_PRIMARY)
+                setTextColor(if (item.inferred) CaptureUi.warning(context) else CaptureUi.textPrimary(context))
                 gravity = Gravity.END
             })
             return row
@@ -414,7 +414,7 @@ internal object SplitConfirmSheet {
             text: String,
             textColor: Int,
             bgColor: Int,
-            strokeColor: Int = CaptureUi.BORDER,
+            strokeColor: Int = CaptureUi.border(context),
             onClick: (() -> Unit)? = null,
         ): TextView = TextView(context).apply {
             this.text = text

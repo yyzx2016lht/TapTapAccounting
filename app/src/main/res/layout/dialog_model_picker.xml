@@ -12,8 +12,9 @@
         android:text="@string/select_chat_model"
         android:textSize="16sp"
         android:textStyle="bold"
-        android:textColor="#25344A"
-        android:paddingHorizontal="12dp"
+        android:textColor="@color/text_primary"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
         android:paddingTop="4dp"
         android:paddingBottom="10dp" />
 
@@ -21,7 +22,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="10dp"
-        android:paddingHorizontal="12dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
         android:text="@string/chat_model_hint"
         android:textColor="#7D8CA2"
         android:textSize="12sp" />
@@ -34,7 +36,8 @@
         android:hint="@string/hint_search_model"
         android:singleLine="true"
         android:textSize="14sp"
-        android:paddingHorizontal="12dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
         android:inputType="text" />
 
     <androidx.recyclerview.widget.RecyclerView
@@ -51,7 +54,7 @@
         android:layout_height="120dp"
         android:gravity="center"
         android:text="@string/no_matching_model"
-        android:textColor="#8A98AD"
+        android:textColor="@color/text_tertiary"
         android:textSize="14sp"
         android:visibility="gone" />
 
@@ -63,7 +66,8 @@
         android:gravity="center"
         android:text="@string/cancel"
         android:textSize="14sp"
-        android:textColor="#6F7E95"
-        android:paddingVertical="10dp" />
+        android:textColor="@color/text_secondary"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp" />
 
 </LinearLayout>

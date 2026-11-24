@@ -4,29 +4,202 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_amount_keypad_panel"
+    android:clipChildren="true"
+    android:clipToPadding="true"
     android:orientation="vertical"
-    android:paddingHorizontal="8dp"
-    android:paddingTop="12dp"
-    android:paddingBottom="12dp"
+    android:paddingStart="8dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="8dp"
+    android:paddingBottom="8dp"
     android:visibility="gone">
 
-    <!-- 表达式实时预览：仅当输入含运算符且可求值时显示，如 "= 18.00"；
-         常驻占位（invisible + 空格 + 最小高度），只换文字不改布局，避免键盘跳动 -->
+    <!-- 表达式实时预览：主表单使用金额行内嵌 previewView（此 view 保持 gone 不占位）；金额弹窗仅在输入运算符时显示 -->
     <TextView
         android:id="@+id/tv_amount_preview"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="end"
-        android:minHeight="22dp"
+        android:fontFeatureSettings="tnum"
+        android:gravity="end|center_vertical"
+        android:minHeight="18dp"
         android:paddingEnd="6dp"
-        android:paddingBottom="6dp"
+        android:paddingBottom="4dp"
         android:singleLine="true"
-        android:text=" "
-        android:textColor="#8A9099"
-        android:textSize="13sp"
-        android:visibility="invisible" />
+        android:text=""
+        android:textColor="@color/ai_accent"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 
-    <!-- 按键区域：弹性撑满键盘容器 -->
+    <!-- 上半区：第 1-2 行（4 列数字/运算符 + 第 5 列 ⌫/C），消除跨列对齐误差 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginBottom="6dp"
+        android:layout_weight="1"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="4"
+            android:orientation="vertical">
+
+            <!-- Row 1: 7 8 9 + -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginBottom="6dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btn_key_7"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_amount_key"
+                    android:fontFeatureSettings="tnum"
+                    android:stateListAnimator="@null"
+                    android:text="7"
+                    android:textColor="@color/key_text"
+                    android:textSize="20sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btn_key_8"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_amount_key"
+                    android:fontFeatureSettings="tnum"
+                    android:stateListAnimator="@null"
+                    android:text="8"
+                    android:textColor="@color/key_text"
+                    android:textSize="20sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btn_key_9"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_amount_key"
+                    android:fontFeatureSettings="tnum"
+                    android:stateListAnimator="@null"
+                    android:text="9"
+                    android:textColor="@color/key_text"
+                    android:textSize="20sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btn_key_add"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_amount_key_operator"
+                    android:stateListAnimator="@null"
+                    android:text="+"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Row 2: 4 5 6 - -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btn_key_4"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_amount_key"
+                    android:fontFeatureSettings="tnum"
+                    android:stateListAnimator="@null"
+                    android:text="4"
+                    android:textColor="@color/key_text"
+                    android:textSize="20sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btn_key_5"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_amount_key"
+                    android:fontFeatureSettings="tnum"
+                    android:stateListAnimator="@null"
+                    android:text="5"
+                    android:textColor="@color/key_text"
+                    android:textSize="20sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btn_key_6"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_amount_key"
+                    android:fontFeatureSettings="tnum"
+                    android:stateListAnimator="@null"
+                    android:text="6"
+                    android:textColor="@color/key_text"
+                    android:textSize="20sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btn_key_subtract"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_amount_key_operator"
+                    android:stateListAnimator="@null"
+                    android:text="−"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 第 5 列上半区：⌫ 和 C -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btn_key_delete"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginBottom="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_amount_key_delete"
+                android:stateListAnimator="@null"
+                android:text="⌫"
+                android:textColor="@color/expense_color"
+                android:textSize="18sp" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btn_key_clear"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_amount_key_delete"
+                android:stateListAnimator="@null"
+                android:text="C"
+                android:textColor="@color/expense_color"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 下半区：第 3-4 行（数字/运算符 + 第 5 列双行高确认/保存键） -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -38,95 +211,17 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="6dp"
-            android:layout_weight="3"
+            android:layout_weight="4"
             android:orientation="vertical">
 
+            <!-- Row 3: 1 2 3 ÷ -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
+                android:layout_marginBottom="6dp"
                 android:layout_weight="1"
-                android:layout_marginBottom="10dp"
                 android:orientation="horizontal">
-                <androidx.appcompat.widget.AppCompatButton
-                    android:id="@+id/btn_key_7"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_amount_key"
-                    android:stateListAnimator="@null"
-                    android:text="7"
-                    android:textColor="#1F2937"
-                    android:textSize="22sp" />
-                <androidx.appcompat.widget.AppCompatButton
-                    android:id="@+id/btn_key_8"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_amount_key"
-                    android:stateListAnimator="@null"
-                    android:text="8"
-                    android:textColor="#1F2937"
-                    android:textSize="22sp" />
-                <androidx.appcompat.widget.AppCompatButton
-                    android:id="@+id/btn_key_9"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_amount_key"
-                    android:stateListAnimator="@null"
-                    android:text="9"
-                    android:textColor="#1F2937"
-                    android:textSize="22sp" />
-            </LinearLayout>
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:layout_marginBottom="10dp"
-                android:orientation="horizontal">
-                <androidx.appcompat.widget.AppCompatButton
-                    android:id="@+id/btn_key_4"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_amount_key"
-                    android:stateListAnimator="@null"
-                    android:text="4"
-                    android:textColor="#1F2937"
-                    android:textSize="22sp" />
-                <androidx.appcompat.widget.AppCompatButton
-                    android:id="@+id/btn_key_5"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_amount_key"
-                    android:stateListAnimator="@null"
-                    android:text="5"
-                    android:textColor="#1F2937"
-                    android:textSize="22sp" />
-                <androidx.appcompat.widget.AppCompatButton
-                    android:id="@+id/btn_key_6"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_amount_key"
-                    android:stateListAnimator="@null"
-                    android:text="6"
-                    android:textColor="#1F2937"
-                    android:textSize="22sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:layout_marginBottom="10dp"
-                android:orientation="horizontal">
                 <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btn_key_1"
                     android:layout_width="0dp"
@@ -134,10 +229,12 @@
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_amount_key"
+                    android:fontFeatureSettings="tnum"
                     android:stateListAnimator="@null"
                     android:text="1"
-                    android:textColor="#1F2937"
-                    android:textSize="22sp" />
+                    android:textColor="@color/key_text"
+                    android:textSize="20sp" />
+
                 <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btn_key_2"
                     android:layout_width="0dp"
@@ -145,27 +242,45 @@
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_amount_key"
+                    android:fontFeatureSettings="tnum"
                     android:stateListAnimator="@null"
                     android:text="2"
-                    android:textColor="#1F2937"
-                    android:textSize="22sp" />
+                    android:textColor="@color/key_text"
+                    android:textSize="20sp" />
+
                 <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btn_key_3"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_amount_key"
+                    android:fontFeatureSettings="tnum"
                     android:stateListAnimator="@null"
                     android:text="3"
-                    android:textColor="#1F2937"
-                    android:textSize="22sp" />
+                    android:textColor="@color/key_text"
+                    android:textSize="20sp" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btn_key_divide"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_amount_key_operator"
+                    android:stateListAnimator="@null"
+                    android:text="÷"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- Row 4: 0 (span 2) . × -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
                 android:orientation="horizontal">
+
                 <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btn_key_0"
                     android:layout_width="0dp"
@@ -173,131 +288,56 @@
                     android:layout_marginEnd="6dp"
                     android:layout_weight="2"
                     android:background="@drawable/bg_amount_key"
+                    android:fontFeatureSettings="tnum"
                     android:stateListAnimator="@null"
                     android:text="0"
-                    android:textColor="#1F2937"
-                    android:textSize="22sp" />
+                    android:textColor="@color/key_text"
+                    android:textSize="20sp" />
+
                 <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btn_key_dot"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_amount_key"
                     android:stateListAnimator="@null"
                     android:text="."
-                    android:textColor="#1F2937"
-                    android:textSize="26sp"
+                    android:textColor="@color/key_text"
+                    android:textSize="24sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btn_key_multiply"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_amount_key_operator"
+                    android:stateListAnimator="@null"
+                    android:text="×"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="21sp"
                     android:textStyle="bold" />
             </LinearLayout>
-
         </LinearLayout>
 
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="6dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/btn_key_add"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginBottom="10dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_amount_key_operator"
-                android:stateListAnimator="@null"
-                android:text="+"
-                android:textColor="@color/brand_primary"
-                android:textSize="24sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/btn_key_subtract"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginBottom="10dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_amount_key_operator"
-                android:stateListAnimator="@null"
-                android:text="−"
-                android:textColor="@color/brand_primary"
-                android:textSize="24sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/btn_key_divide"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginBottom="10dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_amount_key_operator"
-                android:stateListAnimator="@null"
-                android:text="÷"
-                android:textColor="@color/brand_primary"
-                android:textSize="24sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/btn_key_multiply"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_amount_key_operator"
-                android:stateListAnimator="@null"
-                android:text="×"
-                android:textColor="@color/brand_primary"
-                android:textSize="24sp"
-                android:textStyle="bold" />
-
-        </LinearLayout>
-
-
-        <LinearLayout
+        <!-- 第 5 列下半区：确定/= 按钮精确对齐第 3-4 行总高 -->
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btn_key_confirm"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:orientation="vertical">
-
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/btn_key_delete"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginBottom="10dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_amount_key_delete"
-                android:stateListAnimator="@null"
-                android:text="⌫"
-                android:textColor="#EF4444"
-                android:textSize="20sp" />
-
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/btn_key_clear"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_marginBottom="10dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_amount_key_delete"
-                android:stateListAnimator="@null"
-                android:text="C"
-                android:textColor="#EF4444"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/btn_key_confirm"
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="2"
-                android:background="@drawable/bg_amount_key_primary"
-                android:stateListAnimator="@null"
-                android:text="@string/confirm_action"
-                android:textColor="#FFFFFF"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-        </LinearLayout>
+            android:background="@drawable/bg_amount_key_primary"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.05"
+            android:maxLines="2"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:stateListAnimator="@null"
+            android:text="@string/confirm_action"
+            android:textColor="@color/on_brand_primary"
+            android:textSize="15sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
 </LinearLayout>

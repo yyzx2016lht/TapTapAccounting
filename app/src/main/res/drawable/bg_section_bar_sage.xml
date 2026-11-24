@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 设置页节标题指示条：3dp 圆角鼠尾草短条，替代黑色直角竖条 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/ai_accent" />
+    <corners android:radius="2dp" />
+</shape>

@@ -31,6 +31,7 @@ import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +86,7 @@ class AiAssistant(private val ctx: Context) {
     /** 常驻小圆；非 null 时面板一定处于 dialog.hide() 的收起状态。 */
     private var miniBubble: View? = null
     private var miniBubbleWindowManager: WindowManager? = null
+    private var miniBubbleParams: WindowManager.LayoutParams? = null
     private var miniBubbleBadge: View? = null
 
     /** 从收起态展开前：宿主可暂时隐藏压在面板上面的普通表单。 */
@@ -106,7 +108,6 @@ class AiAssistant(private val ctx: Context) {
     private var bubbleTouchDownRawY = 0f
     private var bubbleTouchStartX = 0
     private var bubbleTouchStartY = 0
-    private var bubbleTouchDownAtMs = 0L
     private var bubbleTouchMoved = false
     private var bubbleDropShown = false
     private var bubbleDropArmed = false
@@ -325,13 +326,14 @@ class AiAssistant(private val ctx: Context) {
                 layoutLoading.visibility = View.VISIBLE
                 layoutResult.visibility = View.GONE
                 tvThinkingLog?.text = if (!text.isNullOrEmpty()) ctx.getString(R.string.listening_to, text) else ctx.getString(R.string.listening)
-                tvThinkingLog?.setTextColor(android.graphics.Color.parseColor("#7B61FF"))
+                tvThinkingLog?.setTextColor(ctx.getColor(R.color.ai_accent))
                 tvRecordedTextPreview?.visibility = View.GONE
                 progressAiLoading?.visibility = View.VISIBLE
                 btnExpandPreview?.visibility = View.GONE
                 layoutMultiRecordActions?.visibility = View.GONE
-                dialog.setCancelable(false)
-                btnClose.visibility = View.GONE
+                // 录制/识别等待态也留一个可见的取消入口：手势卡住时不至于被锁死。
+                dialog.setCancelable(true)
+                btnClose.visibility = View.VISIBLE
             }
 
             MODE_CANCEL -> {
@@ -339,7 +341,7 @@ class AiAssistant(private val ctx: Context) {
                 layoutLoading.visibility = View.VISIBLE
                 layoutResult.visibility = View.GONE
                 tvThinkingLog?.text = ctx.getString(R.string.release_to_cancel_overlay)
-                tvThinkingLog?.setTextColor(android.graphics.Color.RED)
+                tvThinkingLog?.setTextColor(ctx.getColor(R.color.danger_color))
                 tvRecordedTextPreview?.visibility = View.GONE
                 progressAiLoading?.visibility = View.VISIBLE
                 btnExpandPreview?.visibility = View.GONE
@@ -352,7 +354,7 @@ class AiAssistant(private val ctx: Context) {
                 layoutInput.visibility = View.GONE
                 layoutLoading.visibility = View.VISIBLE
                 layoutResult.visibility = View.GONE
-                tvThinkingLog?.setTextColor(android.graphics.Color.parseColor("#7B61FF"))
+                tvThinkingLog?.setTextColor(ctx.getColor(R.color.ai_accent))
                 tvThinkingLog?.text = text ?: ctx.getString(R.string.processing)
                 tvRecordedTextPreview?.visibility = View.GONE
                 progressAiLoading?.visibility = View.VISIBLE
@@ -385,7 +387,7 @@ class AiAssistant(private val ctx: Context) {
                 preview.visibility = View.VISIBLE
                 preview.background = null
                 preview.gravity = Gravity.CENTER
-                preview.setTextColor(android.graphics.Color.parseColor("#7B61FF"))
+                preview.setTextColor(ctx.getColor(R.color.ai_accent))
                 if (preview.text?.toString() != text) {
                     preview.text = text
                 }
@@ -770,7 +772,7 @@ class AiAssistant(private val ctx: Context) {
             val count = bills.length()
 
             tvResMoney.text = ctx.getString(R.string.recognition_complete_count, count)
-            tvResMoney.setTextColor(android.graphics.Color.parseColor("#5C6BC0"))
+            tvResMoney.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.ai_accent))
 
             if (count > 0) {
                 val first = bills.getJSONObject(0)
@@ -801,8 +803,13 @@ class AiAssistant(private val ctx: Context) {
                 else -> "-$amt"
             }
             tvResMoney.setTextColor(
-                android.graphics.Color.parseColor(
-                    if (type == 1) "#E91E63" else "#2E7D32"
+                androidx.core.content.ContextCompat.getColor(
+                    ctx,
+                    when (type) {
+                        1 -> R.color.income_color
+                        2, 3 -> R.color.brand_primary
+                        else -> R.color.expense_color
+                    }
                 )
             )
 
@@ -1066,6 +1073,7 @@ class AiAssistant(private val ctx: Context) {
         }
         miniBubble = bubble
         miniBubbleWindowManager = wm
+        miniBubbleParams = params
         bubble.alpha = 0f
         bubble.scaleX = 0.86f
         bubble.scaleY = 0.86f
@@ -1089,16 +1097,16 @@ class AiAssistant(private val ctx: Context) {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, dp(12), 0)
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#E60F172A"))
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.parseColor("#38FFFFFF"))
+                setColor(Color.parseColor("#EE1E1E1C"))
+                cornerRadius = dp(999).toFloat()
+                setStroke(dp(1), Color.parseColor("#33FFFFFF"))
             }
             elevation = dp(8).toFloat()
         }
         val dot = View(appCtx).apply {
             background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(Color.parseColor("#7B61FF"))
+                setColor(appCtx.getColor(R.color.ai_accent))
             }
         }
         pill.addView(dot, android.widget.LinearLayout.LayoutParams(dp(8), dp(8)).apply {
@@ -1108,7 +1116,7 @@ class AiAssistant(private val ctx: Context) {
             text = "AI 记账"
             textSize = 12f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor("#F4F3EE"))
             isSingleLine = true
         }
         pill.addView(label)
@@ -1135,11 +1143,25 @@ class AiAssistant(private val ctx: Context) {
         return bubble
     }
 
-    private fun removeMiniBubble() {
-        val bubble = miniBubble
+    /** 屏幕旋转：小圆夹回新屏幕内，避免出屏后点不到、服务也无法按 idle 退出。 */
+    fun onConfigurationChanged() {
+        val bubble = miniBubble ?: return
+        val params = miniBubbleParams ?: return
+        val wm = miniBubbleWindowManager ?: return
+        val metrics = ctx.resources.displayMetrics
+        val margin = dp(MINI_BUBBLE_EDGE_MARGIN_DP)
+        val maxX = (metrics.widthPixels - params.width - margin).coerceAtLeast(margin)
+        val maxY = (metrics.heightPixels - params.height - margin).coerceAtLeast(margin)
+        params.x = params.x.coerceIn(margin, maxX)
+        params.y = params.y.coerceIn(margin, maxY)
+        runCatching { wm.updateViewLayout(bubble, params) }
+    }
+
+    private fun removeMiniBubble() {        val bubble = miniBubble
         val wm = miniBubbleWindowManager
         miniBubble = null
         miniBubbleWindowManager = null
+        miniBubbleParams = null
         miniBubbleBadge = null
         if (wm != null) {
             removeDismissZone(wm)
@@ -1187,7 +1209,6 @@ class AiAssistant(private val ctx: Context) {
                 bubbleTouchDownRawY = event.rawY
                 bubbleTouchStartX = params.x
                 bubbleTouchStartY = params.y
-                bubbleTouchDownAtMs = SystemClock.uptimeMillis()
                 bubbleTouchMoved = false
                 bubbleDropShown = false
                 bubbleDropArmed = false
@@ -1268,12 +1289,9 @@ class AiAssistant(private val ctx: Context) {
                 bubbleDropShown = false
                 bubbleDropArmed = false
                 if (!bubbleTouchMoved) {
-                    if (SystemClock.uptimeMillis() - bubbleTouchDownAtMs <
-                        ViewConfiguration.getLongPressTimeout()
-                    ) {
-                        // 轻点展开；长按不当作关闭
-                        expandFromBubble()
-                    }
+                    // 轻点/慢速点击（即使超过长按阈值）都应展开面板：
+                    // 之前慢点会被静默丢弃，用户以为“点不动”。
+                    expandFromBubble()
                     return true
                 }
                 if (releasedArmed) {
@@ -1653,7 +1671,7 @@ class AiAssistant(private val ctx: Context) {
         btnExpandPreview?.visibility = View.GONE
         progressAiLoading?.visibility = View.VISIBLE
         tvThinkingLog?.text = ctx.getString(R.string.generating_from_image)
-        tvThinkingLog?.setTextColor(android.graphics.Color.parseColor("#7B61FF"))
+        tvThinkingLog?.setTextColor(ContextCompat.getColor(ctx, R.color.ai_accent))
         dialog.setCancelable(true)
         panelCancelable = true
 
@@ -1776,7 +1794,7 @@ class AiAssistant(private val ctx: Context) {
         btnExpandPreview?.visibility = View.GONE
         progressAiLoading?.visibility = View.VISIBLE
         tvThinkingLog?.text = ctx.getString(R.string.sending_to_vision)
-        tvThinkingLog?.setTextColor(android.graphics.Color.parseColor("#7B61FF"))
+        tvThinkingLog?.setTextColor(ContextCompat.getColor(ctx, R.color.ai_accent))
 
         view.findViewById<View>(R.id.btn_close)?.setOnClickListener {
             analyzeJob?.cancel()
@@ -1873,7 +1891,7 @@ class AiAssistant(private val ctx: Context) {
         view.findViewById<View>(R.id.btn_close)?.visibility = View.GONE
         tvRecordedTextPreview?.visibility = View.GONE
         tvThinkingLog?.text = ctx.getString(R.string.retrying_with_vision)
-        tvThinkingLog?.setTextColor(android.graphics.Color.parseColor("#7B61FF"))
+        tvThinkingLog?.setTextColor(ContextCompat.getColor(ctx, R.color.ai_accent))
         dialog.setCancelable(false)
         panelCancelable = false
 

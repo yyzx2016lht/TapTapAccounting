@@ -69,10 +69,11 @@ class BuiltInCategoryAdapter(
             item.icon == selectedIconUrl
         }
         if (isSelected) {
+            val brandColor = androidx.core.content.ContextCompat.getColor(holder.itemView.context, R.color.brand_primary)
             holder.container.setBackgroundColor(Color.TRANSPARENT)
             holder.iconWrap.setBackgroundResource(R.drawable.bg_category_icon_dot_selected)
-            holder.iv.setColorFilter(Color.parseColor("#2196F3"), PorterDuff.Mode.SRC_IN)
-            holder.tv.setTextColor(Color.parseColor("#2196F3"))
+            holder.iv.setColorFilter(brandColor, PorterDuff.Mode.SRC_IN)
+            holder.tv.setTextColor(brandColor)
         } else {
             holder.container.setBackgroundColor(Color.TRANSPARENT)
             holder.iconWrap.background = null

@@ -17,11 +17,13 @@
             android:layout_height="wrap_content"
             android:background="@color/surface_card"
             android:orientation="vertical"
-            android:paddingHorizontal="@dimen/stats_card_margin_h">
+            android:paddingStart="@dimen/stats_card_margin_h"
+            android:paddingEnd="@dimen/stats_card_margin_h">
 
             <View
+                android:id="@+id/stats_status_spacer"
                 android:layout_width="match_parent"
-                android:layout_height="56dp" />
+                android:layout_height="0dp" />
 
             <RelativeLayout
                 android:layout_width="match_parent"
@@ -59,7 +61,8 @@
                     android:background="?attr/selectableItemBackground"
                     android:gravity="center"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="12dp">
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp">
 
                     <TextView
                         android:id="@+id/tv_date_selector"
@@ -115,11 +118,13 @@
         android:layout_height="wrap_content"
         android:layout_gravity="top"
         android:layout_marginTop="112dp"
-        android:layout_marginHorizontal="@dimen/stats_card_margin_h"
+        android:layout_marginStart="@dimen/stats_card_margin_h"
+        android:layout_marginEnd="@dimen/stats_card_margin_h"
         android:background="@android:color/transparent"
         android:elevation="0dp"
         android:orientation="vertical"
-        android:paddingHorizontal="0dp">
+        android:paddingStart="0dp"
+        android:paddingEnd="0dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -132,8 +137,11 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="@color/stats_empty_bg"
+                android:foreground="@drawable/bg_ripple_pill"
                 android:gravity="center"
-                android:paddingVertical="8dp"
+                android:minHeight="40dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
                 android:text="@string/month_view"
                 android:textColor="@color/stats_segmented_text_active"
                 android:textSize="@dimen/text_size_13"
@@ -145,8 +153,11 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="@color/stats_empty_bg"
+                android:foreground="@drawable/bg_ripple_pill"
                 android:gravity="center"
-                android:paddingVertical="8dp"
+                android:minHeight="40dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
                 android:text="@string/year_view"
                 android:textColor="@color/stats_segmented_text_inactive"
                 android:textSize="@dimen/text_size_13"
@@ -158,23 +169,31 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal">
 
-            <View
-                android:id="@+id/indicator_mode_month"
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="2dp"
-                android:layout_weight="1"
-                android:background="@color/stats_segmented_text_active" />
+                android:layout_weight="1">
 
-            <View
-                android:layout_width="14dp"
-                android:layout_height="2dp" />
+                <View
+                    android:id="@+id/indicator_mode_month"
+                    android:layout_width="28dp"
+                    android:layout_height="2dp"
+                    android:layout_gravity="center_horizontal"
+                    android:background="@color/stats_segmented_text_active" />
+            </FrameLayout>
 
-            <View
-                android:id="@+id/indicator_mode_year"
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="2dp"
-                android:layout_weight="1"
-                android:background="@android:color/transparent" />
+                android:layout_weight="1">
+
+                <View
+                    android:id="@+id/indicator_mode_year"
+                    android:layout_width="28dp"
+                    android:layout_height="2dp"
+                    android:layout_gravity="center_horizontal"
+                    android:background="@android:color/transparent" />
+            </FrameLayout>
         </LinearLayout>
     </LinearLayout>
 
@@ -184,7 +203,7 @@
         android:layout_height="match_parent"
         android:clipToPadding="false"
         android:paddingTop="36dp"
-        android:paddingBottom="@dimen/space_16"
+        android:paddingBottom="@dimen/floating_nav_bottom_clearance"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <LinearLayout

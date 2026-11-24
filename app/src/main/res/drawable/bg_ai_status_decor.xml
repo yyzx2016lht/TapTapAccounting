@@ -3,6 +3,6 @@
     android:shape="oval">
     <gradient
         android:angle="225"
-        android:endColor="#005C6BC0"
-        android:startColor="#1F5C6BC0" />
+        android:endColor="@android:color/transparent"
+        android:startColor="@color/ai_accent_soft" />
 </shape>

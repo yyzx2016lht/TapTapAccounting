@@ -3,7 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="@dimen/stats_card_margin_h"
+    android:layout_marginStart="@dimen/stats_card_margin_h"
+    android:layout_marginEnd="@dimen/stats_card_margin_h"
     android:layout_marginTop="@dimen/stats_card_margin_top"
     app:cardBackgroundColor="@color/stats_card_bg"
     app:cardCornerRadius="@dimen/stats_card_radius"
@@ -32,26 +33,37 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_16"
             android:orientation="horizontal"
-            android:paddingVertical="@dimen/space_8">
+            android:paddingTop="@dimen/space_8"
+            android:paddingBottom="@dimen/space_8">
 
             <LinearLayout
+                android:id="@+id/row_total_expense"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:background="@drawable/bg_overview_stat_item_ripple"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingHorizontal="6dp">
+                android:paddingStart="6dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="6dp">
 
                 <TextView
                     android:id="@+id/tv_total_expense_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:drawablePadding="2dp"
                     android:text="@string/total_expense"
                     android:textColor="@color/stats_header_label"
                     android:textSize="@dimen/text_size_11" />
 
                 <TextView
                     android:id="@+id/tv_total_expense"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
@@ -67,23 +79,33 @@
                 android:background="@color/stats_card_stroke" />
 
             <LinearLayout
+                android:id="@+id/row_total_income"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:background="@drawable/bg_overview_stat_item_ripple"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingHorizontal="6dp">
+                android:paddingStart="6dp"
+                android:paddingTop="6dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="6dp">
 
                 <TextView
                     android:id="@+id/tv_total_income_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:drawablePadding="2dp"
                     android:text="@string/total_income"
                     android:textColor="@color/stats_header_label"
                     android:textSize="@dimen/text_size_11" />
 
                 <TextView
                     android:id="@+id/tv_total_income"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
@@ -104,7 +126,8 @@
                 android:layout_weight="1"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingHorizontal="6dp">
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp">
 
                 <TextView
                     android:id="@+id/tv_daily_avg_label"
@@ -126,6 +149,18 @@
             </LinearLayout>
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/tv_budget_scope_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="4dp"
+            android:gravity="center"
+            android:text="已支出按预算口径统计，可能与下方收支统计存在细微差异"
+            android:textColor="@color/text_tertiary"
+            android:textSize="@dimen/text_size_11"
+            android:visibility="gone" />
+
         <LinearLayout
             android:id="@+id/layout_overview_extra"
             android:layout_width="match_parent"
@@ -136,14 +171,16 @@
             <View
                 android:layout_width="match_parent"
                 android:layout_height="0.5dp"
-                android:layout_marginHorizontal="4dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
                 android:background="@color/stats_card_stroke" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:paddingVertical="10dp">
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp">
 
                 <LinearLayout
                     android:id="@+id/row_total_transfer"
@@ -155,7 +192,8 @@
                     android:foreground="?attr/selectableItemBackground"
                     android:gravity="center"
                     android:orientation="vertical"
-                    android:paddingHorizontal="6dp">
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -166,6 +204,8 @@
 
                     <TextView
                         android:id="@+id/tv_total_transfer"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
@@ -190,7 +230,8 @@
                     android:foreground="?attr/selectableItemBackground"
                     android:gravity="center"
                     android:orientation="vertical"
-                    android:paddingHorizontal="6dp">
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -201,6 +242,8 @@
 
                     <TextView
                         android:id="@+id/tv_total_repayment"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
@@ -225,7 +268,8 @@
                     android:foreground="?attr/selectableItemBackground"
                     android:gravity="center"
                     android:orientation="vertical"
-                    android:paddingHorizontal="6dp">
+                    android:paddingStart="6dp"
+                    android:paddingEnd="6dp">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -236,6 +280,8 @@
 
                     <TextView
                         android:id="@+id/tv_total_refund"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
@@ -260,16 +306,17 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
+            android:baselineAligned="false"
             android:orientation="horizontal">
 
             <!-- 预算入口 -->
             <LinearLayout
                 android:id="@+id/row_budget_entry"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginEnd="5dp"
                 android:layout_weight="1"
-                android:background="@drawable/bg_stats_metric_tile"
+                android:background="@drawable/bg_stats_entry_tile"
                 android:clickable="true"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
@@ -289,7 +336,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/budget_monthly_total"
-                        android:textColor="#1F2937"
+                        android:textColor="@color/text_primary"
                         android:textSize="@dimen/text_size_14"
                         android:textStyle="bold" />
 
@@ -297,7 +344,7 @@
                         android:layout_width="16dp"
                         android:layout_height="16dp"
                         android:src="@drawable/ic_chevron_right"
-                        app:tint="#5C6BC0" />
+                        app:tint="@color/brand_primary" />
                 </LinearLayout>
 
                 <TextView
@@ -306,7 +353,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="@string/budget_set"
-                    android:textColor="#5C6BC0"
+                    android:textColor="@color/brand_primary"
                     android:textSize="@dimen/text_size_13"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -315,10 +362,10 @@
             <LinearLayout
                 android:id="@+id/row_recurring_entry"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:layout_marginStart="5dp"
                 android:layout_weight="1"
-                android:background="@drawable/bg_stats_metric_tile"
+                android:background="@drawable/bg_stats_entry_tile"
                 android:clickable="true"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground"
@@ -337,7 +384,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/recurring_bills_title"
-                        android:textColor="#1F2937"
+                        android:textColor="@color/text_primary"
                         android:textSize="@dimen/text_size_14"
                         android:textStyle="bold" />
 
@@ -345,7 +392,7 @@
                         android:layout_width="16dp"
                         android:layout_height="16dp"
                         android:src="@drawable/ic_chevron_right"
-                        app:tint="#5C6BC0" />
+                        app:tint="@color/brand_primary" />
                 </LinearLayout>
 
                 <TextView
@@ -354,7 +401,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="@string/recurring_entry_status_empty"
-                    android:textColor="#5C6BC0"
+                    android:textColor="@color/brand_primary"
                     android:textSize="@dimen/text_size_13"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -390,6 +437,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_4"
+            android:background="@drawable/bg_ripple_pill"
             android:clickable="true"
             android:focusable="true">
 
@@ -398,7 +446,8 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:layout_gravity="center"
-                android:layout_marginVertical="6dp"
+                android:layout_marginTop="6dp"
+                android:layout_marginBottom="6dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:duplicateParentState="true"
                 android:src="@drawable/ic_chevron_down_small"

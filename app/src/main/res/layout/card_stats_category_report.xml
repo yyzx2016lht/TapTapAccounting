@@ -3,7 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="@dimen/stats_card_margin_h"
+    android:layout_marginStart="@dimen/stats_card_margin_h"
+    android:layout_marginEnd="@dimen/stats_card_margin_h"
     android:layout_marginTop="@dimen/stats_card_margin_top"
     app:cardBackgroundColor="@color/stats_card_bg"
     app:cardCornerRadius="@dimen/stats_card_radius"
@@ -32,7 +33,8 @@
             android:id="@+id/layout_category_type_switcher"
             android:layout_width="match_parent"
             android:layout_height="@dimen/stats_segmented_height"
-            android:layout_marginHorizontal="32dp"
+            android:layout_marginStart="32dp"
+            android:layout_marginEnd="32dp"
             android:layout_marginTop="@dimen/space_16"
             android:background="@drawable/bg_stats_segmented_control"
             android:orientation="horizontal"
@@ -106,6 +108,21 @@
                     android:text="@string/no_expense_data"
                     android:textColor="@color/stats_empty_text"
                     android:textSize="@dimen/text_size_13" />
+
+                <TextView
+                    android:id="@+id/btn_tab_clear_filter"
+                    android:layout_width="wrap_content"
+                    android:layout_height="32dp"
+                    android:layout_marginTop="@dimen/space_8"
+                    android:background="@drawable/bg_ripple_pill"
+                    android:gravity="center"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:text="清除筛选"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="@dimen/text_size_12"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
         </FrameLayout>
 

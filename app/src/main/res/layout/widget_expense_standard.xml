@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -10,8 +11,10 @@
         android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:orientation="vertical"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="6dp">
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp">
 
         <TextView
             android:id="@+id/tv_widget_primary_label"
@@ -29,10 +32,11 @@
             android:layout_height="wrap_content"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:text="¥1,350.00"
+            android:text="--"
             android:textColor="@color/widget_accent"
-            android:textSize="16dp"
-            android:textStyle="bold" />
+            android:textSize="16sp"
+            android:textStyle="bold"
+            tools:text="¥1,350.00" />
 
         <ProgressBar
             android:id="@+id/progress_widget_budget"
@@ -70,10 +74,11 @@
                 android:gravity="end"
                 android:includeFontPadding="false"
                 android:maxLines="1"
-                android:text="¥1,500.00"
+                android:text="--"
                 android:textColor="@color/widget_text_primary"
-                android:textSize="11dp"
-                android:textStyle="bold" />
+                android:textSize="11sp"
+                android:textStyle="bold"
+                tools:text="¥1,500.00" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

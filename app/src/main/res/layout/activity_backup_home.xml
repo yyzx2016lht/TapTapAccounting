@@ -23,7 +23,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:paddingTop="8dp">
 
             <com.google.android.material.card.MaterialCardView
@@ -33,7 +34,7 @@
                 app:cardBackgroundColor="@color/settings_card_bg"
                 app:cardCornerRadius="@dimen/settings_card_radius"
                 app:cardElevation="0dp"
-                app:strokeColor="#DEE6F2"
+                app:strokeColor="@color/card_stroke"
                 app:strokeWidth="0dp">
 
                 <LinearLayout
@@ -56,7 +57,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="@string/local_backup_desc"
-                        android:textColor="#6D7C93"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                     <LinearLayout
@@ -74,11 +75,11 @@
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:text="@string/local_backup"
-                            android:textColor="#44556E"
-                            app:backgroundTint="#EAF0FB"
+                            android:textColor="@color/text_secondary"
+                            app:backgroundTint="@color/surface_slot"
                             app:cornerRadius="10dp"
                             app:icon="@android:drawable/ic_menu_save"
-                            app:iconTint="#5C80EA" />
+                            app:iconTint="@color/brand_primary" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_quick_restore"
@@ -88,11 +89,11 @@
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:text="@string/import_restore"
-                            android:textColor="#44556E"
-                            app:backgroundTint="#EAF0FB"
+                            android:textColor="@color/text_secondary"
+                            app:backgroundTint="@color/surface_slot"
                             app:cornerRadius="10dp"
                             app:icon="@android:drawable/ic_menu_upload"
-                            app:iconTint="#5C80EA" />
+                            app:iconTint="@color/brand_primary" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -110,11 +111,11 @@
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:text="@string/save_as"
-                            android:textColor="#44556E"
-                            app:backgroundTint="#EAF0FB"
+                            android:textColor="@color/text_secondary"
+                            app:backgroundTint="@color/surface_slot"
                             app:cornerRadius="10dp"
                             app:icon="@android:drawable/ic_menu_edit"
-                            app:iconTint="#5C80EA" />
+                            app:iconTint="@color/brand_primary" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_quick_csv"
@@ -124,11 +125,11 @@
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
                             android:text="@string/csv_tools"
-                            android:textColor="#44556E"
-                            app:backgroundTint="#EAF0FB"
+                            android:textColor="@color/text_secondary"
+                            app:backgroundTint="@color/surface_slot"
                             app:cornerRadius="10dp"
                             app:icon="@android:drawable/ic_menu_sort_by_size"
-                            app:iconTint="#5C80EA" />
+                            app:iconTint="@color/brand_primary" />
                     </LinearLayout>
 
                     <!-- 从其他 App 迁移入口 -->
@@ -139,11 +140,11 @@
                         android:layout_height="48dp"
                         android:layout_marginTop="8dp"
                         android:text="@string/import_onboarding_title"
-                        android:textColor="#44556E"
-                        app:backgroundTint="#EAF0FB"
+                        android:textColor="@color/text_secondary"
+                        app:backgroundTint="@color/surface_slot"
                         app:cornerRadius="10dp"
                         app:icon="@android:drawable/ic_menu_upload"
-                        app:iconTint="#5C80EA" />
+                        app:iconTint="@color/brand_primary" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -154,7 +155,7 @@
                 app:cardBackgroundColor="@color/settings_card_bg"
                 app:cardCornerRadius="@dimen/settings_card_radius"
                 app:cardElevation="0dp"
-                app:strokeColor="#DEE6F2"
+                app:strokeColor="@color/card_stroke"
                 app:strokeWidth="0dp">
 
                 <LinearLayout
@@ -176,7 +177,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:text="@string/backup_manage_desc"
-                        android:textColor="#6D7C93"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -198,7 +199,7 @@
                 app:cardBackgroundColor="@color/settings_card_bg"
                 app:cardCornerRadius="@dimen/settings_card_radius"
                 app:cardElevation="0dp"
-                app:strokeColor="#DEE6F2"
+                app:strokeColor="@color/card_stroke"
                 app:strokeWidth="0dp">
 
                 <LinearLayout
@@ -220,7 +221,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:text="@string/cloud_backup_desc"
-                        android:textColor="#6D7C93"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
                     <com.google.android.material.button.MaterialButton

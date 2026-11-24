@@ -32,6 +32,11 @@ object Prefs {
     const val AI_BUBBLE_SIDE_LEFT = 0
     const val AI_BUBBLE_SIDE_RIGHT = 1
 
+    const val CATEGORY_ICON_COLOR_MODE_SEMANTIC = "semantic"
+    const val CATEGORY_ICON_COLOR_MODE_CATEGORY = "category"
+    const val KEY_CATEGORY_ICON_COLOR_MODE = "category_icon_color_mode_v1"
+    private const val DISPLAY_PREFS_NAME = "flip_prefs"
+
     // --- General settings ---
 
     fun isVibrateFeedbackEnabled(ctx: Context): Boolean = PrefsGeneralSupport.isVibrateFeedbackEnabled(ctx)
@@ -97,6 +102,10 @@ object Prefs {
         PrefsGeneralSupport.isAssetFeatureEnabled(ctx)
     fun setAssetFeatureEnabled(ctx: Context, enabled: Boolean) =
         PrefsGeneralSupport.setAssetFeatureEnabled(ctx, enabled)
+    fun isAssetPrivacyMasked(ctx: Context): Boolean =
+        PrefsGeneralSupport.isAssetPrivacyMasked(ctx)
+    fun setAssetPrivacyMasked(ctx: Context, masked: Boolean) =
+        PrefsGeneralSupport.setAssetPrivacyMasked(ctx, masked)
     fun isRecurringAutoDetectEnabled(ctx: Context): Boolean =
         PrefsGeneralSupport.isRecurringAutoDetectEnabled(ctx)
     fun setRecurringAutoDetectEnabled(ctx: Context, enabled: Boolean) =
@@ -365,6 +374,28 @@ object Prefs {
         PrefsDisplaySupport.isShowBillCategoryIcon(ctx)
     fun setShowBillCategoryIcon(ctx: Context, show: Boolean) =
         PrefsDisplaySupport.setShowBillCategoryIcon(ctx, show)
+    fun getCategoryIconColorMode(ctx: Context): String {
+        val raw = ctx.getSharedPreferences(DISPLAY_PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_CATEGORY_ICON_COLOR_MODE, CATEGORY_ICON_COLOR_MODE_SEMANTIC)
+        return if (raw == CATEGORY_ICON_COLOR_MODE_CATEGORY) {
+            CATEGORY_ICON_COLOR_MODE_CATEGORY
+        } else {
+            CATEGORY_ICON_COLOR_MODE_SEMANTIC
+        }
+    }
+    fun setCategoryIconColorMode(ctx: Context, mode: String) {
+        val normalized = if (mode == CATEGORY_ICON_COLOR_MODE_CATEGORY) {
+            CATEGORY_ICON_COLOR_MODE_CATEGORY
+        } else {
+            CATEGORY_ICON_COLOR_MODE_SEMANTIC
+        }
+        ctx.getSharedPreferences(DISPLAY_PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_CATEGORY_ICON_COLOR_MODE, normalized)
+            .apply()
+    }
+    fun isCategoryPastelColorMode(ctx: Context): Boolean =
+        getCategoryIconColorMode(ctx) == CATEGORY_ICON_COLOR_MODE_CATEGORY
     fun isShowBillFullCategory(ctx: Context): Boolean =
         PrefsDisplaySupport.isShowBillFullCategory(ctx)
     fun setShowBillFullCategory(ctx: Context, show: Boolean) =

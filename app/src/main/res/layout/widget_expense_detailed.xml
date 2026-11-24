@@ -44,9 +44,9 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="7dp"
-            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:minHeight="38dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -81,7 +81,8 @@
             <TextView
                 android:layout_width="1dp"
                 android:layout_height="38dp"
-                android:layout_marginHorizontal="12dp"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
                 android:background="@color/divider_soft" />
 
             <LinearLayout
@@ -117,10 +118,11 @@
             android:id="@+id/progress_widget_budget"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="6dp"
-            android:layout_marginTop="7dp"
+            android:layout_height="5dp"
+            android:layout_marginTop="6dp"
             android:max="100"
-            android:progress="68" />
+            android:progress="68"
+            android:progressDrawable="@drawable/widget_budget_progress" />
 
         <TextView
             android:id="@+id/tv_widget_status"

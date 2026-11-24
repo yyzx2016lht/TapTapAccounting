@@ -28,13 +28,19 @@ class BookOverviewActivity : AppCompatActivity() {
         const val EXTRA_CURRENT_BOOK = "extra_current_book"
         const val EXTRA_SELECTED_YEAR = "extra_selected_year"
         const val EXTRA_SELECTED_MONTH = "extra_selected_month"
+        private const val STATE_YEAR_MODE = "state_year_mode"
+        private const val STATE_COLLAPSED_EXPANDED = "state_collapsed_expanded"
+        private const val STATE_SELECTED_YEAR = "state_selected_year"
+        private const val STATE_SELECTED_MONTH = "state_selected_month"
     }
 
     private var selectedYear: Int = Calendar.getInstance().get(Calendar.YEAR)
     private var selectedMonth: Int = Calendar.getInstance().get(Calendar.MONTH) + 1
     private var isYearMode: Boolean = false
     private var collapsedBooksExpanded: Boolean = false
+    private var skipNextOnResumeLoad: Boolean = false
 
+    private lateinit var secondaryHeader: com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
     private lateinit var tvCurrentPeriod: TextView
     private lateinit var tvTotalExpense: TextView
     private lateinit var tvTotalIncome: TextView
@@ -44,9 +50,8 @@ class BookOverviewActivity : AppCompatActivity() {
     private lateinit var layoutCurrentPeriodTrigger: android.view.View
     private lateinit var btnViewMonth: TextView
     private lateinit var btnViewYear: TextView
-    private lateinit var indicatorViewMonth: android.view.View
-    private lateinit var indicatorViewYear: android.view.View
     private lateinit var rvBookOverview: RecyclerView
+    private lateinit var tvEmptyBookOverview: TextView
 
     private lateinit var adapter: BookOverviewAdapter
     private var currentBook: String = BookAccountManager.DEFAULT_BOOK
@@ -58,19 +63,39 @@ class BookOverviewActivity : AppCompatActivity() {
         currentBook = intent.getStringExtra(EXTRA_CURRENT_BOOK)
             ?: BookAccountManager.getDefaultBook(this)
         val (sessionYear, sessionMonth) = SharedYearMonthSession.getYearMonth()
-        selectedYear = intent.getIntExtra(EXTRA_SELECTED_YEAR, sessionYear).coerceIn(2000, 2100)
-        selectedMonth = intent.getIntExtra(EXTRA_SELECTED_MONTH, sessionMonth).coerceIn(1, 12)
+        selectedYear = (savedInstanceState?.getInt(STATE_SELECTED_YEAR)
+            ?: intent.getIntExtra(EXTRA_SELECTED_YEAR, sessionYear)).coerceIn(2000, 2100)
+        selectedMonth = (savedInstanceState?.getInt(STATE_SELECTED_MONTH)
+            ?: intent.getIntExtra(EXTRA_SELECTED_MONTH, sessionMonth)).coerceIn(1, 12)
+        if (savedInstanceState != null) {
+            isYearMode = savedInstanceState.getBoolean(STATE_YEAR_MODE, false)
+            collapsedBooksExpanded = savedInstanceState.getBoolean(STATE_COLLAPSED_EXPANDED, false)
+        }
 
         findViewById<android.view.View>(R.id.btn_back).setOnClickListener { finish() }
 
         bindViews()
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applySurfaceStatusBar(window, decorFitsSystemWindows = false)
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyStatusBarTopPadding(secondaryHeader)
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(rvBookOverview)
         setupAdapter()
         setupDragDrop()
         setupPeriodControls()
+        skipNextOnResumeLoad = true
         loadData()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_YEAR_MODE, isYearMode)
+        outState.putBoolean(STATE_COLLAPSED_EXPANDED, collapsedBooksExpanded)
+        outState.putInt(STATE_SELECTED_YEAR, selectedYear)
+        outState.putInt(STATE_SELECTED_MONTH, selectedMonth)
+    }
+
     private fun bindViews() {
+        secondaryHeader = findViewById(R.id.secondary_header)
+        secondaryHeader.viewModeSwitch.visibility = android.view.View.VISIBLE
         tvCurrentPeriod = findViewById(R.id.tvCurrentPeriod)
         tvTotalExpense = findViewById(R.id.tvTotalExpense)
         tvTotalIncome = findViewById(R.id.tvTotalIncome)
@@ -78,11 +103,10 @@ class BookOverviewActivity : AppCompatActivity() {
         btnPeriodPrev = findViewById(R.id.btnPeriodPrev)
         btnPeriodNext = findViewById(R.id.btnPeriodNext)
         layoutCurrentPeriodTrigger = findViewById(R.id.layoutCurrentPeriodTrigger)
-        btnViewMonth = findViewById(R.id.btnModeMonth)
-        btnViewYear = findViewById(R.id.btnModeYear)
-        indicatorViewMonth = findViewById(R.id.indicatorModeMonth)
-        indicatorViewYear = findViewById(R.id.indicatorModeYear)
+        btnViewMonth = secondaryHeader.viewModeMonthBtn
+        btnViewYear = secondaryHeader.viewModeYearBtn
         rvBookOverview = findViewById(R.id.rvBookOverview)
+        tvEmptyBookOverview = findViewById(R.id.tvEmptyBookOverview)
     }
 
     private fun setupAdapter() {
@@ -190,6 +214,10 @@ class BookOverviewActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (skipNextOnResumeLoad) {
+            skipNextOnResumeLoad = false
+            return
+        }
         loadData()
     }
 
@@ -242,39 +270,59 @@ class BookOverviewActivity : AppCompatActivity() {
     }
 
     private fun updateViewModeStyle() {
-        val activeColor = getColor(R.color.stats_segmented_text_active)
-        val inactiveColor = getColor(R.color.stats_segmented_text_inactive)
-        val transparent = android.graphics.Color.TRANSPARENT
-        btnViewMonth.setTextColor(if (!isYearMode) activeColor else inactiveColor)
-        btnViewYear.setTextColor(if (isYearMode) activeColor else inactiveColor)
-        indicatorViewMonth.setBackgroundColor(if (!isYearMode) activeColor else transparent)
-        indicatorViewYear.setBackgroundColor(if (isYearMode) activeColor else transparent)
+        val activeColor = getColor(R.color.text_primary)
+        val inactiveColor = getColor(R.color.text_secondary)
+        if (!isYearMode) {
+            btnViewMonth.setBackgroundResource(R.drawable.bg_segmented_pill_active)
+            btnViewMonth.setTextColor(activeColor)
+            btnViewMonth.setTypeface(null, android.graphics.Typeface.BOLD)
+            btnViewYear.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            btnViewYear.setTextColor(inactiveColor)
+            btnViewYear.setTypeface(null, android.graphics.Typeface.NORMAL)
+        } else {
+            btnViewYear.setBackgroundResource(R.drawable.bg_segmented_pill_active)
+            btnViewYear.setTextColor(activeColor)
+            btnViewYear.setTypeface(null, android.graphics.Typeface.BOLD)
+            btnViewMonth.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            btnViewMonth.setTextColor(inactiveColor)
+            btnViewMonth.setTypeface(null, android.graphics.Typeface.NORMAL)
+        }
     }
 
     private fun loadData() {
         lifecycleScope.launch {
             val items = withContext(Dispatchers.IO) { buildOverviewItems() }
-            val totalExpense = items.sumOf { it.expense }
-            val totalIncome = items.sumOf { it.income }
-            val totalBalance = Math.round((totalIncome - totalExpense) * 100) / 100.0
+            // 收纳组展开时列表同时包含「收纳组」聚合条和组内真实账本，汇总须排除聚合条防重复计数
+            val summaryItems = if (collapsedBooksExpanded) {
+                items.filter { it.bookName != BookAccountManager.COLLAPSED_BOOK_GROUP }
+            } else {
+                items
+            }
+            val totalExpense = summaryItems.sumOf { it.expense }
+            val totalIncome = summaryItems.sumOf { it.income }
+            val rawBalance = Math.round((totalIncome - totalExpense) * 100) / 100.0
+            val totalBalance = if (kotlin.math.abs(rawBalance) < 0.005) 0.0 else rawBalance
 
             adapter.submitList(items)
+            tvEmptyBookOverview.visibility =
+                if (items.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
 
-            tvTotalExpense.text = "¥${AmountFormatHelper.formatAmount(totalExpense)}"
-            tvTotalIncome.text = "¥${AmountFormatHelper.formatAmount(totalIncome)}"
-            tvTotalExpense.setTextColor(amountColor(totalExpense))
-            tvTotalIncome.setTextColor(amountColor(totalIncome))
-            val balanceSign = when {
-                totalBalance > 0 -> "+"
-                totalBalance < 0 -> "-"
-                else -> ""
-            }
-            tvTotalBalance.text = "${balanceSign}¥${AmountFormatHelper.formatAmount(kotlin.math.abs(totalBalance))}"
+            tvTotalExpense.text = AmountFormatHelper.formatMoney(totalExpense)
+            tvTotalIncome.text = AmountFormatHelper.formatMoney(totalIncome)
+            tvTotalExpense.setTextColor(
+                if (kotlin.math.abs(totalExpense) < 0.005) getColor(R.color.text_tertiary)
+                else getColor(R.color.expense_color)
+            )
+            tvTotalIncome.setTextColor(
+                if (kotlin.math.abs(totalIncome) < 0.005) getColor(R.color.text_tertiary)
+                else getColor(R.color.income_color)
+            )
+            tvTotalBalance.text = AmountFormatHelper.formatMoney(totalBalance, includePlus = totalBalance > 0)
             tvTotalBalance.setTextColor(
                 when {
-                    totalBalance > 0 -> android.graphics.Color.parseColor("#2FA36B")
-                    totalBalance < 0 -> android.graphics.Color.parseColor("#E05A5A")
-                    else -> amountColor(0.0)
+                    totalBalance > 0 -> getColor(R.color.income_color)
+                    totalBalance < 0 -> getColor(R.color.expense_color)
+                    else -> amountColor(this@BookOverviewActivity, 0.0)
                 }
             )
         }

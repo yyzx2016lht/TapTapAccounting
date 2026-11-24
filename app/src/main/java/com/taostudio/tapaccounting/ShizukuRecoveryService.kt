@@ -15,10 +15,16 @@ import android.util.Log
  */
 object ShizukuRecoveryService {
     private const val TAG = "ShizukuRecovery"
-    private const val SCRIPT = "/data/local/tmp/tapaccounting_shizuku_recovery.sh"
-    private const val MARKER = "/data/local/tmp/tapaccounting_shizuku_recovery.enabled"
-    private const val PID_FILE = "/data/local/tmp/tapaccounting_shizuku_recovery.pid"
-    const val LOG_FILE = "/data/local/tmp/tapaccounting-shizuku-recovery.log"
+
+    private fun pkgSuffix(pkg: String): String {
+        val safe = pkg.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        return if (safe == "com.taostudio.tapaccounting") "" else "_$safe"
+    }
+
+    private fun scriptPath(pkg: String) = "/data/local/tmp/tapaccounting_shizuku_recovery${pkgSuffix(pkg)}.sh"
+    private fun markerPath(pkg: String) = "/data/local/tmp/tapaccounting_shizuku_recovery${pkgSuffix(pkg)}.enabled"
+    private fun pidFilePath(pkg: String) = "/data/local/tmp/tapaccounting_shizuku_recovery${pkgSuffix(pkg)}.pid"
+    private fun logFilePath(pkg: String) = "/data/local/tmp/tapaccounting-shizuku-recovery${pkgSuffix(pkg)}.log"
 
     fun ensureStarted(context: Context): Boolean {
         if (!Prefs.isShizukuPersistenceEnabled(context)) return false
@@ -41,11 +47,12 @@ object ShizukuRecoveryService {
             return false
         }
 
+        val marker = markerPath(context.packageName)
         val output = ShizukuShell.exec(
             """
             # 只删 marker，守护循环会在一个 CHECK_INTERVAL 内自行退出并清掉自己的 PID 文件。
             # 绝不按 PID 文件 kill：陈旧 PID 可能已被系统复用给别的进程（曾误杀 servicemanager）。
-            rm -f $MARKER
+            rm -f $marker
             echo stopped
             """.trimIndent()
         )
@@ -56,27 +63,37 @@ object ShizukuRecoveryService {
 
     fun status(context: Context): String {
         if (!ShizukuSafe.isReady(context)) return "Shizuku not ready"
+        val pkg = context.packageName
+        val marker = markerPath(pkg)
+        val pidFile = pidFilePath(pkg)
+        val logFile = logFilePath(pkg)
+        val scriptToken = "tapaccounting_shizuku_recovery${pkgSuffix(pkg)}"
         return ShizukuShell.exec(
             """
             marker=missing
-            [ -f $MARKER ] && marker=present
+            [ -f $marker ] && marker=present
             pid=none
             alive=no
-            if [ -f $PID_FILE ]; then
-              pid="${'$'}(cat $PID_FILE 2>/dev/null)"
+            if [ -f $pidFile ]; then
+              pid="${'$'}(cat $pidFile 2>/dev/null)"
               if [ -n "${'$'}pid" ] && kill -0 "${'$'}pid" >/dev/null 2>&1 \
-                 && tr '\0' ' ' < "/proc/${'$'}pid/cmdline" 2>/dev/null | grep -q tapaccounting_shizuku_recovery; then
+                 && tr '\0' ' ' < "/proc/${'$'}pid/cmdline" 2>/dev/null | grep -q "$scriptToken"; then
                 alive=yes
               fi
             fi
-            echo "marker=${'$'}marker pid=${'$'}pid alive=${'$'}alive log=$LOG_FILE"
+            echo "marker=${'$'}marker pid=${'$'}pid alive=${'$'}alive log=$logFile"
             """.trimIndent()
         ).trim()
     }
 
     private fun buildStartCommand(pkg: String): String {
+        val script = scriptPath(pkg)
+        val marker = markerPath(pkg)
+        val pidFile = pidFilePath(pkg)
+        val logFile = logFilePath(pkg)
+        val scriptToken = "tapaccounting_shizuku_recovery${pkgSuffix(pkg)}"
         return """
-            cat > $SCRIPT <<'TAPACCOUNTING_RECOVERY'
+            cat > $script <<'TAPACCOUNTING_RECOVERY'
             #!/system/bin/sh
             PKG="@PKG@"
             USER_ID=0
@@ -159,32 +176,32 @@ object ShizukuRecoveryService {
             log "daemon stopped"
             rm -f "__D__PID_FILE"
             TAPACCOUNTING_RECOVERY
-            chmod 700 $SCRIPT
-            touch $MARKER
+            chmod 700 $script
+            touch $marker
             # PID 文件可能残留且 pid 会被系统复用（曾误杀 servicemanager 导致重启）：
             # 只有 kill -0 通过 且 /proc/<pid>/cmdline 命中本脚本名，才算守护真的在跑。
-            if [ -f $PID_FILE ]; then
-              old_pid="${'$'}(cat $PID_FILE 2>/dev/null)"
+            if [ -f $pidFile ]; then
+              old_pid="${'$'}(cat $pidFile 2>/dev/null)"
               if [ -n "${'$'}old_pid" ] && kill -0 "${'$'}old_pid" >/dev/null 2>&1 \
-                 && tr '\0' ' ' < "/proc/${'$'}old_pid/cmdline" 2>/dev/null | grep -q tapaccounting_shizuku_recovery; then
+                 && tr '\0' ' ' < "/proc/${'$'}old_pid/cmdline" 2>/dev/null | grep -q "$scriptToken"; then
                 echo already-running pid="${'$'}old_pid"
                 exit 0
               fi
               # 陈旧 PID 文件（pid 已被复用）：直接清掉，重新拉起守护
-              rm -f $PID_FILE
+              rm -f $pidFile
             fi
-            nohup sh $SCRIPT >/dev/null 2>&1 &
+            nohup sh $script >/dev/null 2>&1 &
             sleep 1
-            if [ -f $PID_FILE ]; then
-              echo started pid="$(cat $PID_FILE 2>/dev/null)"
+            if [ -f $pidFile ]; then
+              echo started pid="$(cat $pidFile 2>/dev/null)"
             else
               echo started
             fi
             """.trimIndent()
             .replace("@PKG@", pkg)
-            .replace("@MARKER@", MARKER)
-            .replace("@PID_FILE@", PID_FILE)
-            .replace("@LOG_FILE@", LOG_FILE)
+            .replace("@MARKER@", marker)
+            .replace("@PID_FILE@", pidFile)
+            .replace("@LOG_FILE@", logFile)
             .replace("__D__", "$")
     }
 }

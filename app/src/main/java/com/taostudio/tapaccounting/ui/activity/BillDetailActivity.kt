@@ -32,10 +32,12 @@ import com.taostudio.tapaccounting.data.local.entity.BillRuleProvenance
 import com.taostudio.tapaccounting.logic.RuleCorrectionCoordinator
 import com.taostudio.tapaccounting.logic.RuleDialogHelper
 import com.taostudio.tapaccounting.data.repository.CategoryRepository
+import com.taostudio.tapaccounting.AmountFormatHelper
 import com.taostudio.tapaccounting.logic.BillDeleteUndo
 import com.taostudio.tapaccounting.logic.BillDisplayFormatter
 import com.taostudio.tapaccounting.logic.BillMutationService
 import com.taostudio.tapaccounting.logic.CurrencyManager
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.dialog.AmountKeypadDialog
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import java.text.SimpleDateFormat
@@ -78,6 +80,8 @@ class BillDetailActivity : AppCompatActivity() {
 
     private var billId: Long = -1L
     private var bill: Bill? = null
+    private var isSaving: Boolean = false
+    private var isDeleting: Boolean = false
     private var billProvenance: BillRuleProvenance? = null
     private var matchedRule: AccountingRule? = null
     private var tvCategoryProvenanceBadge: TextView? = null
@@ -108,11 +112,14 @@ class BillDetailActivity : AppCompatActivity() {
 
     private val detailPickerFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
     private val billDateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
-    private val recordTimeFormat = SimpleDateFormat("yyyy年MM月dd日 HH:mm", Locale.CHINA)
+    private val recordTimeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        EdgeToEdgeInsets.applySurfaceStatusBar(window, decorFitsSystemWindows = false)
         setContentView(R.layout.activity_bill_detail)
+        EdgeToEdgeInsets.applyStatusBarTopPadding(findViewById(R.id.layout_bill_detail_header))
+        EdgeToEdgeInsets.applyBottomNavInsets(findViewById(R.id.scroll_bill_detail))
 
         billId = intent.getLongExtra(BILL_ID, -1L)
         if (billId == -1L) {
@@ -198,6 +205,7 @@ class BillDetailActivity : AppCompatActivity() {
 
         switchExcludeStats.setOnCheckedChangeListener { _, isChecked ->
             currentExcludeFromStats = isChecked
+            tvAmount.alpha = if (isChecked) 0.55f else 1.0f
         }
 
         btnTypePrimary.setOnClickListener { onTypeChipClicked(isPrimary = true) }
@@ -285,7 +293,7 @@ class BillDetailActivity : AppCompatActivity() {
                 val padV = (3 * resources.displayMetrics.density).toInt()
                 setPadding(padH, padV, padH, padV)
                 textSize = 11f
-                setTextColor(Color.parseColor("#4A68D6"))
+                setTextColor(getColor(R.color.text_secondary))
                 setBackgroundResource(R.drawable.shape_tag_bg)
                 val lp = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -324,6 +332,13 @@ class BillDetailActivity : AppCompatActivity() {
             }
         if (!badgeText.isNullOrBlank()) {
             badge.text = badgeText
+            badge.setTextColor(
+                when (prov?.source?.uppercase()) {
+                    RuleCorrectionCoordinator.SOURCE_AI -> getColor(R.color.ai_accent)
+                    RuleCorrectionCoordinator.SOURCE_RULE -> getColor(R.color.warning_color)
+                    else -> getColor(R.color.text_secondary)
+                }
+            )
             badge.visibility = View.VISIBLE
             badge.setOnClickListener {
                 showProvenanceRuleDetailDialog(currentBill)
@@ -637,7 +652,7 @@ class BillDetailActivity : AppCompatActivity() {
 
     private fun applyTypeChipStyle(view: TextView, selected: Boolean) {
         view.setBackgroundResource(if (selected) R.drawable.bg_bill_detail_type_selected else android.R.color.transparent)
-        view.setTextColor(if (selected) Color.WHITE else Color.parseColor("#6E737D"))
+        view.setTextColor(if (selected) getColor(R.color.text_primary) else getColor(R.color.text_secondary))
     }
 
     private fun onTypeChipClicked(isPrimary: Boolean) {
@@ -727,20 +742,32 @@ class BillDetailActivity : AppCompatActivity() {
     }
 
     private fun deleteBill() {
+        if (isDeleting) return
+        val currentBill = bill ?: run {
+            Toast.makeText(this, getString(R.string.bill_not_exist), Toast.LENGTH_SHORT).show()
+            return
+        }
+        isDeleting = true
         val app = application as TapApplication
         lifecycleScope.launch(Dispatchers.IO) {
-            val currentBill = bill ?: return@launch
-            val rows = BillDeleteUndo.delete(app.database, listOf(currentBill)) ?: return@launch
-            withContext(Dispatchers.Main) {
-                // 本页马上要 finish，Snackbar 挂不住，交给承载页在 onResume 时弹。
-                BillUndoController.request(getString(R.string.bill_deleted_undo), rows)
-                setResult(RESULT_OK)
-                finish()
+            try {
+                val rows = BillDeleteUndo.delete(app.database, listOf(currentBill)) ?: return@launch
+                withContext(Dispatchers.Main) {
+                    // 本页马上要 finish，Snackbar 挂不住，交给承载页在 onResume 时弹。
+                    BillUndoController.request(getString(R.string.bill_deleted_undo), rows)
+                    setResult(RESULT_OK)
+                    finish()
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isDeleting = false
+                }
             }
         }
     }
 
     private fun saveBill() {
+        if (isSaving) return
         val originalBill = bill ?: return
         val amount = currentAmountText.toDoubleOrNull() ?: 0.0
         if (amount <= 0.0) {
@@ -759,6 +786,8 @@ class BillDetailActivity : AppCompatActivity() {
 
         val remark = etRemark.text.toString().trim()
         val app = application as TapApplication
+        isSaving = true
+        btnSave.isEnabled = false
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -853,6 +882,13 @@ class BillDetailActivity : AppCompatActivity() {
             } catch (error: Exception) {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(this@BillDetailActivity, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isSaving = false
+                    if (!isFinishing && !isDestroyed) {
+                        btnSave.isEnabled = true
+                    }
                 }
             }
         }
@@ -966,7 +1002,7 @@ class BillDetailActivity : AppCompatActivity() {
             Bill.TYPE_INCOME -> "+$symbol"
             else -> symbol
         }
-        return prefix + String.format(Locale.getDefault(), "%.2f", amount)
+        return prefix + AmountFormatHelper.formatAmount(amount)
     }
 
     private fun formatEditableAmount(amount: Double): String {

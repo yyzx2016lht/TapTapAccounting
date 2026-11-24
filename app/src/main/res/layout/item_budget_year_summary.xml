@@ -35,8 +35,10 @@
                 android:id="@+id/tv_year_status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="2dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp"
                 android:textSize="@dimen/text_size_11"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -46,7 +48,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/space_12"
             android:orientation="horizontal"
-            android:paddingVertical="@dimen/space_4">
+            android:paddingTop="@dimen/space_4"
+            android:paddingBottom="@dimen/space_4">
 
             <LinearLayout
                 android:layout_width="0dp"

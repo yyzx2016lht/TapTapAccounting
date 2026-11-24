@@ -11,6 +11,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -18,6 +19,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.switchmaterial.SwitchMaterial
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,11 +44,14 @@ class LogViewerActivity : AppCompatActivity() {
     private enum class Filter { ALL, ERROR, WARN, INFO, DEBUG }
 
     private lateinit var rvEntries: RecyclerView
+    private lateinit var layoutEmpty: View
     private lateinit var tvEmpty: TextView
     private lateinit var tvCount: TextView
     private lateinit var etSearch: EditText
     private lateinit var tabRuntime: TextView
     private lateinit var tabCrash: TextView
+    private lateinit var layoutDevLoggingToggle: View
+    private lateinit var layoutLogFilterBar: View
     private lateinit var switchDevFullLogging: SwitchMaterial
 
     private val adapter = LogEntryAdapter()
@@ -67,14 +74,19 @@ class LogViewerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_log_viewer)
 
+        findViewById<SecondaryPageHeaderView>(R.id.secondary_header).applyEdgeToEdge(window)
         findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
 
         rvEntries = findViewById(R.id.rv_log_entries)
+        EdgeToEdgeInsets.applyBottomNavPadding(rvEntries)
+        layoutEmpty = findViewById(R.id.layout_log_empty)
         tvEmpty = findViewById(R.id.tv_empty_hint)
         tvCount = findViewById(R.id.tv_log_count)
         etSearch = findViewById(R.id.et_log_search)
         tabRuntime = findViewById(R.id.tab_runtime_log)
         tabCrash = findViewById(R.id.tab_crash_log)
+        layoutDevLoggingToggle = findViewById(R.id.layout_dev_logging_toggle)
+        layoutLogFilterBar = findViewById(R.id.layout_log_filter_bar)
         switchDevFullLogging = findViewById(R.id.switch_dev_full_logging)
 
         // 最新在上：adapter 数据已是倒序，不需要 reverseLayout
@@ -84,7 +96,7 @@ class LogViewerActivity : AppCompatActivity() {
         val btnShare = findViewById<ImageView>(R.id.btn_header_action)
         val btnClear = findViewById<ImageView>(R.id.btn_header_action_secondary)
         btnShare.setColorFilter(ContextCompat.getColor(this, R.color.brand_primary))
-        btnClear.setColorFilter(ContextCompat.getColor(this, R.color.danger_color))
+        btnClear.setColorFilter(ContextCompat.getColor(this, R.color.text_secondary))
 
         if (intent.getBooleanExtra("show_crash", false)) {
             showingCrash = true
@@ -106,12 +118,21 @@ class LogViewerActivity : AppCompatActivity() {
 
         btnShare.setOnClickListener { shareLogs() }
         btnClear.setOnClickListener {
-            if (showingCrash) Logger.getCrashFile(this).delete()
-            else {
-                Logger.getLogFile(this).delete()
-                File(Logger.getLogFile(this).parent, Logger.getLogFile(this).name + ".bak").delete()
-            }
-            loadCurrentLog()
+            val logLabel = if (showingCrash) getString(R.string.crash_log) else getString(R.string.runtime_log)
+            val dialog = AlertDialog.Builder(this)
+                .setTitle("清空$logLabel")
+                .setMessage("确定要清空当前${logLabel}吗？清空后无法恢复。")
+                .setPositiveButton(R.string.delete) { _, _ ->
+                    if (showingCrash) Logger.getCrashFile(this).delete()
+                    else {
+                        Logger.getLogFile(this).delete()
+                        File(Logger.getLogFile(this).parent, Logger.getLogFile(this).name + ".bak").delete()
+                    }
+                    loadCurrentLog()
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .create()
+            OverlayDialogs.showPageCenterDialog(dialog = dialog, ctx = this, isDanger = true)
         }
 
         switchDevFullLogging.isChecked = Prefs.isDeveloperFullLoggingEnabled(this)
@@ -142,29 +163,35 @@ class LogViewerActivity : AppCompatActivity() {
         })
     }
 
+    override fun onResume() {
+        super.onResume()
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
+    }
+
     private fun updateTabs() {
         val active = ContextCompat.getColor(this, R.color.brand_primary)
         val inactive = ContextCompat.getColor(this, R.color.text_tertiary)
-        val crashActive = ContextCompat.getColor(this, R.color.danger_color)
 
         tabRuntime.setTextColor(if (!showingCrash) active else inactive)
         tabRuntime.setTypeface(null, if (!showingCrash) Typeface.BOLD else Typeface.NORMAL)
-        tabCrash.setTextColor(if (showingCrash) crashActive else inactive)
+        tabCrash.setTextColor(if (showingCrash) active else inactive)
         tabCrash.setTypeface(null, if (showingCrash) Typeface.BOLD else Typeface.NORMAL)
         findViewById<View>(R.id.tab_indicator)
-            .setBackgroundColor(if (showingCrash) crashActive else active)
+            .setBackgroundColor(if (!showingCrash) active else Color.TRANSPARENT)
+        findViewById<View>(R.id.tab_indicator_crash)
+            .setBackgroundColor(if (showingCrash) active else Color.TRANSPARENT)
+
+        layoutDevLoggingToggle.visibility = if (showingCrash) View.GONE else View.VISIBLE
+        layoutLogFilterBar.visibility = if (showingCrash) View.GONE else View.VISIBLE
     }
 
     private fun loadCurrentLog() {
         val file = if (showingCrash) Logger.getCrashFile(this) else Logger.getLogFile(this)
-        val emptyHint = if (showingCrash) {
-            getString(R.string.no_crash_log_hint)
-        } else {
-            getString(R.string.no_runtime_log_hint)
-        }
+        val emptyHint = if (showingCrash) "暂无崩溃记录" else "暂无运行日志"
         val generation = ++loadGeneration
         adapter.submit(emptyList())
-        tvEmpty.visibility = View.VISIBLE
+        layoutEmpty.visibility = View.VISIBLE
+        rvEntries.visibility = View.GONE
         tvEmpty.text = getString(R.string.loading_log)
         lifecycleScope.launch {
             val entries = withContext(Dispatchers.IO) {
@@ -174,7 +201,8 @@ class LogViewerActivity : AppCompatActivity() {
             allEntries = entries
             applyFilter()
             if (allEntries.isEmpty()) {
-                tvEmpty.visibility = View.VISIBLE
+                layoutEmpty.visibility = View.VISIBLE
+                rvEntries.visibility = View.GONE
                 tvEmpty.text = emptyHint
             }
         }
@@ -217,19 +245,18 @@ class LogViewerActivity : AppCompatActivity() {
         adapter.submit(filtered)
         tvCount.text = getString(R.string.log_count_fmt, filtered.size)
         if (allEntries.isEmpty()) {
-            tvEmpty.visibility = View.VISIBLE
+            layoutEmpty.visibility = View.VISIBLE
+            rvEntries.visibility = View.GONE
             if (tvEmpty.text.isNullOrBlank() || tvEmpty.text == getString(R.string.loading_log)) {
-                tvEmpty.text = if (showingCrash) {
-                    getString(R.string.no_crash_log_hint)
-                } else {
-                    getString(R.string.no_runtime_log_hint)
-                }
+                tvEmpty.text = if (showingCrash) "暂无崩溃记录" else "暂无运行日志"
             }
         } else if (filtered.isEmpty()) {
-            tvEmpty.visibility = View.VISIBLE
+            layoutEmpty.visibility = View.VISIBLE
+            rvEntries.visibility = View.GONE
             tvEmpty.text = getString(R.string.log_filter_empty)
         } else {
-            tvEmpty.visibility = View.GONE
+            layoutEmpty.visibility = View.GONE
+            rvEntries.visibility = View.VISIBLE
         }
         chips.forEach { (filter, chip) -> styleChip(chip, filter == activeFilter) }
     }
@@ -298,17 +325,17 @@ class LogViewerActivity : AppCompatActivity() {
             val item = items[position]
             val level = item.level
             val (label, color) = when (level) {
-                Logger.Level.ERROR -> "E" to 0xFFE53935.toInt()
-                Logger.Level.WARN -> "W" to 0xFFFB8C00.toInt()
-                Logger.Level.INFO -> "I" to 0xFF5C6BC0.toInt()
-                Logger.Level.DEBUG -> "D" to 0xFF78909C.toInt()
-                null -> "?" to 0xFF9E9E9E.toInt()
+                Logger.Level.ERROR -> "E" to ContextCompat.getColor(this@LogViewerActivity, R.color.danger_color)
+                Logger.Level.WARN -> "W" to ContextCompat.getColor(this@LogViewerActivity, R.color.warning_color)
+                Logger.Level.INFO -> "I" to ContextCompat.getColor(this@LogViewerActivity, R.color.brand_primary)
+                Logger.Level.DEBUG -> "D" to ContextCompat.getColor(this@LogViewerActivity, R.color.text_tertiary)
+                null -> "?" to ContextCompat.getColor(this@LogViewerActivity, R.color.text_hint)
             }
             holder.tvLevel.text = label
             holder.tvLevel.setBackgroundColor(color)
             holder.tvTag.text = item.tag
             holder.tvTime.text = if (item.time.length >= 12) item.time.substring(11) else item.time
-            holder.tvMessage.text = item.message
+            holder.tvMessage.text = item.message.trimEnd()
         }
     }
 }

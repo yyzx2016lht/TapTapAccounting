@@ -3,54 +3,73 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F5F7FA"
+    android:background="@color/page_background"
     android:orientation="vertical">
 
-    <RelativeLayout
+    <LinearLayout
+        android:id="@+id/layout_calendar_top_bar"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="#FFFFFF"
-        android:paddingHorizontal="16dp">
+        android:layout_height="wrap_content"
+        android:background="@color/page_background"
+        android:orientation="vertical">
 
-        <ImageView
-            android:id="@+id/btnBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_centerVertical="true"
-            android:clickable="true"
-            android:focusable="true"
-            android:padding="8dp"
-            android:src="@drawable/ic_chevron_left"
-            app:tint="#333333" />
+        <RelativeLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
 
-        <TextView
-            android:id="@+id/tvMonthSelector"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:background="?attr/selectableItemBackground"
-            android:clickable="true"
-            android:focusable="true"
-            android:drawableEnd="@drawable/ic_chevron_down_small"
-            android:drawablePadding="2dp"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="4dp"
-            android:text="2025.12"
-            android:textColor="#333333"
-            android:textSize="@dimen/text_size_18"
-            android:textStyle="bold" />
+            <ImageView
+                android:id="@+id/btnBack"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_centerVertical="true"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="8dp"
+                android:src="@drawable/ic_chevron_left"
+                app:tint="@color/text_primary" />
 
-        <ImageView
-            android:id="@+id/btnMore"
-            android:layout_width="@dimen/icon_size_24"
-            android:layout_height="@dimen/icon_size_24"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:clickable="true"
-            android:focusable="true"
-            android:src="@drawable/ic_more" />
-    </RelativeLayout>
+            <TextView
+                android:id="@+id/tvMonthSelector"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_centerInParent="true"
+                android:background="@drawable/bg_home_top_pill"
+                android:clickable="true"
+                android:drawableEnd="@drawable/ic_chevron_down_small"
+                android:drawablePadding="4dp"
+                android:focusable="true"
+                android:fontFeatureSettings="tnum"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:text="2026-11"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/btnMore"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:padding="6dp"
+                android:src="@drawable/ic_more_vert"
+                app:tint="@color/text_primary" />
+        </RelativeLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider_soft" />
+    </LinearLayout>
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -74,7 +93,8 @@
                     android:id="@+id/layoutCalendarPanel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="12dp"
+                    android:layout_marginStart="12dp"
+                    android:layout_marginEnd="12dp"
                     android:layout_marginTop="12dp"
                     android:background="@drawable/bg_calendar_panel"
                     android:orientation="vertical"
@@ -87,15 +107,16 @@
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="4dp"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="8dp">
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp">
 
-                        <TextView android:id="@+id/tvW1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_mon" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
-                        <TextView android:id="@+id/tvW2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_tue" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
-                        <TextView android:id="@+id/tvW3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_wed" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
-                        <TextView android:id="@+id/tvW4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_thu" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
-                        <TextView android:id="@+id/tvW5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_fri" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
-                        <TextView android:id="@+id/tvW6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_sat" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
-                        <TextView android:id="@+id/tvW7" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_sun" android:textColor="#999999" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_mon" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW2" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_tue" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW3" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_wed" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_thu" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW5" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_fri" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW6" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_sat" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
+                        <TextView android:id="@+id/tvW7" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="@string/weekday_sun" android:textColor="@color/text_tertiary" android:textSize="@dimen/text_size_12" />
                     </LinearLayout>
 
                     <com.kizitonwose.calendar.view.CalendarView
@@ -105,7 +126,8 @@
                         android:layout_marginTop="8dp"
                         android:nestedScrollingEnabled="false"
                         android:overScrollMode="never"
-                        android:paddingHorizontal="8dp"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
                         app:cv_dayViewResource="@layout/item_calendar_day"
                         app:cv_scrollPaged="true" />
 
@@ -116,7 +138,8 @@
                         android:id="@+id/layoutMonthPanel"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="12dp"
+                        android:layout_marginStart="12dp"
+                        android:layout_marginEnd="12dp"
                         android:layout_marginTop="8dp"
                         android:background="@drawable/bg_calendar_panel"
                         android:orientation="vertical"
@@ -128,29 +151,32 @@
                             android:layout_width="wrap_content"
                             android:layout_height="36dp"
                             android:layout_gravity="center_horizontal"
-                            android:background="@drawable/bg_segmented_container"
+                            android:background="@drawable/bg_segmented_track_warm"
                             android:orientation="horizontal"
-                            android:padding="2dp">
+                            android:padding="3dp">
 
                             <TextView
                                 android:id="@+id/btnModeBoth"
                                 android:layout_width="wrap_content"
                                 android:layout_height="match_parent"
-                                android:background="@drawable/bg_segmented_selected"
+                                android:background="@drawable/bg_segmented_pill_active"
                                 android:gravity="center"
-                                android:paddingHorizontal="18dp"
+                                android:paddingStart="16dp"
+                                android:paddingEnd="16dp"
                                 android:text="@string/income_expense_balance"
-                                android:textColor="#333333"
-                                android:textSize="@dimen/text_size_13" />
+                                android:textColor="@color/text_primary"
+                                android:textSize="@dimen/text_size_13"
+                                android:textStyle="bold" />
 
                             <TextView
                                 android:id="@+id/btnModeBalance"
                                 android:layout_width="wrap_content"
                                 android:layout_height="match_parent"
                                 android:gravity="center"
-                                android:paddingHorizontal="18dp"
+                                android:paddingStart="16dp"
+                                android:paddingEnd="16dp"
                                 android:text="@string/balance"
-                                android:textColor="#666666"
+                                android:textColor="@color/text_secondary"
                                 android:textSize="@dimen/text_size_13" />
 
                             <TextView
@@ -158,9 +184,10 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="match_parent"
                                 android:gravity="center"
-                                android:paddingHorizontal="18dp"
+                                android:paddingStart="16dp"
+                                android:paddingEnd="16dp"
                                 android:text="@string/income"
-                                android:textColor="#666666"
+                                android:textColor="@color/text_secondary"
                                 android:textSize="@dimen/text_size_13" />
 
                             <TextView
@@ -168,20 +195,23 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="match_parent"
                                 android:gravity="center"
-                                android:paddingHorizontal="18dp"
+                                android:paddingStart="16dp"
+                                android:paddingEnd="16dp"
                                 android:text="@string/expense"
-                                android:textColor="#666666"
+                                android:textColor="@color/text_secondary"
                                 android:textSize="@dimen/text_size_13" />
                         </LinearLayout>
 
                         <TextView
                             android:id="@+id/tvMonthSummary"
+        android:maxLines="1"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="12dp"
+                            android:fontFeatureSettings="tnum"
                             android:gravity="center"
-                            android:text="月收入:¥0.00, 月支出:¥0.00, 月结余:¥0.00"
-                            android:textColor="#A0A0A0"
+                            android:text="月收入 ¥0.00 · 月支出 ¥0.00 · 月结余 ¥0.00"
+                            android:textColor="@color/text_secondary"
                             android:textSize="@dimen/text_size_12" />
                     </LinearLayout>
 
@@ -189,16 +219,19 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:layout_marginHorizontal="12dp"
-                        android:background="#FFFFFF"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="16dp"
+                        android:layout_marginStart="12dp"
+                        android:layout_marginEnd="12dp"
+                        android:background="@drawable/bg_calendar_panel"
                         android:orientation="vertical">
 
                         <RelativeLayout
                             android:id="@+id/layoutDailyHeader"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:paddingHorizontal="16dp"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp"
                             android:paddingTop="16dp"
                             android:paddingBottom="12dp">
 
@@ -208,17 +241,19 @@
                                 android:layout_height="wrap_content"
                                 android:layout_alignParentStart="true"
                                 android:text="12.20 周六"
-                                android:textColor="#333333"
+                                android:textColor="@color/text_primary"
                                 android:textSize="@dimen/text_size_15"
                                 android:textStyle="bold" />
 
                             <TextView
                                 android:id="@+id/tvDailySummary"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_alignParentEnd="true"
                                 android:text="收:¥0.00 支:¥0.00"
-                                android:textColor="#333333"
+                                android:textColor="@color/text_primary"
                                 android:textSize="@dimen/text_size_14"
                                 android:textStyle="bold" />
                         </RelativeLayout>
@@ -235,9 +270,10 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:gravity="center"
-                            android:paddingVertical="50dp"
+                            android:paddingTop="50dp"
+                            android:paddingBottom="50dp"
                             android:text="@string/no_bills_today"
-                            android:textColor="#BDBDBD"
+                            android:textColor="@color/text_tertiary"
                             android:textSize="@dimen/text_size_15"
                             android:visibility="gone" />
                     </LinearLayout>
@@ -250,16 +286,18 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:background="#FFFFFF"
-            android:elevation="16dp"
+            android:background="@color/surface_card"
+            android:elevation="12dp"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:paddingTop="10dp"
             android:paddingBottom="12dp"
             android:visibility="gone">
 
             <TextView
                 android:id="@+id/tv_ms_summary"
+        android:fontFeatureSettings="tnum"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
@@ -281,9 +319,9 @@
                 android:layout_height="48dp"
                 android:background="@drawable/shape_button_outline"
                 android:gravity="center"
-                android:text="@string/close_symbol"
-                android:textColor="#666666"
-                android:textSize="@dimen/text_size_18" />
+                android:text="@string/cancel"
+                android:textColor="@color/text_secondary"
+                android:textSize="@dimen/text_size_14" />
 
             <TextView
                 android:id="@+id/btn_ms_select_all"
@@ -294,7 +332,7 @@
                 android:background="@drawable/shape_button_outline"
                 android:gravity="center"
                 android:text="@string/select_all"
-                android:textColor="#333333"
+                android:textColor="@color/text_primary"
                 android:textSize="@dimen/text_size_16" />
 
             <TextView
@@ -318,7 +356,7 @@
                 android:background="@drawable/shape_button_outline"
                 android:gravity="center"
                 android:text="@string/exclude"
-                android:textColor="#333333"
+                android:textColor="@color/text_primary"
                 android:textSize="@dimen/text_size_16" />
 
             <TextView

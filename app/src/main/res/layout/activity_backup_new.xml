@@ -24,18 +24,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:paddingTop="8dp">
 
             <com.google.android.material.card.MaterialCardView
+                style="@style/WarmPaperCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
-                app:cardBackgroundColor="@color/settings_card_bg"
-                app:cardCornerRadius="@dimen/settings_card_radius"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/divider_soft"
-                app:strokeWidth="0dp">
+                android:layout_marginBottom="14dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -46,7 +43,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/export_backup"
+                        android:text="@string/local_backup_restore_title"
                         android:textColor="@color/settings_item_title"
                         android:textSize="@dimen/text_size_16"
                         android:textStyle="bold" />
@@ -64,9 +61,9 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_backup_group"
                         android:orientation="vertical"
-                        android:padding="12dp">
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp">
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -88,34 +85,34 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:buttonTint="@color/radio_button_tint"
                                 android:checked="true"
                                 android:singleLine="true"
                                 android:text="@string/backup_lite"
                                 android:textColor="@color/text_strong"
-                                android:textSize="13sp" />
+                                android:textSize="13sp"
+                                app:buttonTint="@color/radio_button_tint" />
 
                             <RadioButton
                                 android:id="@+id/rb_backup_preset_full"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:buttonTint="@color/radio_button_tint"
                                 android:singleLine="true"
                                 android:text="@string/backup_full"
                                 android:textColor="@color/text_strong"
-                                android:textSize="13sp" />
+                                android:textSize="13sp"
+                                app:buttonTint="@color/radio_button_tint" />
 
                             <RadioButton
                                 android:id="@+id/rb_backup_preset_custom"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:buttonTint="@color/radio_button_tint"
                                 android:singleLine="true"
                                 android:text="@string/backup_custom"
                                 android:textColor="@color/text_strong"
-                                android:textSize="13sp" />
+                                android:textSize="13sp"
+                                app:buttonTint="@color/radio_button_tint" />
                         </RadioGroup>
 
                         <TextView
@@ -132,8 +129,13 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
+                            android:background="@drawable/bg_book_drawer_input"
+                            android:paddingStart="12dp"
+                            android:paddingTop="10dp"
+                            android:paddingEnd="12dp"
+                            android:paddingBottom="10dp"
                             android:text="@string/backup_portable_desc"
-                            android:textColor="@color/text_muted"
+                            android:textColor="@color/text_secondary"
                             android:textSize="12sp" />
                     </LinearLayout>
 
@@ -142,9 +144,15 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:background="@drawable/bg_backup_group"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:paddingTop="12dp"
+                        android:paddingBottom="4dp">
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="0.5dp"
+                            android:layout_marginBottom="12dp"
+                            android:background="@color/divider_soft" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -218,10 +226,16 @@
                         android:id="@+id/group_backup_chat"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:background="@drawable/bg_backup_group"
+                        android:layout_marginTop="10dp"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:paddingTop="12dp"
+                        android:paddingBottom="4dp">
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="0.5dp"
+                            android:layout_marginBottom="12dp"
+                            android:background="@color/divider_soft" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -281,10 +295,16 @@
                         android:id="@+id/group_backup_settings"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:background="@drawable/bg_backup_group"
+                        android:layout_marginTop="10dp"
                         android:orientation="vertical"
-                        android:padding="14dp">
+                        android:paddingTop="12dp"
+                        android:paddingBottom="4dp">
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="0.5dp"
+                            android:layout_marginBottom="12dp"
+                            android:background="@color/divider_soft" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -449,117 +469,86 @@
                         android:textColor="@color/text_muted"
                         android:textSize="12sp" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_do_backup"
-                        android:layout_width="match_parent"
-                        android:layout_height="52dp"
-                        android:layout_marginTop="4dp"
-                        android:letterSpacing="0"
-                        android:text="@string/backup"
-                        android:textAllCaps="false"
-                        android:textStyle="bold"
-                        android:textSize="15sp"
-                        app:backgroundTint="@color/brand_primary"
-                        app:cornerRadius="14dp"
-                        app:icon="@drawable/ic_backup_action"
-                        app:iconGravity="textStart"
-                        app:iconPadding="10dp"
-                        app:iconTint="@color/surface_card" />
-
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="4dp"
                         android:orientation="horizontal"
-                        android:weightSum="1">
+                        android:weightSum="2">
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_backup_save_as"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:id="@+id/btn_do_backup"
                             android:layout_width="0dp"
-                            android:layout_height="50dp"
+                            android:layout_height="46dp"
+                            android:layout_marginEnd="6dp"
                             android:layout_weight="1"
-                            android:text="@string/save_as"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:letterSpacing="0"
+                            android:text="@string/backup"
                             android:textAllCaps="false"
-                            android:textColor="@color/brand_primary_dark"
+                            android:textColor="@color/on_brand_primary"
                             android:textSize="14sp"
-                            app:backgroundTint="@color/surface_card"
-                            app:cornerRadius="14dp"
-                            app:icon="@drawable/ic_backup_overwrite_action"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/brand_primary"
+                            app:cornerRadius="@dimen/radius_pill"
+                            app:icon="@drawable/ic_backup_action"
                             app:iconGravity="textStart"
                             app:iconPadding="8dp"
-                            app:iconTint="@color/brand_primary"
-                            app:strokeColor="@color/backup_panel_bg"
-                            app:strokeWidth="1.2dp" />
+                            app:iconTint="@color/on_brand_primary" />
 
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_do_restore"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="46dp"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:letterSpacing="0"
+                            android:text="@string/select_backup_file"
+                            android:textAllCaps="false"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="@color/surface_slot"
+                            app:cornerRadius="@dimen/radius_pill"
+                            app:icon="@drawable/ic_backup_folder_action"
+                            app:iconGravity="textStart"
+                            app:iconPadding="8dp"
+                            app:iconTint="@color/text_primary"
+                            app:strokeColor="@color/card_stroke"
+                            app:strokeWidth="1dp" />
                     </LinearLayout>
 
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
-                app:cardBackgroundColor="@color/settings_card_bg"
-                app:cardCornerRadius="@dimen/settings_card_radius"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/divider_soft"
-                app:strokeWidth="0dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                    android:text="@string/import_restore"
-                    android:textColor="@color/settings_item_title"
-                    android:textSize="@dimen/text_size_16"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:layout_marginBottom="14dp"
-                        android:text="@string/restore_module_desc"
-                        android:textColor="@color/text_disabled"
-                        android:textSize="13sp" />
-
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_do_restore"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:id="@+id/btn_backup_save_as"
+                        style="@style/Widget.MaterialComponents.Button.TextButton"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:letterSpacing="0"
-                        android:text="@string/select_backup_file"
-                        android:textColor="@color/brand_primary"
-                        android:textSize="15sp"
-                        app:cornerRadius="12dp"
-                        app:icon="@drawable/ic_restore_action"
+                        android:layout_height="42dp"
+                        android:layout_marginTop="8dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="@string/save_as"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13.5sp"
+                        app:cornerRadius="@dimen/radius_pill"
+                        app:icon="@drawable/ic_cloud_save_action"
                         app:iconGravity="textStart"
-                        app:iconPadding="10dp"
-                        app:iconTint="@color/brand_primary"
-                        app:strokeColor="@color/divider_soft"
-                        app:strokeWidth="1dp" />
+                        app:iconPadding="8dp"
+                        app:iconTint="@color/text_secondary" />
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_auto_backup"
+                style="@style/WarmPaperCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:id="@+id/card_auto_backup"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="@color/settings_card_bg"
-                app:cardCornerRadius="@dimen/settings_card_radius"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/divider_soft"
-                app:strokeWidth="0dp">
+                android:layout_marginTop="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -588,9 +577,13 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:background="@drawable/bg_backup_group"
-                        android:orientation="vertical"
-                        android:padding="12dp">
+                        android:orientation="vertical">
+
+                        <View
+                            android:layout_width="match_parent"
+                            android:layout_height="0.5dp"
+                            android:layout_marginBottom="12dp"
+                            android:background="@color/divider_soft" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -651,7 +644,8 @@
                                     android:singleLine="true"
                                     android:text="@string/interval_6h"
                                     android:textColor="@color/text_strong"
-                                    android:textSize="13sp" />
+                                    android:textSize="13sp"
+                                    app:buttonTint="@color/radio_button_tint" />
 
                                 <RadioButton
                                     android:id="@+id/rb_interval_12h"
@@ -662,7 +656,8 @@
                                     android:singleLine="true"
                                     android:text="@string/interval_12h"
                                     android:textColor="@color/text_strong"
-                                    android:textSize="13sp" />
+                                    android:textSize="13sp"
+                                    app:buttonTint="@color/radio_button_tint" />
 
                                 <RadioButton
                                     android:id="@+id/rb_interval_24h"
@@ -672,7 +667,8 @@
                                     android:singleLine="true"
                                     android:text="@string/interval_24h"
                                     android:textColor="@color/text_strong"
-                                    android:textSize="13sp" />
+                                    android:textSize="13sp"
+                                    app:buttonTint="@color/radio_button_tint" />
                             </RadioGroup>
 
                             <TextView
@@ -700,7 +696,8 @@
                                     android:singleLine="true"
                                     android:text="@string/backup_lite"
                                     android:textColor="@color/text_strong"
-                                    android:textSize="13sp" />
+                                    android:textSize="13sp"
+                                    app:buttonTint="@color/radio_button_tint" />
 
                                 <RadioButton
                                     android:id="@+id/rb_auto_mode_full"
@@ -710,7 +707,8 @@
                                     android:singleLine="true"
                                     android:text="@string/backup_full"
                                     android:textColor="@color/text_strong"
-                                    android:textSize="13sp" />
+                                    android:textSize="13sp"
+                                    app:buttonTint="@color/radio_button_tint" />
                             </RadioGroup>
 
                             <View
@@ -778,15 +776,11 @@
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_cloud_backup"
+                style="@style/WarmPaperCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:id="@+id/card_cloud_backup"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="@color/settings_card_bg"
-                app:cardCornerRadius="@dimen/settings_card_radius"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/divider_soft"
-                app:strokeWidth="0dp">
+                android:layout_marginTop="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -797,9 +791,9 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                    android:text="@string/cloud_backup_settings"
-                    android:textColor="@color/settings_item_title"
-                    android:textSize="@dimen/text_size_16"
+                        android:text="@string/cloud_backup_settings"
+                        android:textColor="@color/settings_item_title"
+                        android:textSize="@dimen/text_size_16"
                         android:textStyle="bold" />
 
                     <TextView
@@ -807,70 +801,120 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:layout_marginBottom="12dp"
-                        android:text="@string/webdav_example_hint"
+                        android:text="@string/webdav_section_desc"
                         android:textColor="@color/text_disabled"
                         android:textSize="12sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="4dp"
+                        android:text="@string/webdav_server_url_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
                     <EditText
                         android:id="@+id/et_webdav_url"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
+                        android:layout_height="46dp"
                         android:background="@drawable/bg_backup_group"
-                        android:hint="@string/hint_webdav_url"
-                        android:paddingHorizontal="12dp"
+                        android:hint="@string/webdav_server_url_hint"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:singleLine="true"
                         android:textColor="@color/text_strong"
                         android:textColorHint="@color/text_disabled"
                         android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="4dp"
+                        android:text="@string/webdav_account_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
                     <EditText
                         android:id="@+id/et_webdav_user"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="8dp"
+                        android:layout_height="46dp"
                         android:background="@drawable/bg_backup_group"
                         android:hint="@string/hint_webdav_account"
-                        android:paddingHorizontal="12dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:singleLine="true"
                         android:textColor="@color/text_strong"
                         android:textColorHint="@color/text_disabled"
                         android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="4dp"
+                        android:text="@string/webdav_password_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
                     <EditText
                         android:id="@+id/et_webdav_pass"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="8dp"
+                        android:layout_height="46dp"
                         android:background="@drawable/bg_backup_group"
                         android:hint="@string/hint_webdav_password"
                         android:inputType="textPassword"
-                        android:paddingHorizontal="12dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:singleLine="true"
                         android:textColor="@color/text_strong"
                         android:textColorHint="@color/text_disabled"
                         android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="4dp"
+                        android:text="@string/webdav_remote_dir_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
                     <EditText
                         android:id="@+id/et_webdav_dir"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="8dp"
+                        android:layout_height="46dp"
                         android:background="@drawable/bg_backup_group"
                         android:hint="@string/hint_webdav_subdir"
-                        android:paddingHorizontal="12dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:singleLine="true"
                         android:textColor="@color/text_strong"
                         android:textColorHint="@color/text_disabled"
                         android:textSize="13sp" />
 
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="4dp"
+                        android:text="@string/webdav_device_name_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
                     <EditText
                         android:id="@+id/et_device_name"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="8dp"
+                        android:layout_height="46dp"
                         android:background="@drawable/bg_backup_group"
                         android:hint="@string/hint_device_name"
-                        android:paddingHorizontal="12dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
                         android:singleLine="true"
                         android:textColor="@color/text_strong"
                         android:textColorHint="@color/text_disabled"
@@ -879,7 +923,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="14dp"
                         android:orientation="horizontal"
                         android:weightSum="2">
 
@@ -890,15 +934,19 @@
                             android:layout_height="46dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:text="@string/save_settings"
-                            android:textColor="@color/text_muted"
+                            android:textColor="@color/text_primary"
                             android:textSize="13sp"
-                            app:backgroundTint="@color/backup_panel_bg"
-                            app:cornerRadius="10dp"
+                            app:backgroundTint="@color/surface_slot"
+                            app:cornerRadius="@dimen/radius_pill"
                             app:icon="@drawable/ic_cloud_save_action"
                             app:iconGravity="textStart"
                             app:iconPadding="8dp"
-                            app:iconTint="@color/text_muted" />
+                            app:iconTint="@color/text_primary"
+                            app:strokeColor="@color/card_stroke"
+                            app:strokeWidth="1dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_test_cloud_connection"
@@ -907,15 +955,19 @@
                             android:layout_height="46dp"
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:text="@string/test_connection_btn"
-                            android:textColor="@color/text_muted"
+                            android:textColor="@color/text_primary"
                             android:textSize="13sp"
-                            app:backgroundTint="@color/backup_panel_bg"
-                            app:cornerRadius="10dp"
+                            app:backgroundTint="@color/surface_slot"
+                            app:cornerRadius="@dimen/radius_pill"
                             app:icon="@drawable/ic_cloud_test_action"
                             app:iconGravity="textStart"
                             app:iconPadding="8dp"
-                            app:iconTint="@color/text_muted" />
+                            app:iconTint="@color/text_primary"
+                            app:strokeColor="@color/card_stroke"
+                            app:strokeWidth="1dp" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -928,65 +980,69 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_manual_upload"
                             android:layout_width="0dp"
-                            android:layout_height="48dp"
+                            android:layout_height="46dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:text="@string/manual_upload"
+                            android:textColor="@color/on_brand_primary"
                             android:textSize="13sp"
+                            android:textStyle="bold"
                             app:backgroundTint="@color/brand_primary"
-                            app:cornerRadius="10dp"
+                            app:cornerRadius="@dimen/radius_pill"
                             app:icon="@drawable/ic_cloud_upload_action"
                             app:iconGravity="textStart"
                             app:iconPadding="8dp"
-                            app:iconTint="@color/surface_card" />
+                            app:iconTint="@color/on_brand_primary" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_manual_download"
                             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="0dp"
-                            android:layout_height="48dp"
+                            android:layout_height="46dp"
                             android:layout_marginStart="6dp"
                             android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:text="@string/manual_download"
-                            android:textColor="@color/brand_primary"
+                            android:textColor="@color/text_primary"
                             android:textSize="13sp"
-                            app:cornerRadius="10dp"
+                            app:backgroundTint="@color/surface_slot"
+                            app:cornerRadius="@dimen/radius_pill"
                             app:icon="@drawable/ic_cloud_download_action"
                             app:iconGravity="textStart"
                             app:iconPadding="8dp"
-                            app:iconTint="@color/brand_primary"
-                            app:strokeColor="@color/divider_soft"
+                            app:iconTint="@color/text_primary"
+                            app:strokeColor="@color/card_stroke"
                             app:strokeWidth="1dp" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_show_cleanup_policy"
-                        style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                        style="@style/Widget.MaterialComponents.Button.TextButton"
                         android:layout_width="match_parent"
-                        android:layout_height="46dp"
-                        android:layout_marginTop="10dp"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="8dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:text="@string/view_retention_policy"
-                        android:textColor="@color/text_muted"
+                        android:textColor="@color/text_secondary"
                         android:textSize="13sp"
-                        app:backgroundTint="@color/backup_panel_bg"
-                        app:cornerRadius="10dp"
+                        app:cornerRadius="@dimen/radius_pill"
                         app:icon="@drawable/ic_policy_action"
                         app:iconGravity="textStart"
                         app:iconPadding="8dp"
-                        app:iconTint="@color/text_muted" />
+                        app:iconTint="@color/text_secondary" />
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                style="@style/WarmPaperCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="@color/settings_card_bg"
-                app:cardCornerRadius="@dimen/settings_card_radius"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/divider_soft"
-                app:strokeWidth="0dp">
+                android:layout_marginTop="12dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -997,9 +1053,9 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                    android:text="@string/csv_import_export"
-                    android:textColor="@color/settings_item_title"
-                    android:textSize="@dimen/text_size_16"
+                        android:text="@string/csv_import_export"
+                        android:textColor="@color/settings_item_title"
+                        android:textSize="@dimen/text_size_16"
                         android:textStyle="bold" />
 
                     <TextView
@@ -1022,69 +1078,81 @@
                             android:id="@+id/btn_export_csv"
                             style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
                             android:layout_width="0dp"
-                            android:layout_height="48dp"
-                            android:layout_weight="1"
+                            android:layout_height="46dp"
                             android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:letterSpacing="0"
                             android:text="@string/export_csv"
-                            android:textColor="@color/text_body"
-                            android:textSize="14sp"
-                            app:backgroundTint="@color/backup_panel_bg"
-                            app:cornerRadius="10dp"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13.5sp"
+                            app:backgroundTint="@color/surface_slot"
+                            app:cornerRadius="@dimen/radius_pill"
                             app:icon="@drawable/ic_csv_export_action"
                             app:iconGravity="textStart"
                             app:iconPadding="8dp"
-                            app:iconTint="@color/text_muted" />
+                            app:iconTint="@color/text_secondary"
+                            app:strokeColor="@color/card_stroke"
+                            app:strokeWidth="1dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_import_csv"
                             style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
                             android:layout_width="0dp"
-                            android:layout_height="48dp"
-                            android:layout_weight="1"
+                            android:layout_height="46dp"
                             android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:letterSpacing="0"
                             android:text="@string/import_bills"
-                            android:textColor="@color/text_body"
-                            android:textSize="14sp"
-                            app:backgroundTint="@color/backup_panel_bg"
-                            app:cornerRadius="10dp"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13.5sp"
+                            app:backgroundTint="@color/surface_slot"
+                            app:cornerRadius="@dimen/radius_pill"
                             app:icon="@drawable/ic_csv_import_action"
                             app:iconGravity="textStart"
                             app:iconPadding="8dp"
-                            app:iconTint="@color/text_muted" />
+                            app:iconTint="@color/text_secondary"
+                            app:strokeColor="@color/card_stroke"
+                            app:strokeWidth="1dp" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_repair_csv_assets"
                         style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="10dp"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="8dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
                         android:letterSpacing="0"
                         android:text="@string/fix_asset_binding"
-                        android:textColor="@color/text_body"
-                        android:textSize="14sp"
-                        app:backgroundTint="@color/backup_panel_bg"
-                        app:cornerRadius="10dp"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13.5sp"
+                        app:backgroundTint="@color/surface_slot"
+                        app:cornerRadius="@dimen/radius_pill"
                         app:icon="@drawable/ic_refresh_outline"
                         app:iconGravity="textStart"
                         app:iconPadding="8dp"
-                        app:iconTint="@color/text_muted" />
+                        app:iconTint="@color/text_secondary"
+                        app:strokeColor="@color/card_stroke"
+                        app:strokeWidth="1dp" />
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_cleanup_bills"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:id="@+id/card_cleanup_bills"
                 android:layout_marginTop="12dp"
-                app:cardBackgroundColor="@color/settings_card_bg"
-                app:cardCornerRadius="@dimen/settings_card_radius"
+                app:cardBackgroundColor="@color/expense_soft"
+                app:cardCornerRadius="@dimen/radius_20"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/divider_soft"
-                app:strokeWidth="0dp">
+                app:strokeColor="@color/backup_danger_stroke"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -1092,91 +1160,124 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <LinearLayout
+                        android:id="@+id/layout_danger_toggle"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/cleanup_bills"
-                        android:textColor="@color/settings_item_title"
-                        android:textSize="@dimen/text_size_16"
-                        android:textStyle="bold" />
+                        android:background="?attr/selectableItemBackground"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/danger_operations_title"
+                                android:textColor="@color/settings_danger_text"
+                                android:textSize="@dimen/text_size_16"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/danger_operations_subtitle"
+                                android:textColor="@color/text_muted"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <ImageView
+                            android:id="@+id/iv_danger_chevron"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:src="@drawable/ic_chevron_right"
+                            app:tint="@color/settings_chevron" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/layout_danger_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:layout_marginBottom="14dp"
-                        android:lineSpacingExtra="2dp"
-                        android:text="@string/batch_delete_warning"
-                        android:textColor="@color/settings_danger_text"
-                        android:textSize="13sp" />
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical"
+                        android:visibility="gone">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_cleanup_by_date"
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="12dp"
+                            android:lineSpacingExtra="2dp"
+                            android:text="@string/batch_delete_warning"
+                            android:textColor="@color/settings_danger_text"
+                            android:textSize="13sp" />
 
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:letterSpacing="0"
-                        android:text="@string/cleanup_by_date"
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_cleanup_by_date"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="46dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:letterSpacing="0"
+                            android:text="@string/cleanup_by_date"
+                            android:textColor="@color/settings_danger_text"
+                            android:textSize="14sp"
+                            app:backgroundTint="@color/surface_card"
+                            app:cornerRadius="@dimen/radius_pill"
+                            app:icon="@drawable/ic_home_calendar"
+                            app:iconGravity="textStart"
+                            app:iconPadding="8dp"
+                            app:iconTint="@color/settings_danger_text"
+                            app:strokeColor="@color/backup_danger_stroke"
+                            app:strokeWidth="1dp" />
 
-                        android:textColor="@color/settings_danger_text"
-                        android:textSize="14sp"
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_cleanup_by_book"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="8dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:letterSpacing="0"
+                            android:text="@string/cleanup_by_book"
+                            android:textColor="@color/settings_danger_text"
+                            android:textSize="14sp"
+                            app:backgroundTint="@color/surface_card"
+                            app:cornerRadius="@dimen/radius_pill"
+                            app:icon="@drawable/ic_profile_book_entry"
+                            app:iconGravity="textStart"
+                            app:iconPadding="8dp"
+                            app:iconTint="@color/settings_danger_text"
+                            app:strokeColor="@color/backup_danger_stroke"
+                            app:strokeWidth="1dp" />
 
-                        app:backgroundTint="@android:color/transparent"
-                        app:cornerRadius="10dp"
-                        app:icon="@drawable/ic_home_calendar"
-                        app:iconGravity="textStart"
-                        app:iconPadding="8dp"
-
-                        app:iconTint="@color/settings_danger_text"                         app:strokeColor="@color/backup_danger_stroke"
-                                                app:strokeWidth="1dp"
-                        />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_cleanup_by_book"
-
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="8dp"
-                        android:letterSpacing="0"
-                        android:text="@string/cleanup_by_book"
-
-                        android:textColor="@color/settings_danger_text"
-                        android:textSize="14sp"
-
-                        app:backgroundTint="@android:color/transparent"
-                        app:cornerRadius="10dp"
-                        app:icon="@drawable/ic_profile_book_entry"
-                        app:iconGravity="textStart"
-                        app:iconPadding="8dp"
-
-                        app:iconTint="@color/settings_danger_text"                         app:strokeColor="@color/backup_danger_stroke"
-                                                app:strokeWidth="1dp"
-                        />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_cleanup_all"
-
-                        style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="8dp"
-                        android:letterSpacing="0"
-                        android:text="@string/cleanup_all_bills"
-
-                        android:textColor="@color/dialog_button_danger_text"
-                        android:textSize="14sp"
-                        app:cornerRadius="10dp"
-                        app:icon="@drawable/ic_delete"
-                        app:iconGravity="textStart"
-                        app:iconPadding="8dp"
-
-                        app:iconTint="@color/dialog_button_danger_text"
-
-                        app:strokeColor="@color/danger_color"
-                        app:strokeWidth="1dp"                         app:backgroundTint="@color/danger_color"
-                        />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_cleanup_all"
+                            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="8dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:letterSpacing="0"
+                            android:text="@string/cleanup_all_bills"
+                            android:textColor="@color/dialog_button_danger_text"
+                            android:textSize="14sp"
+                            app:backgroundTint="@color/danger_color"
+                            app:cornerRadius="@dimen/radius_pill"
+                            app:icon="@drawable/ic_delete"
+                            app:iconGravity="textStart"
+                            app:iconPadding="8dp"
+                            app:iconTint="@color/dialog_button_danger_text" />
+                    </LinearLayout>
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

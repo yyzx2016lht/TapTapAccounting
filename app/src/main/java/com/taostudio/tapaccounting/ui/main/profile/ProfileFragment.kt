@@ -80,20 +80,14 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
 
     private fun setupProfileInsets(root: View) {
         val statusSpacer = root.findViewById<View>(R.id.view_profile_status_spacer)
-        val scroll = findProfileScrollContainer(root)
-        val baseScrollBottom = scroll?.paddingBottom ?: 0
-        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
-            val statusTop = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
-            val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            statusSpacer?.let { spacer ->
-                spacer.layoutParams = spacer.layoutParams.apply {
-                    height = statusTop.coerceAtLeast((24f * resources.displayMetrics.density).toInt())
-                }
-            }
-            scroll?.updatePadding(bottom = baseScrollBottom + navBottom)
-            insets
+        val scroll = root.findViewById<NestedScrollView>(R.id.nsv_profile) ?: findProfileScrollContainer(root)
+        statusSpacer?.let { com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.bindStatusBarSpacer(it) }
+        scroll?.let {
+            com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(
+                it,
+                extraBottomPx = (8f * resources.displayMetrics.density).toInt()
+            )
         }
-        ViewCompat.requestApplyInsets(root)
     }
 
     override fun onResume() {
@@ -157,7 +151,10 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         super.onHiddenChanged(hidden)
         if (!hidden) {
             applyProfileStatusBarStyle()
-            rootRef?.let { refreshHomeTrendCardSwitch(it) }
+            rootRef?.let {
+                ViewCompat.requestApplyInsets(it)
+                refreshHomeTrendCardSwitch(it)
+            }
             refreshCaptureCenterEntryCount()
         }
     }
@@ -198,9 +195,8 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
 
     private fun applyProfileStatusBarStyle() {
         if (!isAdded) return
-        StatusBarStyle.applyByColor(
+        com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applySurfaceStatusBar(
             window = requireActivity().window,
-            statusBarColor = Color.WHITE,
             decorFitsSystemWindows = false
         )
     }
@@ -718,8 +714,9 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
             setShowCropGrid(true)
             setShowCropFrame(true)
             setToolbarTitle(getString(R.string.crop_avatar_title))
-            setToolbarColor(android.graphics.Color.parseColor("#1A73E8"))
-            setStatusBarColor(android.graphics.Color.parseColor("#1A73E8"))
+            val obsidian = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.brand_primary)
+            setToolbarColor(obsidian)
+            setStatusBarColor(obsidian)
             setToolbarWidgetColor(android.graphics.Color.WHITE)
         }
         val intent = UCrop.of(sourceUri, destUri)

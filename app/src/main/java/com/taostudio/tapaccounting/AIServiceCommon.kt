@@ -312,8 +312,16 @@ internal fun buildProbeAudioBase64(): String {
     return Base64.encodeToString(wavBytes, Base64.NO_WRAP)
 }
 
-internal fun buildProbeImageBase64(ctx: Context): String {
-    val bytes = ctx.resources.openRawResource(R.drawable.ic_screenshot).use { it.readBytes() }
-    return Base64.encodeToString(bytes, Base64.NO_WRAP)
-}
+internal fun buildProbeImageBytes(): ByteArray = byteArrayOf(
+    // 32x32 8-bit RGB solid white PNG (avoids openRawResource on VectorDrawable ic_screenshot.xml).
+    -119, 80, 78, 71, 13, 10, 26, 10,
+    0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 32, 0, 0, 0, 32, 8, 2, 0, 0, 0, -4, 24, -19, -93,
+    0, 0, 0, 38, 73, 68, 65, 84, 120, -38, -19, -51, 49, 13, 0, 0, 12, 3, -96, -6, 55, -35, -86,
+    -40, -79, 4, 12, -112, 30, -117, 64, 32, 16, 8, 4, 2, -127, 64, 32, -8, 18, 12, -117, 85,
+    -12, -90, -37, 8, 113, 61,
+    0, 0, 0, 0, 73, 69, 78, 68, -82, 66, 96, -126
+)
+
+internal fun buildProbeImageBase64(@Suppress("UNUSED_PARAMETER") ctx: Context): String =
+    Base64.encodeToString(buildProbeImageBytes(), Base64.NO_WRAP)
 

@@ -34,6 +34,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.json.JSONTokener
 import com.taostudio.tapaccounting.data.backup.AutoBackupWorker
+import com.taostudio.tapaccounting.data.local.DatabaseDowngradeHelper
 import com.taostudio.tapaccounting.data.backup.BackupDefaultDirHelper
 import com.taostudio.tapaccounting.data.backup.BackupAuthenticationException
 import com.taostudio.tapaccounting.data.backup.BackupArtifactNames
@@ -83,8 +84,10 @@ import com.taostudio.tapaccounting.data.repository.MergeRestoreResult
 import com.taostudio.tapaccounting.logic.CategoryNameNormalizer
 import com.taostudio.tapaccounting.data.sync.SharedMutationHooks
 import com.taostudio.tapaccounting.data.sync.SharedSyncScheduler
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.dialog.ElegantDatePickerSheet
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -171,6 +174,8 @@ class BackupActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_backup_new)
 
+        findViewById<SecondaryPageHeaderView>(R.id.secondary_header).applyEdgeToEdge(window)
+        EdgeToEdgeInsets.applyBottomNavPadding(findViewById(R.id.backup_scroll))
         findViewById<ImageView>(R.id.btn_back).setOnClickListener { finish() }
         setupBackupPresetUi()
         setupAutoBackupUi()
@@ -226,6 +231,49 @@ class BackupActivity : AppCompatActivity() {
         updateBackupProtectionHint()
         updateBackupModeHint()
         handleOpenSectionIntent()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
+        checkAndShowDowngradeBackupPrompt()
+    }
+
+    private fun checkAndShowDowngradeBackupPrompt() {
+        if (!DatabaseDowngradeHelper.hasPendingDowngradeBackup(this)) return
+        val info = DatabaseDowngradeHelper.getLastBackupInfo(this) ?: return
+        val (_, backupVersion) = info
+        val canRestore = backupVersion <= AppDatabase.CODE_VERSION
+        AlertDialog.Builder(this)
+            .setTitle(R.string.downgrade_backup_detected_title)
+            .setMessage(getString(R.string.downgrade_backup_detected_message, backupVersion))
+            .apply {
+                if (canRestore) {
+                    setPositiveButton(R.string.downgrade_restore) { _, _ ->
+                        val result = DatabaseDowngradeHelper.restoreFromDowngradeBackup(
+                            this@BackupActivity, "TapAccount_database", AppDatabase.CODE_VERSION
+                        )
+                        if (result.success) {
+                            Utils.toast(this@BackupActivity, getString(R.string.downgrade_restore_success))
+                        } else {
+                            Utils.toast(this@BackupActivity, result.message)
+                        }
+                    }
+                } else {
+                    setPositiveButton(R.string.downgrade_restore) { _, _ ->
+                        Utils.toast(
+                            this@BackupActivity,
+                            getString(R.string.downgrade_restore_need_upgrade, backupVersion)
+                        )
+                    }
+                }
+            }
+            .setNeutralButton(R.string.downgrade_dismiss, null)
+            .setNegativeButton(R.string.downgrade_dismiss_forever) { _, _ ->
+                DatabaseDowngradeHelper.dismissPendingBackup(this)
+            }
+            .setCancelable(false)
+            .show()
     }
 
     override fun onDestroy() {
@@ -560,6 +608,14 @@ class BackupActivity : AppCompatActivity() {
     // ── Cleanup bills ──────────────────────────────────────────────
 
     private fun setupCleanupButtons() {
+        val dangerToggle = findViewById<View>(R.id.layout_danger_toggle)
+        val dangerContent = findViewById<View>(R.id.layout_danger_content)
+        val dangerChevron = findViewById<ImageView>(R.id.iv_danger_chevron)
+        dangerToggle?.setOnClickListener {
+            val expand = dangerContent.visibility != View.VISIBLE
+            dangerContent.visibility = if (expand) View.VISIBLE else View.GONE
+            dangerChevron?.animate()?.rotation(if (expand) 90f else 0f)?.setDuration(150)?.start()
+        }
         findViewById<MaterialButton>(R.id.btn_cleanup_by_date).setOnClickListener {
             showDateRangeCleanupDialog()
         }
@@ -838,7 +894,7 @@ class BackupActivity : AppCompatActivity() {
 
     private fun loadCloudSettings() {
         val sp = getSharedPreferences(CLOUD_PREFS, MODE_PRIVATE)
-        findViewById<EditText>(R.id.et_webdav_url).setText(sp.getString(KEY_WEBDAV_URL, "https://dav.jianguoyun.com/dav/") ?: "")
+        findViewById<EditText>(R.id.et_webdav_url).setText(sp.getString(KEY_WEBDAV_URL, "") ?: "")
         findViewById<EditText>(R.id.et_webdav_user).setText(sp.getString(KEY_WEBDAV_USER, "") ?: "")
         findViewById<EditText>(R.id.et_webdav_pass).setText(CloudBackupCredentials.loadPassword(this) ?: "")
         findViewById<EditText>(R.id.et_webdav_dir).setText(sp.getString(KEY_WEBDAV_DIR, "TapAccount") ?: "TapAccount")
@@ -1260,10 +1316,10 @@ class BackupActivity : AppCompatActivity() {
                 else -> getString(R.string.private_backup_legacy)
             }
             val (iconBackground, iconTint) = when (mode) {
-                "full" -> Color.parseColor("#EAF7EF") to Color.parseColor("#2E8B57")
-                "custom" -> Color.parseColor("#F3EEFF") to Color.parseColor("#7656C9")
-                "lite" -> Color.parseColor("#EAF1FF") to Color.parseColor("#4F6EDB")
-                else -> Color.parseColor("#F1F3F6") to Color.parseColor("#6F7B8D")
+                "full" -> getColor(R.color.income_soft) to getColor(R.color.income_color)
+                "custom" -> getColor(R.color.ai_accent_soft) to getColor(R.color.ai_accent)
+                "lite" -> getColor(R.color.surface_slot) to getColor(R.color.text_primary)
+                else -> getColor(R.color.surface_slot) to getColor(R.color.text_secondary)
             }
             row.findViewById<MaterialCardView>(R.id.card_backup_type_icon)
                 .setCardBackgroundColor(iconBackground)
@@ -1808,6 +1864,19 @@ class BackupActivity : AppCompatActivity() {
                 .setNegativeButton(R.string.cancel) { _, _ -> tempFile.delete() }
                 .create()
             dialog.setOnShowListener {
+                // 限制内容滚动区最大高度并应用底部导航栏留白，避免按钮贴底或最后一项被裁切
+                val scrollModules = view.findViewById<View>(R.id.scroll_restore_modules)
+                val maxScrollHeight = (resources.displayMetrics.heightPixels * 0.58f).toInt()
+                scrollModules?.post {
+                    if (scrollModules.height > maxScrollHeight) {
+                        scrollModules.layoutParams = scrollModules.layoutParams.apply {
+                            height = maxScrollHeight
+                        }
+                    }
+                }
+                dialog.window?.decorView?.let { decor ->
+                    EdgeToEdgeInsets.applyBottomNavPadding(decor)
+                }
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                     val plan = currentPlan()
                     if (!plan.requested.hasAnySelection()) {

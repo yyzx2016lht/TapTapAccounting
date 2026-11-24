@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/bg_stats_scope_sheet"
+    android:background="@drawable/bg_bottom_sheet"
     android:orientation="vertical">
 
     <androidx.constraintlayout.widget.ConstraintLayout
@@ -16,7 +16,7 @@
 
         <View
             android:id="@+id/drag_handle"
-            android:layout_width="34dp"
+            android:layout_width="36dp"
             android:layout_height="4dp"
             android:background="@drawable/bg_stats_sheet_handle"
             app:layout_constraintEnd_toEndOf="parent"
@@ -69,7 +69,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
-                android:background="@drawable/bg_stats_filter_section"
+                android:background="@drawable/bg_stats_filter_card"
                 android:orientation="vertical"
                 android:padding="14dp">
 
@@ -148,7 +148,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
-                android:background="@drawable/bg_stats_filter_section"
+                android:background="@drawable/bg_stats_filter_card"
                 android:orientation="vertical"
                 android:padding="14dp">
 
@@ -172,7 +172,7 @@
                         android:layout_width="0dp"
                         android:layout_height="42dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_stats_filter_field_rect"
+                        android:background="@drawable/bg_stats_field_box"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingStart="14dp"
@@ -208,7 +208,7 @@
                         android:layout_width="0dp"
                         android:layout_height="42dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_stats_filter_field_rect"
+                        android:background="@drawable/bg_stats_field_box"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingStart="14dp"
@@ -233,10 +233,61 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/layout_filter_category_section"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:background="@drawable/bg_stats_filter_card"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="分类筛选"
+                    android:textColor="@color/text_primary"
+                    android:textSize="15sp" />
+
+                <LinearLayout
+                    android:id="@+id/layout_filter_category_selector"
+                    android:layout_width="match_parent"
+                    android:layout_height="42dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_stats_field_box"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp">
+
+                    <TextView
+                        android:id="@+id/tv_filter_category_selector"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="全部分类"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14sp" />
+
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:layout_marginStart="8dp"
+                        android:src="@drawable/ic_chevron_right"
+                        app:tint="@color/text_tertiary" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/layout_filter_currency_section"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_stats_filter_section"
+                android:background="@drawable/bg_stats_filter_card"
                 android:orientation="vertical"
                 android:padding="14dp"
                 android:visibility="gone">
@@ -254,7 +305,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="42dp"
                     android:layout_marginTop="10dp"
-                    android:background="@drawable/bg_stats_filter_field_rect"
+                    android:background="@drawable/bg_stats_field_box"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
                     android:paddingStart="14dp"
@@ -285,9 +336,10 @@
     </ScrollView>
 
     <LinearLayout
+        android:id="@+id/layout_filter_bottom_actions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@android:color/white"
+        android:background="@color/surface_card"
         android:elevation="8dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"

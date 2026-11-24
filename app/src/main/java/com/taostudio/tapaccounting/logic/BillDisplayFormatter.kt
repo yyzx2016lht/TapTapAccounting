@@ -29,7 +29,7 @@ object BillDisplayFormatter {
         } else {
             normalizedBase.substringAfterLast("-").ifBlank { normalizedBase }
         }
-        return if (hasRefund) "退款：$base" else base
+        return if (hasRefund) "退款 · ${base.replace(" - ", "-")}" else base
     }
 
     fun resolvePrimarySecondaryText(
@@ -48,7 +48,7 @@ object BillDisplayFormatter {
             safeCategory to safeRemark
         }
         val secondary = when {
-            secondaryBase.isNotBlank() && safeSuffix.isNotBlank() -> "$secondaryBase | $safeSuffix"
+            secondaryBase.isNotBlank() && safeSuffix.isNotBlank() -> "$secondaryBase · $safeSuffix"
             secondaryBase.isNotBlank() -> secondaryBase
             safeSuffix.isNotBlank() -> safeSuffix
             else -> ""
@@ -87,7 +87,7 @@ object BillDisplayFormatter {
 
     fun buildRefundCategoryLabel(categoryName: String): String {
         val baseName = normalizeCategoryDisplayName(stripRefundPrefix(categoryName)).ifBlank { "未分类" }
-        return "退款：$baseName"
+        return "退款 · $baseName"
     }
 
     fun formatMoney(amount: Double, currency: String): String {
@@ -117,7 +117,9 @@ object BillDisplayFormatter {
         originalAmount: Double,
         currency: String
     ): CharSequence {
-        return "-${formatMoney(netAmount.coerceAtLeast(0.0), currency)}"
+        val text = formatMoney(netAmount.coerceAtLeast(0.0), currency)
+        // H-14: 零值退款不显示负号，避免出现 "-¥0.00"。
+        return if (netAmount > 0.0) "-$text" else text
     }
 
     fun buildRefundFlowRemark(baseRemark: String, refunds: List<Bill>): String {

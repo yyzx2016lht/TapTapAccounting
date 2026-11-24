@@ -3,7 +3,6 @@ package com.taostudio.tapaccounting
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -27,7 +26,6 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
     private lateinit var layoutAiStatusAction: View
     private lateinit var layoutAiStatusCaps: LinearLayout
     private lateinit var layoutAiSetupGuide: View
-    private var pendingSetupDialog = false
     private var refreshProviderCapabilities: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -36,17 +34,13 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.btn_back_ai_feature).setOnClickListener { finish() }
         setupAiFeatureSettings()
-        pendingSetupDialog = !Prefs.isAiConfigured(this)
+        // AI-03: 未配置 Key 时不再自动弹出阻塞式全屏弹窗，改由页内引导卡 +「立即配置」触发。
     }
 
     override fun onResume() {
         super.onResume()
         refreshAiStatusCard()
         refreshProviderCapabilities?.invoke()
-        if (pendingSetupDialog && !Prefs.isAiConfigured(this)) {
-            pendingSetupDialog = false
-            showProviderSetupDialog(cancelable = true)
-        }
     }
 
     private fun setupAiFeatureSettings() {
@@ -70,7 +64,6 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
             switchAiChatMode.performClick()
         }
 
-        Prefs.setShowAiChatEntry(this, false)
         findViewById<CompoundButton>(R.id.switch_local_rule_override)?.apply {
             val unifiedLocalRuleEnabled =
                 Prefs.isAiPromptCorrectionEnabled(this@AiFeatureSettingsActivity) ||
@@ -123,7 +116,7 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
             view.setBackgroundResource(
                 if (selected) R.drawable.bg_stats_segmented_selected else R.drawable.bg_stats_segmented_unselected
             )
-            view.setTextColor(Color.parseColor(if (selected) "#1A2744" else "#8F98A6"))
+            view.setTextColor(ContextCompat.getColor(this@AiFeatureSettingsActivity, if (selected) R.color.text_primary else R.color.text_secondary))
             view.paint.isFakeBoldText = selected
             view.isSelected = selected
         }
@@ -137,7 +130,7 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
                 layoutAsrModel.visibility = View.VISIBLE
                 if (LocalAsrService.isModelReady(this@AiFeatureSettingsActivity)) {
                     tvAsrModelStatus.text = getString(R.string.ai_page_asr_model_ready)
-                    tvAsrModelStatus.setTextColor(Color.parseColor("#5C6BC0"))
+                    tvAsrModelStatus.setTextColor(ContextCompat.getColor(this@AiFeatureSettingsActivity, R.color.ai_accent))
                     btnAsrModelAction.text = getString(R.string.delete_model)
                     btnAsrModelAction.setOnClickListener {
                         val dialog = AlertDialog.Builder(this@AiFeatureSettingsActivity)
@@ -165,7 +158,7 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
                     }
                 } else {
                     tvAsrModelStatus.text = getString(R.string.ai_page_asr_model_missing)
-                    tvAsrModelStatus.setTextColor(Color.parseColor("#9AA4B2"))
+                    tvAsrModelStatus.setTextColor(ContextCompat.getColor(this@AiFeatureSettingsActivity, R.color.text_tertiary))
                     btnAsrModelAction.text = getString(R.string.download_model)
                     btnAsrModelAction.setOnClickListener {
                         val dialog = AlertDialog.Builder(this@AiFeatureSettingsActivity)
@@ -178,7 +171,15 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
                             }
                             .setNeutralButton(R.string.local_import) { _, _ ->
                                 val intent = Intent(Intent.ACTION_GET_CONTENT).apply { type = "*/*" }
-                                startActivityForResult(intent, 2001)
+                                runCatching {
+                                    startActivityForResult(intent, 2001)
+                                }.onFailure {
+                                    android.widget.Toast.makeText(
+                                        this@AiFeatureSettingsActivity,
+                                        getString(R.string.file_picker_unavailable),
+                                        android.widget.Toast.LENGTH_SHORT
+                                    ).show()
+                                }
                             }
                             .setNegativeButton(R.string.cancel, null)
                             .create()
@@ -259,7 +260,7 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
                 tvScreenAccountingStatus.setTextColor(ContextCompat.getColor(this, R.color.settings_item_subtitle))
             } else {
                 tvScreenAccountingStatus.text = getString(R.string.ai_tile_screen_need_permission)
-                tvScreenAccountingStatus.setTextColor(Color.parseColor("#B26A00"))
+                tvScreenAccountingStatus.setTextColor(ContextCompat.getColor(this@AiFeatureSettingsActivity, R.color.warning_color))
             }
             updateScreenAccountingImageFlowVisibility()
         }
@@ -376,7 +377,7 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
             tvAiStatusKey.text = getString(R.string.ai_page_meta_fmt, model, masked)
             tvAiStatusBadge.text = getString(R.string.ai_page_badge_ready)
             tvAiStatusBadge.setBackgroundResource(R.drawable.bg_ai_pill_ok)
-            tvAiStatusBadge.setTextColor(Color.parseColor("#1E9A55"))
+            tvAiStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.success_color))
             layoutAiStatusAction.visibility = View.VISIBLE
             layoutAiSetupGuide.visibility = View.GONE
             layoutAiStatusCaps.visibility = View.VISIBLE
@@ -392,7 +393,7 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
             tvAiStatusKey.text = getString(R.string.ai_page_unconfigured_desc)
             tvAiStatusBadge.text = getString(R.string.ai_page_badge_unconfigured)
             tvAiStatusBadge.setBackgroundResource(R.drawable.bg_ai_pill_warn)
-            tvAiStatusBadge.setTextColor(Color.parseColor("#C77700"))
+            tvAiStatusBadge.setTextColor(ContextCompat.getColor(this, R.color.warning_color))
             layoutAiStatusAction.visibility = View.GONE
             layoutAiStatusCaps.visibility = View.GONE
             layoutAiSetupGuide.visibility = View.VISIBLE
@@ -413,7 +414,7 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
                     setTextColor(ContextCompat.getColor(context, R.color.brand_primary))
                 } else {
                     setBackgroundResource(R.drawable.bg_ai_chip_off)
-                    setTextColor(Color.parseColor("#B4BCC8"))
+                    setTextColor(ContextCompat.getColor(context, R.color.text_tertiary))
                     paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
                 }
             }
@@ -445,7 +446,7 @@ class AiFeatureSettingsActivity : AppCompatActivity() {
         val tvHint = TextView(this).apply {
             text = getString(R.string.config_key_dialog_hint)
             textSize = 13f
-            setTextColor(Color.parseColor("#9AA4B2"))
+            setTextColor(ContextCompat.getColor(this@AiFeatureSettingsActivity, R.color.text_tertiary))
             setPadding(0, 0, 0, 16)
         }
         val etPassword = EditText(this).apply {

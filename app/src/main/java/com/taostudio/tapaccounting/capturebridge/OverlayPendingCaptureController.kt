@@ -15,7 +15,6 @@ import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -86,7 +85,6 @@ class OverlayPendingCaptureController(
     private val tvSplitHint: TextView? = rootFloatingView.findViewById(R.id.tv_split_hint)
     private val btnSplitPreview: TextView? = rootFloatingView.findViewById(R.id.btn_split_preview)
     private val tvCategory: TextView? = rootFloatingView.findViewById(R.id.tv_category)
-    private val layoutCategory: View? = rootFloatingView.findViewById(R.id.layout_category)
     private val tvCategorySourceBadge: View? = rootFloatingView.findViewById(R.id.tv_category_source_badge)
     private val etRemark: EditText? = rootFloatingView.findViewById(R.id.et_remark)
     private val etAmount: EditText? = rootFloatingView.findViewById(R.id.et_amount)
@@ -138,8 +136,17 @@ class OverlayPendingCaptureController(
         btnSplitPreview?.setOnClickListener {
             triggerSplitPreview()
         }
-        layoutCategory?.setOnTouchListener { _, event ->
-            if (isSplitMode && event.action == MotionEvent.ACTION_UP) {
+        // 拆分模式下用原生点击钩子接管保存键/分类行：不吞 ACTION_UP，保留涟漪与 performClick。
+        formController.onSaveClickIntercept = {
+            if (isSplitMode) {
+                triggerSplitPreview()
+                true
+            } else {
+                false
+            }
+        }
+        formController.onCategoryClickIntercept = {
+            if (isSplitMode) {
                 Utils.toast(ctx, "已开启拆分记账，分类将在拆单预览中逐条设置")
                 val note = etRemark?.text?.toString()?.trim().orEmpty()
                 if (note.isNotBlank()) {
@@ -147,14 +154,6 @@ class OverlayPendingCaptureController(
                 } else {
                     etRemark?.requestFocus()
                 }
-                true
-            } else {
-                false
-            }
-        }
-        btnSave?.setOnTouchListener { _, event ->
-            if (isSplitMode && event.action == MotionEvent.ACTION_UP) {
-                triggerSplitPreview()
                 true
             } else {
                 false
@@ -212,8 +211,8 @@ class OverlayPendingCaptureController(
         formController.setOnRemarkChangedListener(null)
         formController.onImeClosed = null
         formController.setOnCategoryChangedListener(null)
-        layoutCategory?.setOnTouchListener(null)
-        btnSave?.setOnTouchListener(null)
+        formController.onSaveClickIntercept = null
+        formController.onCategoryClickIntercept = null
         noteSyncJobs.values.forEach { it.cancel() }
         scope.cancel()
     }
@@ -804,7 +803,7 @@ class OverlayPendingCaptureController(
 
         val categorizedCount = pendingItems.count { isBatchReadyItem(it) }
         val btnCommitAll = TextView(ctx).apply {
-            text = if (isBusy) "自动归类中…" else "✓ 一键入账 (${categorizedCount}笔)"
+            text = if (isBusy) "自动归类中…" else "✓ 全部入账 · ${categorizedCount} 笔"
             textSize = 13.5f
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
@@ -909,12 +908,12 @@ class OverlayPendingCaptureController(
         fun styleCatBadge(tv: TextView, cat: String?, source: String? = null) {
             if (item.id in splitItemIds) {
                 tv.text = "🔀 逐条分类"
-                tv.setTextColor(Color.parseColor("#2563EB"))
+                tv.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.ai_accent))
                 tv.background = rippleBg(
-                    fillColor = Color.parseColor("#EFF6FF"),
+                    fillColor = androidx.core.content.ContextCompat.getColor(ctx, R.color.ai_accent_soft),
                     radiusPx = dp(7),
                     strokeWidthPx = dp(1),
-                    strokeColor = Color.parseColor("#BFDBFE"),
+                    strokeColor = androidx.core.content.ContextCompat.getColor(ctx, R.color.ai_accent_border),
                 )
                 return
             }
@@ -953,7 +952,7 @@ class OverlayPendingCaptureController(
 
         midLine.addView(
             smallChipButton(
-                text = "细改",
+                text = "详细修改",
                 textColor = ctx.getColor(R.color.brand_primary_dark),
                 bgColor = ctx.getColor(R.color.brand_primary_soft),
             ) {
@@ -982,7 +981,7 @@ class OverlayPendingCaptureController(
 
         midLine.addView(
             smallChipButton(
-                text = "不计",
+                text = "跳过",
                 textColor = Color.parseColor("#DC2626"),
                 bgColor = Color.parseColor("#FEF2F2"),
             ) {
@@ -994,7 +993,7 @@ class OverlayPendingCaptureController(
         // 第三行：内联备注输入框（输入停止 280ms 后同步插件并实时回刷分类标签）
         val etNote = EditText(ctx).apply {
             setText(item.note.orEmpty())
-            hint = "写备注，命中关键词会自动归类"
+            hint = "补一句备注，自动归类"
             textSize = 13f
             setTextColor(Color.parseColor("#0F172A"))
             setHintTextColor(Color.parseColor("#94A3B8"))
@@ -1405,7 +1404,7 @@ class OverlayPendingCaptureController(
             it.id !in splitItemIds && isBatchReadyItem(it)
         }
         batchCommitButton?.apply {
-            text = if (isBusy) "自动归类并入账中…" else "✓ 一键入账 (${count}笔)"
+            text = if (isBusy) "自动归类并入账中…" else "✓ 全部入账 · ${count} 笔"
             isEnabled = !isBusy
         }
         batchSubHint?.text = if (pendingItems.isEmpty()) {
@@ -1463,7 +1462,7 @@ class OverlayPendingCaptureController(
     ) {
         if (index >= items.size) {
             if (addedCount > 0) {
-                Utils.toast(ctx, "已补 $addedCount 笔分类，可再次点“一键入账”")
+                Utils.toast(ctx, "已补 $addedCount 笔分类，可再次点「全部入账」")
             } else {
                 Utils.toast(ctx, "未补分类，缺分类账单仍保留待记")
             }

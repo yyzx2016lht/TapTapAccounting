@@ -1,6 +1,7 @@
 package com.taostudio.tapaccounting.ui.billdetail
 
 import android.content.Context
+import android.graphics.Color
 import android.os.SystemClock
 import android.view.LayoutInflater
 import android.view.View
@@ -10,6 +11,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.ui.activity.BillDetailActivity
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -51,7 +53,7 @@ class BillDetailSheetController(
         actions.attach(dismiss = { dialog.dismiss() }, recyclerView = request.listRecyclerView)
 
         dialog.setContentView(view)
-        configureSheet(dialog)
+        configureSheet(dialog, view)
         dialog.setOnDismissListener {
             if (activeSheet === dialog) {
                 activeSheet = null
@@ -69,13 +71,15 @@ class BillDetailSheetController(
         }
     }
 
-    private fun configureSheet(dialog: BottomSheetDialog) {
+    private fun configureSheet(dialog: BottomSheetDialog, contentView: View) {
         dialog.dismissWithAnimation = true
+        EdgeToEdgeInsets.prepareBottomSheetWindow(dialog.window, contentView)
         dialog.setOnShowListener { shown ->
             val sheetDialog = shown as? BottomSheetDialog ?: return@setOnShowListener
             val sheetView = sheetDialog
                 .findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
                 ?: return@setOnShowListener
+            sheetView.setBackgroundColor(Color.TRANSPARENT)
             val behavior = BottomSheetBehavior.from(sheetView)
             val maxHeight = (context.resources.displayMetrics.heightPixels * 0.88f).toInt()
             sheetView.post {
@@ -86,7 +90,6 @@ class BillDetailSheetController(
                     height = desiredHeight
                 }
                 sheetView.requestLayout()
-                behavior.peekHeight = desiredHeight
             }
             behavior.isFitToContents = true
             behavior.skipCollapsed = true

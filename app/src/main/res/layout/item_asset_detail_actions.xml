@@ -4,16 +4,20 @@
     android:layout_height="wrap_content"
     android:background="@drawable/bg_bill_group_single"
     android:orientation="vertical"
-    android:paddingHorizontal="12dp"
-    android:paddingVertical="10dp">
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp">
 
     <TextView
         android:id="@+id/tv_credit_cycle_summary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_search_box"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="7dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="7dp"
+        android:paddingBottom="7dp"
         android:textColor="@color/brand_primary"
         android:textSize="@dimen/text_size_13"
         android:visibility="gone" />
@@ -43,7 +47,8 @@
         android:background="@drawable/bg_search_box"
         android:gravity="center_vertical"
         android:minHeight="40dp"
-        android:paddingHorizontal="12dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
         android:text="@string/investment_manage_action"
         android:textColor="@color/brand_primary"
         android:textSize="@dimen/text_size_13"

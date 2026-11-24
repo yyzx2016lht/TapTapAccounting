@@ -45,7 +45,7 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="6dp"
         android:text="@string/your_name"
-        android:textColor="#666666"
+        android:textColor="@color/text_secondary"
         android:textSize="13sp" />
 
     <EditText
@@ -54,9 +54,10 @@
         android:layout_height="48dp"
         android:background="@drawable/bg_chat_input"
         android:hint="@string/hint_your_name"
-        android:paddingHorizontal="14dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
         android:singleLine="true"
-        android:textColor="#333333"
+        android:textColor="@color/text_primary"
         android:textSize="15sp" />
 
     <TextView
@@ -65,7 +66,7 @@
         android:layout_marginTop="14dp"
         android:layout_marginBottom="6dp"
         android:text="@string/avatar_subtitle"
-        android:textColor="#666666"
+        android:textColor="@color/text_secondary"
         android:textSize="13sp" />
 
     <EditText
@@ -74,9 +75,10 @@
         android:layout_height="48dp"
         android:background="@drawable/bg_chat_input"
         android:hint="@string/hint_avatar_subtitle"
-        android:paddingHorizontal="14dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
         android:singleLine="true"
-        android:textColor="#333333"
+        android:textColor="@color/text_primary"
         android:textSize="15sp" />
 
 </LinearLayout>

@@ -4,21 +4,22 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#F8F9FA">
+    android:background="@color/page_background">
 
     <!-- 顶部 Toolbar -->
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:background="#FFFFFF"
-        android:paddingHorizontal="16dp">
+        android:background="@color/surface_card"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp">
         <TextView
             android:id="@+id/btn_cancel"
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
             android:gravity="center"
             android:text="@string/cancel"
-            android:textColor="#666666"
+            android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_size_16" />
         <TextView
             android:id="@+id/tv_title"
@@ -26,7 +27,7 @@
             android:layout_height="wrap_content"
             android:layout_centerInParent="true"
             android:text="@string/edit_bill"
-            android:textColor="#333333"
+            android:textColor="@color/text_primary"
             android:textSize="@dimen/text_size_18"
             android:textStyle="bold" />
         <TextView
@@ -96,6 +97,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
+                app:cardBackgroundColor="@color/surface_card"
                 app:cardCornerRadius="12dp"
                 app:cardElevation="0dp">
                 <LinearLayout
@@ -108,7 +110,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="￥"
-                        android:textColor="#333333"
+                        android:textColor="@color/text_primary"
                         android:textSize="@dimen/text_size_24"
                         android:textStyle="bold" />
                     <EditText
@@ -119,7 +121,7 @@
                         android:hint="0.00"
                         android:inputType="numberDecimal"
                         android:paddingStart="8dp"
-                        android:textColor="#333333"
+                        android:textColor="@color/text_primary"
                         android:textSize="@dimen/text_size_32"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -129,6 +131,7 @@
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                app:cardBackgroundColor="@color/surface_card"
                 app:cardCornerRadius="12dp"
                 app:cardElevation="0dp">
                 <LinearLayout
@@ -146,26 +149,27 @@
                         android:background="?attr/selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="16dp">
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
                         <ImageView
                             android:layout_width="@dimen/icon_size_24"
                             android:layout_height="@dimen/icon_size_24"
                             android:src="@android:drawable/ic_menu_agenda"
-                            app:tint="#666666" />
+                            app:tint="@color/text_secondary" />
                         <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:layout_marginStart="12dp"
                             android:text="@string/select_category"
-                            android:textColor="#333333"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_14" />
                         <TextView
                             android:id="@+id/tv_category"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/uncategorized"
-                            android:textColor="#999999"
+                            android:textColor="@color/text_secondary"
                             android:textSize="@dimen/text_size_14" />
                         <!-- 收入模式下显示的"退款"切换标签 -->
                         <TextView
@@ -179,7 +183,7 @@
                             android:paddingTop="3dp"
                             android:paddingBottom="3dp"
                             android:text="@string/bill_refund"
-                            android:textColor="#E53935"
+                            android:textColor="@color/danger_color"
                             android:textSize="@dimen/text_size_14"
                             android:visibility="gone"
                             android:clickable="true"
@@ -191,8 +195,9 @@
                         android:id="@+id/line_refund_source"
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:background="#F5F5F5"
-                        android:layout_marginHorizontal="16dp"
+                        android:background="@color/divider_soft"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginEnd="16dp"
                         android:visibility="gone" />
                     <LinearLayout
                         android:id="@+id/layout_refund_source"
@@ -203,27 +208,28 @@
                         android:background="?attr/selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:visibility="gone">
                         <ImageView
                             android:layout_width="@dimen/icon_size_24"
                             android:layout_height="@dimen/icon_size_24"
                             android:src="@android:drawable/ic_menu_revert"
-                            app:tint="#E53935" />
+                            app:tint="@color/danger_color" />
                         <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:layout_marginStart="12dp"
                             android:text="@string/refund_source_bill"
-                            android:textColor="#333333"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_14" />
                         <TextView
                             android:id="@+id/tv_refund_source_bill"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/select_bill"
-                            android:textColor="#E53935"
+                            android:textColor="@color/danger_color"
                             android:textSize="@dimen/text_size_14" />
                         <!-- 取消退款标签 -->
                         <TextView
@@ -237,13 +243,13 @@
                             android:paddingTop="3dp"
                             android:paddingBottom="3dp"
                             android:text="@string/cancel_refund"
-                            android:textColor="#999999"
+                            android:textColor="@color/text_secondary"
                             android:textSize="@dimen/text_size_14"
                             android:clickable="true"
                             android:focusable="true"/>
                     </LinearLayout>
 
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#F5F5F5" android:layout_marginHorizontal="16dp" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/divider_soft" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" />
 
                     <!-- 账户/资产 -->
                     <LinearLayout
@@ -255,12 +261,13 @@
                         android:background="?attr/selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="16dp">
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
                         <ImageView
                             android:layout_width="@dimen/icon_size_24"
                             android:layout_height="@dimen/icon_size_24"
                             android:src="@android:drawable/ic_menu_manage"
-                            app:tint="#666666" />
+                            app:tint="@color/text_secondary" />
                         <TextView
                             android:id="@+id/tv_account_label"
                             android:layout_width="0dp"
@@ -268,14 +275,14 @@
                             android:layout_weight="1"
                             android:layout_marginStart="12dp"
                             android:text="@string/select_account"
-                            android:textColor="#333333"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_14" />
                         <TextView
                             android:id="@+id/tv_account"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/default_account"
-                            android:textColor="#999999"
+                            android:textColor="@color/text_secondary"
                             android:textSize="@dimen/text_size_14" />
                     </LinearLayout>
 
@@ -284,8 +291,9 @@
                         android:id="@+id/line_account_2"
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:background="#F5F5F5"
-                        android:layout_marginHorizontal="16dp"
+                        android:background="@color/divider_soft"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginEnd="16dp"
                         android:visibility="gone" />
                     <LinearLayout
                         android:id="@+id/layout_account_2"
@@ -296,13 +304,14 @@
                         android:background="?attr/selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:visibility="gone">
                         <ImageView
                             android:layout_width="@dimen/icon_size_24"
                             android:layout_height="@dimen/icon_size_24"
                             android:src="@android:drawable/ic_menu_manage"
-                            app:tint="#4CAF50" />
+                            app:tint="@color/income_color" />
                         <TextView
                             android:id="@+id/tv_account_2_label"
                             android:layout_width="0dp"
@@ -310,14 +319,14 @@
                             android:layout_weight="1"
                             android:layout_marginStart="12dp"
                             android:text="@string/to_account"
-                            android:textColor="#333333"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_14" />
                         <TextView
                             android:id="@+id/tv_account_2"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/select_to_account"
-                            android:textColor="#999999"
+                            android:textColor="@color/text_secondary"
                             android:textSize="@dimen/text_size_14" />
                     </LinearLayout>
 
@@ -326,8 +335,9 @@
                         android:id="@+id/line_fee"
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:background="#F5F5F5"
-                        android:layout_marginHorizontal="16dp"
+                        android:background="@color/divider_soft"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginEnd="16dp"
                         android:visibility="gone" />
                     <LinearLayout
                         android:id="@+id/layout_fee"
@@ -335,19 +345,20 @@
                         android:layout_height="56dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:visibility="gone">
                         <ImageView
                             android:layout_width="@dimen/icon_size_24"
                             android:layout_height="@dimen/icon_size_24"
                             android:src="@android:drawable/ic_menu_send"
-                            app:tint="#FF9800" />
+                            app:tint="@color/warning_color" />
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="12dp"
                             android:text="@string/fee"
-                            android:textColor="#333333"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_14" />
                         <EditText
                             android:id="@+id/et_fee"
@@ -359,11 +370,11 @@
                             android:gravity="end"
                             android:hint="0.00"
                             android:inputType="numberDecimal"
-                            android:textColor="#333333"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_14" />
                     </LinearLayout>
 
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#F5F5F5" android:layout_marginHorizontal="16dp" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/divider_soft" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" />
 
                     <!-- 时间日期 -->
                     <LinearLayout
@@ -375,30 +386,31 @@
                         android:background="?attr/selectableItemBackground"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="16dp">
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
                         <ImageView
                             android:layout_width="@dimen/icon_size_24"
                             android:layout_height="@dimen/icon_size_24"
                             android:src="@android:drawable/ic_menu_today"
-                            app:tint="#666666" />
+                            app:tint="@color/text_secondary" />
                         <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:layout_marginStart="12dp"
                             android:text="@string/select_time"
-                            android:textColor="#333333"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_14" />
                         <TextView
                             android:id="@+id/tv_time"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="2026-03-20 12:00"
-                            android:textColor="#999999"
+                            android:textColor="@color/text_secondary"
                             android:textSize="@dimen/text_size_14" />
                     </LinearLayout>
 
-                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="#F5F5F5" android:layout_marginHorizontal="16dp" />
+                    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/divider_soft" android:layout_marginStart="16dp" android:layout_marginEnd="16dp" />
 
                     <!-- 备注 -->
                     <LinearLayout
@@ -411,7 +423,7 @@
                             android:layout_width="@dimen/icon_size_24"
                             android:layout_height="@dimen/icon_size_24"
                             android:src="@android:drawable/ic_menu_edit"
-                            app:tint="#666666" />
+                            app:tint="@color/text_secondary" />
                         <EditText
                             android:id="@+id/et_remark"
                             android:layout_width="match_parent"
@@ -419,7 +431,7 @@
                             android:layout_marginStart="12dp"
                             android:background="@null"
                             android:hint="@string/hint_remark"
-                            android:textColor="#333333"
+                            android:textColor="@color/text_primary"
                             android:textSize="@dimen/text_size_14"
                             android:inputType="textNoSuggestions"
                             android:imeOptions="actionDone|flagNoExtractUi"

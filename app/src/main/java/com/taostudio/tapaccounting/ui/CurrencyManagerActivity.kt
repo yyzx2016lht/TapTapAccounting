@@ -12,6 +12,8 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.cardview.widget.CardView
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -22,12 +24,19 @@ import com.taostudio.tapaccounting.CurrencyData
 import com.taostudio.tapaccounting.CurrencyInfo
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.logic.CurrencyManager
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 
 class CurrencyManagerActivity : AppCompatActivity() {
 
     private companion object {
         /** 主币种：默认启用且不可取消。 */
         const val PRIMARY_CURRENCY = "CNY"
+        val COMMON_CURRENCY_PRIORITY = listOf(
+            "USD", "HKD", "JPY", "EUR", "GBP",
+            "TWD", "KRW", "SGD", "AUD", "CAD",
+            "MYR", "THB", "NZD", "CHF", "RUB", "INR"
+        ).withIndex().associate { (idx, code) -> code to idx }
     }
 
     private lateinit var rvList: RecyclerView
@@ -69,6 +78,7 @@ class CurrencyManagerActivity : AppCompatActivity() {
     }
 
     private fun initViews() {
+        findViewById<SecondaryPageHeaderView>(R.id.secondary_header).applyEdgeToEdge(window)
         findViewById<ImageView>(R.id.btn_back).setOnClickListener { finish() }
         findViewById<ImageView>(R.id.btn_header_action).setOnClickListener { openExchangeRatePage() }
         findViewById<View>(R.id.layout_rate_settings_entry).setOnClickListener { openExchangeRatePage() }
@@ -79,6 +89,7 @@ class CurrencyManagerActivity : AppCompatActivity() {
         layoutEmpty = findViewById(R.id.layout_empty)
         rvList = findViewById(R.id.rv_currency_list)
         rvList.layoutManager = LinearLayoutManager(this)
+        EdgeToEdgeInsets.applyBottomNavPadding(rvList)
 
         updateSummary()
         loadCurrenciesAsync()
@@ -118,10 +129,15 @@ class CurrencyManagerActivity : AppCompatActivity() {
         val selectedCount = enabledSet.size
         tvSelectedSummary.text = getString(R.string.enabled_currency_count, selectedCount)
         tvPageHint.text = if (selectedCount <= 1) {
-            getString(R.string.currency_default_hint)
+            "仅使用主币种 · 点击查看与调整汇率"
         } else {
-            getString(R.string.currency_hint_multi)
+            "点击查看与调整汇率"
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
     }
 
     private fun updateEmptyState(isEmpty: Boolean) {
@@ -149,8 +165,11 @@ class CurrencyManagerActivity : AppCompatActivity() {
         private var displayedList: List<CurrencyInfo> = sortList(originalList)
 
         private fun sortList(list: List<CurrencyInfo>): List<CurrencyInfo> {
-            return list.sortedWith(compareByDescending<CurrencyInfo> { enabledSet.contains(it.code) }
-                .thenBy { it.code })
+            return list.sortedWith(
+                compareByDescending<CurrencyInfo> { enabledSet.contains(it.code) }
+                    .thenBy { COMMON_CURRENCY_PRIORITY[it.code] ?: Int.MAX_VALUE }
+                    .thenBy { it.code }
+            )
         }
 
         fun filter(query: String) {
@@ -159,8 +178,7 @@ class CurrencyManagerActivity : AppCompatActivity() {
                 sortList(originalList)
             } else {
                 // When searching, we just show matches, but keeping checked ones visually checked
-                originalList.filter { it.matches(q) }
-                    .sortedWith(compareByDescending<CurrencyInfo> { enabledSet.contains(it.code) }.thenBy { it.code })
+                sortList(originalList.filter { it.matches(q) })
             }
             notifyDataSetChanged()
             updateEmptyState(displayedList.isEmpty())
@@ -168,6 +186,7 @@ class CurrencyManagerActivity : AppCompatActivity() {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
             val view = LayoutInflater.from(parent.context).inflate(R.layout.item_currency_select, parent, false)
+            (view as? CardView)?.setCardBackgroundColor(ContextCompat.getColor(parent.context, R.color.surface_card))
             return ViewHolder(view)
         }
 
@@ -187,10 +206,15 @@ class CurrencyManagerActivity : AppCompatActivity() {
             val tvPrimaryBadge: TextView = itemView.findViewById(R.id.tv_primary_badge)
 
             fun bind(item: CurrencyInfo) {
+                val ctx = itemView.context
                 tvFlag.text = item.flagEmoji
+                tvFlag.setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
                 tvCode.text = item.code
+                tvCode.setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
                 tvSymbol.text = item.symbol
+                tvSymbol.setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
                 tvName.text = "${item.nameZh} · ${item.countryZh}"
+                tvName.setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
 
                 val isChecked = enabledSet.contains(item.code)
                 cbSelect.isChecked = isChecked

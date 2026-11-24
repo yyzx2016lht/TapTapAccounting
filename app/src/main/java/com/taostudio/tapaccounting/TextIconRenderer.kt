@@ -31,19 +31,18 @@ object TextIconRenderer {
 
     /** 画布边长：与 assets 里主流图标（128×128）保持一致，缩放行为才完全一致。 */
     private const val SIZE = 128
-    private const val TEXT_COLOR = "#5C6BC0"
+    private const val TEXT_COLOR = "#18181B"
 
     /**
      * 字形外接盒高度占画布的比例。
      *
-     * 实测 assets 里 1132 张图标：墨迹高度占比中位数 100%、均值 90%
-     * （线性图标自身就画得比较满）。文字图标直接对齐中位数会顶到边缘，
-     * 取 0.82 时视觉重量与「宠物 / 快递 / 美妆」这批图标最接近。
+     * 取 0.64f（配合 0.78f 最大宽比）给圆形底徽章留出干净呼吸边距，
+     * 视觉重量与 1.8px 线性图标一致，避免在徽章中显得臃肿顶边。
      */
-    private const val HEIGHT_RATIO = 0.82f
+    private const val HEIGHT_RATIO = 0.64f
 
-    /** 横向最大占比，防止 "W""M" 这类宽字形顶到画布边缘。 */
-    private const val MAX_WIDTH_RATIO = 0.90f
+    /** 横向最大占比，防止 "W""M" 这类宽字形顶到画布或圆形徽章边缘。 */
+    private const val MAX_WIDTH_RATIO = 0.78f
 
     /** 用名称构造一个「首字图标」URL；没有可用字符时返回 null。 */
     fun urlFor(rawName: String?): String? {
@@ -96,7 +95,7 @@ object TextIconRenderer {
 
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.parseColor(TEXT_COLOR)
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = Typeface.DEFAULT_BOLD
             // 必须用 LEFT：下面的 x 已经用字形外接盒的 exactCenterX 做过居中补偿，
             // 若再用 CENTER，drawText 会把 x 当成「文字中心」再平移一次，
             // 结果整字左移半个字宽、左半截被裁掉（历史 bug）。

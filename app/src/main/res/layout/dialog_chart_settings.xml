@@ -8,7 +8,7 @@
     android:padding="16dp">
 
     <View
-        android:layout_width="42dp"
+        android:layout_width="36dp"
         android:layout_height="4dp"
         android:layout_gravity="center_horizontal"
         android:layout_marginBottom="12dp"
@@ -48,8 +48,10 @@
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="0dp"
-            android:paddingVertical="0dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:textSize="@dimen/text_size_11"
             android:text="@string/last_7_days" />
 
@@ -61,8 +63,10 @@
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="0dp"
-            android:paddingVertical="0dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:textSize="@dimen/text_size_11"
             android:text="@string/last_15_days" />
 
@@ -74,8 +78,10 @@
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="0dp"
-            android:paddingVertical="0dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:textSize="@dimen/text_size_11"
             android:text="@string/this_week" />
 
@@ -87,8 +93,10 @@
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="0dp"
-            android:paddingVertical="0dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:textSize="@dimen/text_size_11"
             android:text="@string/this_month" />
     </com.google.android.material.button.MaterialButtonToggleGroup>
@@ -117,8 +125,10 @@
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="0dp"
-            android:paddingVertical="0dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:textSize="@dimen/text_size_11"
             android:text="@string/expense_only" />
 
@@ -130,8 +140,10 @@
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="0dp"
-            android:paddingVertical="0dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:textSize="@dimen/text_size_11"
             android:text="@string/income_only" />
 
@@ -143,8 +155,10 @@
             android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
-            android:paddingHorizontal="0dp"
-            android:paddingVertical="0dp"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
             android:textSize="@dimen/text_size_11"
             android:text="@string/income_expense_compare" />
     </com.google.android.material.button.MaterialButtonToggleGroup>

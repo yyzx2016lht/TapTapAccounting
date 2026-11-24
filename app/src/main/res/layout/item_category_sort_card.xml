@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginTop="8dp"
@@ -39,7 +40,7 @@
             android:id="@+id/tv_sort_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="#232323"
+            android:textColor="@color/text_primary"
             android:textSize="17sp"
             android:textStyle="bold" />
 
@@ -48,25 +49,24 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="5dp"
-            android:textColor="#9A9A9A"
+            android:textColor="@color/text_secondary"
             android:textSize="12sp" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/tv_sort_drag"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
-        android:text="⋮⋮"
-        android:textColor="#B0B0B0"
-        android:textSize="16sp" />
+    <ImageView
+        android:id="@+id/iv_sort_drag"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:layout_marginStart="6dp"
+        android:contentDescription="@string/long_press_sort"
+        android:src="@drawable/ic_drag_handle"
+        app:tint="@color/text_tertiary" />
 
     <ImageView
         android:id="@+id/iv_sort_arrow"
         android:layout_width="18dp"
         android:layout_height="18dp"
         android:src="@drawable/ic_chevron_right"
-        android:tint="#B8B8B8" />
+        app:tint="@color/text_tertiary" />
 
 </LinearLayout>

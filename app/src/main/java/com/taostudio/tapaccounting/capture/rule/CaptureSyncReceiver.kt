@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.taostudio.tapaccounting.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -52,9 +53,9 @@ class CaptureSyncReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_PULL_RULES =
-            "com.taostudio.tapaccounting.action.CAPTURE_PULL_RULES"
+            "${BuildConfig.APPLICATION_ID}.action.CAPTURE_PULL_RULES"
         const val ACTION_PULL_LEGACY =
-            "com.taostudio.tapaccounting.action.CAPTURE_PULL_LEGACY"
+            "${BuildConfig.APPLICATION_ID}.action.CAPTURE_PULL_LEGACY"
         private const val TAG = "TapCaptureSync"
     }
 }

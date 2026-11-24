@@ -13,7 +13,7 @@
         android:id="@+id/tv_delete_book_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="#1F2937"
+        android:textColor="@color/text_primary"
         android:textSize="19sp"
         android:textStyle="bold" />
 
@@ -54,9 +54,10 @@
         android:background="@drawable/bg_delete_dialog_cancel_btn"
         android:gravity="center"
         android:minHeight="44dp"
-        android:paddingHorizontal="14dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
         android:text="@string/cancel"
-        android:textColor="#5A677C"
+        android:textColor="@color/text_secondary"
         android:textSize="14sp"
         android:textStyle="bold" />
 

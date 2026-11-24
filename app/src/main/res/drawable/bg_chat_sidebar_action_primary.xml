@@ -2,13 +2,13 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <solid android:color="@color/chat_ai_bubble_text" />
+            <solid android:color="@color/brand_primary_dark" />
             <corners android:radius="12dp" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#111827" />
+            <solid android:color="@color/brand_primary" />
             <corners android:radius="12dp" />
         </shape>
     </item>

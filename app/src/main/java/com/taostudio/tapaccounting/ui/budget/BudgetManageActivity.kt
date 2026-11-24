@@ -32,6 +32,7 @@ import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Budget
+import com.taostudio.tapaccounting.data.local.entity.Category
 import com.taostudio.tapaccounting.data.local.entity.SharedMember
 import com.taostudio.tapaccounting.data.repository.CategoryRepository
 import com.taostudio.tapaccounting.data.sync.SharedBudgetHooks
@@ -40,8 +41,11 @@ import com.taostudio.tapaccounting.logic.BudgetService
 import com.taostudio.tapaccounting.logic.BudgetCategoryOptions
 import com.taostudio.tapaccounting.logic.MemberBudgetAllocation
 import com.taostudio.tapaccounting.logic.SharedBudgetDisplayDefaultPolicy
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flatMapLatest
@@ -83,8 +87,10 @@ class BudgetManageActivity : AppCompatActivity() {
     private lateinit var rvBudgets: RecyclerView
     private lateinit var tvEmpty: TextView
     private lateinit var tvMonth: TextView
+    private lateinit var tvBook: TextView
     private lateinit var layoutSummary: View
     private lateinit var layoutSummaryEmpty: View
+    private lateinit var tvSummaryEmpty: TextView
     private lateinit var tvSummaryStatus: TextView
     private lateinit var tvSummaryAmount: TextView
     private lateinit var tvSummaryUsed: TextView
@@ -92,11 +98,15 @@ class BudgetManageActivity : AppCompatActivity() {
     private lateinit var tvSummaryRemaining: TextView
     private lateinit var tvSummaryDetail: TextView
     private lateinit var progressSummary: ProgressBar
+    private var aiAnalysisJob: Job? = null
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_budget_manage)
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this, decorFitsSystemWindows = false)
+        EdgeToEdgeInsets.applyTopStatusPadding(findViewById(R.id.budget_top_bar))
+        EdgeToEdgeInsets.applyBottomNavPadding(findViewById(R.id.nsv_budget_manage))
 
         findViewById<View>(R.id.btn_back)?.setOnClickListener { finish() }
 
@@ -113,8 +123,10 @@ class BudgetManageActivity : AppCompatActivity() {
         rvBudgets.layoutManager = LinearLayoutManager(this)
         tvEmpty = findViewById(R.id.tv_budget_empty)
         tvMonth = findViewById(R.id.tv_budget_month)
+        tvBook = findViewById(R.id.tv_budget_book)
         layoutSummary = findViewById(R.id.layout_budget_summary)
         layoutSummaryEmpty = findViewById(R.id.layout_budget_summary_empty)
+        tvSummaryEmpty = findViewById(R.id.tv_budget_summary_empty)
         tvSummaryStatus = findViewById(R.id.tv_budget_summary_status)
         tvSummaryAmount = findViewById(R.id.tv_budget_summary_amount)
         tvSummaryUsed = findViewById(R.id.tv_budget_summary_used)
@@ -127,7 +139,8 @@ class BudgetManageActivity : AppCompatActivity() {
         val btnAiBudget = findViewById<View>(R.id.btn_ai_budget)
         val btnAdd = findViewById<View>(R.id.btn_add_budget)
 
-        tvMonth.text = yearMonth
+        tvMonth.text = formatMonthLabel(yearMonth)
+        tvBook.text = currentBook.ifBlank { getString(R.string.all_books) }
         findViewById<View>(R.id.btn_prev_month).setOnClickListener { shiftMonth(-1) }
         findViewById<View>(R.id.btn_next_month).setOnClickListener { shiftMonth(1) }
         findViewById<View>(R.id.btn_budget_year).apply {
@@ -276,7 +289,25 @@ class BudgetManageActivity : AppCompatActivity() {
         yearMonthFlow.value = String.format(
             Locale.US, "%04d-%02d", calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1
         )
-        tvMonth.text = yearMonth
+        tvMonth.text = formatMonthLabel(yearMonth)
+    }
+
+    /** S-05: 月度预算页明确显示「YYYY 年 M 月预算」，而不是裸 "2026-03"。 */
+    private fun formatMonthLabel(raw: String): String {
+        val parts = raw.split('-')
+        if (parts.size < 2) return raw
+        val year = parts[0].toIntOrNull() ?: return raw
+        val month = parts[1].toIntOrNull() ?: return raw
+        return getString(R.string.budget_month_title_fmt, year, month)
+    }
+
+    /** 空态也带上年月，避免「这个月」指代不明。 */
+    private fun formatMonthEmptyLabel(raw: String): String {
+        val parts = raw.split('-')
+        if (parts.size < 2) return getString(R.string.budget_total_empty)
+        val year = parts[0].toIntOrNull() ?: return getString(R.string.budget_total_empty)
+        val month = parts[1].toIntOrNull() ?: return getString(R.string.budget_total_empty)
+        return getString(R.string.budget_total_empty_fmt, year, month)
     }
 
     private fun loadBudgets() {
@@ -301,6 +332,7 @@ class BudgetManageActivity : AppCompatActivity() {
         if (total == null) {
             layoutSummary.visibility = View.GONE
             layoutSummaryEmpty.visibility = View.VISIBLE
+            tvSummaryEmpty.text = formatMonthEmptyLabel(yearMonth)
             BudgetUi.bindPill(tvSummaryStatus, getString(R.string.budget_not_set_short), BudgetUi.neutralColor(this))
             return
         }
@@ -362,14 +394,25 @@ class BudgetManageActivity : AppCompatActivity() {
         }
     }
 
+    private fun prepareBottomSheet(dialog: BottomSheetDialog, contentView: View) {
+        dialog.setOnShowListener {
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+                ?.setBackgroundColor(Color.TRANSPARENT)
+            EdgeToEdgeInsets.prepareBottomSheetDialog(dialog.window, contentView)
+        }
+    }
+
     private fun showSuggestionDialog(suggestions: List<BudgetService.BudgetSuggestionPlan>) {
         val dialogView = layoutInflater.inflate(R.layout.dialog_budget_suggestions, null)
         val container = dialogView.findViewById<LinearLayout>(R.id.layout_budget_suggestions)
         val dialog = BottomSheetDialog(this)
+        dialogView.findViewById<View>(R.id.btn_budget_suggestion_close).setOnClickListener {
+            dialog.dismiss()
+        }
         suggestions.forEach { plan ->
-            val row = buildSuggestionRow(plan) {
+            val row = buildSuggestionRow(plan) { chosenAmount ->
                 showAddBudgetDialog(
-                    prefillAmount = plan.normalAmount,
+                    prefillAmount = chosenAmount,
                     forceTotalBudget = plan.categoryId == null,
                     preselectCategoryId = plan.categoryId
                 )
@@ -378,18 +421,19 @@ class BudgetManageActivity : AppCompatActivity() {
             container.addView(row)
         }
         dialog.setContentView(dialogView)
+        prepareBottomSheet(dialog, dialogView)
         dialog.show()
     }
 
     private fun buildSuggestionRow(
         plan: BudgetService.BudgetSuggestionPlan,
-        onApply: () -> Unit
+        onApply: (Double) -> Unit
     ): View {
         val context = this
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(12), dp(14), dp(12))
-            setBackgroundResource(R.drawable.bg_stats_metric_tile)
+            setBackgroundResource(R.drawable.bg_stats_entry_tile)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -398,45 +442,66 @@ class BudgetManageActivity : AppCompatActivity() {
         val name = plan.categoryName ?: getString(R.string.budget_monthly_total)
         row.addView(TextView(context).apply {
             text = name
-            setTextColor(Color.parseColor("#111827"))
+            setTextColor(getColor(R.color.text_primary))
             textSize = 15f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         })
         row.addView(TextView(context).apply {
-            text = getString(
-                R.string.budget_suggestion_amounts_fmt,
-                plan.conservativeAmount,
-                plan.normalAmount,
-                plan.looseAmount
-            )
-            setTextColor(Color.parseColor("#374151"))
-            textSize = 13f
-            setPadding(0, dp(6), 0, 0)
-        })
-        row.addView(TextView(context).apply {
-            text = getString(
-                R.string.budget_suggestion_reason_fmt,
-                plan.historyAverage,
-                plan.activeMonths,
-                plan.reason
-            )
-            setTextColor(Color.parseColor("#6B7280"))
+            text = "参考均值 ${BudgetUi.money(plan.historyAverage)} · 近 ${plan.activeMonths} 个活跃月支出"
+            setTextColor(getColor(R.color.text_secondary))
             textSize = 12f
             setPadding(0, dp(4), 0, 0)
         })
-        row.addView(MaterialButton(context).apply {
-            text = getString(R.string.budget_suggestion_apply_normal)
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            backgroundTintList = ColorStateList.valueOf(getColor(R.color.brand_primary))
-            cornerRadius = dp(10)
-            setPadding(0, 0, 0, 0)
+
+        val tiersRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(42)
+                LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(10) }
-            setOnClickListener { onApply() }
-        })
+        }
+
+        fun createTierButton(
+            label: String,
+            amount: Double,
+            primary: Boolean,
+            marginEndDp: Int
+        ): MaterialButton {
+            return MaterialButton(context).apply {
+                text = "$label\n${BudgetUi.money(amount)}"
+                textSize = 12f
+                isAllCaps = false
+                maxLines = 2
+                setLineSpacing(dp(2).toFloat(), 1.0f)
+                setTextColor(if (primary) Color.WHITE else getColor(R.color.text_primary))
+                backgroundTintList = ColorStateList.valueOf(
+                    getColor(if (primary) R.color.brand_primary else R.color.surface_card)
+                )
+                if (!primary) {
+                    strokeColor = ColorStateList.valueOf(getColor(R.color.card_stroke))
+                    strokeWidth = dp(1)
+                }
+                cornerRadius = dp(10)
+                insetTop = 0
+                insetBottom = 0
+                minimumHeight = 0
+                minHeight = 0
+                setPadding(dp(6), dp(8), dp(6), dp(8))
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                ).apply {
+                    if (marginEndDp > 0) marginEnd = dp(8)
+                }
+                setOnClickListener { onApply(amount) }
+            }
+        }
+
+        tiersRow.addView(createTierButton("保守", plan.conservativeAmount, primary = false, marginEndDp = 8))
+        tiersRow.addView(createTierButton("正常", plan.normalAmount, primary = true, marginEndDp = 8))
+        tiersRow.addView(createTierButton("宽松", plan.looseAmount, primary = false, marginEndDp = 0))
+        row.addView(tiersRow)
         return row
     }
 
@@ -445,20 +510,67 @@ class BudgetManageActivity : AppCompatActivity() {
             Toast.makeText(this, getString(R.string.budget_ai_no_key), Toast.LENGTH_SHORT).show()
             return
         }
-        lifecycleScope.launch {
-            Toast.makeText(this@BudgetManageActivity, getString(R.string.budget_ai_loading), Toast.LENGTH_SHORT).show()
-            val result = runCatching {
-                val prompt = withContext(Dispatchers.IO) { buildBudgetAiPrompt() }
-                withContext(Dispatchers.IO) { AIService.simpleChat(this@BudgetManageActivity, prompt) }
-            }
-            result.onSuccess { content ->
-                showAiBudgetResult(content)
-            }.onFailure { error ->
-                Toast.makeText(
-                    this@BudgetManageActivity,
-                    getString(R.string.budget_ai_failed, error.message ?: error.javaClass.simpleName),
-                    Toast.LENGTH_LONG
-                ).show()
+        if (aiAnalysisJob?.isActive == true) return
+
+        val density = resources.displayMetrics.density
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                (24 * density).toInt(),
+                (20 * density).toInt(),
+                (24 * density).toInt(),
+                (8 * density).toInt()
+            )
+        }
+        panel.addView(ProgressBar(this).apply {
+            isIndeterminate = true
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { gravity = android.view.Gravity.CENTER_HORIZONTAL }
+        })
+        panel.addView(TextView(this).apply {
+            text = getString(R.string.budget_ai_loading)
+            setTextColor(getColor(R.color.text_secondary))
+            textSize = 13f
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            setPadding(0, (12 * density).toInt(), 0, 0)
+        })
+
+        val loadingDialog = AlertDialog.Builder(this)
+            .setTitle(getString(R.string.budget_tool_ai_desc))
+            .setView(panel)
+            .setNegativeButton(getString(R.string.cancel)) { _, _ -> aiAnalysisJob?.cancel() }
+            .setCancelable(true)
+            .create()
+        loadingDialog.setOnCancelListener { aiAnalysisJob?.cancel() }
+
+        aiAnalysisJob = lifecycleScope.launch {
+            loadingDialog.show()
+            try {
+                val result = runCatching {
+                    val (prompt, expenseCategories) = withContext(Dispatchers.IO) {
+                        val db = AppDatabase.getDatabase(this@BudgetManageActivity)
+                        val categories = CategoryRepository(db.categoryDao()).getCategoriesListByType(0)
+                        buildBudgetAiPrompt() to categories
+                    }
+                    val content = withContext(Dispatchers.IO) {
+                        AIService.simpleChat(this@BudgetManageActivity, prompt)
+                    }
+                    content to expenseCategories
+                }
+                result.onSuccess { (content, expenseCategories) ->
+                    showAiBudgetResult(content, expenseCategories)
+                }.onFailure { error ->
+                    if (error is CancellationException) throw error
+                    Toast.makeText(
+                        this@BudgetManageActivity,
+                        getString(R.string.budget_ai_failed, error.message ?: error.javaClass.simpleName),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } finally {
+                runCatching { loadingDialog.dismiss() }
             }
         }
     }
@@ -499,7 +611,7 @@ ${suggestionLines.ifBlank { "无" }}
 """.trimIndent()
     }
 
-    private fun showAiBudgetResult(rawContent: String) {
+    private fun showAiBudgetResult(rawContent: String, expenseCategories: List<Category>) {
         val dialogView = layoutInflater.inflate(R.layout.dialog_budget_ai_result, null)
         val dialog = BottomSheetDialog(this)
         val parsed = parseBudgetAiResult(rawContent)
@@ -509,18 +621,19 @@ ${suggestionLines.ifBlank { "无" }}
         val insights = dialogView.findViewById<LinearLayout>(R.id.layout_budget_ai_insights)
         val drafts = dialogView.findViewById<LinearLayout>(R.id.layout_budget_ai_drafts)
 
-        tvRisk.text = when (parsed.riskLevel) {
+        val riskLabel = when (parsed.riskLevel) {
             "exceeded" -> getString(R.string.budget_ai_risk_exceeded)
             "warning" -> getString(R.string.budget_ai_risk_warning)
             else -> getString(R.string.budget_ai_risk_normal)
         }
-        tvRisk.setTextColor(
+        val riskColor = getColor(
             when (parsed.riskLevel) {
-                "exceeded" -> Color.parseColor("#E35D5D")
-                "warning" -> Color.parseColor("#E58A00")
-                else -> Color.parseColor("#2E9D55")
+                "exceeded" -> R.color.expense_color
+                "warning" -> R.color.warning_color
+                else -> R.color.income_color
             }
         )
+        BudgetUi.bindPill(tvRisk, riskLabel, riskColor)
         tvSummary.text = parsed.summary
         tvDaily.text = parsed.dailySuggestion
         if (parsed.insights.isNotEmpty()) {
@@ -529,13 +642,192 @@ ${suggestionLines.ifBlank { "无" }}
         }
         if (parsed.drafts.isNotEmpty()) {
             addSectionTitle(drafts, getString(R.string.budget_ai_section_drafts))
+            val totalLabel = getString(R.string.budget_monthly_total)
+            val categoryOptions = BudgetCategoryOptions.build(totalLabel, expenseCategories)
             parsed.drafts.forEach { draft ->
-                addBullet(drafts, "${draft.name} ¥${String.format(Locale.getDefault(), "%.0f", draft.amount)} · ${draft.reason}")
+                val isTotal = draft.name == totalLabel || draft.name == "总预算"
+                val matchedOption = if (isTotal) {
+                    null
+                } else {
+                    categoryOptions.firstOrNull { opt ->
+                        opt.categoryId != null && (
+                            opt.label.equals(draft.name, ignoreCase = true) ||
+                                opt.label.substringAfterLast(" - ").equals(draft.name, ignoreCase = true)
+                            )
+                    }
+                }
+                drafts.addView(
+                    buildAiDraftCard(
+                        draft = draft,
+                        isTotal = isTotal,
+                        matchedOption = matchedOption,
+                        onFill = {
+                            dialog.dismiss()
+                            showAddBudgetDialog(
+                                prefillAmount = draft.amount,
+                                forceTotalBudget = isTotal,
+                                preselectCategoryId = matchedOption?.categoryId
+                            )
+                        },
+                        onQuickSave = { button ->
+                            saveAiDraftDirectly(
+                                draft = draft,
+                                isTotal = isTotal,
+                                categoryId = matchedOption?.categoryId,
+                                categoryName = matchedOption?.label,
+                                button = button
+                            )
+                        }
+                    )
+                )
             }
         }
         dialogView.findViewById<View>(R.id.btn_budget_ai_close).setOnClickListener { dialog.dismiss() }
         dialog.setContentView(dialogView)
+        prepareBottomSheet(dialog, dialogView)
         dialog.show()
+    }
+
+    private fun buildAiDraftCard(
+        draft: BudgetAiDraft,
+        isTotal: Boolean,
+        matchedOption: com.taostudio.tapaccounting.logic.BudgetCategoryOption?,
+        onFill: () -> Unit,
+        onQuickSave: (MaterialButton) -> Unit
+    ): View {
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_stats_entry_tile)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(this).apply {
+            text = draft.name
+            setTextColor(getColor(R.color.text_primary))
+            textSize = 14f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        header.addView(TextView(this).apply {
+            text = BudgetUi.money(draft.amount)
+            setTextColor(getColor(R.color.brand_primary))
+            textSize = 14f
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        card.addView(header)
+        card.addView(TextView(this).apply {
+            text = draft.reason
+            setTextColor(getColor(R.color.text_secondary))
+            textSize = 12f
+            setPadding(0, dp(4), 0, 0)
+        })
+
+        val actionsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.END
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+
+        val btnFill = MaterialButton(this).apply {
+            text = "填入调整"
+            textSize = 12f
+            isAllCaps = false
+            setTextColor(getColor(R.color.text_primary))
+            backgroundTintList = ColorStateList.valueOf(getColor(R.color.surface_card))
+            strokeColor = ColorStateList.valueOf(getColor(R.color.card_stroke))
+            strokeWidth = dp(1)
+            cornerRadius = dp(8)
+            insetTop = 0
+            insetBottom = 0
+            minimumHeight = 0
+            minHeight = 0
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                if (isTotal || matchedOption != null) marginEnd = dp(8)
+            }
+            setOnClickListener { onFill() }
+        }
+        actionsRow.addView(btnFill)
+
+        if (isTotal || matchedOption != null) {
+            val btnSave = MaterialButton(this).apply {
+                text = "直接保存"
+                textSize = 12f
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                backgroundTintList = ColorStateList.valueOf(getColor(R.color.brand_primary))
+                cornerRadius = dp(8)
+                insetTop = 0
+                insetBottom = 0
+                minimumHeight = 0
+                minHeight = 0
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                setOnClickListener { onQuickSave(this) }
+            }
+            actionsRow.addView(btnSave)
+        }
+        card.addView(actionsRow)
+        return card
+    }
+
+    private fun saveAiDraftDirectly(
+        draft: BudgetAiDraft,
+        isTotal: Boolean,
+        categoryId: Long?,
+        categoryName: String?,
+        button: MaterialButton
+    ) {
+        button.isEnabled = false
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val db = AppDatabase.getDatabase(this@BudgetManageActivity)
+                    val now = System.currentTimeMillis()
+                    SharedBudgetHooks.save(
+                        db,
+                        Budget(
+                            bookId = db.bookDao().resolveOrCreateId(currentBook),
+                            bookName = currentBook,
+                            categoryId = if (isTotal) null else categoryId,
+                            categoryName = if (isTotal) null else categoryName,
+                            yearMonth = yearMonth,
+                            amount = draft.amount,
+                            createdAt = now,
+                            updatedAt = now,
+                            memberBudgetAllocations = null
+                        )
+                    )
+                }
+                loadBudgets()
+                button.text = "已保存"
+                button.backgroundTintList = ColorStateList.valueOf(getColor(R.color.income_color))
+                Toast.makeText(
+                    this@BudgetManageActivity,
+                    "已保存 ${draft.name} 预算",
+                    Toast.LENGTH_SHORT
+                ).show()
+            } catch (_: Exception) {
+                button.isEnabled = true
+                Toast.makeText(
+                    this@BudgetManageActivity,
+                    getString(R.string.save_failed),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
     }
 
     private data class BudgetAiDraft(val name: String, val amount: Double, val reason: String)
@@ -611,7 +903,7 @@ ${suggestionLines.ifBlank { "无" }}
     private fun addSectionTitle(container: LinearLayout, text: String) {
         container.addView(TextView(this).apply {
             this.text = text
-            setTextColor(Color.parseColor("#111827"))
+            setTextColor(getColor(R.color.text_primary))
             textSize = 14f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setPadding(0, 0, 0, dp(6))
@@ -621,7 +913,7 @@ ${suggestionLines.ifBlank { "无" }}
     private fun addBullet(container: LinearLayout, text: String) {
         container.addView(TextView(this).apply {
             this.text = "· $text"
-            setTextColor(Color.parseColor("#4B5563"))
+            setTextColor(getColor(R.color.text_secondary))
             textSize = 13f
             setPadding(0, dp(2), 0, dp(4))
             setLineSpacing(dp(2).toFloat(), 1.0f)
@@ -694,6 +986,7 @@ ${suggestionLines.ifBlank { "无" }}
 
             val dialog = BottomSheetDialog(this@BudgetManageActivity)
             dialog.setContentView(dialogView)
+            prepareBottomSheet(dialog, dialogView)
             dialogView.findViewById<View>(R.id.btn_budget_cancel).setOnClickListener { dialog.dismiss() }
             val saveButton = dialogView.findViewById<View>(R.id.btn_budget_save)
             saveButton.setOnClickListener {
@@ -777,6 +1070,7 @@ ${suggestionLines.ifBlank { "无" }}
 
             val dialog = BottomSheetDialog(this@BudgetManageActivity)
             dialog.setContentView(dialogView)
+            prepareBottomSheet(dialog, dialogView)
             dialogView.findViewById<View>(R.id.btn_budget_cancel).setOnClickListener { dialog.dismiss() }
             val saveButton = dialogView.findViewById<View>(R.id.btn_budget_save)
             saveButton.setOnClickListener {
@@ -849,7 +1143,7 @@ ${suggestionLines.ifBlank { "无" }}
             }
             row.addView(TextView(this).apply {
                 text = member.resolvedName()
-                setTextColor(Color.parseColor("#4B5563"))
+                setTextColor(getColor(R.color.text_secondary))
                 textSize = 13f
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
@@ -857,11 +1151,12 @@ ${suggestionLines.ifBlank { "无" }}
             row.addView(EditText(this).apply {
                 tag = memberBudgetInputTag(member.memberId)
                 layoutParams = LinearLayout.LayoutParams(dp(132), dp(44))
-                setBackgroundColor(Color.WHITE)
+                setBackgroundResource(R.drawable.bg_stats_field_box)
                 hint = getString(R.string.budget_member_amount_hint)
                 inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
                 setPadding(dp(10), 0, dp(10), 0)
-                setTextColor(Color.parseColor("#111827"))
+                setTextColor(getColor(R.color.text_primary))
+                setHintTextColor(getColor(R.color.text_hint))
                 textSize = 15f
                 allocations[member.memberId]?.let { setText(editableAmount(it)) }
             })
@@ -897,10 +1192,10 @@ ${suggestionLines.ifBlank { "无" }}
         else String.format(Locale.US, "%.2f", amount)
 
     private fun showDeleteDialog(budget: Budget) {
-        AlertDialog.Builder(ContextThemeWrapper(this, R.style.Theme_TapAccounting))
+        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, R.style.Theme_TapAccounting))
             .setTitle(getString(R.string.budget_delete))
             .setMessage(getString(R.string.budget_delete_confirm, budget.categoryName ?: getString(R.string.budget_monthly_total)))
-            .setPositiveButton(getString(R.string.rule_learn_confirm)) { _, _ ->
+            .setPositiveButton(getString(R.string.delete)) { _, _ ->
                 lifecycleScope.launch {
                     withContext(Dispatchers.IO) {
                         val db = AppDatabase.getDatabase(this@BudgetManageActivity)
@@ -910,6 +1205,11 @@ ${suggestionLines.ifBlank { "无" }}
                 }
             }
             .setNegativeButton(getString(R.string.rule_learn_cancel), null)
-            .show()
+            .create()
+        com.taostudio.tapaccounting.ui.dialog.OverlayDialogs.showPageCenterDialog(
+            dialog = dialog,
+            ctx = this,
+            isDanger = true
+        )
     }
 }

@@ -54,7 +54,7 @@ object TransferConfirmSheet {
             text = if (isRepayment) "确认还款" else "确认转账"
             textSize = 17f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(ctx))
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(14))
         })
@@ -83,17 +83,17 @@ object TransferConfirmSheet {
                     isClickable = true
                     isFocusable = true
                     background = CaptureUi.rippleBg(
-                        fillColor = if (isToRow && missingToAsset) CaptureUi.WARNING_SOFT else CaptureUi.BG_SUBTLE,
+                        fillColor = if (isToRow && missingToAsset) CaptureUi.warningSoft(ctx) else CaptureUi.bgSubtle(ctx),
                         radiusPx = dp(8),
                         strokeWidthPx = dp(1),
-                        strokeColor = if (isToRow && missingToAsset) CaptureUi.WARNING_BORDER else CaptureUi.BORDER,
+                        strokeColor = if (isToRow && missingToAsset) CaptureUi.warningBorder(ctx) else CaptureUi.border(ctx),
                     )
                 }
             }
             row.addView(TextView(ctx).apply {
                 text = label
                 textSize = 13f
-                setTextColor(CaptureUi.TEXT_MUTED)
+                setTextColor(CaptureUi.textMuted(ctx))
                 width = dp(48)
             })
             val valueView = TextView(ctx).apply {
@@ -101,7 +101,7 @@ object TransferConfirmSheet {
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(
-                    if (isToRow && missingToAsset) CaptureUi.WARNING else CaptureUi.TEXT_PRIMARY
+                    if (isToRow && missingToAsset) CaptureUi.warning(ctx) else CaptureUi.textPrimary(ctx)
                 )
                 maxLines = 2
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -145,7 +145,7 @@ object TransferConfirmSheet {
             container.addView(TextView(ctx).apply {
                 text = if (isRepayment) "转入信用卡缺失，点「还款到」一行选择，选完回到本面板确认。" else "转入账户缺失，点「到」一行选择，选完回到本面板确认。"
                 textSize = 12f
-                setTextColor(CaptureUi.WARNING)
+                setTextColor(CaptureUi.warning(ctx))
                 setPadding(0, dp(6), 0, dp(2))
             })
         }
@@ -159,15 +159,15 @@ object TransferConfirmSheet {
         val btnCancel = dialogButton(
             ctx = ctx,
             text = "取消",
-            textColor = CaptureUi.TEXT_SECONDARY,
-            bgColor = CaptureUi.BG_SUBTLE,
-            strokeColor = CaptureUi.BORDER,
+            textColor = CaptureUi.textSecondary(ctx),
+            bgColor = CaptureUi.bgSubtle(ctx),
+            strokeColor = CaptureUi.border(ctx),
         ) { dialogRef[0]?.dismiss() }
         val btnPrimary = dialogButton(
             ctx = ctx,
             text = if (missingToAsset) "选择转入账户" else "确认入账",
-            textColor = Color.WHITE,
-            bgColor = if (missingToAsset) CaptureUi.WARNING else CaptureUi.BRAND,
+            textColor = CaptureUi.onBrand(ctx),
+            bgColor = if (missingToAsset) CaptureUi.aiTeal(ctx) else CaptureUi.brand(ctx),
         ) {
             if (missingToAsset) {
                 dialogRef[0]?.dismiss()

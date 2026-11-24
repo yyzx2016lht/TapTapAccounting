@@ -6,7 +6,6 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewConfiguration
 import android.view.ViewParent
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -16,7 +15,6 @@ import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.taostudio.tapaccounting.BookAccountManager
 import com.taostudio.tapaccounting.R
-import kotlin.math.abs
 
 class BookAccountAdapter(
     private val onItemClick: (String) -> Unit,
@@ -173,28 +171,18 @@ class BookAccountAdapter(
 
     inner class BookViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val foreground: View = itemView.findViewById(R.id.layout_foreground)
+        private val vColorDot: View? = itemView.findViewById(R.id.v_book_item_dot)
         private val layoutText: View = itemView.findViewById(R.id.layout_book_text)
         private val tvName: TextView = itemView.findViewById(R.id.tv_book_name)
         private val tvSummary: TextView = itemView.findViewById(R.id.tv_book_summary)
         private val etName: EditText = itemView.findViewById(R.id.et_book_name)
         private val tvDefaultTag: TextView = itemView.findViewById(R.id.tv_book_default_tag)
-        private val ivSelected: TextView = itemView.findViewById(R.id.iv_book_selected)
         private val btnSetDefaultInline: TextView = itemView.findViewById(R.id.btn_book_set_default_inline)
         private val btnManage: ImageView = itemView.findViewById(R.id.btn_book_manage)
 
-        private val slop = ViewConfiguration.get(itemView.context).scaledTouchSlop
-        private val actionsWidthPx = 60f * itemView.resources.displayMetrics.density
-
-        private var downX = 0f
-        private var downY = 0f
-        private var startTx = 0f
-        private var dragging = false
-        private var movedBeyondTapSlop = false
-        private var longPressRunnable: Runnable? = null
-        private var dragStartedByLongPress = false
-
         init {
-            foreground.setOnTouchListener { _, ev -> onForegroundTouch(ev) }
+            // 管理钮 ⋮ 常驻右侧，左滑露底已废弃：行触摸只保留原生 click / long-click，
+            // 不再拦截 MOVE、不再抢占 RecyclerView / DrawerLayout 的滚动。
             foreground.setOnClickListener {
                 val pos = adapterPosition
                 if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
@@ -207,6 +195,15 @@ class BookAccountAdapter(
 
                 closeSwipeActions()
                 onItemClick(items[pos])
+            }
+            foreground.setOnLongClickListener {
+                val pos = adapterPosition
+                if (pos == RecyclerView.NO_POSITION || editingPosition == pos) return@setOnLongClickListener false
+                if (!isDraggablePosition(pos)) return@setOnLongClickListener false
+                closeSwipeActions()
+                foreground.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                onStartDrag(this)
+                true
             }
 
             btnManage.setOnClickListener {
@@ -243,140 +240,12 @@ class BookAccountAdapter(
             }
         }
 
-        private fun onForegroundTouch(ev: MotionEvent): Boolean {
-            val pos = adapterPosition
-            if (pos == RecyclerView.NO_POSITION || editingPosition == pos) return false
-
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = ev.rawX
-                    downY = ev.rawY
-                    startTx = foreground.translationX
-                    dragging = false
-                    movedBeyondTapSlop = false
-                    dragStartedByLongPress = false
-                    if (openedPosition != RecyclerView.NO_POSITION && openedPosition != pos) {
-                        val old = openedPosition
-                        openedPosition = RecyclerView.NO_POSITION
-                        notifyItemChanged(old)
-                    }
-                    longPressRunnable?.let { foreground.removeCallbacks(it) }
-                    if (isDraggablePosition(pos)) {
-                        val runnable = Runnable {
-                            val currentPos = adapterPosition
-                            if (currentPos == RecyclerView.NO_POSITION || !isDraggablePosition(currentPos)) return@Runnable
-                            if (editingPosition == currentPos || movedBeyondTapSlop || dragging) return@Runnable
-                            dragStartedByLongPress = true
-                            closeSwipeActions()
-                            foreground.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                            itemView.parent?.requestDisallowInterceptTouchEvent(false)
-                            onStartDrag(this)
-                        }
-                        longPressRunnable = runnable
-                        foreground.postDelayed(runnable, ViewConfiguration.getLongPressTimeout().toLong())
-                    }
-                    // 提前告知父容器不要拦截，确保 MOVE 能持续送达
-                    requestAncestorsDisallowIntercept(true)
-                    return true
-                }
-
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = ev.rawX - downX
-                    val dy = ev.rawY - downY
-                    if (abs(dx) > slop || abs(dy) > slop) {
-                        movedBeyondTapSlop = true
-                        longPressRunnable?.let {
-                            foreground.removeCallbacks(it)
-                            longPressRunnable = null
-                        }
-                    }
-                    if (dragStartedByLongPress) {
-                        // 长按进入排序后，事件交还给 RecyclerView + ItemTouchHelper 处理拖拽
-                        requestAncestorsDisallowIntercept(false)
-                        return false
-                    }
-                    if (!dragging) {
-                        when {
-                            abs(dx) > slop && abs(dx) > abs(dy) -> {
-                                if (!isManageablePosition(pos)) {
-                                    requestAncestorsDisallowIntercept(false)
-                                    return false
-                                }
-                                // 确认横向拖动
-                                dragging = true
-                            }
-                            abs(dy) > slop -> {
-                                // 确认纵向滚动，释放拦截权，让 RecyclerView/NestedScrollView 接管
-                                dragging = false
-                                requestAncestorsDisallowIntercept(false)
-                                return false
-                            }
-                        }
-                    }
-                    if (dragging) {
-                        // 向左滑（dx < 0）露出右侧管理按钮，translationX 范围 [-actionsWidthPx, 0]
-                        val tx = (startTx + dx).coerceIn(-actionsWidthPx, 0f)
-                        foreground.translationX = tx
-                        return true
-                    }
-                    return true
-                }
-
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    longPressRunnable?.let {
-                        foreground.removeCallbacks(it)
-                        longPressRunnable = null
-                    }
-                    requestAncestorsDisallowIntercept(false)
-                    if (dragStartedByLongPress) {
-                        dragStartedByLongPress = false
-                        return false
-                    }
-                    if (dragging) {
-                        settleSwipe(pos)
-                        dragging = false
-                        return true
-                    }
-                    if (ev.actionMasked == MotionEvent.ACTION_UP) {
-                        val dx = ev.rawX - downX
-                        val dy = ev.rawY - downY
-                        val isTap = !movedBeyondTapSlop && abs(dx) <= slop && abs(dy) <= slop
-                        if (isTap) {
-                            foreground.performClick()
-                        }
-                        return true
-                    }
-                }
-            }
-            return false
-        }
-
         private fun requestAncestorsDisallowIntercept(disallow: Boolean) {
             var parent: ViewParent? = itemView.parent
             while (parent != null) {
                 parent.requestDisallowInterceptTouchEvent(disallow)
                 parent = (parent as? View)?.parent
             }
-        }
-
-        private fun settleSwipe(pos: Int) {
-            if (!isManageablePosition(pos)) {
-                foreground.animate().translationX(0f).setDuration(180L).start()
-                return
-            }
-            // 向左滑超过40%则弹出，否则回弹；向右滑时关闭
-            val shouldOpen = foreground.translationX < -actionsWidthPx * 0.4f
-            val target = if (shouldOpen) -actionsWidthPx else 0f
-            if (shouldOpen) {
-                val old = openedPosition
-                openedPosition = pos
-                if (old != RecyclerView.NO_POSITION && old != pos) {
-                    notifyItemChanged(old)
-                }
-            } else if (openedPosition == pos) {
-                openedPosition = RecyclerView.NO_POSITION
-            }
-            foreground.animate().translationX(target).setDuration(180L).start()
         }
 
         fun commitInlineRename() {
@@ -418,7 +287,7 @@ class BookAccountAdapter(
             foreground.animate().cancel()
             tvName.text = when {
                 isAllBook -> BookAccountManager.ALL_BOOK
-                isCollapsedGroup -> "${if (collapsedGroupExpanded) "▾" else "▸"} ${BookAccountManager.COLLAPSED_BOOK_GROUP}  ${collapsedBooks.size}"
+                isCollapsedGroup -> "${BookAccountManager.COLLAPSED_BOOK_GROUP} · ${collapsedBooks.size}${if (collapsedGroupExpanded) "（展开）" else ""}"
                 isDefaultBook -> defaultBook
                 else -> name
             }
@@ -428,17 +297,25 @@ class BookAccountAdapter(
                 foreground.paddingRight,
                 foreground.paddingBottom
             )
-            foreground.translationX = if (opened) -actionsWidthPx else 0f
+            foreground.translationX = 0f
             foreground.setBackgroundResource(if (selected) R.drawable.bg_book_item_selected else R.drawable.bg_book_item_normal)
-            ivSelected.visibility = if (selected) View.VISIBLE else View.GONE
 
+            val ctx = itemView.context
             if (isAllBook || isCollapsedGroup) {
-                tvName.setTextColor(android.graphics.Color.parseColor("#8E9CAF"))
-                btnManage.isEnabled = false
-                btnManage.alpha = 0.35f
+                vColorDot?.visibility = View.GONE
+                tvName.setTextColor(ctx.getColor(R.color.text_secondary))
+                btnManage.visibility = View.GONE
             } else {
-                tvName.setTextColor(android.graphics.Color.parseColor(if (isCollapsedBook) "#6E7D94" else "#333333"))
-                btnManage.isEnabled = true
+                vColorDot?.visibility = View.VISIBLE
+                vColorDot?.background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(BookAccountManager.getBookColor(ctx, normalized))
+                }
+                tvName.setTextColor(
+                    ctx.getColor(if (isCollapsedBook) R.color.text_secondary else R.color.text_primary)
+                )
+                btnManage.visibility = if (editing) View.GONE else View.VISIBLE
+                btnManage.isEnabled = !editing
                 btnManage.alpha = 1f
             }
             btnManage.contentDescription = "manage"

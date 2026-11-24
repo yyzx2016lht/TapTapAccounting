@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_overlay_accounting_panel"
@@ -9,16 +10,15 @@
     android:paddingEnd="@dimen/dialog_content_padding"
     android:paddingBottom="14dp">
 
-    <TextView
+    <ImageView
         android:layout_width="48dp"
         android:layout_height="48dp"
         android:layout_gravity="center_horizontal"
         android:background="@drawable/bg_shared_invite_success"
-        android:gravity="center"
-        android:text="✓"
-        android:textColor="@color/shared_dialog_success"
-        android:textSize="24sp"
-        android:textStyle="bold" />
+        android:contentDescription="@null"
+        android:padding="12dp"
+        android:src="@drawable/ic_check"
+        app:tint="@color/shared_dialog_success" />
 
     <TextView
         android:id="@+id/tv_shared_invite_title"
@@ -77,7 +77,8 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginVertical="11dp"
+            android:layout_marginTop="11dp"
+            android:layout_marginBottom="11dp"
             android:background="@color/shared_dialog_summary_divider" />
 
         <LinearLayout
@@ -108,7 +109,8 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:layout_marginVertical="11dp"
+            android:layout_marginTop="11dp"
+            android:layout_marginBottom="11dp"
             android:background="@color/shared_dialog_summary_divider" />
 
         <LinearLayout
@@ -193,7 +195,7 @@
         android:layout_width="match_parent"
         android:layout_height="40dp"
         android:layout_marginTop="6dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:background="@drawable/bg_ripple_pill"
         android:gravity="center"
         android:text="完成"
         android:textColor="@color/dialog_subtitle"

@@ -19,7 +19,7 @@
             android:id="@+id/iv_ai_profile_avatar"
             android:layout_width="96dp"
             android:layout_height="96dp"
-            android:scaleType="centerCrop"
+            android:scaleType="fitCenter"
             android:src="@drawable/ic_ai_default_avatar"
             android:background="@drawable/bg_circle_gray"
             android:clipToOutline="true" />
@@ -40,7 +40,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:text="@string/tap_avatar_change"
-        android:textColor="#999999"
+        android:textColor="@color/text_tertiary"
         android:textSize="12sp"
         android:layout_marginBottom="20dp" />
 
@@ -49,7 +49,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/ai_name"
-        android:textColor="#666666"
+        android:textColor="@color/text_secondary"
         android:textSize="13sp"
         android:layout_marginBottom="6dp" />
 
@@ -57,11 +57,13 @@
         android:id="@+id/et_ai_profile_name"
         android:layout_width="match_parent"
         android:layout_height="48dp"
-        android:background="@drawable/bg_chat_input"
+        android:background="@drawable/bg_ai_input_field"
         android:hint="@string/hint_ai_name"
-        android:paddingHorizontal="14dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
         android:singleLine="true"
-        android:textColor="#333333"
+        android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_hint"
         android:textSize="15sp" />
 
     <TextView
@@ -70,20 +72,23 @@
         android:layout_marginTop="16dp"
         android:layout_marginBottom="6dp"
         android:text="@string/ai_identity"
-        android:textColor="#666666"
+        android:textColor="@color/text_secondary"
         android:textSize="13sp" />
 
     <EditText
         android:id="@+id/et_ai_profile_identity"
         android:layout_width="match_parent"
         android:layout_height="80dp"
-        android:background="@drawable/bg_chat_input"
+        android:background="@drawable/bg_ai_input_field"
         android:gravity="top"
         android:hint="@string/edit_ai_profile_hint"
         android:inputType="textMultiLine"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="10dp"
-        android:textColor="#333333"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp"
+        android:textColor="@color/text_primary"
+        android:textColorHint="@color/text_hint"
         android:textSize="15sp" />
 
 </LinearLayout>

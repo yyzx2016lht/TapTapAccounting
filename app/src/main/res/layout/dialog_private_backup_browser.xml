@@ -12,8 +12,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/private_backup_browser_title"
-        android:textColor="#1A2744"
-        android:textSize="21sp"
+        android:textColor="@color/text_primary"
+        android:textSize="20sp"
         android:textStyle="bold" />
 
     <TextView
@@ -21,7 +21,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="5dp"
         android:text="@string/private_backup_browser_subtitle"
-        android:textColor="#7C8798"
+        android:textColor="@color/text_secondary"
         android:textSize="13sp" />
 
     <LinearLayout
@@ -36,7 +36,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textColor="#4B5E7A"
+            android:textColor="@color/text_secondary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -44,7 +44,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/private_backup_list_hint"
-            android:textColor="#9AA4B2"
+            android:textColor="@color/text_tertiary"
             android:textSize="11sp" />
     </LinearLayout>
 

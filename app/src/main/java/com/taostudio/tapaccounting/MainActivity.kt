@@ -5,7 +5,9 @@ import android.content.Context
 import android.os.Bundle
 import android.content.Intent
 import android.content.ClipboardManager
+import android.graphics.Typeface
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -35,13 +37,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
-import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.snackbar.Snackbar
 import com.taostudio.tapaccounting.logic.BillEntryDefaults
 import com.taostudio.tapaccounting.ui.main.SharedYearMonthSession
 import com.taostudio.tapaccounting.ui.common.AddBillEntrySheetLauncher
 import com.taostudio.tapaccounting.ui.common.BillUndoController
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.common.UiMotion
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import com.taostudio.tapaccounting.ui.main.home.HomeFragment
@@ -200,11 +201,14 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_OPEN_TAB_INDEX = "open_tab_index"
     }
 
-    private var fabApp: FloatingActionButton? = null
-    private var bottomNavigationView: BottomNavigationView? = null
+    private var fabApp: View? = null
+    private var floatingBottomBar: View? = null
+    private var navCapsule: View? = null
+    private var tabContainers: List<View> = emptyList()
+    private var tabIcons: List<ImageView> = emptyList()
+    private var tabLabels: List<TextView> = emptyList()
     private lateinit var swipeContainer: SwipeFrameLayout
-    private var bottomNavBasePaddingBottom = 0
-    private var fabBaseBottomMargin = 0
+    private var bottomBarBasePaddingBottom = 0
     private var navBarBottomInset = 0
     /** 首页多选时收起底栏，让操作栏贴底（对齐资产详情全屏体验）。 */
     private var homeMultiSelectChromeActive = false
@@ -260,22 +264,44 @@ class MainActivity : AppCompatActivity() {
         }
 
         setContentView(R.layout.activity_main)
+        EdgeToEdgeInsets.applySurfaceStatusBar(window)
         RecentTasksHelper.ensureTaskVisible(this)
         KeepAliveDiagnostics.logSnapshot(this, "main-onCreate")
 
-        bottomNavigationView = findViewById(R.id.bottom_navigation)
+        floatingBottomBar = findViewById(R.id.layout_floating_bottom_bar)
+        navCapsule = findViewById(R.id.bottom_navigation)
         fabApp = findViewById(R.id.fab_add)
         swipeContainer = findViewById(R.id.fragment_container)
-        bottomNavBasePaddingBottom = bottomNavigationView?.paddingBottom ?: 0
-        fabBaseBottomMargin =
-            (fabApp?.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
+        tabContainers = listOf(
+            findViewById(R.id.tab_home),
+            findViewById(R.id.tab_stats),
+            findViewById(R.id.tab_assets),
+            findViewById(R.id.tab_profile)
+        )
+        tabIcons = listOf(
+            findViewById(R.id.iv_tab_home),
+            findViewById(R.id.iv_tab_stats),
+            findViewById(R.id.iv_tab_assets),
+            findViewById(R.id.iv_tab_profile)
+        )
+        tabLabels = listOf(
+            findViewById(R.id.tv_tab_home),
+            findViewById(R.id.tv_tab_stats),
+            findViewById(R.id.tv_tab_assets),
+            findViewById(R.id.tv_tab_profile)
+        )
+        bottomBarBasePaddingBottom = floatingBottomBar?.paddingBottom ?: 0
         setupMainWindowInsets()
+        setupNavMotion()
         refreshBottomNavigationTabs(ensureValidSelection = false)
 
         minFlingVelocity = ViewConfiguration.get(this).scaledMinimumFlingVelocity
 
         if (savedInstanceState == null) {
             currentTabIndex = resolveRequestedTabIndex(intent) ?: 0
+            if (!isTabVisible(currentTabIndex)) {
+                currentTabIndex = 0
+            }
             // 一次性 add 全部 4 个 Fragment，hide 非当前的，永不 replace
             val tx = supportFragmentManager.beginTransaction()
             for (i in tabIds.indices) {
@@ -285,7 +311,7 @@ class MainActivity : AppCompatActivity() {
                 if (i != currentTabIndex) tx.hide(f)
             }
             tx.commitNowAllowingStateLoss()
-            bottomNavigationView?.selectedItemId = tabIds[currentTabIndex]
+            updateCapsuleSelection(currentTabIndex)
             updateFabVisibility()
 
             // 预加载首页数据：直接获取 ViewModel 并启动数据查询（比 Fragment.onViewCreated 早很多）
@@ -321,18 +347,11 @@ class MainActivity : AppCompatActivity() {
                 }
                 tx.commitNowAllowingStateLoss()
             }
-            bottomNavigationView?.selectedItemId = tabIds.getOrElse(currentTabIndex) { R.id.nav_home }
+            updateCapsuleSelection(currentTabIndex)
             fabApp?.post { updateFabVisibility() }
         }
 
-    // BottomNav 点击切换：统一走 switchTab，保持与滑动动画一致
-        bottomNavigationView?.setOnItemSelectedListener { item ->
-            val newIndex = tabIds.indexOf(item.itemId)
-            if (newIndex < 0 || newIndex == currentTabIndex) return@setOnItemSelectedListener true
-            val dir = if (newIndex > currentTabIndex) 1 else -1
-            switchTab(newIndex, dir, fromSwipe = false)
-            true
-        }
+        rebindBottomNav()
 
     // 滑动开始：预加载下一页（show 但不 replace），与当前页并排摆放
         swipeContainer.onSwipeStart = { dir, rawX, rawY ->
@@ -408,6 +427,7 @@ class MainActivity : AppCompatActivity() {
 
                 // 目标页始终贴在当前页对侧，形成并排跟手
                 peekView?.translationX = if (swipeDir > 0) clampedDx + w else clampedDx - w
+                syncNavPillToSwipe(progress)
             }
         }
 
@@ -429,21 +449,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         fabApp?.setOnClickListener {
+            triggerAddEntry()
+        }
+        fabApp?.setOnLongClickListener { view ->
+            view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
             if (Prefs.getAiEntryMode(this) == Prefs.AI_ENTRY_MODE_CHAT) {
-                startActivity(
-                    Intent(this, ChatActivity::class.java)
-                        .putExtra(
-                            ChatActivity.EXTRA_SOURCE_BOOK,
-                            BookAccountManager.getSelectedBook(this)
-                        )
-                        .putExtra(
-                            ChatActivity.EXTRA_MODE,
-                            ChatActivity.MODE_ACCOUNTING
-                        )
-                )
-            } else {
                 showAddBillBottomSheet()
+            } else {
+                openAiChatEntry()
             }
+            true
         }
 
     // 若已开启敲击，则在启动时拉起悬浮服务
@@ -678,7 +693,7 @@ class MainActivity : AppCompatActivity() {
         refreshBottomNavigationTabs()
         swipeContainer.post {
             RecurringDuePromptController.maybeShow(this)
-            RecurringSuggestionNotice.maybeShow(this, bottomNavigationView)
+            RecurringSuggestionNotice.maybeShow(this, floatingBottomBar)
             BillUndoController.consumePending(findViewById(android.R.id.content)) {
                 refreshTransactionsAfterUndo()
             }
@@ -722,98 +737,143 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    private fun updateFabVisibility() {
-        val fab = fabApp ?: return
-        if (currentTabIndex == 0) {
-            val homeVisible = (tabFragments.getOrNull(0) as? HomeFragment)?.shouldShowMainFab() ?: true
-            if (homeVisible) {
-                fab.show()
-            } else {
-                fab.hide()
-            }
+    fun triggerAddEntry() {
+        if (Prefs.getAiEntryMode(this) == Prefs.AI_ENTRY_MODE_CHAT) {
+            openAiChatEntry()
         } else {
-            fab.hide()
+            showAddBillBottomSheet()
+        }
+    }
+
+    private fun openAiChatEntry() {
+        startActivity(
+            Intent(this, ChatActivity::class.java)
+                .putExtra(
+                    ChatActivity.EXTRA_SOURCE_BOOK,
+                    BookAccountManager.getSelectedBook(this)
+                )
+                .putExtra(
+                    ChatActivity.EXTRA_MODE,
+                    ChatActivity.MODE_ACCOUNTING
+                )
+        )
+    }
+
+    private fun updateFabVisibility() {
+        updateFloatingBottomBarVisibilityByDrawerState()
+    }
+
+    fun updateFloatingBottomBarVisibilityByDrawerState() {
+        val bar = floatingBottomBar ?: return
+        val homeFrag = tabFragments.getOrNull(0) as? HomeFragment
+        val drawerOpen = currentTabIndex == 0 && (homeFrag?.isBookDrawerOpen() == true)
+        val shouldHide = homeMultiSelectChromeActive || drawerOpen
+        val slide = (bar.height.takeIf { it > 0 } ?: (84f * resources.displayMetrics.density).toInt()).toFloat()
+        if (shouldHide) {
+            if (bar.visibility != View.VISIBLE && bar.alpha <= 0.01f) return
+            bar.animate().cancel()
+            bar.animate()
+                .translationY(slide)
+                .alpha(0f)
+                .setDuration(180L)
+                .setInterpolator(UiMotion.EXIT_EASING)
+                .withEndAction {
+                    val stillOpen = currentTabIndex == 0 && ((tabFragments.getOrNull(0) as? HomeFragment)?.isBookDrawerOpen() == true)
+                    if (homeMultiSelectChromeActive || stillOpen) {
+                        bar.visibility = View.INVISIBLE
+                    }
+                }
+                .start()
+            return
+        }
+        if (bar.visibility == View.VISIBLE && bar.alpha >= 0.99f && bar.translationY == 0f) return
+        bar.animate().cancel()
+        if (bar.visibility != View.VISIBLE) {
+            bar.visibility = View.VISIBLE
+            bar.alpha = 0f
+            bar.translationY = slide
+        }
+        bar.animate()
+            .translationY(0f)
+            .alpha(1f)
+            .setDuration(200L)
+            .setInterpolator(UiMotion.STANDARD_EASING)
+            .start()
+    }
+
+    fun setFloatingBottomBarDrawerProgress(slideOffset: Float) {
+        val bar = floatingBottomBar ?: return
+        if (homeMultiSelectChromeActive) {
+            bar.visibility = View.INVISIBLE
+            return
+        }
+        val clamped = slideOffset.coerceIn(0f, 1f)
+        if (clamped <= 0f) {
+            bar.visibility = View.VISIBLE
+            bar.alpha = 1f
+            bar.translationY = 0f
+            return
+        }
+        bar.visibility = View.VISIBLE
+        bar.alpha = 1f - clamped
+        val slide = (bar.height.takeIf { it > 0 } ?: (84f * resources.displayMetrics.density).toInt())
+        bar.translationY = slide * clamped
+        if (clamped >= 0.999f) {
+            bar.visibility = View.INVISIBLE
         }
     }
 
     private fun setupMainWindowInsets() {
-        val bottomNav = bottomNavigationView ?: return
-        ViewCompat.setOnApplyWindowInsetsListener(bottomNav) { view, insets ->
+        val bar = floatingBottomBar ?: return
+        ViewCompat.setOnApplyWindowInsetsListener(bar) { view, insets ->
             navBarBottomInset = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            view.updatePadding(bottom = bottomNavBasePaddingBottom + navBarBottomInset)
-            updateMainBottomOffsets()
+            val targetBottom = bottomBarBasePaddingBottom + navBarBottomInset
+            if (view.paddingBottom != targetBottom) {
+                view.updatePadding(bottom = targetBottom)
+            }
             insets
         }
-        bottomNav.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            updateMainBottomOffsets()
-        }
-        ViewCompat.requestApplyInsets(bottomNav)
-    }
-
-    private fun updateMainBottomOffsets() {
-        val bottomNav = bottomNavigationView ?: return
-        val bottomNavHeight = bottomNav.height.takeIf { it > 0 } ?: return
-        // fragment 容器始终为底栏预留固定高度，多选进/出都不再改它——
-        // 容器尺寸一变，RecyclerView 就会重排、滚动位置被压缩，列表会“整体上移一下”。
-        // 多选操作栏已移到 Activity 层（activity_main.xml），贴底与它无关。
-        val containerLp = swipeContainer.layoutParams as? ViewGroup.MarginLayoutParams
-        if (containerLp != null && containerLp.bottomMargin != bottomNavHeight) {
-            containerLp.bottomMargin = bottomNavHeight
-            swipeContainer.layoutParams = containerLp
-        }
-        val fab = fabApp ?: return
-        val fabLp = fab.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-        val spacingAboveNav = (24f * resources.displayMetrics.density).toInt()
-        val desiredMargin = bottomNavHeight + spacingAboveNav
-        if (fabLp.bottomMargin != desiredMargin) {
-            fabLp.bottomMargin = desiredMargin.coerceAtLeast(fabBaseBottomMargin + navBarBottomInset)
-            fab.layoutParams = fabLp
-        }
+        ViewCompat.requestApplyInsets(bar)
     }
 
     /**
-     * 首页进入/退出多选时调用：只负责 BottomNavigation 的收起/归位。
-     *
-     * 多选操作栏已放到 Activity 层（activity_main.xml 的 layout_multi_select_actions），
-     * 它本来就贴在屏幕最底边，所以**完全不需要调整 home fragment 容器的大小**。
-     * 这是退出观感的关键：容器尺寸不变 → RecyclerView 不重排、滚动位置不被压缩 →
-     * 列表不会在动画结束时“整体上移一下”，手感与资产详情页（那边没有底栏、从不重排）一致。
+     * 首页进入/退出多选时调用：收起/归位悬浮底栏，让多选操作栏贴底。
      */
     fun setHomeMultiSelectChrome(active: Boolean) {
         if (homeMultiSelectChromeActive == active) return
         homeMultiSelectChromeActive = active
-        val bottomNav = bottomNavigationView ?: return
-        bottomNav.animate().cancel()
+        val bar = floatingBottomBar ?: return
+        bar.animate().cancel()
         if (active) {
-            val slide = (bottomNav.height.takeIf { it > 0 } ?: bottomNav.measuredHeight)
+            val slide = (bar.height.takeIf { it > 0 } ?: bar.measuredHeight)
                 .toFloat()
                 .coerceAtLeast(1f)
-            if (bottomNav.visibility != View.VISIBLE) {
-                bottomNav.visibility = View.VISIBLE
+            if (bar.visibility != View.VISIBLE) {
+                bar.visibility = View.VISIBLE
             }
-            bottomNav.animate()
+            bar.animate()
                 .translationY(slide)
                 .alpha(0f)
                 .setDuration(UiMotion.NORMAL)
                 .setInterpolator(UiMotion.EXIT_EASING)
                 .withEndAction {
                     if (homeMultiSelectChromeActive) {
-                        bottomNav.visibility = View.INVISIBLE
-                        bottomNav.translationY = slide
-                        bottomNav.alpha = 0f
+                        bar.visibility = View.INVISIBLE
+                        bar.translationY = slide
+                        bar.alpha = 0f
                     }
                 }
                 .start()
         } else {
-            bottomNav.visibility = View.VISIBLE
-            val slide = (bottomNav.height.takeIf { it > 0 } ?: bottomNav.measuredHeight)
+            bar.visibility = View.VISIBLE
+            val slide = (bar.height.takeIf { it > 0 } ?: bar.measuredHeight)
                 .toFloat()
                 .coerceAtLeast(1f)
-            if (bottomNav.translationY == 0f && bottomNav.alpha >= 0.99f) {
-                bottomNav.translationY = slide
-                bottomNav.alpha = 0f
+            if (bar.translationY == 0f && bar.alpha >= 0.99f) {
+                bar.translationY = slide
+                bar.alpha = 0f
             }
-            bottomNav.animate()
+            bar.animate()
                 .translationY(0f)
                 .alpha(1f)
                 .setDuration(UiMotion.NORMAL)
@@ -842,7 +902,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun refreshBottomNavigationTabs(ensureValidSelection: Boolean = true) {
-        bottomNavigationView?.menu?.findItem(R.id.nav_assets)?.isVisible = Prefs.isAssetFeatureEnabled(this)
+        tabContainers.getOrNull(2)?.visibility =
+            if (Prefs.isAssetFeatureEnabled(this)) View.VISIBLE else View.GONE
         if (ensureValidSelection && !isTabVisible(currentTabIndex)) {
             currentTabIndex = 0
             val tx = supportFragmentManager.beginTransaction()
@@ -853,8 +914,148 @@ class MainActivity : AppCompatActivity() {
             }
             tx.commitNowAllowingStateLoss()
         }
-        bottomNavigationView?.selectedItemId = tabIds[currentTabIndex]
+        updateCapsuleSelection(currentTabIndex, animate = false)
+        navCapsule?.post { movePillTo(currentTabIndex, animate = false) }
         updateFabVisibility()
+    }
+
+    private fun updateCapsuleSelection(selectedIndex: Int, animate: Boolean = false) {
+        val selectedColor = getColor(R.color.nav_item_selected)
+        val unselectedColor = getColor(R.color.nav_item_unselected)
+        tabLabels.forEachIndexed { idx, label ->
+            label.setTypeface(null, if (idx == selectedIndex) Typeface.BOLD else Typeface.NORMAL)
+        }
+        val targets = IntArray(tabContainers.size) { if (it == selectedIndex) selectedColor else unselectedColor }
+        tabColorAnimator?.cancel()
+        movePillTo(selectedIndex, animate)
+        if (!animate) {
+            targets.forEachIndexed { i, c -> applyTabColor(i, c) }
+            return
+        }
+        val from = tabColors.copyOf()
+        val evaluator = android.animation.ArgbEvaluator()
+        tabColorAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 260L
+            interpolator = navPillInterpolator
+            addUpdateListener { va ->
+                val f = va.animatedValue as Float
+                targets.forEachIndexed { i, c ->
+                    val start = if (from[i] == 0) c else from[i]
+                    applyTabColor(i, evaluator.evaluate(f, start, c) as Int)
+                }
+            }
+            start()
+        }
+        tabIcons.getOrNull(selectedIndex)?.let { icon ->
+            ValueAnimator.ofFloat(0.90f, 1.06f, 1.0f).apply {
+                duration = 220L
+                addUpdateListener {
+                    val s = it.animatedValue as Float
+                    icon.scaleX = s
+                    icon.scaleY = s
+                }
+                start()
+            }
+        }
+        navHaptic(navCapsule)
+    }
+
+    private val navPillInterpolator = android.view.animation.PathInterpolator(0.22f, 1f, 0.36f, 1f)
+    private var navPill: View? = null
+    private var pillAnimator: ValueAnimator? = null
+    private var tabColorAnimator: ValueAnimator? = null
+    private var pillLeft = 0f
+    private var pillWidth = 0f
+    private var tabColors = IntArray(4)
+
+    private fun navHaptic(view: View?) {
+        try {
+            view?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun applyTabColor(idx: Int, color: Int) {
+        tabIcons.getOrNull(idx)?.setColorFilter(color)
+        tabLabels.getOrNull(idx)?.setTextColor(color)
+        if (idx in tabColors.indices) tabColors[idx] = color
+    }
+
+    private fun setNavPill(left: Float, width: Float) {
+        val pill = navPill ?: return
+        pillLeft = left
+        pillWidth = width
+        val w = width.toInt().coerceAtLeast(0)
+        val lp = pill.layoutParams
+        if (lp.width != w) {
+            lp.width = w
+            pill.layoutParams = lp
+        }
+        pill.translationX = left
+    }
+
+    private fun movePillTo(idx: Int, animate: Boolean) {
+        val target = tabContainers.getOrNull(idx) ?: return
+        if (navPill == null || target.width == 0) return
+        pillAnimator?.cancel()
+        val toL = target.left.toFloat()
+        val toW = target.width.toFloat()
+        if (!animate || pillWidth <= 0f) {
+            setNavPill(toL, toW)
+            return
+        }
+        val fromL = pillLeft
+        val fromW = pillWidth
+        pillAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 260L
+            interpolator = navPillInterpolator
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                setNavPill(fromL + (toL - fromL) * t, fromW + (toW - fromW) * t)
+            }
+            start()
+        }
+    }
+
+    /** 手势横滑时，让药丸与图标颜色跟随滑动进度实时联动。 */
+    private fun syncNavPillToSwipe(progress: Float) {
+        val a = tabContainers.getOrNull(currentTabIndex) ?: return
+        val b = tabContainers.getOrNull(peekIndex) ?: return
+        if (a.width == 0 || b.width == 0) return
+        pillAnimator?.cancel()
+        tabColorAnimator?.cancel()
+        val p = progress.coerceIn(0f, 1f)
+        setNavPill(a.left + (b.left - a.left) * p, a.width + (b.width - a.width) * p)
+        val sel = getColor(R.color.nav_item_selected)
+        val un = getColor(R.color.nav_item_unselected)
+        val ev = android.animation.ArgbEvaluator()
+        applyTabColor(currentTabIndex, ev.evaluate(p, sel, un) as Int)
+        applyTabColor(peekIndex, ev.evaluate(p, un, sel) as Int)
+    }
+
+    private fun setupNavMotion() {
+        navPill = findViewById(R.id.view_nav_active_pill)
+        tabContainers.forEach { it.setBackgroundResource(R.drawable.bg_floating_nav_tab_ripple) }
+        navCapsule?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val running = pillAnimator?.isRunning == true || peekFragment != null
+            val t = tabContainers.getOrNull(currentTabIndex)
+            if (!running && t != null && t.width > 0 &&
+                (pillWidth.toInt() != t.width || pillLeft.toInt() != t.left)
+            ) {
+                setNavPill(t.left.toFloat(), t.width.toFloat())
+            }
+        }
+        fabApp?.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.91f).scaleY(0.91f).setDuration(80L).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(240L)
+                        .setInterpolator(android.view.animation.OvershootInterpolator(2.2f)).start()
+                    if (ev.actionMasked == MotionEvent.ACTION_UP) navHaptic(v)
+                }
+            }
+            false
+        }
     }
 
     // Tab 切换动画相关
@@ -903,6 +1104,7 @@ class MainActivity : AppCompatActivity() {
                 val peekScale = 0.985f + 0.015f * progress
                 peekView?.scaleX = peekScale
                 peekView?.scaleY = peekScale
+                syncNavPillToSwipe(progress)
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: android.animation.Animator) {
@@ -919,8 +1121,7 @@ class MainActivity : AppCompatActivity() {
                     peekFragment = null
                     peekIndex = -1
                     swipeDir = 0
-                    bottomNavigationView?.setOnItemSelectedListener(null)
-                    bottomNavigationView?.selectedItemId = tabIds[newIndex]
+                    updateCapsuleSelection(newIndex)
                     rebindBottomNav()
                     updateFabVisibility()
                     showAssetFabForActiveTab(target)
@@ -962,6 +1163,7 @@ class MainActivity : AppCompatActivity() {
                 val peekScale = 0.985f + 0.015f * progress
                 peekView?.scaleX = peekScale
                 peekView?.scaleY = peekScale
+                syncNavPillToSwipe(progress)
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: android.animation.Animator) {
@@ -975,6 +1177,7 @@ class MainActivity : AppCompatActivity() {
                     peekFragment = null
                     peekIndex = -1
                     swipeDir = 0
+                    updateCapsuleSelection(currentTabIndex, animate = false)
                     isSwitching = false
                 }
             })
@@ -1013,10 +1216,12 @@ class MainActivity : AppCompatActivity() {
         val curView = curFrag?.view
         val newView = newFrag.view
         val useSlideMotion = fromSwipe
+        val clickSlidePx = 18f * resources.displayMetrics.density
+        val clickInterpolator = android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)
         val enterFrom = if (useSlideMotion) {
             if (dir > 0) w * 0.45f else -w * 0.45f
         } else {
-            0f
+            if (dir > 0) clickSlidePx else -clickSlidePx
         }
         newView?.translationX = enterFrom
         newView?.alpha = if (useSlideMotion) {
@@ -1027,12 +1232,12 @@ class MainActivity : AppCompatActivity() {
         newView?.scaleX = if (useSlideMotion) {
             if (fromSwipe) 0.985f else 0.998f
         } else {
-            0.992f
+            1f
         }
         newView?.scaleY = if (useSlideMotion) {
             if (fromSwipe) 0.985f else 0.998f
         } else {
-            0.992f
+            1f
         }
         curView?.translationX = 0f
         curView?.alpha = 1f
@@ -1067,7 +1272,7 @@ class MainActivity : AppCompatActivity() {
                         if (fromSwipe) w * 0.12f else w * 0.015f
                     }
                 } else {
-                    0f
+                    if (dir > 0) -clickSlidePx else clickSlidePx
                 })
                 .alpha(if (useSlideMotion) {
                     if (fromSwipe) 0.82f else 0.96f
@@ -1077,22 +1282,22 @@ class MainActivity : AppCompatActivity() {
                 .scaleX(if (useSlideMotion) {
                     if (fromSwipe) 0.975f else 0.998f
                 } else {
-                    0.992f
+                    1f
                 })
                 .scaleY(if (useSlideMotion) {
                     if (fromSwipe) 0.975f else 0.998f
                 } else {
-                    0.992f
+                    1f
                 })
                 .setDuration(when {
-                    !useSlideMotion -> UiMotion.FAST
+                    !useSlideMotion -> 240L
                     fromSwipe -> UiMotion.NORMAL
                     else -> UiMotion.FAST
                 })
                 .setInterpolator(when {
                     fromSwipe -> AccelerateInterpolator(1.45f)
                     useSlideMotion -> DecelerateInterpolator(1.6f)
-                    else -> DecelerateInterpolator(1.5f)
+                    else -> clickInterpolator
                 })
                 .withLayer()
                 .withEndAction(finishSwitch)
@@ -1107,14 +1312,14 @@ class MainActivity : AppCompatActivity() {
                 .scaleX(1f)
                 .scaleY(1f)
                 .setDuration(when {
-                    !useSlideMotion -> UiMotion.FAST
+                    !useSlideMotion -> 240L
                     fromSwipe -> UiMotion.NORMAL
                     else -> UiMotion.FAST
                 })
                 .setInterpolator(when {
                     fromSwipe -> DecelerateInterpolator(2.0f)
                     useSlideMotion -> DecelerateInterpolator(1.8f)
-                    else -> DecelerateInterpolator(1.5f)
+                    else -> clickInterpolator
                 })
                 .withLayer()
                 .withEndAction(finishSwitch)
@@ -1124,8 +1329,7 @@ class MainActivity : AppCompatActivity() {
             showAssetFabForActiveTab(newFrag)
         }
 
-        bottomNavigationView?.setOnItemSelectedListener(null)
-        bottomNavigationView?.selectedItemId = tabIds[newIndex]
+        updateCapsuleSelection(newIndex, animate = !fromSwipe)
         rebindBottomNav()
         updateFabVisibility()
     }
@@ -1179,12 +1383,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun rebindBottomNav() {
-        bottomNavigationView?.setOnItemSelectedListener { item ->
-            val newIndex = tabIds.indexOf(item.itemId)
-            if (newIndex < 0 || newIndex == currentTabIndex) return@setOnItemSelectedListener true
-            val dir = if (newIndex > currentTabIndex) 1 else -1
-            switchTab(newIndex, dir, fromSwipe = false)
-            true
+        tabContainers.forEachIndexed { newIndex, container ->
+            container.setOnClickListener {
+                if (newIndex == currentTabIndex || !isTabVisible(newIndex)) return@setOnClickListener
+                val dir = if (newIndex > currentTabIndex) 1 else -1
+                switchTab(newIndex, dir, fromSwipe = false)
+            }
         }
     }
 
@@ -1248,9 +1452,7 @@ class MainActivity : AppCompatActivity() {
                 nowMillis = System.currentTimeMillis(),
                 viewedYear = viewedYear,
                 viewedMonth = viewedMonth
-            ),
-            onShow = { fabApp?.hide() },
-            onDismiss = { updateFabVisibility() }
+            )
         )
     }
 

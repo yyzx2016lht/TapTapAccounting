@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
+import android.view.Window
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ImageView
@@ -11,6 +12,7 @@ import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.core.content.res.use
 import com.taostudio.tapaccounting.R
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 
 class SecondaryPageHeaderView @JvmOverloads constructor(
     context: Context,
@@ -56,6 +58,12 @@ class SecondaryPageHeaderView @JvmOverloads constructor(
             )
             if (secondaryActionIcon != 0) {
                 btnActionSecondary.setImageResource(secondaryActionIcon)
+                androidx.core.widget.ImageViewCompat.setImageTintList(
+                    btnActionSecondary,
+                    android.content.res.ColorStateList.valueOf(
+                        androidx.core.content.ContextCompat.getColor(context, R.color.text_primary)
+                    )
+                )
             }
 
             val actionVisible = ta.getBoolean(
@@ -76,6 +84,8 @@ class SecondaryPageHeaderView @JvmOverloads constructor(
     }
 
     fun setTitle(title: String) {
+        tvTitle.isSingleLine = true
+        tvTitle.ellipsize = android.text.TextUtils.TruncateAt.END
         tvTitle.text = title
     }
 
@@ -112,5 +122,14 @@ class SecondaryPageHeaderView @JvmOverloads constructor(
     val viewModeSwitch: LinearLayout get() = layoutViewModeSwitch
     val viewModeMonthBtn: TextView get() = btnViewModeMonth
     val viewModeYearBtn: TextView get() = btnViewModeYear
+
+    fun setOnBackClickListener(listener: OnClickListener) {
+        findViewById<View>(R.id.btn_back)?.setOnClickListener(listener)
+    }
+
+    fun applyEdgeToEdge(window: Window) {
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, context)
+        EdgeToEdgeInsets.applyTopStatusPadding(this)
+    }
 }
 

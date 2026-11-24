@@ -41,15 +41,19 @@
                     android:layout_height="wrap_content"
                     android:layout_centerVertical="true"
                     android:layout_toEndOf="@id/btn_back"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/bg_ripple_pill"
                     android:orientation="vertical"
-                    android:paddingHorizontal="8dp"
-                    android:paddingVertical="4dp">
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="4dp">
 
                     <TextView
                         android:id="@+id/tv_toolbar_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
                         android:text="@string/asset_stats"
                         android:textColor="@color/text_primary"
                         android:textSize="@dimen/text_size_15"
@@ -104,7 +108,8 @@
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="12dp"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
                 android:layout_marginTop="12dp"
                 app:cardBackgroundColor="@color/surface_card"
                 app:cardCornerRadius="16dp"
@@ -138,6 +143,8 @@
 
                             <TextView
                                 android:id="@+id/tv_total_expense"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -162,6 +169,8 @@
 
                             <TextView
                                 android:id="@+id/tv_total_income"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -186,6 +195,8 @@
 
                             <TextView
                                 android:id="@+id/tv_balance"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -217,6 +228,8 @@
 
                             <TextView
                                 android:id="@+id/tv_total_transfer"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -241,6 +254,8 @@
 
                             <TextView
                                 android:id="@+id/tv_total_refund"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -265,6 +280,8 @@
 
                             <TextView
                                 android:id="@+id/tv_total_count"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
@@ -338,7 +355,8 @@
                         android:background="@drawable/bg_stats_toggle_strip"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="2dp">
+                        android:padding="2dp"
+                        android:visibility="gone">
 
                         <TextView
                             android:id="@+id/btn_pie_expense"
@@ -369,8 +387,10 @@
                         android:layout_gravity="center_horizontal"
                         android:layout_marginTop="12dp"
                         android:background="@drawable/bg_tip_container"
-                        android:paddingHorizontal="12dp"
-                        android:paddingVertical="6dp">
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:paddingTop="6dp"
+                        android:paddingBottom="6dp">
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -403,7 +423,8 @@
                 android:layout_marginTop="8dp"
                 android:clipToPadding="false"
                 android:nestedScrollingEnabled="false"
-                android:paddingHorizontal="12dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
                 android:paddingBottom="8dp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
@@ -416,13 +437,15 @@
         android:background="@color/surface_card"
         android:elevation="16dp"
         android:orientation="vertical"
-        android:paddingHorizontal="16dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:paddingTop="10dp"
         android:paddingBottom="12dp"
         android:visibility="gone">
 
         <TextView
             android:id="@+id/tv_ms_summary"
+        android:fontFeatureSettings="tnum"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
@@ -444,9 +467,9 @@
             android:layout_height="48dp"
             android:background="@drawable/shape_button_outline"
             android:gravity="center"
-            android:text="@string/close_symbol"
+            android:text="@string/cancel"
             android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_size_18" />
+            android:textSize="@dimen/text_size_14" />
 
         <TextView
             android:id="@+id/btn_ms_select_all"

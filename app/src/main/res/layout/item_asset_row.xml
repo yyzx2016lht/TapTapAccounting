@@ -2,23 +2,31 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="@dimen/asset_row_height"
-    android:orientation="horizontal"
+    android:background="?android:attr/selectableItemBackground"
     android:gravity="center_vertical"
-    android:paddingHorizontal="@dimen/card_padding"
-    android:background="?android:attr/selectableItemBackground">
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/card_padding"
+    android:paddingEnd="@dimen/card_padding">
 
-    <ImageView
-        android:id="@+id/iv_asset_icon"
-        android:layout_width="@dimen/asset_row_icon_size"
-        android:layout_height="@dimen/asset_row_icon_size"
-        android:src="@android:drawable/ic_menu_gallery"/>
+    <FrameLayout
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:background="@drawable/bg_asset_icon_tray">
+
+        <ImageView
+            android:id="@+id/iv_asset_icon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center"
+            android:src="@drawable/ic_wallet_placeholder" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/space_12"
         android:layout_weight="1"
-        android:orientation="vertical"
-        android:layout_marginStart="@dimen/space_12">
+        android:orientation="vertical">
 
         <TextView
             android:id="@+id/tv_asset_name"
@@ -28,7 +36,7 @@
             android:maxLines="1"
             android:text="招商银行"
             android:textColor="@color/asset_row_name"
-            android:textSize="@dimen/asset_row_name_size"/>
+            android:textSize="@dimen/asset_row_name_size" />
 
         <TextView
             android:id="@+id/tv_asset_remark"
@@ -40,7 +48,7 @@
             android:text="@string/exclude_total_asset"
             android:textColor="@color/asset_row_remark"
             android:textSize="@dimen/asset_row_remark_size"
-            android:visibility="gone"/>
+            android:visibility="gone" />
     </LinearLayout>
 
     <TextView
@@ -49,10 +57,12 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/space_8"
         android:ellipsize="end"
+        android:fontFeatureSettings="tnum"
         android:gravity="end"
         android:maxLines="1"
         android:text="¥0.00"
         android:textColor="@color/asset_row_balance"
-        android:textSize="@dimen/asset_row_balance_size"/>
+        android:textSize="@dimen/asset_row_balance_size"
+        android:textStyle="bold" />
 
 </LinearLayout>

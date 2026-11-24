@@ -1,12 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#FFFFFF" />
-    <corners
-        android:topLeftRadius="12dp"
-        android:topRightRadius="12dp"
-        android:bottomLeftRadius="0dp"
-        android:bottomRightRadius="0dp" />
-    <stroke
-        android:width="0.5dp"
-        android:color="#F8FAFD" />
-</shape>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <solid android:color="@color/card_stroke" />
+            <corners
+                android:topLeftRadius="@dimen/radius_20"
+                android:topRightRadius="@dimen/radius_20" />
+        </shape>
+    </item>
+    <item
+        android:left="1dp"
+        android:right="1dp"
+        android:top="1dp">
+        <shape>
+            <solid android:color="@color/surface_card" />
+            <corners
+                android:topLeftRadius="19dp"
+                android:topRightRadius="19dp" />
+        </shape>
+    </item>
+</layer-list>

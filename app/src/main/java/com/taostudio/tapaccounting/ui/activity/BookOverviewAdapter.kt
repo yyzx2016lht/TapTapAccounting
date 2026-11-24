@@ -79,8 +79,10 @@ class BookOverviewAdapter(
         private val tvTag: TextView = itemView.findViewById(R.id.tvActiveTag)
         private val tvExpenseLabel: TextView = itemView.findViewById(R.id.tvBookExpenseLabel)
         private val tvIncomeLabel: TextView = itemView.findViewById(R.id.tvBookIncomeLabel)
+        private val tvBalanceLabel: TextView? = itemView.findViewById(R.id.tvBookBalanceLabel)
         private val tvExpense: TextView = itemView.findViewById(R.id.tvBookExpense)
         private val tvIncome: TextView = itemView.findViewById(R.id.tvBookIncome)
+        private val tvBalance: TextView? = itemView.findViewById(R.id.tvBookBalance)
 
         fun bind(item: BookOverviewItem) {
             val tagVisibility = if (item.isCurrentBook) View.VISIBLE else View.GONE
@@ -108,21 +110,31 @@ class BookOverviewAdapter(
                 tvTag.visibility = tagVisibility
             }
 
-            tvExpense.text = "¥${AmountFormatHelper.formatAmount(item.expense)}"
-            tvIncome.text = "¥${AmountFormatHelper.formatAmount(item.income)}"
-            tvExpense.setTextColor(amountColor(item.expense))
-            tvIncome.setTextColor(amountColor(item.income))
+            val ctx = itemView.context
+            val rawBalance = item.income - item.expense
+            val balance = if (kotlin.math.abs(rawBalance) < 0.005) 0.0 else rawBalance
+            tvExpense.text = AmountFormatHelper.formatMoney(item.expense)
+            tvIncome.text = AmountFormatHelper.formatMoney(item.income)
+            tvBalance?.text = AmountFormatHelper.formatMoney(balance, includePlus = balance > 0.005)
+            tvExpense.setTextColor(amountColor(ctx, item.expense))
+            tvIncome.setTextColor(amountColor(ctx, item.income))
+            tvBalance?.setTextColor(
+                when {
+                    balance > 0.005 -> ctx.getColor(R.color.income_color)
+                    balance < -0.005 -> ctx.getColor(R.color.expense_color)
+                    else -> amountColor(ctx, 0.0)
+                }
+            )
             tvExpenseLabel.text = if (isYearMode) "年支出" else "月支出"
             tvIncomeLabel.text = if (isYearMode) "年收入" else "月收入"
+            tvBalanceLabel?.text = if (isYearMode) "年结余" else "月结余"
 
             itemView.setOnClickListener { onCardClick(item) }
         }
     }
 }
 
-private val AMOUNT_COLOR = Color.parseColor("#1F2733")
-private val ZERO_AMOUNT_COLOR = Color.parseColor("#8E98A6")
-
-internal fun amountColor(value: Double): Int =
-    if (kotlin.math.abs(value) < 0.005) ZERO_AMOUNT_COLOR else AMOUNT_COLOR
+internal fun amountColor(ctx: android.content.Context, value: Double): Int =
+    if (kotlin.math.abs(value) < 0.005) ctx.getColor(R.color.text_tertiary)
+    else ctx.getColor(R.color.text_primary)
 

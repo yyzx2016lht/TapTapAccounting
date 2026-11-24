@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 矩形分段轨道内的选中块：外轨 18dp - padding 3dp = 15dp，保持同心 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/surface_card" />
+    <corners android:radius="15dp" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/card_stroke" />
+</shape>

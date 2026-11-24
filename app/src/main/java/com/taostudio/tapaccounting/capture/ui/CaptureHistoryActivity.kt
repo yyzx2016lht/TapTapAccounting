@@ -50,6 +50,8 @@ import java.util.UUID
 class CaptureHistoryActivity : Activity() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    /** 颜色 token 统一从这个入口取，跟随系统深浅色。 */
+    private val uiCtx: Context get() = this
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
     private val dayKeyFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
     private val dayLabelFormat = SimpleDateFormat("MM-dd EEE", Locale.getDefault())
@@ -78,7 +80,7 @@ class CaptureHistoryActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(buildRoot())
-        CaptureUi.applyLightStatusBar(this)
+        CaptureUi.applySystemBars(this)
         load()
     }
 
@@ -95,13 +97,13 @@ class CaptureHistoryActivity : Activity() {
     private fun buildRoot(): ViewGroup {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(CaptureUi.BG_PAGE)
+            setBackgroundColor(CaptureUi.bgPage(uiCtx))
         }
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(CaptureUi.BG_SURFACE)
+            setBackgroundColor(CaptureUi.bgSurface(uiCtx))
             setPadding(dp(4), dp(6), dp(6), dp(6))
             elevation = dp(2).toFloat()
             minimumHeight = dp(56)
@@ -110,7 +112,7 @@ class CaptureHistoryActivity : Activity() {
             CaptureUi.iconButton(
                 context = this,
                 res = R.drawable.ic_chevron_left,
-                tint = CaptureUi.TEXT_PRIMARY,
+                tint = CaptureUi.textPrimary(uiCtx),
                 contentDescription = "返回",
             ) { finish() },
         )
@@ -124,45 +126,24 @@ class CaptureHistoryActivity : Activity() {
             text = "历史数据"
             textSize = 18f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(uiCtx))
         })
         titleBlock.addView(TextView(this).apply {
-            text = "原始捕获事件 · 规则匹配与重跑"
+            text = "付款记录 · 规则匹配与重跑"
             textSize = 11f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(uiCtx))
             setPadding(0, dp(1), 0, 0)
         })
         topBar.addView(titleBlock)
 
-        val rematchButton = CaptureUi.button(
-            activity = this,
-            text = "重跑未匹配",
-            textColor = CaptureUi.BRAND_DARK,
-            bgColor = CaptureUi.BRAND_SOFT,
-            strokeColor = CaptureUi.BRAND_BORDER,
-            radiusDp = 10,
-            paddingH = 10,
-            paddingV = 8,
-            textSizeSp = 12f,
-        ) { rematchUnmatchedEvents() }.apply {
-            minimumHeight = dp(40)
-        }
-        topBar.addView(
-            rematchButton,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { marginEnd = dp(4) },
-        )
-
         importButton = CaptureUi.button(
             activity = this,
             text = "导入",
-            textColor = CaptureUi.TEXT_PRIMARY,
-            bgColor = CaptureUi.BG_SUBTLE,
-            strokeColor = CaptureUi.BORDER,
+            textColor = CaptureUi.textPrimary(uiCtx),
+            bgColor = CaptureUi.bgSubtle(uiCtx),
+            strokeColor = CaptureUi.border(uiCtx),
             radiusDp = 10,
             paddingH = 12,
             paddingV = 8,
@@ -182,7 +163,7 @@ class CaptureHistoryActivity : Activity() {
             CaptureUi.iconButton(
                 context = this,
                 res = R.drawable.ic_refresh,
-                tint = CaptureUi.TEXT_SECONDARY,
+                tint = CaptureUi.textSecondary(uiCtx),
                 contentDescription = "刷新",
             ) { load() },
         )
@@ -243,25 +224,45 @@ class CaptureHistoryActivity : Activity() {
             column.addView(TextView(this).apply {
                 text = label
                 textSize = 11f
-                setTextColor(CaptureUi.TEXT_MUTED)
+                setTextColor(CaptureUi.textMuted(uiCtx))
                 setPadding(0, dp(2), 0, 0)
             })
             row.addView(column)
             return value
         }
 
-        summaryTotal = addMetric("原始事件", CaptureUi.TEXT_PRIMARY)
-        summaryMatched = addMetric("规则命中", CaptureUi.SUCCESS)
-        summaryToday = addMetric("今天新增", CaptureUi.BRAND_DARK)
+        summaryTotal = addMetric("事件总数", CaptureUi.textPrimary(uiCtx))
+        summaryMatched = addMetric("规则命中", CaptureUi.success(uiCtx))
+        summaryToday = addMetric("今天新增", CaptureUi.brand(uiCtx))
         card.addView(row)
 
         summaryCaption = TextView(this).apply {
-            text = "最近显示 0 条 · 点击事件查看原始 JSON"
+            text = "最近显示 0 条 · 点击事件查看原始数据"
             textSize = 11f
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(uiCtx))
             setPadding(0, dp(10), 0, 0)
         }
         card.addView(summaryCaption)
+
+        // 「重跑未匹配」从拥挤的顶栏挪到汇总卡里，顶栏只留导入/刷新，副标题不再被挤断。
+        card.addView(
+            CaptureUi.button(
+                activity = this,
+                text = "重跑未匹配",
+                textColor = CaptureUi.brand(uiCtx),
+                bgColor = CaptureUi.brandSoft(uiCtx),
+                strokeColor = CaptureUi.brandBorder(uiCtx),
+                radiusDp = 10,
+                paddingH = 12,
+                paddingV = 7,
+                textSizeSp = 12f,
+            ) { rematchUnmatchedEvents() }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { topMargin = dp(8) }
+            },
+        )
         return card
     }
 
@@ -269,7 +270,7 @@ class CaptureHistoryActivity : Activity() {
         val track = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(4), dp(4), dp(4), dp(4))
-            background = CaptureUi.roundedBg(CaptureUi.BG_SEGMENT, dp(12))
+            background = CaptureUi.roundedBg(CaptureUi.bgSegment(uiCtx), dp(12))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -308,9 +309,9 @@ class CaptureHistoryActivity : Activity() {
         filterTabs.forEachIndexed { index, tab ->
             val selected = index == filter
             tab.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
-            tab.setTextColor(if (selected) CaptureUi.TEXT_PRIMARY else CaptureUi.TEXT_SECONDARY)
+            tab.setTextColor(if (selected) CaptureUi.textPrimary(uiCtx) else CaptureUi.textSecondary(uiCtx))
             tab.background = if (selected) {
-                CaptureUi.roundedBg(Color.WHITE, dp(9), dp(1), CaptureUi.BORDER)
+                CaptureUi.roundedBg(CaptureUi.bgSurface(uiCtx), dp(9), dp(1), CaptureUi.border(uiCtx))
             } else {
                 null
             }
@@ -340,6 +341,10 @@ class CaptureHistoryActivity : Activity() {
         } else {
             "—"
         }
+        // 0% 命中用中性灰，别把「没有命中」渲染成绿色好消息。
+        summaryMatched.setTextColor(
+            if (matchedCount > 0) CaptureUi.success(uiCtx) else CaptureUi.textMuted(uiCtx),
+        )
         summaryToday.text = todayCount.toString()
         summaryCaption.text = if (events.isEmpty()) {
             "还没有历史事件"
@@ -404,13 +409,13 @@ class CaptureHistoryActivity : Activity() {
             text = label
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(uiCtx))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         })
         addView(TextView(this@CaptureHistoryActivity).apply {
             text = "$count 条"
             textSize = 11f
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(uiCtx))
         })
     }
 
@@ -426,10 +431,10 @@ class CaptureHistoryActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT,
             ).apply { bottomMargin = dp(8) }
             background = CaptureUi.rippleBg(
-                fillColor = CaptureUi.BG_SURFACE,
+                fillColor = CaptureUi.bgSurface(uiCtx),
                 radiusPx = dp(14),
                 strokeWidthPx = dp(1),
-                strokeColor = CaptureUi.BORDER,
+                strokeColor = CaptureUi.border(uiCtx),
             )
             setOnClickListener { showRaw(event) }
         }
@@ -447,17 +452,17 @@ class CaptureHistoryActivity : Activity() {
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(
                 when {
-                    isWechat -> CaptureUi.WECHAT
-                    isAlipay -> CaptureUi.ALIPAY
-                    else -> CaptureUi.TEXT_SECONDARY
+                    isWechat -> CaptureUi.wechat(uiCtx)
+                    isAlipay -> CaptureUi.alipay(uiCtx)
+                    else -> CaptureUi.textSecondary(uiCtx)
                 }
             )
             setPadding(dp(7), dp(2), dp(7), dp(2))
             background = CaptureUi.roundedBg(
                 when {
-                    isWechat -> CaptureUi.WECHAT_SOFT
-                    isAlipay -> CaptureUi.ALIPAY_SOFT
-                    else -> CaptureUi.BG_SUBTLE
+                    isWechat -> CaptureUi.wechatSoft(uiCtx)
+                    isAlipay -> CaptureUi.alipaySoft(uiCtx)
+                    else -> CaptureUi.bgSubtle(uiCtx)
                 },
                 dp(6),
             )
@@ -473,7 +478,7 @@ class CaptureHistoryActivity : Activity() {
             setTypeface(typeface, Typeface.BOLD)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(uiCtx))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = dp(8)
             }
@@ -494,9 +499,9 @@ class CaptureHistoryActivity : Activity() {
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(
                 when {
-                    isIncome || isRefund -> CaptureUi.SUCCESS
-                    amount == null -> CaptureUi.TEXT_MUTED
-                    else -> CaptureUi.TEXT_PRIMARY
+                    isIncome || isRefund -> CaptureUi.success(uiCtx)
+                    amount == null -> CaptureUi.textMuted(uiCtx)
+                    else -> CaptureUi.textPrimary(uiCtx)
                 }
             )
         })
@@ -517,23 +522,24 @@ class CaptureHistoryActivity : Activity() {
             textSize = 11f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(uiCtx))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                 marginEnd = dp(6)
             }
         })
-        metaRow.addView(TextView(this).apply {
-            text = if (event.matched) "已命中" else "未命中"
-            textSize = 10.5f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(if (event.matched) CaptureUi.SUCCESS else CaptureUi.TEXT_SECONDARY)
-            setPadding(dp(6), dp(2), dp(6), dp(2))
-            background = if (event.matched) {
-                CaptureUi.roundedBg(CaptureUi.SUCCESS_SOFT, dp(6), dp(1), CaptureUi.SUCCESS_BORDER)
-            } else {
-                CaptureUi.roundedBg(CaptureUi.BG_SUBTLE, dp(6), dp(1), CaptureUi.BORDER)
-            }
-        })
+        // 只强调「已命中」；未命中不再逐行挂一枚灰色标签，减少视觉噪音。
+        if (event.matched) {
+            metaRow.addView(TextView(this).apply {
+                text = "已命中"
+                textSize = 10.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(CaptureUi.success(uiCtx))
+                setPadding(dp(6), dp(2), dp(6), dp(2))
+                background = CaptureUi.roundedBg(
+                    CaptureUi.successSoft(uiCtx), dp(6), dp(1), CaptureUi.successBorder(uiCtx),
+                )
+            })
+        }
         card.addView(metaRow)
 
         val ruleLine = buildString {
@@ -547,7 +553,7 @@ class CaptureHistoryActivity : Activity() {
             textSize = 11f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(uiCtx))
             setPadding(0, dp(5), 0, 0)
         })
         return card
@@ -570,10 +576,10 @@ class CaptureHistoryActivity : Activity() {
 
         val badge = FrameLayout(this).apply {
             background = CaptureUi.roundedBg(
-                CaptureUi.BG_SUBTLE,
+                CaptureUi.bgSubtle(uiCtx),
                 dp(999),
                 dp(1),
-                CaptureUi.BORDER,
+                CaptureUi.border(uiCtx),
             )
         }
         card.addView(
@@ -584,7 +590,7 @@ class CaptureHistoryActivity : Activity() {
             },
         )
         badge.addView(
-            CaptureUi.icon(this, R.drawable.ic_history, 24, CaptureUi.TEXT_SECONDARY),
+            CaptureUi.icon(this, R.drawable.ic_history, 24, CaptureUi.textSecondary(uiCtx)),
             FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER),
         )
 
@@ -593,13 +599,13 @@ class CaptureHistoryActivity : Activity() {
             textSize = 16f
             gravity = Gravity.CENTER
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(uiCtx))
         })
         card.addView(TextView(this).apply {
             text = desc
             textSize = 12.5f
             gravity = Gravity.CENTER
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(uiCtx))
             setLineSpacing(0f, 1.25f)
             setPadding(dp(6), dp(6), dp(6), if (actionText != null) dp(16) else 0)
         })
@@ -608,9 +614,9 @@ class CaptureHistoryActivity : Activity() {
                 CaptureUi.button(
                     activity = this,
                     text = actionText,
-                    textColor = CaptureUi.BRAND_DARK,
-                    bgColor = CaptureUi.BRAND_SOFT,
-                    strokeColor = CaptureUi.BRAND_BORDER,
+                    textColor = CaptureUi.brand(uiCtx),
+                    bgColor = CaptureUi.brandSoft(uiCtx),
+                    strokeColor = CaptureUi.brandBorder(uiCtx),
                     paddingH = 18,
                     paddingV = 10,
                 ) { action() },
@@ -625,10 +631,10 @@ class CaptureHistoryActivity : Activity() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(10), dp(18), dp(16))
-            background = CaptureUi.roundedBg(Color.WHITE, dp(20), dp(1), CaptureUi.BORDER)
+            background = CaptureUi.roundedBg(CaptureUi.bgSurface(uiCtx), dp(20), dp(1), CaptureUi.border(uiCtx))
         }
         content.addView(View(this).apply {
-            setBackgroundColor(CaptureUi.BORDER)
+            setBackgroundColor(CaptureUi.border(uiCtx))
             layoutParams = LinearLayout.LayoutParams(dp(38), dp(4)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 topMargin = dp(2)
@@ -645,10 +651,10 @@ class CaptureHistoryActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         titleBlock.addView(TextView(this).apply {
-            text = "原始事件"
+            text = "事件详情"
             textSize = 17f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.TEXT_PRIMARY)
+            setTextColor(CaptureUi.textPrimary(uiCtx))
         })
         titleBlock.addView(TextView(this).apply {
             text = buildString {
@@ -657,7 +663,7 @@ class CaptureHistoryActivity : Activity() {
                 if (event.matched) append(" · 已命中")
             }
             textSize = 11.5f
-            setTextColor(CaptureUi.TEXT_MUTED)
+            setTextColor(CaptureUi.textMuted(uiCtx))
             setPadding(0, dp(2), 0, 0)
         })
         header.addView(titleBlock)
@@ -665,7 +671,7 @@ class CaptureHistoryActivity : Activity() {
             CaptureUi.iconButton(
                 context = this,
                 res = R.drawable.ic_close,
-                tint = CaptureUi.TEXT_MUTED,
+                tint = CaptureUi.textMuted(uiCtx),
                 sizeDp = 36,
                 iconDp = 18,
                 contentDescription = "关闭",
@@ -691,7 +697,7 @@ class CaptureHistoryActivity : Activity() {
             text = shown
             textSize = 11.5f
             typeface = Typeface.MONOSPACE
-            setTextColor(CaptureUi.TEXT_SECONDARY)
+            setTextColor(CaptureUi.textSecondary(uiCtx))
             setTextIsSelectable(true)
             setLineSpacing(0f, 1.25f)
             setPadding(dp(2), 0, dp(2), 0)
@@ -710,9 +716,9 @@ class CaptureHistoryActivity : Activity() {
             primaryRow.addView(
                 CaptureUi.button(
                     activity = this,
-                    text = "🤖 AI 写规则",
-                    textColor = Color.WHITE,
-                    bgColor = CaptureUi.BRAND,
+                    text = "AI 写规则",
+                    textColor = CaptureUi.onBrand(uiCtx),
+                    bgColor = CaptureUi.brand(uiCtx),
                     strokeColor = Color.TRANSPARENT,
                     radiusDp = 10,
                     paddingV = 9,
@@ -727,10 +733,10 @@ class CaptureHistoryActivity : Activity() {
             primaryRow.addView(
                 CaptureUi.button(
                     activity = this,
-                    text = "✍️ 手写规则",
-                    textColor = CaptureUi.TEXT_PRIMARY,
-                    bgColor = CaptureUi.BG_SUBTLE,
-                    strokeColor = CaptureUi.BORDER,
+                    text = "手写规则",
+                    textColor = CaptureUi.textPrimary(uiCtx),
+                    bgColor = CaptureUi.bgSubtle(uiCtx),
+                    strokeColor = CaptureUi.border(uiCtx),
                     radiusDp = 10,
                     paddingV = 9,
                     textSizeSp = 13f,
@@ -743,10 +749,10 @@ class CaptureHistoryActivity : Activity() {
             primaryRow.addView(
                 CaptureUi.button(
                     activity = this,
-                    text = "🧪 规则测试",
-                    textColor = CaptureUi.BRAND_DARK,
-                    bgColor = CaptureUi.BRAND_SOFT,
-                    strokeColor = CaptureUi.BRAND_BORDER,
+                    text = "规则测试",
+                    textColor = CaptureUi.brand(uiCtx),
+                    bgColor = CaptureUi.brandSoft(uiCtx),
+                    strokeColor = CaptureUi.brandBorder(uiCtx),
                     radiusDp = 10,
                     paddingV = 9,
                     textSizeSp = 13f,
@@ -761,8 +767,8 @@ class CaptureHistoryActivity : Activity() {
                 CaptureUi.button(
                     activity = this,
                     text = "⚡ 重新生成待记",
-                    textColor = Color.WHITE,
-                    bgColor = CaptureUi.BRAND,
+                    textColor = CaptureUi.onBrand(uiCtx),
+                    bgColor = CaptureUi.brand(uiCtx),
                     strokeColor = Color.TRANSPARENT,
                     radiusDp = 10,
                     paddingV = 9,
@@ -780,10 +786,10 @@ class CaptureHistoryActivity : Activity() {
             actions.addView(
                 CaptureUi.button(
                     activity = this,
-                    text = "✏️ 编辑匹配规则",
-                    textColor = CaptureUi.TEXT_PRIMARY,
-                    bgColor = CaptureUi.BG_SUBTLE,
-                    strokeColor = CaptureUi.BORDER,
+                    text = "编辑匹配规则",
+                    textColor = CaptureUi.textPrimary(uiCtx),
+                    bgColor = CaptureUi.bgSubtle(uiCtx),
+                    strokeColor = CaptureUi.border(uiCtx),
                     radiusDp = 10,
                     paddingV = 9,
                     textSizeSp = 12.5f,
@@ -805,10 +811,10 @@ class CaptureHistoryActivity : Activity() {
         secondaryRow.addView(
             CaptureUi.button(
                 activity = this,
-                text = "复制 JSON",
-                textColor = CaptureUi.TEXT_PRIMARY,
-                bgColor = CaptureUi.BG_SUBTLE,
-                strokeColor = CaptureUi.BORDER,
+                text = "复制原始数据",
+                textColor = CaptureUi.textPrimary(uiCtx),
+                bgColor = CaptureUi.bgSubtle(uiCtx),
+                strokeColor = CaptureUi.border(uiCtx),
                 radiusDp = 10,
                 paddingV = 9,
                 textSizeSp = 12.5f,
@@ -821,9 +827,9 @@ class CaptureHistoryActivity : Activity() {
             CaptureUi.button(
                 activity = this,
                 text = "关闭",
-                textColor = CaptureUi.TEXT_SECONDARY,
-                bgColor = CaptureUi.BG_SUBTLE,
-                strokeColor = CaptureUi.BORDER,
+                textColor = CaptureUi.textSecondary(uiCtx),
+                bgColor = CaptureUi.bgSubtle(uiCtx),
+                strokeColor = CaptureUi.border(uiCtx),
                 radiusDp = 10,
                 paddingV = 9,
                 textSizeSp = 12.5f,
@@ -900,7 +906,7 @@ class CaptureHistoryActivity : Activity() {
                             "它可能来自 AI 识别、已被删除，或规则包刚被同步覆盖。\n\n" +
                             "可以直接用这条真实事件让 AI 生成一条新规则。",
                     )
-                    .setPositiveButton("🤖 AI 写规则") { _, _ -> generateRuleForEventWithAi(event) }
+                    .setPositiveButton("AI 写规则") { _, _ -> generateRuleForEventWithAi(event) }
                     .setNegativeButton("取消", null)
                     .show()
                 return@launch
@@ -992,7 +998,7 @@ class CaptureHistoryActivity : Activity() {
                     }
 
                     AlertDialog.Builder(this@CaptureHistoryActivity)
-                        .setTitle("🧪 规则测试成功")
+                        .setTitle("规则测试成功")
                         .setMessage(content)
                         .setPositiveButton("知道了", null)
                         .setNeutralButton("⚡ 重新生成待记") { _, _ ->
@@ -1005,10 +1011,10 @@ class CaptureHistoryActivity : Activity() {
                     AlertDialog.Builder(this@CaptureHistoryActivity)
                         .setTitle("⚠️ 未命中任何规则")
                         .setMessage("当前规则库中暂无匹配此事件的规则，或规则在解析时返回 null / 异常。\n\n可以让 AI 自动分析生成规则，或手动编写。")
-                        .setPositiveButton("🤖 AI 写规则") { _, _ ->
+                        .setPositiveButton("AI 写规则") { _, _ ->
                             generateRuleForEventWithAi(event)
                         }
-                        .setNeutralButton("✍️ 手写规则") { _, _ ->
+                        .setNeutralButton("手写规则") { _, _ ->
                             writeRuleForEvent(event)
                         }
                         .setNegativeButton("取消", null)

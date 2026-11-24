@@ -5,10 +5,12 @@
     android:layout_marginTop="8dp"
     android:background="@drawable/bg_dialog_action_item"
     android:gravity="center_vertical"
-    android:minHeight="62dp"
+    android:minHeight="60dp"
     android:orientation="horizontal"
-    android:paddingHorizontal="14dp"
-    android:paddingVertical="12dp">
+    android:paddingStart="14dp"
+    android:paddingEnd="14dp"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp">
 
     <LinearLayout
         android:layout_width="0dp"
@@ -20,7 +22,7 @@
             android:id="@+id/tv_style_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textColor="#25344A"
+            android:textColor="@color/text_primary"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -29,7 +31,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
-            android:textColor="#8392A7"
+            android:textColor="@color/text_secondary"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -37,12 +39,15 @@
         android:id="@+id/tv_style_state"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_model_selected_tag"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="3dp"
+        android:background="@drawable/bg_chat_mode_chip"
+        android:paddingStart="9dp"
+        android:paddingEnd="9dp"
+        android:paddingTop="3dp"
+        android:paddingBottom="3dp"
         android:text="@string/current"
-        android:textColor="#2F5BDA"
+        android:textColor="@color/brand_primary"
         android:textSize="11sp"
+        android:textStyle="bold"
         android:visibility="gone" />
 
 </LinearLayout>

@@ -1,7 +1,16 @@
 package com.taostudio.tapaccounting.logic
 
 import com.taostudio.tapaccounting.BillColors
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
+import android.content.res.ColorStateList
+import android.view.ViewTreeObserver
+import android.view.animation.PathInterpolator
+import androidx.core.widget.ImageViewCompat
+import androidx.transition.AutoTransition
+import androidx.transition.TransitionManager
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -19,9 +28,11 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.core.content.ContextCompat
 import androidx.room.withTransaction
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
@@ -119,6 +130,15 @@ class AccountingFormController(
     /** 输入法收起（用户点返回/收起键盘）时回调；待记悬浮窗用它触发自动分类。 */
     var onImeClosed: (() -> Unit)? = null
 
+    /**
+     * 保存键点击前置拦截：返回 true 表示调用方接管本次点击（例如待记的「拆分记账」）。
+     * 用 OnClickListener 钩子而不是 OnTouchListener，保留原生按压态/涟漪/performClick。
+     */
+    var onSaveClickIntercept: (() -> Boolean)? = null
+
+    /** 分类行点击前置拦截（同上，拆分模式下改为提示走拆单预览）。 */
+    var onCategoryClickIntercept: (() -> Boolean)? = null
+
     /** 备注变化回调；程序化回填（待记预填/草稿恢复）不会触发。 */
     fun setOnRemarkChangedListener(listener: ((String) -> Unit)?) {
         onRemarkChanged = listener
@@ -140,7 +160,7 @@ class AccountingFormController(
         categoryRuleId = currentCategoryRuleId,
         remark = etRemark.text?.toString().orEmpty(),
         fee = etFee.text?.toString().orEmpty(),
-        time = tvTime.text?.toString().orEmpty(),
+        time = if (uiTimeMillis > 0L) uiTimeFullFormat.format(Date(uiTimeMillis)) else tvTime.text?.toString().orEmpty(),
         bookName = tvBook.text?.toString().orEmpty(),
         currencyCode = spCurrency.selectedItem as? String ?: "CNY",
         isRefundMode = isRefundMode,
@@ -167,13 +187,15 @@ class AccountingFormController(
         suppressCategoryCallback = true
         try {
             hideAmountKeypad()
+            resetBodyKeypadStageToForm()
             clearAiSuggestionState()
             resetTransientRateState()
             hideAiConfirmBar()
             editingBillId = snapshot.editingBillId
             val maxType = ((spType.adapter?.count ?: 1) - 1).coerceAtLeast(0)
-            spType.setSelection(snapshot.typePosition.coerceIn(0, maxType))
+            selectType(snapshot.typePosition.coerceIn(0, maxType))
             etMoney.setText(snapshot.amount)
+            amountKeypad?.refresh()
             tvAccount.text = snapshot.accountName
             tvAccount2.text = snapshot.toAccountName
             refreshAccountIconForName(snapshot.accountName)
@@ -181,7 +203,7 @@ class AccountingFormController(
             applyCategoryName(snapshot.categoryName, snapshot.categorySource, snapshot.categoryRuleId)
             etRemark.setText(snapshot.remark)
             etFee.setText(snapshot.fee)
-            tvTime.text = snapshot.time
+            displayUiTimeFromRaw(snapshot.time)
             selectedFormBook = BookAccountManager.resolveWritableBook(
                 ctx,
                 snapshot.bookName.ifBlank { BookAccountManager.getDefaultBook(ctx) },
@@ -205,10 +227,10 @@ class AccountingFormController(
             if (snapshot.refundSourceBill != null) {
                 tvRefundSourceBill?.text =
                     snapshot.refundSourceLabel ?: ctx.getString(R.string.select_refund_bill)
-                tvRefundSourceBill?.setTextColor(Color.parseColor("#E53935"))
+                tvRefundSourceBill?.setTextColor(ctx.getColor(R.color.danger_color))
             } else {
                 tvRefundSourceBill?.text = ctx.getString(R.string.select_refund_bill)
-                tvRefundSourceBill?.setTextColor(Color.parseColor("#888888"))
+                tvRefundSourceBill?.setTextColor(ctx.getColor(R.color.text_secondary))
             }
             updateCategoryBadge()
             updateSaveButtonState()
@@ -222,7 +244,6 @@ class AccountingFormController(
         suppressRemarkCallback = true
         suppressCategoryCallback = true
         try {
-            hideAmountKeypad()
             clearAiSuggestionState()
             resetTransientRateState()
             hideAiConfirmBar()
@@ -235,6 +256,8 @@ class AccountingFormController(
             )
             resetToBlankBill()
             setCurrency("CNY")
+            hideAmountKeypad()
+            resetBodyKeypadStageToForm()
         } finally {
             suppressCategoryCallback = false
             suppressRemarkCallback = false
@@ -309,14 +332,18 @@ class AccountingFormController(
     }
 
     fun updateSaveButtonState() {
-        val blocked = isSaveBlockedByPendingRule()
+        val categoryBlocked = isSaveBlockedByPendingRule()
+        // DIRECT 结果条可见期间也保持禁用，避免重复入账；结果条收起后统一恢复。
+        val blocked = categoryBlocked || directResultInfo != null
+        btnSave.isEnabled = !blocked
         if (blocked) {
             btnSave.alpha = 0.45f
-            tvSaveDisabledHint?.visibility = View.VISIBLE
+            tvSaveDisabledHint?.visibility = if (categoryBlocked) View.VISIBLE else View.GONE
         } else {
             btnSave.alpha = 1.0f
             tvSaveDisabledHint?.visibility = View.GONE
         }
+        updateKeypadConfirmButton()
     }
 
     private fun updateCategoryBadge() {
@@ -393,25 +420,29 @@ class AccountingFormController(
     }
 
     private fun showAiConfirmBar() {
-        layoutFormActions?.visibility = View.GONE
         layoutAiConfirmBar?.visibility = View.VISIBLE
+        layoutFormActions?.visibility = View.GONE
+        hideAmountKeypad()
         updateCategoryBadge()
     }
 
     private fun hideAiConfirmBar() {
         layoutAiConfirmBar?.visibility = View.GONE
-        layoutFormActions?.visibility = View.VISIBLE
+        layoutFormActions?.visibility =
+            if (directResultInfo != null) View.GONE else View.VISIBLE
     }
 
     // ---- DIRECT 结果条（AI 直接入账后的结果提示 + 撤销规则 / 改分类）----
 
     /**
      * 显示结果条：复用同一视图（不叠加）；收起金额键盘避免遮挡；关闭后走延迟收尾。
-     * 结果条位于表单底部（layout_form_content 内、金额键盘之前），金额键盘展开时自动隐藏。
+     * 结果条位于表单底部（layout_form_content 内、金额键盘之前）。
      */
     private fun showDirectResultBar(info: DirectResultInfo, onDismiss: () -> Unit) {
         directResultInfo = info
         pendingAfterDirectResult = onDismiss
+        layoutFormActions?.visibility = View.GONE
+        hideAmountKeypad()
         var bar = directResultBar
         if (bar == null) {
             bar = buildDirectResultBar()
@@ -427,15 +458,9 @@ class AccountingFormController(
             }
         }
         directResultText?.text = directResultTextFor(info)
-        // 结果条可见期间禁用原保存键，避免重复入账堆积；关闭后由收尾决定是否关窗。
-        btnSave.isEnabled = false
-        btnSave.alpha = 0.45f
-        bar.visibility = if (isAmountKeypadVisible) View.GONE else View.VISIBLE
-        if (isAmountKeypadVisible) {
-            // 结果条不挡键盘：保持键盘优先，关闭键盘后再恢复结果条。
-        } else {
-            bar.post { /* 结果条在内容流内，高度变化后由 BottomSheet 重新测量 */}
-        }
+        layoutFormActions?.visibility = View.GONE
+        updateSaveButtonState()
+        bar.visibility = View.VISIBLE
     }
 
     private fun buildDirectResultBar(): LinearLayout {
@@ -474,8 +499,11 @@ class AccountingFormController(
             gravity = Gravity.CENTER
             setTextColor(ctx.getColor(R.color.text_secondary))
             setPadding(dp(8), dp(4), dp(8), dp(4))
+            minWidth = dp(36)
+            minHeight = dp(36)
             isClickable = true
             isFocusable = true
+            contentDescription = "关闭结果条"
             setOnClickListener { dismissDirectResultBar() }
         }
         header.addView(resultTitleView)
@@ -497,7 +525,7 @@ class AccountingFormController(
             isFocusable = true
             val undoBg = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                setColor(android.graphics.Color.WHITE)
+                setColor(ctx.getColor(R.color.surface_card))
                 cornerRadius = dp(10).toFloat()
                 setStroke(dp(1), ctx.getColor(R.color.danger_color))
             }
@@ -509,7 +537,7 @@ class AccountingFormController(
             textSize = 13f
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setTextColor(android.graphics.Color.WHITE)
+            setTextColor(ctx.getColor(R.color.on_brand_primary))
             setPadding(dp(12), dp(8), dp(12), dp(8))
             isClickable = true
             isFocusable = true
@@ -527,16 +555,17 @@ class AccountingFormController(
         return bar
     }
 
-    private fun dismissDirectResultBar() {
+    private fun dismissDirectResultBar(runPending: Boolean = true) {
         directResultBar?.visibility = View.GONE
         directResultInfo = null
         directRecategoryHook = null
-        // 恢复保存键（若收尾是推进队列下一笔，下一笔需要可保存；若关窗则无影响）。
-        btnSave.isEnabled = true
-        btnSave.alpha = 1.0f
+        if (layoutAiConfirmBar?.visibility != View.VISIBLE) {
+            layoutFormActions?.visibility = View.VISIBLE
+        }
+        updateSaveButtonState()
         val after = pendingAfterDirectResult
         pendingAfterDirectResult = null
-        after?.invoke()
+        if (runPending) after?.invoke()
     }
 
     /**
@@ -671,11 +700,9 @@ class AccountingFormController(
 
     /** 清空待记预填，恢复为空白记账状态。 */
     fun resetToBlankBill() {
-        // 结果条是单次展示：重置表单时静默收起，不触发关窗收尾。
-        directResultBar?.visibility = View.GONE
-        directResultInfo = null
-        pendingAfterDirectResult = null
-        directRecategoryHook = null
+        // 结果条是单次展示：重置表单时静默收起，不触发关窗收尾；
+        // 但必须恢复保存键，避免「切完待记后保存键永久灰死」。
+        dismissDirectResultBar(runPending = false)
         this.captureId = null
         this.requestId = null
         this.formExcludeFromStats = false
@@ -683,7 +710,7 @@ class AccountingFormController(
         this.currentCategoryRuleId = null
         this.currentRuleKeyword = null
         etMoney.setText("")
-        spType.setSelection(0)
+        selectType(0)
         tvAccount.text = ctx.getString(R.string.select_asset_dialog)
         resetAccountIconToEmoji()
         tvCategory.text = ctx.getString(R.string.select_category)
@@ -695,20 +722,32 @@ class AccountingFormController(
         suppressRemarkCallback = false
         etFee.setText("")
         setupDefaults()
+        amountKeypad?.refresh()
         updateSaveButtonState()
     }
 
     /** P1-29: 界面销毁时取消协程。 */
     fun destroy() {
+        keypadTransitionAnimator?.cancel()
+        keypadTransitionAnimator = null
+        globalFocusListener?.let { listener ->
+            runCatching { rootView.viewTreeObserver.removeOnGlobalFocusChangeListener(listener) }
+        }
+        globalFocusListener = null
         directResultBar?.visibility = View.GONE
         directResultInfo = null
         pendingAfterDirectResult = null
         directRecategoryHook = null
+        onSaveClickIntercept = null
+        onCategoryClickIntercept = null
         aiAssistantInstance?.shutdown()
         aiAssistantInstance = null
         scope.cancel()
     }
     private var editingBillId: Long? = null
+
+    /** 表单时间行的真实时间戳；显示文本是精简后的 MM-dd HH:mm。 */
+    private var uiTimeMillis: Long = 0L
     private var formExcludeFromStats: Boolean = false
     private var currentCategorySource: String? = null
     private var currentCategoryRuleId: Long? = null
@@ -764,6 +803,7 @@ class AccountingFormController(
     private val etFee: EditText = rootView.findViewById(R.id.et_fee)
     private val tvTime: TextView = rootView.findViewById(R.id.tv_time)
     private val etRemark: EditText = rootView.findViewById(R.id.et_remark)
+    private val btnExpandRemark: ImageView? = rootView.findViewById(R.id.btn_expand_remark)
     private val tvSaveDisabledHint: TextView? = rootView.findViewById(R.id.tv_save_disabled_hint)
     private val layoutFormActions: LinearLayout? = rootView.findViewById(R.id.layout_form_actions)
     private val layoutAiConfirmBar: LinearLayout? = rootView.findViewById(R.id.layout_ai_confirm_bar)
@@ -780,11 +820,30 @@ class AccountingFormController(
     private val spCurrency: Spinner = rootView.findViewById(R.id.spinner_currency)
     private val layoutBook: View = rootView.findViewById(R.id.layout_book)
     private val tvBook: TextView = rootView.findViewById(R.id.tv_book)
+    private val tvFormModeBadge: TextView? = rootView.findViewById(R.id.tv_form_mode_badge)
+    private val tvAmountCurrencyPrefix: TextView? = rootView.findViewById(R.id.tv_amount_currency_prefix)
+    private val layoutTypeSegmented: View? = rootView.findViewById(R.id.layout_type_segmented)
+    private val viewTypeActiveThumb: View? = rootView.findViewById(R.id.view_type_active_thumb)
+    private val segTypeExpense: TextView? = rootView.findViewById(R.id.seg_type_expense)
+    private val segTypeIncome: TextView? = rootView.findViewById(R.id.seg_type_income)
+    private val segTypeTransfer: TextView? = rootView.findViewById(R.id.seg_type_transfer)
+    private val segTypeRepayment: TextView? = rootView.findViewById(R.id.seg_type_repayment)
+    private var typeThumbAnimator: ValueAnimator? = null
+    /** 最近一次真正应用过的类型位置；用于吸收 GONE Spinner/代码回填的重复回调。 */
+    private var lastAppliedTypePosition: Int = -1
+    private var amountColorAnimator: ValueAnimator? = null
+    private var lastSegmentedPosition: Int = -1
+    private val thumbInterpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+    private val formTransitionInterpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+    private val btnTimeToday: TextView? = rootView.findViewById(R.id.btn_time_today)
+    private val btnTimeYesterday: TextView? = rootView.findViewById(R.id.btn_time_yesterday)
+    private val formBodyView: View? = rootView.findViewById(R.id.layout_form_body)
+    private var isEditBillMode: Boolean = false
     private var amountKeypadView: View? = null
     private var amountKeypad: AmountKeypad? = null
     private var isAmountKeypadVisible: Boolean = false
-    /** layout_form_body 首次布局后记录的高度，用于键盘显示时保持面板总高度不变 */
-    private var formBodyMeasuredHeight: Int = 0
+    private var keypadTransitionAnimator: ValueAnimator? = null
+    private var globalFocusListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
 
     // 退款来源账单相关（收入模式下可选退款来源）
     private val layoutRefundSource: View? = rootView.findViewById(R.id.layout_refund_source)
@@ -833,14 +892,26 @@ class AccountingFormController(
         CurrencyManager.init(ctx)
         setupVisibility()
         setupSpinner()
-        setupCurrencySpinner()
+        if (Prefs.isShowMultiCurrency(ctx)) {
+            setupCurrencySpinner()
+        }
         setupListeners()
         setupAmountKeypad()
         setupDefaults()
         btnCancel.text = ctx.getString(R.string.cancel)
         btnSave.text = ctx.getString(R.string.save_and_record)
+        installTypeSegmentLayoutSync()
         applyAssetFeatureMode()
         refreshSelectionIcons()
+    }
+
+    fun setEditModeUi(isEdit: Boolean) {
+        isEditBillMode = isEdit
+        tvFormModeBadge?.visibility = if (isEdit) View.VISIBLE else View.GONE
+        if (!isProcessingPendingBillQueue) {
+            btnSave.text = if (isEdit) "保存修改" else ctx.getString(R.string.save_and_record)
+        }
+        updateKeypadConfirmButton()
     }
 
     private fun refreshSelectionIcons() {
@@ -850,15 +921,33 @@ class AccountingFormController(
     }
 
     private fun resetAccountIconToEmoji() {
-        ivAccountIcon?.visibility = View.GONE
-        tvAccountIconEmoji?.visibility = View.VISIBLE
+        tvAccountIconEmoji?.visibility = View.GONE
+        ivAccountIcon?.apply {
+            visibility = View.VISIBLE
+            clearColorFilter()
+            ImageViewCompat.setImageTintList(
+                this,
+                ColorStateList.valueOf(ctx.getColor(R.color.text_secondary))
+            )
+            setImageResource(R.drawable.ic_set_asset)
+        }
         tvAccountAmount?.text = "--"
+        tvAccountAmount?.visibility = View.GONE
     }
 
     private fun resetAccount2IconToEmoji() {
-        ivAccount2Icon?.visibility = View.GONE
-        tvAccount2IconEmoji?.visibility = View.VISIBLE
+        tvAccount2IconEmoji?.visibility = View.GONE
+        ivAccount2Icon?.apply {
+            visibility = View.VISIBLE
+            clearColorFilter()
+            ImageViewCompat.setImageTintList(
+                this,
+                ColorStateList.valueOf(ctx.getColor(R.color.text_secondary))
+            )
+            setImageResource(R.drawable.ic_set_asset)
+        }
         tvAccount2Amount?.text = "--"
+        tvAccount2Amount?.visibility = View.GONE
     }
 
     private fun formatAssetBalance(asset: Asset): String {
@@ -872,10 +961,14 @@ class AccountingFormController(
         tvCategoryIconEmoji?.visibility = View.GONE
         ivCategoryIcon?.visibility = View.VISIBLE
         ivCategoryIcon?.let {
+            it.clearColorFilter()
+            ImageViewCompat.setImageTintList(
+                it,
+                ColorStateList.valueOf(ctx.getColor(R.color.text_tertiary))
+            )
             Glide.with(ctx)
                 .load(CategoryIcons.OTHER_ICON)
                 .into(it)
-            it.setColorFilter(Color.parseColor("#90A4AE"))
         }
     }
 
@@ -894,14 +987,19 @@ class AccountingFormController(
                 return@launch
             }
             tvAccountAmount?.text = formatAssetBalance(asset)
+            tvAccountAmount?.visibility = View.VISIBLE
             if (asset.icon.isBlank()) {
-                ivAccountIcon?.visibility = View.GONE
-                tvAccountIconEmoji?.visibility = View.VISIBLE
+                resetAccountIconToEmoji()
+                tvAccountAmount?.text = formatAssetBalance(asset)
+                tvAccountAmount?.visibility = View.VISIBLE
                 return@launch
             }
             tvAccountIconEmoji?.visibility = View.GONE
-            ivAccountIcon?.visibility = View.VISIBLE
             ivAccountIcon?.let {
+                // Bug 2 fix: clear both AppCompat imageTintList and ColorFilter before Glide loads full-color asset icon
+                ImageViewCompat.setImageTintList(it, null)
+                it.clearColorFilter()
+                it.visibility = View.VISIBLE
                 Glide.with(ctx)
                     .load(asset.icon)
                     .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
@@ -965,10 +1063,11 @@ class AccountingFormController(
             ivCategoryIcon?.visibility = View.VISIBLE
             val tintColor = if (category.type == 1) BillColors.income else BillColors.expense
             ivCategoryIcon?.let {
+                it.clearColorFilter()
+                ImageViewCompat.setImageTintList(it, ColorStateList.valueOf(tintColor))
                 Glide.with(ctx)
                     .load(icon)
                     .into(it)
-                it.setColorFilter(tintColor)
             }
         }
     }
@@ -976,17 +1075,17 @@ class AccountingFormController(
     private fun setupVisibility() {
         rootView.findViewById<LinearLayout>(R.id.layout_ai_entry)?.visibility = if (Prefs.isShowAiText(ctx)) View.VISIBLE else View.GONE
         btnVoice.visibility = if (Prefs.isShowAiVoice(ctx)) View.VISIBLE else View.GONE
-        spCurrency.visibility = View.VISIBLE
         val isMultiCurrency = Prefs.isShowMultiCurrency(ctx)
+        spCurrency.visibility = if (isMultiCurrency) View.VISIBLE else View.GONE
         spCurrency.isEnabled = isMultiCurrency
         spCurrency.isClickable = isMultiCurrency
         if (!isMultiCurrency) {
             val cnyAdapter = object : ArrayAdapter<String>(ctx, android.R.layout.simple_spinner_item, listOf("CNY")) {
                 override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                     val v = super.getView(position, convertView, parent) as TextView
-                    v.text = "\uD83C\uDDE8\uD83C\uDDF3 CNY"
-                    v.textSize = 14f
-                    v.setTextColor(Color.parseColor("#999999"))
+                    v.text = "CNY"
+                    v.textSize = 13f
+                    v.setTextColor(ctx.getColor(R.color.text_secondary))
                     v.gravity = Gravity.CENTER
                     return v
                 }
@@ -996,6 +1095,7 @@ class AccountingFormController(
             setupCurrencySpinner()
         }
         layoutBook.visibility = if (Prefs.isShowBookEntry(ctx)) View.VISIBLE else View.GONE
+        rootView.findViewById<View?>(R.id.line_book)?.visibility = layoutBook.visibility
 
         // 记账页面 AI 对话入口按钮
         val btnOpenAiChat = rootView.findViewById<android.view.View>(R.id.btn_open_ai_chat)
@@ -1014,7 +1114,7 @@ class AccountingFormController(
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 val v = super.getView(position, convertView, parent) as TextView
                 v.textSize = 15f
-                v.setTextColor(Color.parseColor("#333333"))
+                v.setTextColor(ctx.getColor(R.color.text_primary))
                 v.gravity = Gravity.CENTER
                 return v
             }
@@ -1024,7 +1124,7 @@ class AccountingFormController(
                 v.setPadding(32, 32, 32, 32)
                 // 标出当前类型：品牌色 + 加粗 + 浅品牌底（全 App 的"选中态=品牌色"约定）
                 val isCurrent = position == spType.selectedItemPosition
-                v.setTextColor(if (isCurrent) ctx.getColor(R.color.brand_primary) else Color.parseColor("#333333"))
+                v.setTextColor(if (isCurrent) ctx.getColor(R.color.brand_primary) else ctx.getColor(R.color.text_primary))
                 v.setBackgroundColor(if (isCurrent) ctx.getColor(R.color.brand_primary_soft) else Color.TRANSPARENT)
                 v.setTypeface(null, if (isCurrent) Typeface.BOLD else Typeface.NORMAL)
                 return v
@@ -1034,10 +1134,13 @@ class AccountingFormController(
     }
 
     private fun applyAssetFeatureMode() {
+        segTypeTransfer?.visibility = if (isAssetFeatureEnabled) View.VISIBLE else View.GONE
+        segTypeRepayment?.visibility = if (isAssetFeatureEnabled) View.VISIBLE else View.GONE
         if (!isAssetFeatureEnabled) {
             layoutAccount.visibility = View.GONE
             layoutAccount2.visibility = View.GONE
             rootView.findViewById<View?>(R.id.line_account_2)?.visibility = View.GONE
+            rootView.findViewById<View?>(R.id.line_account_divider)?.visibility = View.GONE
             refreshAccount2IconForName("")
             layoutFee.visibility = View.GONE
             rootView.findViewById<View?>(R.id.line_fee)?.visibility = View.GONE
@@ -1048,30 +1151,153 @@ class AccountingFormController(
         onTypeChanged(spType.selectedItemPosition.coerceAtMost(if (isAssetFeatureEnabled) 3 else 1))
     }
 
-    /** 统一处理 spinner position 变化：0=支出,1=收入,2=转账,3=还款 */
-    private fun onTypeChanged(position: Int) {
-        if (!isAssetFeatureEnabled && position > 1) {
-            spType.setSelection(0)
+    private fun beginFormTransition() {
+        val container = rootView as? ViewGroup ?: return
+        if (!container.isLaidOut) return
+        val transition = AutoTransition().apply {
+            duration = 190L
+            interpolator = formTransitionInterpolator
+        }
+        TransitionManager.beginDelayedTransition(container, transition)
+    }
+
+    private fun updateSegmentedTypeUi(position: Int) {
+        val segments = listOf(segTypeExpense, segTypeIncome, segTypeTransfer, segTypeRepayment)
+        val changed = lastSegmentedPosition != -1 && lastSegmentedPosition != position
+        lastSegmentedPosition = position
+        segments.forEachIndexed { idx, view ->
+            if (view == null) return@forEachIndexed
+            val selected = idx == position
+            view.setBackgroundColor(Color.TRANSPARENT)
+            view.setTextColor(ctx.getColor(if (selected) R.color.text_primary else R.color.text_secondary))
+            view.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+        }
+        val target = segments.getOrNull(position)
+        val thumb = viewTypeActiveThumb
+        if (target != null && thumb != null) {
+            if (target.width > 0) {
+                moveTypeThumbTo(target, animate = changed)
+            } else {
+                layoutTypeSegmented?.post { moveTypeThumbTo(target, animate = false) }
+            }
+        }
+        if (changed) {
+            try {
+                layoutTypeSegmented?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /**
+     * 资产功能开关会让 2 段/4 段切换，容器宽度随之变化；每次重新测量后都把
+     * thumb 的宽度与 translationX 精准对齐到当前选中项（不播动画）。
+     */
+    private fun installTypeSegmentLayoutSync() {
+        val container = layoutTypeSegmented ?: return
+        container.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
+            if (right - left != oldRight - oldLeft) {
+                val maxIdx = if (isAssetFeatureEnabled) 3 else 1
+                updateSegmentedTypeUi(spType.selectedItemPosition.coerceIn(0, maxIdx))
+            }
+        }
+    }
+
+    private fun moveTypeThumbTo(target: View, animate: Boolean) {
+        val thumb = viewTypeActiveThumb ?: return
+        val targetW = target.width.coerceAtLeast(0)
+        val targetX = target.left.toFloat()
+        if (targetW <= 0) return
+        typeThumbAnimator?.cancel()
+        if (!animate || thumb.width <= 0) {
+            val lp = thumb.layoutParams
+            if (lp.width != targetW) {
+                lp.width = targetW
+                thumb.layoutParams = lp
+            }
+            thumb.translationX = targetX
             return
         }
-        val isTransfer   = position == 2
-        val isRepayment  = position == 3
+        val fromW = thumb.width.toFloat()
+        val fromX = thumb.translationX
+        typeThumbAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 220L
+            interpolator = thumbInterpolator
+            addUpdateListener { va ->
+                val f = va.animatedValue as Float
+                val w = (fromW + (targetW - fromW) * f).toInt().coerceAtLeast(1)
+                val lp = thumb.layoutParams
+                if (lp.width != w) {
+                    lp.width = w
+                    thumb.layoutParams = lp
+                }
+                thumb.translationX = fromX + (targetX - fromX) * f
+            }
+            start()
+        }
+    }
 
-        when (position) {
-            0 -> etMoney.setTextColor(BillColors.expense)
-            1 -> etMoney.setTextColor(BillColors.income)
-            2 -> etMoney.setTextColor(Color.parseColor("#8A8A8E"))
-            3 -> etMoney.setTextColor(Color.parseColor("#FF9800"))
+    /**
+     * 显式切换记账类型：GONE 的 Spinner 调用 setSelection() 时不会触发
+     * onItemSelected，所以这里必须同时补一次 [onTypeChanged] 做可见状态同步。
+     */
+    private fun selectType(position: Int) {
+        val maxIdx = if (isAssetFeatureEnabled) 3 else 1
+        val safePos = position.coerceIn(0, maxIdx)
+        spType.setSelection(safePos, false)
+        onTypeChanged(safePos)
+    }
+
+    /** 统一处理 spinner position 变化：0=支出,1=收入,2=转账,3=还款 */
+    private fun onTypeChanged(position: Int) {
+        val maxIdx = if (isAssetFeatureEnabled) 3 else 1
+        val typePos = position.coerceIn(0, maxIdx)
+        // GONE 的 Spinner 不会因为 setSelection() 触发 onItemSelected，代码回填时必须
+        // 自己把 Spinner 与可见滑块对齐（避免状态分叉）。
+        if (spType.selectedItemPosition != typePos) {
+            spType.setSelection(typePos, false)
+        }
+        if (typePos == lastAppliedTypePosition) {
+            // 幂等：同一类型的重复回调只校正滑块几何，不重复过渡/动画/触感。
+            updateSegmentedTypeUi(typePos)
+            return
+        }
+        lastAppliedTypePosition = typePos
+        beginFormTransition()
+        updateSegmentedTypeUi(typePos)
+        val isTransfer   = typePos == 2
+        val isRepayment  = typePos == 3
+
+        val amountColor = when (typePos) {
+            0 -> BillColors.expense
+            1 -> BillColors.income
+            else -> ctx.getColor(R.color.brand_primary)
+        }
+        val currentAmountColor = etMoney.currentTextColor
+        amountColorAnimator?.cancel()
+        if (etMoney.isLaidOut && currentAmountColor != amountColor) {
+            amountColorAnimator = ValueAnimator.ofArgb(currentAmountColor, amountColor).apply {
+                duration = 200L
+                addUpdateListener {
+                    val c = it.animatedValue as Int
+                    etMoney.setTextColor(c)
+                }
+                start()
+            }
+        } else {
+            etMoney.setTextColor(amountColor)
         }
 
         // 转账/还款：显示转入账户
         if (isAssetFeatureEnabled) {
             layoutAccount.visibility = View.VISIBLE
+            rootView.findViewById<View?>(R.id.line_account_divider)?.visibility = View.VISIBLE
             layoutAccount2.visibility = if (isTransfer || isRepayment) View.VISIBLE else View.GONE
             rootView.findViewById<View?>(R.id.line_account_2)?.visibility = layoutAccount2.visibility
             btnSwapAccounts?.visibility = if (isTransfer || isRepayment) View.VISIBLE else View.GONE
         } else {
             layoutAccount.visibility = View.GONE
+            rootView.findViewById<View?>(R.id.line_account_divider)?.visibility = View.GONE
             layoutAccount2.visibility = View.GONE
             rootView.findViewById<View?>(R.id.line_account_2)?.visibility = View.GONE
             btnSwapAccounts?.visibility = View.GONE
@@ -1086,7 +1312,7 @@ class AccountingFormController(
         rootView.findViewById<View?>(R.id.line_fee)?.visibility = layoutFee.visibility
 
         // 退款模式控制：收入模式下分类行右侧显示"退款"切换标签，非收入模式强制退出退款模式
-        if (position == 1) {
+        if (typePos == 1) {
             // 收入模式：显示退款切换标签（保持当前退款模式状态不变）
             tvRefundToggle?.visibility = View.VISIBLE
         } else {
@@ -1104,7 +1330,7 @@ class AccountingFormController(
             updateSaveButtonState()
             return
         }
-        when (position) {
+        when (typePos) {
             2 -> {
                 tvLabel?.text  = ctx.getString(R.string.from_account)
                 tvLabel2?.text = ctx.getString(R.string.to_account)
@@ -1150,8 +1376,8 @@ class AccountingFormController(
                 val code = enabledCodes[position]
                 val info = CurrencyData.getInfo(code)
                 v.text = info?.let { "${it.flagEmoji} ${it.code}" } ?: code
-                v.textSize = 14f
-                v.setTextColor(Color.parseColor("#333333"))
+                v.textSize = 13f
+                v.setTextColor(ctx.getColor(R.color.text_primary))
                 v.gravity = Gravity.CENTER
                 return v
             }
@@ -1159,8 +1385,8 @@ class AccountingFormController(
                 val v = super.getDropDownView(position, convertView, parent) as TextView
                 val code = enabledCodes[position]
                 val info = CurrencyData.getInfo(code)
-                v.text = info?.let { "${it.flagEmoji} ${it.code} - ${it.nameZh}" } ?: code
-                v.textSize = 16f
+                v.text = info?.let { "${it.flagEmoji} ${it.code} · ${it.nameZh}" } ?: code
+                v.textSize = 15f
                 v.setPadding(32, 32, 32, 32)
                 return v
             }
@@ -1169,7 +1395,14 @@ class AccountingFormController(
         
         val defaultIdx = enabledCodes.indexOf("CNY")
         if (defaultIdx >= 0) spCurrency.setSelection(defaultIdx)
+        updateCurrencyPrefix(enabledCodes.getOrNull(defaultIdx.coerceAtLeast(0)) ?: "CNY")
         // 初始状态不设置 onItemSelectedListener，由 updateCurrencySpinnerMode 控制行为
+    }
+
+    private fun updateCurrencyPrefix(currencyCode: String?) {
+        val code = currencyCode?.takeIf { it.isNotBlank() } ?: "CNY"
+        val symbol = CurrencyData.getInfo(code)?.symbol ?: CurrencyManager.getSymbol(code)
+        tvAmountCurrencyPrefix?.text = symbol.ifBlank { code }
     }
 
     /**
@@ -1192,6 +1425,7 @@ class AccountingFormController(
             // 非转账模式：监听用户手动切换币种，重置跨币种汇率确认状态
             spCurrency.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    updateCurrencyPrefix(spCurrency.selectedItem as? String)
                     if (!isProgrammaticCurrencyChange) {
                         // 用户主动切换了币种，重置汇率确认状态，下次保存时重新弹汇率窗口
                         hasConfirmedCurrencyRate = false
@@ -1205,19 +1439,46 @@ class AccountingFormController(
     }
 
     private fun setupDefaults() {
-        tvTime.text = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-            .format(Date(defaultTimeMillis ?: System.currentTimeMillis()))
+        displayUiTime(defaultTimeMillis ?: System.currentTimeMillis())
         if (BookAccountManager.isBookCollapsed(ctx, selectedFormBook)) {
             selectedFormBook = BookAccountManager.getDefaultBook(ctx)
         }
         tvBook.text = selectedFormBook
     }
 
+    /** B-06: 表单时间行只显示「MM-dd HH:mm」，秒数与年份不再挤占视觉。 */
+    private val uiTimeShortFormat: SimpleDateFormat
+        get() = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+
+    private val uiTimeFullFormat: SimpleDateFormat
+        get() = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+
+    private fun displayUiTime(millis: Long) {
+        uiTimeMillis = millis
+        tvTime.text = uiTimeShortFormat.format(Date(millis))
+        updateTimeQuickChipStates()
+    }
+
+    private fun displayUiTimeFromRaw(raw: String) {
+        val millis = try {
+            uiTimeFullFormat.parse(raw.trim())?.time
+        } catch (_: Exception) {
+            null
+        }
+        if (millis != null) {
+            displayUiTime(millis)
+        } else {
+            tvTime.text = raw
+            updateTimeQuickChipStates()
+        }
+    }
+
     private fun parseUiTimeToMillis(text: String): Long? {
+        if (uiTimeMillis > 0L) return uiTimeMillis
         val value = text.trim()
         if (value.isEmpty()) return null
         return try {
-            SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).parse(value)?.time
+            uiTimeFullFormat.parse(value)?.time
         } catch (e: Exception) {
             null
         }
@@ -1238,14 +1499,19 @@ class AccountingFormController(
                 return@launch
             }
             tvAccount2Amount?.text = formatAssetBalance(asset)
+            tvAccount2Amount?.visibility = View.VISIBLE
             if (asset.icon.isBlank()) {
-                ivAccount2Icon?.visibility = View.GONE
-                tvAccount2IconEmoji?.visibility = View.VISIBLE
+                resetAccount2IconToEmoji()
+                tvAccount2Amount?.text = formatAssetBalance(asset)
+                tvAccount2Amount?.visibility = View.VISIBLE
                 return@launch
             }
             tvAccount2IconEmoji?.visibility = View.GONE
-            ivAccount2Icon?.visibility = View.VISIBLE
             ivAccount2Icon?.let {
+                // Bug 2 fix: clear both AppCompat imageTintList and ColorFilter before Glide loads full-color asset icon
+                ImageViewCompat.setImageTintList(it, null)
+                it.clearColorFilter()
+                it.visibility = View.VISIBLE
                 Glide.with(ctx)
                     .load(asset.icon)
                     .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
@@ -1291,9 +1557,9 @@ class AccountingFormController(
             withContext(Dispatchers.Main) {
                 val currentPos = spType.selectedItemPosition
                 if (selected?.assetCategory == Asset.CATEGORY_CREDIT_CARD && currentPos == 2) {
-                    spType.setSelection(3)
+                    selectType(3)
                 } else if (selected?.assetCategory != Asset.CATEGORY_CREDIT_CARD && currentPos == 3) {
-                    spType.setSelection(2)
+                    selectType(2)
                 }
             }
         }
@@ -1350,8 +1616,15 @@ class AccountingFormController(
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
+        val segmentClickListener: (Int) -> Unit = { pos ->
+            selectType(pos)
+        }
+        segTypeExpense?.setOnClickListener { segmentClickListener(0) }
+        segTypeIncome?.setOnClickListener { segmentClickListener(1) }
+        segTypeTransfer?.setOnClickListener { segmentClickListener(2) }
+        segTypeRepayment?.setOnClickListener { segmentClickListener(3) }
+
         val clickListener = View.OnClickListener { v ->
-            hideAmountKeypad()
             when (v.id) {
                 R.id.layout_account, R.id.tv_account -> {
                     scope.launch(Dispatchers.IO) {
@@ -1416,6 +1689,7 @@ class AccountingFormController(
                     }
                 }
                 R.id.layout_category, R.id.tv_category -> {
+                    if (onCategoryClickIntercept?.invoke() == true) return@OnClickListener
                     if (!isActivityAlive()) return@OnClickListener
                     showCategoryPicker()
                 }
@@ -1477,7 +1751,6 @@ class AccountingFormController(
         layoutBook.applyFormRowPressFeedback()
 
         btnSwapAccounts?.setOnClickListener {
-            hideAmountKeypad()
             swapAccounts()
         }
         btnSwapAccounts?.applyFormRowPressFeedback()
@@ -1502,41 +1775,25 @@ class AccountingFormController(
         }
 
         rootView.findViewById<View>(R.id.layout_time)?.setOnClickListener {
-            hideAmountKeypad()
             val initialTimeMillis = parseUiTimeToMillis(tvTime.text?.toString().orEmpty())
             if (isActivityAlive()) {
-                OverlayDialogs.showCustomTimePicker(ctx, initialTimeMillis = initialTimeMillis) { tvTime.text = it }
+                OverlayDialogs.showCustomTimePicker(ctx, initialTimeMillis = initialTimeMillis) {
+                    displayUiTimeFromRaw(it)
+                }
             }
         }
         rootView.findViewById<View>(R.id.layout_time)?.applyFormRowPressFeedback()
+        btnTimeToday?.setOnClickListener {
+            applyQuickDateOffset(daysOffset = 0)
+        }
+        btnTimeYesterday?.setOnClickListener {
+            applyQuickDateOffset(daysOffset = -1)
+        }
         layoutBook.setOnClickListener {
-            hideAmountKeypad()
             showBookPickerDialog()
         }
         btnSave.setOnClickListener { v ->
-            hideAmountKeypad()
-            if (isSaveBlockedByPendingRule()) {
-                Utils.toast(ctx, ctx.getString(R.string.please_select_category))
-                showCategoryPicker()
-                return@setOnClickListener
-            }
-            // Press feedback: quick scale-down then restore
-            v.animate().cancel()
-            v.animate()
-                .scaleX(0.93f)
-                .scaleY(0.93f)
-                .setDuration(80L)
-                .setInterpolator(com.taostudio.tapaccounting.ui.common.UiMotion.EXIT_EASING)
-                .withEndAction {
-                    v.animate()
-                        .scaleX(1f)
-                        .scaleY(1f)
-                        .setDuration(120L)
-                        .setInterpolator(com.taostudio.tapaccounting.ui.common.UiMotion.STANDARD_EASING)
-                        .withEndAction { handleSave() }
-                        .start()
-                }
-                .start()
+            triggerSaveClick(v, collapseKeypad = false)
         }
         btnCancel.setOnClickListener {
             hideAmountKeypad()
@@ -1577,22 +1834,95 @@ class AccountingFormController(
             performSaveWithLock()
         }
 
-        // 备注输入框：回车键收起输入法，不换行
+        // 备注输入框：回车键收起输入法，不换行；聚焦备注/手续费时自动收起自定义数字键盘，避免与系统输入法冲突
         etRemark.dismissKeyboardOnEnter()
         installImeCloseWatcher()
+        installRemarkFocusKeypadCollapse()
+        etRemark.setOnClickListener { hideAmountKeypad() }
+        etFee.setOnClickListener { hideAmountKeypad() }
         etRemark.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
             override fun afterTextChanged(s: Editable?) {
                 hideAiConfirmBar()
                 updateSaveButtonState()
+                updateRemarkExpandIndicator()
                 if (!suppressRemarkCallback) {
                     onRemarkChanged?.invoke(s?.toString().orEmpty())
                 }
             }
         })
+        btnExpandRemark?.setOnClickListener { showExpandRemarkDialog() }
+        updateRemarkExpandIndicator()
         updateCategoryBadge()
         updateSaveButtonState()
+    }
+
+    private fun updateRemarkExpandIndicator() {
+        val text = etRemark.text?.toString().orEmpty()
+        val highlighted = text.length >= 14 || text.contains('\n')
+        val tintColor = ContextCompat.getColor(
+            ctx,
+            if (highlighted) R.color.ai_accent else R.color.text_tertiary
+        )
+        btnExpandRemark?.let {
+            androidx.core.widget.ImageViewCompat.setImageTintList(
+                it,
+                android.content.res.ColorStateList.valueOf(tintColor)
+            )
+        }
+    }
+
+    private fun showExpandRemarkDialog() {
+        val view = LayoutInflater.from(ctx).inflate(R.layout.dialog_edit_remark, null)
+        val tvCount = view.findViewById<TextView>(R.id.tv_remark_char_count)
+        val etMulti = view.findViewById<EditText>(R.id.et_remark_multiline)
+        val btnClear = view.findViewById<View>(R.id.btn_remark_clear)
+        val btnCancel = view.findViewById<View>(R.id.btn_remark_cancel)
+        val btnDone = view.findViewById<View>(R.id.btn_remark_done)
+
+        val initial = etRemark.text?.toString().orEmpty()
+        etMulti.setText(initial)
+        etMulti.setSelection(initial.length)
+        tvCount.text = "${initial.length} 字"
+
+        etMulti.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                tvCount.text = "${s?.length ?: 0} 字"
+            }
+        })
+
+        val dialog = AlertDialog.Builder(ctx)
+            .setView(view)
+            .create()
+
+        btnClear.setOnClickListener {
+            etMulti.setText("")
+            etMulti.requestFocus()
+        }
+        btnCancel.setOnClickListener { dialog.dismiss() }
+        btnDone.setOnClickListener {
+            val updated = etMulti.text?.toString().orEmpty()
+            etRemark.setText(updated)
+            etRemark.setSelection(updated.length.coerceAtMost(etRemark.text?.length ?: 0))
+            updateRemarkExpandIndicator()
+            dialog.dismiss()
+        }
+
+        OverlayDialogs.showOverlayCenterDialog(
+            dialog = dialog,
+            ctx = ctx,
+            widthRatio = 0.90f,
+            cancelOnTouchOutside = true,
+            useSolidPanelBackground = true
+        )
+        etMulti.post {
+            etMulti.requestFocus()
+            val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(etMulti, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     /** 输入法从可见变为收起时回调一次（用户按返回键/手势收起键盘）。 */
@@ -1611,6 +1941,20 @@ class AccountingFormController(
         }
     }
 
+    /**
+     * 监听全局焦点变化：当备注或手续费输入框获得焦点时，收起自定义计算器键盘，
+     * 避免与系统输入法抢高度；同时不覆写外部控制器设置的 OnFocusChangeListener。
+     */
+    private fun installRemarkFocusKeypadCollapse() {
+        val listener = ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
+            if (newFocus === etRemark || newFocus === etFee) {
+                hideAmountKeypad()
+            }
+        }
+        globalFocusListener = listener
+        rootView.viewTreeObserver.addOnGlobalFocusChangeListener(listener)
+    }
+
     private fun setupAmountKeypad() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             etMoney.showSoftInputOnFocus = false
@@ -1621,48 +1965,144 @@ class AccountingFormController(
         val keypadView = rootView.findViewById<View>(R.id.layout_amount_keypad) ?: return
         amountKeypadView = keypadView
 
-        // 等 layout_form_body 首次测量完成后记录其高度，键盘将使用完全相同的高度显示
-        val formBody = rootView.findViewById<View>(R.id.layout_form_body)
-        formBody?.post {
-            if (formBodyMeasuredHeight == 0 && formBody.height > 0) {
-                formBodyMeasuredHeight = formBody.height
-            }
-        }
-
+        val inlinePreview = rootView.findViewById<TextView>(R.id.tv_amount_expr_preview)
+            ?: keypadView.findViewById(R.id.tv_amount_preview)
         val keypad = AmountKeypad(
             container = keypadView,
             editText = etMoney,
             hapticsEnabled = { Prefs.isVibrateFeedbackEnabled(ctx) },
-            // 金额为空/半成品时也允许点确定收起键盘，方便先去改账本、分类等其他信息（确定键不提交账单）
-            requireValidInputForConfirm = false
+            // 确定键在主表单兼具 "="（求值）与 "确定"（收起键盘回表单）行为
+            requireValidInputForConfirm = false,
+            previewView = inlinePreview
         )
+        keypad.onStateChanged = { updateKeypadConfirmButton() }
         keypad.confirmButton?.setOnClickListener { confirmAmountInput() }
         keypad.refresh()
         amountKeypad = keypad
+
+        // 默认收起计算器键盘，表单主体与底部操作栏可见
+        isAmountKeypadVisible = false
+        resetBodyKeypadStageToForm()
+        if (layoutAiConfirmBar?.visibility != View.VISIBLE && directResultInfo == null) {
+            layoutFormActions?.visibility = View.VISIBLE
+        }
+        updateKeypadConfirmButton()
+    }
+
+    private fun resetBodyKeypadStageToForm() {
+        keypadTransitionAnimator?.cancel()
+        keypadTransitionAnimator = null
+        amountKeypadView?.apply {
+            visibility = View.GONE
+            alpha = 1f
+            translationY = 0f
+        }
+        formBodyView?.apply {
+            visibility = View.VISIBLE
+            alpha = 1f
+            translationY = 0f
+        }
+    }
+
+    private fun applyQuickDateOffset(daysOffset: Int) {
+        val currentMillis = parseUiTimeToMillis(tvTime.text?.toString().orEmpty()) ?: System.currentTimeMillis()
+        val timeCal = Calendar.getInstance().apply { timeInMillis = currentMillis }
+        val targetCal = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, daysOffset)
+            set(Calendar.HOUR_OF_DAY, timeCal.get(Calendar.HOUR_OF_DAY))
+            set(Calendar.MINUTE, timeCal.get(Calendar.MINUTE))
+            set(Calendar.SECOND, timeCal.get(Calendar.SECOND))
+        }
+        displayUiTime(targetCal.timeInMillis)
+    }
+
+    private fun updateTimeQuickChipStates() {
+        val millis = parseUiTimeToMillis(tvTime.text?.toString().orEmpty()) ?: return
+        val chip = Companion.resolveQuickDateChip(millis)
+        val activeTextColor = ctx.getColor(R.color.on_brand_primary)
+        val idleTextColor = ctx.getColor(R.color.text_secondary)
+        btnTimeToday?.apply {
+            val isToday = chip == QuickDateChip.TODAY
+            if (isToday) setBackgroundResource(R.drawable.bg_time_quick_chip_active)
+            else setBackgroundColor(Color.TRANSPARENT)
+            setTextColor(if (isToday) activeTextColor else idleTextColor)
+            setTypeface(null, if (isToday) Typeface.BOLD else Typeface.NORMAL)
+        }
+        btnTimeYesterday?.apply {
+            val isYesterday = chip == QuickDateChip.YESTERDAY
+            if (isYesterday) setBackgroundResource(R.drawable.bg_time_quick_chip_active)
+            else setBackgroundColor(Color.TRANSPARENT)
+            setTextColor(if (isYesterday) activeTextColor else idleTextColor)
+            setTypeface(null, if (isYesterday) Typeface.BOLD else Typeface.NORMAL)
+        }
     }
 
     private fun showAmountKeypad() {
+        hideSystemImeIfOpen()
+        etRemark.clearFocus()
+        etFee.clearFocus()
         etMoney.isCursorVisible = true
         val keypad = amountKeypadView ?: return
+        val formBody = formBodyView ?: return
         if (isAmountKeypadVisible) return
         // 进入编辑态前去掉格式化补出的尾零：12.00 -> 12，续写补尾数不再被多余小数挡住
         amountKeypad?.normalizeForEditing()
-        val formBody = rootView.findViewById<View>(R.id.layout_form_body)
-        // 若还未记录高度（极少情况），此刻补测
-        if (formBodyMeasuredHeight == 0 && formBody != null && formBody.height > 0) {
-            formBodyMeasuredHeight = formBody.height
-        }
-        // 将键盘高度精确设为表单体高度，保证面板总高度不变
-        if (formBodyMeasuredHeight > 0) {
-            val lp = keypad.layoutParams
-            lp.height = formBodyMeasuredHeight
-            keypad.layoutParams = lp
-        }
-        formBody?.visibility = View.GONE
-        keypad.visibility = View.VISIBLE
         // DIRECT 结果条不挡键盘：键盘展开时暂隐藏，收起后恢复。
         directResultBar?.visibility = View.GONE
         isAmountKeypadVisible = true
+        updateKeypadConfirmButton()
+
+        keypadTransitionAnimator?.cancel()
+        val targetHeight = formBody.height.takeIf { it > 0 } ?: dp(280)
+        keypad.layoutParams = keypad.layoutParams.apply { height = targetHeight }
+
+        if (!formBody.isLaidOut) {
+            keypad.visibility = View.VISIBLE
+            keypad.alpha = 1f
+            keypad.translationY = 0f
+            formBody.visibility = View.INVISIBLE
+            formBody.alpha = 1f
+            formBody.translationY = 0f
+            return
+        }
+
+        val formSlidePx = dp(6).toFloat()
+        val keypadSlidePx = dp(10).toFloat()
+        keypad.visibility = View.VISIBLE
+        keypad.alpha = 0f
+        keypad.translationY = keypadSlidePx
+        formBody.visibility = View.VISIBLE
+        formBody.alpha = 1f
+        formBody.translationY = 0f
+
+        keypadTransitionAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = KEYPAD_ANIM_DURATION_MS
+            interpolator = formTransitionInterpolator
+            addUpdateListener { va ->
+                val f = va.animatedValue as Float
+                formBody.alpha = 1f - f
+                formBody.translationY = -formSlidePx * f
+                keypad.alpha = f
+                keypad.translationY = keypadSlidePx * (1f - f)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                }
+                override fun onAnimationEnd(animation: Animator) {
+                    keypadTransitionAnimator = null
+                    if (!cancelled) {
+                        formBody.visibility = View.INVISIBLE
+                        formBody.alpha = 1f
+                        formBody.translationY = 0f
+                        keypad.alpha = 1f
+                        keypad.translationY = 0f
+                    }
+                }
+            })
+            start()
+        }
     }
 
     fun hideAmountKeypad() {
@@ -1689,8 +2129,6 @@ class AccountingFormController(
     }
 
     private fun closeAmountKeypad() {
-        amountKeypadView?.visibility = View.GONE
-        rootView.findViewById<View>(R.id.layout_form_body)?.visibility = View.VISIBLE
         isAmountKeypadVisible = false
         amountKeypad?.close()
         etMoney.isCursorVisible = false
@@ -1699,11 +2137,129 @@ class AccountingFormController(
         if (directResultInfo != null) {
             directResultBar?.visibility = View.VISIBLE
         }
+        val keypad = amountKeypadView ?: return
+        val formBody = formBodyView ?: return
+
+        keypadTransitionAnimator?.cancel()
+
+        if (!formBody.isLaidOut && !keypad.isLaidOut) {
+            keypad.visibility = View.GONE
+            keypad.alpha = 1f
+            keypad.translationY = 0f
+            formBody.visibility = View.VISIBLE
+            formBody.alpha = 1f
+            formBody.translationY = 0f
+            return
+        }
+
+        val formSlidePx = dp(6).toFloat()
+        val keypadSlidePx = dp(10).toFloat()
+        formBody.visibility = View.VISIBLE
+        formBody.alpha = 0f
+        formBody.translationY = -formSlidePx
+
+        keypadTransitionAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = KEYPAD_ANIM_DURATION_MS
+            interpolator = formTransitionInterpolator
+            addUpdateListener { va ->
+                val f = va.animatedValue as Float
+                keypad.alpha = 1f - f
+                keypad.translationY = keypadSlidePx * f
+                formBody.alpha = f
+                formBody.translationY = -formSlidePx * (1f - f)
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                }
+                override fun onAnimationEnd(animation: Animator) {
+                    keypadTransitionAnimator = null
+                    if (!cancelled) {
+                        keypad.visibility = View.GONE
+                        keypad.alpha = 1f
+                        keypad.translationY = 0f
+                        formBody.alpha = 1f
+                        formBody.translationY = 0f
+                    }
+                }
+            })
+            start()
+        }
+    }
+
+    private fun hideSystemImeIfOpen() {
+        val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
+        imm.hideSoftInputFromWindow(rootView.windowToken, 0)
+    }
+
+    private fun updateKeypadConfirmButton() {
+        val btn = amountKeypad?.confirmButton as? TextView ?: return
+        val raw = etMoney.text?.toString().orEmpty()
+        when (Companion.resolveKeypadConfirmAction(raw)) {
+            KeypadConfirmAction.EQUALS -> {
+                btn.text = "="
+                val valid = amountKeypad?.isValid() == true
+                btn.isEnabled = valid
+                btn.alpha = if (valid) 1.0f else 0.45f
+            }
+            KeypadConfirmAction.CONFIRM -> {
+                btn.text = ctx.getString(R.string.confirm_action)
+                btn.isEnabled = true
+                btn.alpha = 1.0f
+            }
+        }
     }
 
     private fun confirmAmountInput() {
-        // 输入为空/非法时也收起键盘，不修改金额、不阻拦
+        val raw = etMoney.text?.toString().orEmpty()
+        if (Companion.resolveKeypadConfirmAction(raw) == KeypadConfirmAction.EQUALS) {
+            if (Prefs.isVibrateFeedbackEnabled(ctx)) {
+                amountKeypadView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            }
+            if (amountKeypad?.isValid() == true) {
+                amountKeypad?.normalize()
+            }
+            return
+        }
+        if (Prefs.isVibrateFeedbackEnabled(ctx)) {
+            amountKeypad?.confirmButton?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        }
         hideAmountKeypad()
+    }
+
+    private fun triggerSaveClick(view: View?, collapseKeypad: Boolean) {
+        if (collapseKeypad) {
+            hideAmountKeypad()
+        }
+        if (onSaveClickIntercept?.invoke() == true) {
+            return
+        }
+        if (isSaveBlockedByPendingRule()) {
+            Utils.toast(ctx, ctx.getString(R.string.please_select_category))
+            showCategoryPicker()
+            return
+        }
+        if (view == null) {
+            handleSave()
+            return
+        }
+        view.animate().cancel()
+        view.animate()
+            .scaleX(0.93f)
+            .scaleY(0.93f)
+            .setDuration(80L)
+            .setInterpolator(com.taostudio.tapaccounting.ui.common.UiMotion.EXIT_EASING)
+            .withEndAction {
+                view.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(120L)
+                    .setInterpolator(com.taostudio.tapaccounting.ui.common.UiMotion.STANDARD_EASING)
+                    .withEndAction { handleSave() }
+                    .start()
+            }
+            .start()
     }
 
     private fun parseAmountInput(): Double? {
@@ -1714,6 +2270,7 @@ class AccountingFormController(
 
     /** 进入退款模式：隐藏分类行，显示退款来源账单行 */
     private fun enterRefundMode() {
+        beginFormTransition()
         isRefundMode = true
         layoutCategory.visibility = View.GONE
         layoutRefundSource?.visibility = View.VISIBLE
@@ -1783,7 +2340,7 @@ class AccountingFormController(
             "还可退 ${symbol}${AmountExpression.format(remaining)} · " +
             "本次 ${symbol}${AmountExpression.format(currentAmount)}"
         tvRefundSourceBill?.text = summary
-        tvRefundSourceBill?.setTextColor(android.graphics.Color.parseColor("#E53935"))
+        tvRefundSourceBill?.setTextColor(ctx.getColor(R.color.danger_color))
         if (fillAmount) {
             if (currentAmount == 0.0) {
                 etMoney.setText(AmountExpression.format(bill.amount))
@@ -1816,13 +2373,14 @@ class AccountingFormController(
 
     /** 退出退款模式：显示分类行，隐藏退款来源账单行，清空退款选择 */
     private fun exitRefundMode() {
+        beginFormTransition()
         isRefundMode = false
         layoutCategory.visibility = View.VISIBLE
         layoutRefundSource?.visibility = View.GONE
         rootView.findViewById<View?>(R.id.line_refund_source)?.visibility = View.GONE
         selectedRefundSourceBill = null
         tvRefundSourceBill?.text = ctx.getString(R.string.select_refund_bill)
-        tvRefundSourceBill?.setTextColor(Color.parseColor("#888888"))
+        tvRefundSourceBill?.setTextColor(ctx.getColor(R.color.text_secondary))
     }
 
     private fun showBookPickerDialog() {
@@ -1919,7 +2477,8 @@ class AccountingFormController(
                     onDismissed = {
                         // 取消时释放锁；确认继续保存时保持锁直至写路径 finally 复位
                         if (!confirmedContinue) isSaving = false
-                    }
+                    },
+                    isTransfer = false
                 )
             }
         }
@@ -1943,7 +2502,7 @@ class AccountingFormController(
         }
         content.addView(TextView(themeContext).apply {
             text = ctx.getString(R.string.investment_transfer_hint, targetName)
-            setTextColor(Color.parseColor("#667085"))
+            setTextColor(ctx.getColor(R.color.text_secondary))
             textSize = 14f
         })
 
@@ -1955,7 +2514,7 @@ class AccountingFormController(
         rateRow.addView(TextView(themeContext).apply {
             text = ctx.getString(R.string.annual_interest_rate)
             textSize = 16f
-            setTextColor(Color.parseColor("#1F2A38"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         val etAnnualRate = EditText(themeContext).apply {
@@ -1966,8 +2525,8 @@ class AccountingFormController(
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             hint = ctx.getString(R.string.optional)
             textSize = 16f
-            setTextColor(Color.parseColor("#1F2A38"))
-            setHintTextColor(Color.parseColor("#8A9099"))
+            setTextColor(ctx.getColor(R.color.text_primary))
+            setHintTextColor(ctx.getColor(R.color.text_tertiary))
             background = null
             if (annualInterestRate != 0.0) setText(AmountFormatHelper.formatRate(annualInterestRate))
             layoutParams = LinearLayout.LayoutParams(dp(96), LinearLayout.LayoutParams.WRAP_CONTENT)
@@ -1985,14 +2544,14 @@ class AccountingFormController(
                 id = previousId
                 text = ctx.getString(R.string.investment_rate_use_previous, AmountFormatHelper.formatRate(previousRate))
                 textSize = 15f
-                setTextColor(Color.parseColor("#1F2A38"))
+                setTextColor(ctx.getColor(R.color.text_primary))
                 isChecked = true
             })
             rateModeGroup.addView(RadioButton(themeContext).apply {
                 id = newId
                 text = ctx.getString(R.string.investment_rate_use_new)
                 textSize = 15f
-                setTextColor(Color.parseColor("#1F2A38"))
+                setTextColor(ctx.getColor(R.color.text_primary))
             })
             rateModeGroup.setOnCheckedChangeListener { _, checkedId ->
                 usePreviousRate = checkedId == previousId
@@ -2014,13 +2573,13 @@ class AccountingFormController(
         rateRow.addView(TextView(themeContext).apply {
             text = "%"
             textSize = 16f
-            setTextColor(Color.parseColor("#667085"))
+            setTextColor(ctx.getColor(R.color.text_secondary))
             setPadding(dp(4), 0, 0, 0)
         })
         content.addView(rateRow)
         content.addView(TextView(themeContext).apply {
             text = ctx.getString(R.string.interest_rate_hint)
-            setTextColor(Color.parseColor("#8A9099"))
+            setTextColor(ctx.getColor(R.color.text_tertiary))
             textSize = 12f
             gravity = Gravity.END
         })
@@ -2034,7 +2593,7 @@ class AccountingFormController(
         cycleRow.addView(TextView(themeContext).apply {
             text = ctx.getString(R.string.investment_settlement_cycle)
             textSize = 16f
-            setTextColor(Color.parseColor("#1F2A38"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         val cycleSpinner = Spinner(themeContext).apply {
@@ -2068,7 +2627,7 @@ class AccountingFormController(
 
         startRow = TextView(themeContext).apply {
             textSize = 16f
-            setTextColor(Color.parseColor("#1F2A38"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             setPadding(0, dp(16), 0, dp(8))
             bindRow(this, ctx.getString(R.string.start_calculate_earning), startEarningAt)
             setOnClickListener {
@@ -2084,7 +2643,7 @@ class AccountingFormController(
         }
         payoutRow = TextView(themeContext).apply {
             textSize = 16f
-            setTextColor(Color.parseColor("#667085"))
+            setTextColor(ctx.getColor(R.color.text_secondary))
             setPadding(0, dp(16), 0, dp(8))
         }
         content.addView(startRow)
@@ -2098,7 +2657,7 @@ class AccountingFormController(
         refreshPayoutRow()
         content.addView(TextView(themeContext).apply {
             text = ctx.getString(R.string.investment_default_hint)
-            setTextColor(Color.parseColor("#8A9099"))
+            setTextColor(ctx.getColor(R.color.text_tertiary))
             textSize = 12f
             setPadding(0, dp(10), 0, 0)
         })
@@ -2188,21 +2747,21 @@ class AccountingFormController(
             text = "<"
             textSize = 22f
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#324860"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         val title = TextView(themeContext).apply {
             gravity = Gravity.CENTER
             textSize = 17f
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setTextColor(Color.parseColor("#24374F"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val btnNext = TextView(themeContext).apply {
             text = ">"
             textSize = 22f
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#324860"))
+            setTextColor(ctx.getColor(R.color.text_primary))
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         header.addView(btnPrev)
@@ -2220,7 +2779,7 @@ class AccountingFormController(
                 gravity = Gravity.CENTER
                 textSize = 12f
                 setTypeface(null, android.graphics.Typeface.BOLD)
-                setTextColor(Color.parseColor("#98A2B3"))
+                setTextColor(ctx.getColor(R.color.text_tertiary))
                 layoutParams = GridLayout.LayoutParams().apply {
                     width = 0
                     height = dp(28)
@@ -2278,11 +2837,11 @@ class AccountingFormController(
                             cell.setBackgroundResource(R.drawable.bg_elegant_calendar_day_selected)
                         }
                         cellDay == todayStart -> {
-                            cell.setTextColor(Color.parseColor("#5C6BC0"))
+                            cell.setTextColor(ctx.getColor(R.color.ai_accent))
                             cell.setBackgroundResource(R.drawable.bg_elegant_calendar_day_today)
                         }
                         else -> {
-                            cell.setTextColor(Color.parseColor("#24374F"))
+                            cell.setTextColor(ctx.getColor(R.color.text_primary))
                             cell.background = null
                         }
                     }
@@ -2507,7 +3066,7 @@ class AccountingFormController(
             try {
                 val db = AppDatabase.getDatabase(ctx)
             val writableBook = BookAccountManager.resolveWritableBook(ctx, selectedFormBook)
-            val timeStr = tvTime.text.toString()
+            val timeStr = if (uiTimeMillis > 0L) uiTimeFullFormat.format(Date(uiTimeMillis)) else tvTime.text.toString()
             val parsedTimeLong = try {
                 SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).parse(timeStr)?.time
             } catch (_: Exception) {
@@ -3393,8 +3952,9 @@ class AccountingFormController(
         } else {
             tvTitle?.text = if (editingBillId != null) ctx.getString(R.string.edit_bill) else ctx.getString(R.string.record_one)
             btnCancel.text = ctx.getString(R.string.cancel)
-            btnSave.text = ctx.getString(R.string.save_and_record)
+            btnSave.text = if (isEditBillMode) "保存修改" else ctx.getString(R.string.save_and_record)
         }
+        updateKeypadConfirmButton()
     }
 
     private fun processNextPendingBill() {
@@ -3438,6 +3998,7 @@ class AccountingFormController(
             isProgrammaticCurrencyChange = true
             spCurrency.setSelection(index)
             isProgrammaticCurrencyChange = false
+            updateCurrencyPrefix(normalized)
         }
     }
 
@@ -3568,6 +4129,8 @@ class AccountingFormController(
         val amount = if (originalAmount > rawAmount) originalAmount else rawAmount
         // P2-15: 避免 Double.toString() 科学计数法
         if (amount > 0) etMoney.setText(String.format(Locale.US, "%.2f", amount).trimEnd('0').trimEnd('.'))
+        amountKeypad?.refresh()
+        updateKeypadConfirmButton()
         
         if (json.has("type")) {
             var t = json.optInt("type")
@@ -3580,7 +4143,7 @@ class AccountingFormController(
             // 还款：type=2 + subType=1 -> spinner position=3
             val spinnerPos = if (t == 2 && st == Bill.SUBTYPE_REPAYMENT) 3 else t
             val maxSpinnerPos = if (isAssetFeatureEnabled) 3 else 1
-            if (spinnerPos in 0..maxSpinnerPos) spType.setSelection(spinnerPos)
+            if (spinnerPos in 0..maxSpinnerPos) selectType(spinnerPos)
         }
         
         val assetNameFromJson = json.optString("asset_name", json.optString("account", ""))
@@ -3633,7 +4196,7 @@ class AccountingFormController(
                         val asset = AppDatabase.getDatabase(ctx).assetDao().getAssetByName(toAssetFromJson)
                         withContext(Dispatchers.Main) {
                             if (asset?.assetCategory == com.taostudio.tapaccounting.data.local.entity.Asset.CATEGORY_CREDIT_CARD) {
-                                spType.setSelection(3)
+                                selectType(3)
                             }
                         }
                     }
@@ -3674,7 +4237,7 @@ class AccountingFormController(
             etFee.setText(if (fee > 0.0) fee.toString() else "")
         }
         val time = json.optString("time", "")
-        if (time.isNotEmpty()) tvTime.text = time
+        if (time.isNotEmpty()) displayUiTimeFromRaw(time)
 
         // 编辑已有账单时恢复账本
         val bookFromJson = json.optString("bookName", "")
@@ -3765,7 +4328,7 @@ class AccountingFormController(
 
             withContext(Dispatchers.Main) {
                 if (spType.selectedItemPosition == 2) {
-                    spType.setSelection(0)
+                    selectType(0)
                 }
                 if (tvAccount2.text.toString() == toName) {
                     tvAccount2.text = ""
@@ -3783,6 +4346,54 @@ class AccountingFormController(
     }
 
     companion object {
+        private const val KEYPAD_ANIM_DURATION_MS = 160L
+
+        internal enum class KeypadConfirmAction {
+            EQUALS,
+            CONFIRM
+        }
+
+        internal enum class QuickDateChip {
+            TODAY,
+            YESTERDAY,
+            NONE
+        }
+
+        /**
+         * 数字键盘确认键行为判定（纯函数，便于单测）：
+         * 含算术运算符时执行 `=` 就地求值规整，否则显示 `确定` 并收起键盘切回表单。
+         */
+        internal fun resolveKeypadConfirmAction(rawAmount: String): KeypadConfirmAction =
+            if (AmountExpression.containsOperator(rawAmount)) {
+                KeypadConfirmAction.EQUALS
+            } else {
+                KeypadConfirmAction.CONFIRM
+            }
+
+        /**
+         * 快捷日期胶囊高亮判定（纯函数，便于单测）：
+         * 将选定时间戳与当前日期对比，归属为今天、昨天或其它日期。
+         */
+        internal fun resolveQuickDateChip(
+            selectedMillis: Long,
+            nowMillis: Long = System.currentTimeMillis()
+        ): QuickDateChip {
+            if (selectedMillis <= 0L) return QuickDateChip.NONE
+            val selectedCal = Calendar.getInstance().apply { timeInMillis = selectedMillis }
+            val todayCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+            if (isSameDay(selectedCal, todayCal)) return QuickDateChip.TODAY
+            val yesterdayCal = Calendar.getInstance().apply {
+                timeInMillis = nowMillis
+                add(Calendar.DAY_OF_YEAR, -1)
+            }
+            if (isSameDay(selectedCal, yesterdayCal)) return QuickDateChip.YESTERDAY
+            return QuickDateChip.NONE
+        }
+
+        private fun isSameDay(a: Calendar, b: Calendar): Boolean =
+            a.get(Calendar.YEAR) == b.get(Calendar.YEAR) &&
+                a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+
         /**
          * DIRECT 结果条出现条件（纯函数，便于单测）：
          * 待记入账（captureId 非空）、收支、已分类、来源为 AI、AI 模式为 DIRECT 且无队列待处理。

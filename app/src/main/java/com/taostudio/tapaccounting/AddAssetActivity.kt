@@ -183,7 +183,9 @@ class AddAssetActivity : AppCompatActivity() {
 
         fun refreshDayLabels() {
             tvStatementDay.text = com.taostudio.tapaccounting.ui.common.DayPickerDialog.formatDay(selectedStatementDay)
+            tvStatementDay.setTextColor(getColor(if (selectedStatementDay > 0) R.color.brand_primary else R.color.text_secondary))
             tvDueDay.text = com.taostudio.tapaccounting.ui.common.DayPickerDialog.formatDay(selectedDueDay)
+            tvDueDay.setTextColor(getColor(if (selectedDueDay > 0) R.color.brand_primary else R.color.text_secondary))
         }
         refreshDayLabels()
         findViewById<View>(R.id.layout_statement_day).setOnClickListener {
@@ -365,7 +367,9 @@ class AddAssetActivity : AppCompatActivity() {
                     else -> 0
                 }
                 tvStatementDay.text = com.taostudio.tapaccounting.ui.common.DayPickerDialog.formatDay(selectedStatementDay)
+                tvStatementDay.setTextColor(getColor(if (selectedStatementDay > 0) R.color.brand_primary else R.color.text_secondary))
                 tvDueDay.text = com.taostudio.tapaccounting.ui.common.DayPickerDialog.formatDay(selectedDueDay)
+                tvDueDay.setTextColor(getColor(if (selectedDueDay > 0) R.color.brand_primary else R.color.text_secondary))
 
                 Glide.with(this@AddAssetActivity)
                     .load(AssetIconDefaults.withDefault(it.icon))
@@ -977,7 +981,7 @@ class AddAssetActivity : AppCompatActivity() {
                 .inflate(R.layout.item_dialog_option_picker, parent, false)
             val titleView = view.findViewById<TextView>(R.id.tv_option_title)
             val subtitleView = view.findViewById<TextView>(R.id.tv_option_subtitle)
-            val checkView = view.findViewById<TextView>(R.id.tv_option_check)
+            val checkView = view.findViewById<ImageView>(R.id.iv_option_check)
             val riskView = view.findViewById<TextView>(R.id.tv_option_risk)
             val arrowView = view.findViewById<ImageView>(R.id.iv_option_arrow)
 

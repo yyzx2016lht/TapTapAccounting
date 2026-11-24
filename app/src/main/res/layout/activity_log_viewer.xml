@@ -20,7 +20,6 @@
         android:layout_width="match_parent"
         android:layout_height="44dp"
         android:background="@color/surface_card"
-        android:elevation="2dp"
         android:orientation="horizontal">
 
         <TextView
@@ -28,40 +27,56 @@
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:gravity="center"
-            android:text="@string/runtime_log"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:textColor="@color/brand_primary"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
-            android:focusable="true" />
+            android:focusable="true"
+            android:gravity="center"
+            android:text="@string/runtime_log"
+            android:textColor="@color/brand_primary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
 
         <View
             android:layout_width="1dp"
-            android:layout_height="match_parent"
-            android:background="@color/divider_soft" />
+            android:layout_height="20dp"
+            android:layout_gravity="center_vertical"
+            android:background="@color/card_stroke" />
 
         <TextView
             android:id="@+id/tab_crash_log"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
-            android:gravity="center"
-            android:text="@string/crash_log"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:textColor="@color/text_tertiary"
             android:background="?attr/selectableItemBackground"
             android:clickable="true"
-            android:focusable="true" />
+            android:focusable="true"
+            android:gravity="center"
+            android:text="@string/crash_log"
+            android:textColor="@color/text_tertiary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
-    <View
-        android:id="@+id/tab_indicator"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="3dp"
-        android:background="@color/brand_primary" />
+        android:layout_height="2dp"
+        android:background="@color/card_stroke"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/tab_indicator"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@color/brand_primary" />
+
+        <View
+            android:id="@+id/tab_indicator_crash"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@android:color/transparent" />
+    </LinearLayout>
 
     <!-- 完整日志开关 -->
     <LinearLayout
@@ -107,48 +122,49 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        android:background="@color/page_background"
         android:gravity="center_vertical"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
         android:paddingTop="8dp"
-        android:paddingBottom="4dp"
-        android:background="@color/page_background">
+        android:paddingEnd="16dp"
+        android:paddingBottom="6dp">
 
         <EditText
             android:id="@+id/et_log_search"
             android:layout_width="0dp"
-            android:layout_height="36dp"
+            android:layout_height="38dp"
             android:layout_weight="1"
-            android:hint="@string/log_search_hint"
-            android:textSize="13sp"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_tertiary"
             android:background="@drawable/bg_dialog_rounded"
+            android:hint="@string/log_search_hint"
+            android:imeOptions="actionSearch"
+            android:inputType="text"
+            android:maxLines="1"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
-            android:inputType="text"
-            android:imeOptions="actionSearch"
-            android:maxLines="1" />
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_tertiary"
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/tv_log_count"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:textSize="11sp"
-            android:textColor="@color/text_tertiary" />
+            android:layout_marginStart="10dp"
+            android:textColor="@color/text_tertiary"
+            android:textSize="12sp" />
     </LinearLayout>
 
     <!-- 级别筛选 -->
     <HorizontalScrollView
+        android:id="@+id/layout_log_filter_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:scrollbars="none"
-        android:paddingStart="12dp"
-        android:paddingEnd="12dp"
+        android:background="@color/page_background"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:paddingBottom="8dp"
-        android:background="@color/page_background">
+        android:scrollbars="none">
 
         <LinearLayout
             android:id="@+id/level_filter_row"
@@ -208,14 +224,31 @@
         android:paddingBottom="16dp"
         android:background="@color/page_background" />
 
-    <TextView
-        android:id="@+id/tv_empty_hint"
+    <LinearLayout
+        android:id="@+id/layout_log_empty"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center"
-        android:text="@string/no_runtime_log_hint"
-        android:textSize="13sp"
-        android:textColor="@color/text_tertiary"
-        android:visibility="gone" />
+        android:orientation="vertical"
+        android:padding="24dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:alpha="0.55"
+            android:src="@drawable/ic_profile_logs"
+            app:tint="@color/text_hint" />
+
+        <TextView
+            android:id="@+id/tv_empty_hint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text="暂无运行日志"
+            android:textColor="@color/text_tertiary"
+            android:textSize="13sp" />
+    </LinearLayout>
 </LinearLayout>

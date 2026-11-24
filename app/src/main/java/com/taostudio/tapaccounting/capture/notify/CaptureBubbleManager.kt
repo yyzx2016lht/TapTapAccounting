@@ -1,8 +1,10 @@
 package com.taostudio.tapaccounting.capture.notify
 
 import android.animation.ValueAnimator
+import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -31,6 +33,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.CheckBox
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -55,6 +58,7 @@ import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.capture.ui.SplitConfirmSheet
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,6 +66,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -72,12 +77,12 @@ import java.util.UUID
  * 付款瞬间的底部微胶囊气泡。
  *
  * 三态：
- * - 摘要态：[智能记账] [细改] [不计] + ✕
- * - 输入态：[只存备注] [记这笔]
- * - 结果态：归类：水果 [记这笔] [改] / ✓ 已记
+ * - 摘要态：[智能记账] [详细修改] [跳过] + ✕
+ * - 输入态：[保存备注] [记这笔]
+ * - 结果态：归类：水果 [记这笔] [修改] / ✓ 已记
  *
  * 直接写账只走普通收支：转账/还款/退款、金额缺失、资产未映射、可能已记、
- * 桥接不可用或归类失败都会转交敲敲记账悬浮窗细改。
+ * 暂时无法写入账单或归类失败都会转交敲敲记账悬浮窗修改。
  */
 object CaptureBubbleManager {
 
@@ -98,6 +103,13 @@ object CaptureBubbleManager {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** 普通 AI 归类 / 入账的客户端超时；图片拆单另用 60 秒。 */
+    private const val AI_TIMEOUT_MS = 25_000L
+    private const val IMAGE_SPLIT_TIMEOUT_MS = 60_000L
+    /** 胶囊续期：普通收起剩太少时续到 45 秒；AI 后台完成也开始 45 秒倒计时。 */
+    private const val PEEK_EXTEND_MS = 45_000L
+    private const val PEEK_RENEW_THRESHOLD_MS = 20_000L
+
     private var currentView: View? = null
     private var currentParams: WindowManager.LayoutParams? = null
     private var dismissRunnable: Runnable? = null
@@ -109,6 +121,12 @@ object CaptureBubbleManager {
     private var peekDismissRunnable: Runnable? = null
     private var peekHintView: View? = null
     private var peekHintParams: WindowManager.LayoutParams? = null
+    /** 胶囊当前吸附边（默认右侧）与纵向比例：旋转后按新屏幕尺寸还原。 */
+    private var peekAnchoredRight: Boolean = BubbleWindowGeometry.DEFAULT_ANCHOR_RIGHT
+    private var peekVerticalFraction: Float = BubbleWindowGeometry.DEFAULT_VERTICAL_FRACTION
+    /** 屏幕旋转监听；气泡/胶囊全部消失时注销，避免泄漏 applicationContext。 */
+    private var configCallbacks: ComponentCallbacks? = null
+    private var configCallbacksApp: Context? = null
     /** 「重新拉起卡片」的入场动画；下一次收起前必须取消，避免和收起动画打架。 */
     private var peekEntranceRunnable: Runnable? = null
     /** 极端情况下 removeView 失败留下的窗口，下次切换时补删。 */
@@ -132,12 +150,14 @@ object CaptureBubbleManager {
     @Volatile
     var onDismissed: (() -> Unit)? = null
 
-    private enum class BubbleState { SUMMARY, INPUT, CLASSIFYING, SPLIT, RESULT, RECORDED }
 
     private class BubbleSession(
         val app: Context,
         val root: LinearLayout,
-        val summaryText: TextView,
+        val amountText: TextView,
+        val subText: TextView,
+        val countText: TextView,
+        val sourceBadge: TextView,
         val statusText: TextView,
         val noteRow: LinearLayout,
         val noteInput: EditText,
@@ -145,6 +165,8 @@ object CaptureBubbleManager {
         val summaryActions: LinearLayout,
         val inputActions: LinearLayout,
         val resultActions: LinearLayout,
+        val classifyingActions: LinearLayout,
+        val bookRow: LinearLayout,
         val inputRecordButton: TextView,
         val resultRecordButton: TextView,
         val resultAdjustButton: TextView,
@@ -155,7 +177,24 @@ object CaptureBubbleManager {
         var state: BubbleState = BubbleState.SUMMARY,
         /** 归类失败时保留在输入态的自定义提示；成功/重新打开输入时清空。 */
         var inputStatusOverride: String? = null,
+        /** 当前 AI / 拆分任务的 Job：主动取消 / 关闭气泡时必须一起取消。 */
+        var workJob: Job? = null,
+        /** 收起成胶囊后的后台状态，决定圆点颜色与文案。 */
+        var backgroundStatus: PeekBgStatus = PeekBgStatus.IDLE,
+        /** 连续多笔待记到来时，用它刷新渠道徽标 / 金额 / 商户与账本 chip。 */
+        var onCaptureReplaced: ((PaymentCapture) -> Unit)? = null,
     ) {
+        /** 只切换各区块可见性（不含定时器/焦点），供收起态合并新待记时同步 UI。 */
+        fun applyVisibility() {
+            noteRow.visibility = if (state == BubbleState.INPUT) View.VISIBLE else View.GONE
+            inputActions.visibility = if (state == BubbleState.INPUT) View.VISIBLE else View.GONE
+            summaryActions.visibility = if (state == BubbleState.SUMMARY) View.VISIBLE else View.GONE
+            resultActions.visibility = if (state == BubbleState.RESULT) View.VISIBLE else View.GONE
+            classifyingActions.visibility = if (state == BubbleState.CLASSIFYING) View.VISIBLE else View.GONE
+            statusText.visibility = if (state == BubbleState.SUMMARY) View.GONE else View.VISIBLE
+            bookRow.visibility = if (state == BubbleState.RESULT) View.VISIBLE else View.GONE
+        }
+
         fun renderSummary() {
             val item = capture
             val refund = item.subType == LocalBillType.SUBTYPE_REFUND || item.needsRefundLink
@@ -165,6 +204,8 @@ object CaptureBubbleManager {
             val amountStr = item.amountCents?.let {
                 String.format(Locale.CHINA, "%s%.2f", amountPrefix, it / 100.0)
             } ?: "金额待补"
+            amountText.text = amountStr
+            countText.text = "待记 ${pendingCount.coerceAtLeast(1)} 笔"
             // 转账要让人一眼看出钱从哪走到哪，只显示转出账户等于没信息。
             val assetStr = if (transfer) {
                 listOfNotNull(item.assetName ?: item.paymentMethodRaw, item.toAssetName)
@@ -175,15 +216,14 @@ object CaptureBubbleManager {
                 item.assetName ?: item.paymentMethodRaw
             }
             val assetLimit = if (transfer) 18 else 8
-            summaryText.maxLines = if (refund) 3 else 2
-            summaryText.text = if (refund) {
-                buildString {
-                    append(amountStr)
-                    val source = refundSource
+            if (refund) {
+                val source = refundSource
+                subText.maxLines = 2
+                subText.text = buildString {
                     if (source != null) {
                         val sourceTime = if (source.time in 1..9_999_999_999L) source.time * 1000L else source.time
                         val date = SimpleDateFormat("MM-dd", Locale.getDefault()).format(Date(sourceTime))
-                        append(" · 已匹配原账单：")
+                        append("已匹配原账单：")
                         append(source.categoryName.takeIf { it.isNotBlank() } ?: "支出")
                         append(" ")
                         val sourceAmount = source.originalAmount.takeIf { it > 0.0 } ?: source.amount
@@ -191,16 +231,19 @@ object CaptureBubbleManager {
                         append(" ")
                         append(date)
                     } else {
-                        append(" · 未匹配原账单，点开去关联")
+                        append("未匹配原账单，点开去关联")
                     }
-                    append(" · 待记 ").append(pendingCount).append(" 笔")
                 }
             } else {
-                buildString {
-                    append(amountStr)
-                    CaptureMerchant.preferred(item)?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it.take(10)) }
-                    assetStr?.let { append(" (").append(it.take(assetLimit)).append(")") }
-                    append(" · 待记 ").append(pendingCount).append(" 笔")
+                subText.maxLines = 1
+                subText.text = buildString {
+                    CaptureMerchant.preferred(item)?.takeIf { it.isNotBlank() }?.let { append(it.take(16)) }
+                    val method = assetStr
+                    if (!method.isNullOrBlank()) {
+                        if (isNotEmpty()) append(" · ")
+                        append(method.take(assetLimit))
+                    }
+                    if (isEmpty()) append(if (income) "收入待记" else "付款待记")
                 }
             }
         }
@@ -211,6 +254,73 @@ object CaptureBubbleManager {
 
     private fun dp(context: Context, value: Int): Int =
         (value * context.resources.displayMetrics.density + 0.5f).toInt()
+
+    // ------------------------------------------------- 屏幕旋转 / 实时尺寸
+
+    private fun ensureConfigCallbacks(app: Context) {
+        if (configCallbacks != null) return
+        val callback = object : ComponentCallbacks {
+            override fun onConfigurationChanged(newConfig: Configuration) {
+                onConfigurationChanged(app)
+            }
+
+            override fun onLowMemory() = Unit
+        }
+        runCatching { app.registerComponentCallbacks(callback) }
+        configCallbacks = callback
+        configCallbacksApp = app
+    }
+
+    private fun releaseConfigCallbacksIfIdle() {
+        if (currentView != null || peekView != null) return
+        val callback = configCallbacks ?: return
+        val app = configCallbacksApp
+        configCallbacks = null
+        configCallbacksApp = null
+        if (app != null) runCatching { app.unregisterComponentCallbacks(callback) }
+    }
+
+    /**
+     * 横竖屏切换：卡片按新屏宽重算宽度并保持输入态/摘要态各自的贴底距离；
+     * 胶囊按吸附边 + 纵向比例还原；拖动关闭目标保持底部居中。
+     */
+    fun onConfigurationChanged(context: Context) {
+        val app = context.applicationContext
+        val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
+        val metrics = app.resources.displayMetrics
+        mainHandler.post {
+            val view = currentView
+            val params = currentParams
+            if (view != null && params != null) {
+                val state = session?.state
+                params.width = BubbleWindowGeometry.computeCardWidth(metrics.widthPixels, metrics.density)
+                params.y = if (state == BubbleState.INPUT) dp(app, 14) else dp(app, 68)
+                runCatching { wm.updateViewLayout(view, params) }
+            }
+            val bubble = peekView
+            val peekParams = peekParams
+            if (bubble != null && peekParams != null) {
+                val (x, y) = BubbleWindowGeometry.clampPeekPosition(
+                    anchorRight = peekAnchoredRight,
+                    verticalFraction = peekVerticalFraction,
+                    screenW = metrics.widthPixels,
+                    screenH = metrics.heightPixels,
+                    windowW = peekParams.width,
+                    windowH = peekParams.height,
+                    edgeMargin = dp(app, 6),
+                    safeTop = dp(app, 24),
+                    safeBottom = dp(app, 24),
+                )
+                peekParams.x = x
+                peekParams.y = y
+                runCatching { wm.updateViewLayout(bubble, peekParams) }
+            }
+            // 提示层用 BOTTOM gravity，本来就是贴新底对齐；这里顺手刷新一次宽度口径。
+            peekHintParams?.let { hintParams ->
+                peekHintView?.let { runCatching { wm.updateViewLayout(it, hintParams) } }
+            }
+        }
+    }
 
     /**
      * 移除悬浮窗。removeViewImmediate 在部分 ROM 上会抛异常；
@@ -285,12 +395,11 @@ object CaptureBubbleManager {
                         .start()
                 }
                 .start()
-            // 数字变化太小，短暂换成「新待记」，看完再回到「待记 N」。
+            // 数字变化太小，短暂换成「新待记」，看完再回到实时状态文案。
             if (label != null) {
                 label.text = "新待记"
-                val restoreText = "待记 ${(session?.pendingCount ?: 1).coerceAtLeast(1)}"
                 mainHandler.postDelayed({
-                    if (peekView === view) label.text = restoreText
+                    if (peekView === view) session?.let { updatePeekBadge(it) }
                 }, 900L)
             }
         }
@@ -342,11 +451,49 @@ object CaptureBubbleManager {
         }
     }
 
+    /**
+     * 连续多笔付款不串号：当前是摘要态或已收起胶囊（且没有 AI 在跑）时，
+     * 直接换成最新一笔并刷新金额 / 商户 / 渠道徽标 / 笔数，而不是永远停在第一笔。
+     */
+    private fun tryMergeNewCapture(app: Context, capture: PaymentCapture, pendingCount: Int): Boolean {
+        val s = session ?: return false
+        if (s.busy) {
+            // AI 正在跑：绝不能 dismiss 重建把后台任务杀掉，只把笔数刷新一下。
+            s.pendingCount = pendingCount.coerceAtLeast(s.pendingCount)
+            s.renderSummary()
+            if (isPeeking) updatePeekBadge(s)
+            return true
+        }
+        val mergeable = if (isPeeking) true else s.state == BubbleState.SUMMARY
+        if (!mergeable) return false
+        if (s.capture.id == capture.id && s.pendingCount == pendingCount) return false
+        s.capture = capture
+        s.pendingCount = pendingCount.coerceAtLeast(1)
+        s.inputStatusOverride = null
+        s.refundSource = null
+        s.backgroundStatus = PeekBgStatus.IDLE
+        s.onCaptureReplaced?.invoke(capture)
+        s.renderSummary()
+        if (isPeeking) {
+            // 胶囊态收到新一笔：回到摘要语义，点开就是最新这笔。
+            s.state = BubbleState.SUMMARY
+            s.applyVisibility()
+            // 已收起时不要把「2 秒自动收起」定时器挂上，否则点开瞬间又被缩回。
+            cancelAutoDismiss()
+            updatePeekBadge(s)
+            pulsePeek(app)
+        }
+        ensureInboxWatcher(app)
+        return true
+    }
+
     private fun showBubbleOnMain(app: Context, capture: PaymentCapture, pendingCount: Int) {
+        if (tryMergeNewCapture(app, capture, pendingCount)) return
         dismissImmediate(app, notifyDismissed = false)
         sweepStaleWindows(app)
         ensureInboxWatcher(app)
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
+        ensureConfigCallbacks(app)
 
         val density = app.resources.displayMetrics.density
         fun dp(v: Int): Int = (v * density + 0.5f).toInt()
@@ -359,15 +506,16 @@ object CaptureBubbleManager {
             }
         }.apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
+            setPadding(dp(16), dp(10), dp(16), dp(12))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#FA1E293B"))
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.parseColor("#33FFFFFF"))
+                setColor(Color.parseColor(BubbleStyle.CARD_BG))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.parseColor(BubbleStyle.CARD_STROKE))
             }
             elevation = dp(10).toFloat()
         }
 
+        // 第 1 行：渠道徽标 + 大号金额 + 待记笔数胶囊 + 关闭
         val topRow = LinearLayout(app).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -381,65 +529,102 @@ object CaptureBubbleManager {
             capture.billType == LocalBillType.TYPE_TRANSFER -> "·转账"
             else -> ""
         }
-        val badgeColor = when (capture.source) {
-            CaptureSource.WECHAT -> "#07C160"
-            CaptureSource.ALIPAY -> "#1677FF"
-            else -> "#3B82F6"
+        fun badgeColorOf(source: String?): String = when (source) {
+            CaptureSource.WECHAT -> BubbleStyle.WECHAT
+            CaptureSource.ALIPAY -> BubbleStyle.ALIPAY
+            else -> BubbleStyle.NEUTRAL_BADGE
         }
         val badge = TextView(app).apply {
             text = CaptureSources.displayName(capture.source) + typeSuffix
-            textSize = 11f
+            textSize = 10.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            setPadding(dp(8), dp(3), dp(8), dp(3))
+            setTextColor(Color.parseColor(BubbleStyle.CARD_TEXT_PRIMARY))
+            setPadding(dp(7), dp(3), dp(7), dp(3))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor(badgeColor))
-                cornerRadius = dp(10).toFloat()
+                setColor(Color.parseColor(badgeColorOf(capture.source)))
+                cornerRadius = dp(6).toFloat()
             }
         }
         topRow.addView(badge)
 
-        val tvSummary = TextView(app).apply {
-            textSize = 13.5f
+        // 金额：18sp 粗体、等宽数字，绝不再和后面的元素抢同一行基线。
+        val tvAmount = TextView(app).apply {
+            textSize = 18f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            maxLines = 2
-            setPadding(dp(8), 0, dp(4), 0)
+            setTextColor(Color.parseColor(BubbleStyle.CARD_TEXT_PRIMARY))
+            maxLines = 1
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            fontFeatureSettings = "tnum"
+            setPadding(dp(10), 0, dp(8), 0)
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
-        topRow.addView(tvSummary)
+        topRow.addView(tvAmount)
 
-        val btnClose = TextView(app).apply {
-            text = " ✕ "
-            textSize = 13f
+        val tvCount = TextView(app).apply {
+            text = "待记 ${pendingCount.coerceAtLeast(1)} 笔"
+            textSize = 10.5f
             setTextColor(Color.parseColor(BubbleStyle.CARD_TEXT_SECONDARY))
-            setPadding(dp(6), dp(4), dp(2), dp(4))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor(BubbleStyle.COUNT_PILL_BG))
+                cornerRadius = dp(999).toFloat()
+            }
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+        }
+        topRow.addView(tvCount)
+
+        val btnClose = FrameLayout(app).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginStart = dp(2) }
+            isClickable = true
+            contentDescription = "关闭待记气泡"
+            addView(
+                ImageView(app).apply {
+                    setImageDrawable(
+                        androidx.core.content.ContextCompat.getDrawable(app, R.drawable.ic_close)
+                            ?.mutate()?.apply {
+                                setTint(Color.parseColor(BubbleStyle.CARD_TEXT_SECONDARY))
+                            },
+                    )
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                },
+                FrameLayout.LayoutParams(dp(14), dp(14), Gravity.CENTER),
+            )
         }
         topRow.addView(btnClose)
 
-        // 顶部小把手：按住向下滑动，卡片跟着下沉；松手收成胶囊。
+        // 第 2 行：商户 · 支付方式（超长单行省略）
+        val tvSub = TextView(app).apply {
+            textSize = 12.5f
+            setTextColor(Color.parseColor(BubbleStyle.CARD_TEXT_SECONDARY))
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(1), dp(6), dp(1), 0)
+        }
+
+        // 顶部小把手：32dp 高触摸区，内部 36×4 视觉条，横屏竖屏都拉得动。
         val grabber = FrameLayout(app)
         grabber.addView(
             View(app).apply {
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#40FFFFFF"))
+                    setColor(Color.parseColor(BubbleStyle.GRABBER))
                     cornerRadius = dp(2).toFloat()
                 }
             },
-            FrameLayout.LayoutParams(dp(32), dp(4), Gravity.CENTER),
+            FrameLayout.LayoutParams(dp(36), dp(4), Gravity.CENTER),
         )
         root.addView(
             grabber,
-            LinearLayout.LayoutParams(dp(56), dp(20)).apply {
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(32)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 bottomMargin = dp(2)
             },
         )
         root.addView(topRow)
+        root.addView(tvSub)
 
         val tvStatus = TextView(app).apply {
             textSize = 13f
-            setTextColor(Color.parseColor("#A7F3D0"))
+            setTextColor(Color.parseColor(BubbleStyle.CARD_TEXT_SECONDARY))
             setPadding(dp(2), dp(8), dp(2), 0)
             maxLines = 4
             visibility = View.GONE
@@ -461,10 +646,11 @@ object CaptureBubbleManager {
         lateinit var chipBook: TextView
         fun styleBookChip(book: String) {
             chipBook.text = "账本 · $book"
-            chipBook.setTextColor(Color.parseColor("#93C5FD"))
+            chipBook.setTextColor(Color.parseColor(BubbleStyle.CHIP_TEXT))
             chipBook.background = GradientDrawable().apply {
-                setColor(Color.parseColor("#1E3A8A"))
+                setColor(Color.parseColor(BubbleStyle.CHIP_BG))
                 cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.parseColor(BubbleStyle.CHIP_STROKE))
             }
         }
         chipBook = TextView(app).apply {
@@ -484,16 +670,17 @@ object CaptureBubbleManager {
         }
         val etNote = EditText(app).apply {
             hint = "补一句备注，方便以后查找"
-            setHintTextColor(Color.parseColor(BubbleStyle.CARD_TEXT_SECONDARY))
-            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor(BubbleStyle.INPUT_HINT))
+            setTextColor(Color.parseColor(BubbleStyle.CARD_TEXT_PRIMARY))
             textSize = 14f
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_DONE
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setPadding(dp(12), dp(9), dp(12), dp(9))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#334155"))
+                setColor(Color.parseColor(BubbleStyle.INPUT_BG))
                 cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.parseColor(BubbleStyle.INPUT_STROKE))
             }
         }
         etNote.setText(capture.note.orEmpty())
@@ -517,18 +704,21 @@ object CaptureBubbleManager {
             setPadding(dp(12), dp(6), dp(12), dp(6))
         }
         val chipImage = TextView(app).apply {
-            text = "📷 选图"
+            text = "选图"
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#93C5FD"))
+            setTextColor(Color.parseColor(BubbleStyle.CHIP_TEXT))
             setPadding(dp(10), dp(6), dp(10), dp(6))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#1E3A8A"))
+                setColor(Color.parseColor(BubbleStyle.CHIP_BG))
                 cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.parseColor(BubbleStyle.CHIP_STROKE))
             }
             visibility = View.GONE
         }
+        // 用矢量图标替代 📷 emoji；图标跟随文字色。
+        applyChipIcon(app, chipImage, R.drawable.ic_image, BubbleStyle.CHIP_TEXT)
         splitRow.addView(chipSplit)
         // 仅退款显示「关联退款」；普通收入也有拆分和选图，和支出保持一致。
         val chipRefund = TextView(app).apply {
@@ -536,11 +726,12 @@ object CaptureBubbleManager {
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#FDE68A"))
+            setTextColor(Color.parseColor(BubbleStyle.CHIP_WARN_TEXT))
             setPadding(dp(12), dp(6), dp(12), dp(6))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#78350F"))
+                setColor(Color.parseColor(BubbleStyle.CHIP_WARN_BG))
                 cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.parseColor(BubbleStyle.CHIP_WARN_STROKE))
             }
             visibility = View.GONE
         }
@@ -572,29 +763,40 @@ object CaptureBubbleManager {
             text: String,
             textColor: String,
             bgColor: String,
+            strokeColor: String? = null,
         ): TextView = TextView(app).apply {
             this.text = text
             textSize = 13f
             setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
             setTextColor(Color.parseColor(textColor))
-            setPadding(dp(10), dp(8), dp(10), dp(8))
+            setPadding(dp(10), dp(11), dp(10), dp(11))
+            minHeight = dp(40)
             background = GradientDrawable().apply {
                 setColor(Color.parseColor(bgColor))
                 cornerRadius = dp(12).toFloat()
+                strokeColor?.let { setStroke(dp(1), Color.parseColor(it)) }
             }
         }
+
+        val primaryBg = BubbleStyle.PRIMARY_BTN_BG
+        val primaryText = BubbleStyle.PRIMARY_BTN_TEXT
+        val secondaryBg = BubbleStyle.SECONDARY_BTN_BG
+        val secondaryText = BubbleStyle.CARD_TEXT_PRIMARY
+        val secondaryStroke = BubbleStyle.SECONDARY_BTN_STROKE
+        val weakBg = BubbleStyle.WEAK_BTN_BG
+        val weakText = BubbleStyle.WEAK_BTN_TEXT
 
         val summaryActions = actionRow()
         // 转账/还款不需要分类：气泡只给「直接计入 / 不计」，不引导补备注、智能归类或拆分。
         val summaryTransfer = BubbleRecordPolicy.isTransfer(capture)
         val summaryRefund = BubbleRecordPolicy.isRefund(capture)
-        val btnDirect = actionButton("直接计入", "#FFFFFF", "#3B82F6")
-        val btnRefundList = actionButton("退款清单", "#FFFFFF", "#3B82F6")
-        val btnSmartIncome = actionButton("智能记账", "#FFFFFF", "#3B82F6")
-        val btnAdjust = actionButton("细改", "#93C5FD", "#1E3A8A")
-        val btnIgnore = actionButton("不计", "#CBD5E1", "#334155")
-        val btnRefundAsIncome = actionButton("按普通收入记", "#FDE68A", "#78350F")
+        val btnDirect = actionButton("直接计入", primaryText, primaryBg)
+        val btnRefundList = actionButton("退款清单", primaryText, primaryBg)
+        val btnSmartIncome = actionButton("智能记账", primaryText, primaryBg)
+        val btnAdjust = actionButton("详细修改", secondaryText, secondaryBg, secondaryStroke)
+        val btnIgnore = actionButton("跳过", weakText, weakBg)
+        val btnRefundAsIncome = actionButton("按普通收入记", secondaryText, secondaryBg, secondaryStroke)
         if (summaryTransfer) {
             summaryActions.addView(
                 btnDirect,
@@ -635,8 +837,8 @@ object CaptureBubbleManager {
         root.addView(summaryActions)
 
         val inputActions = actionRow()
-        val btnSaveOnly = actionButton("只存备注", "#93C5FD", "#1E3A8A")
-        val btnRecordInput = actionButton("记这笔", "#FFFFFF", "#3B82F6")
+        val btnSaveOnly = actionButton("保存备注", secondaryText, secondaryBg, secondaryStroke)
+        val btnRecordInput = actionButton("记这笔", primaryText, primaryBg)
         inputActions.addView(
             btnSaveOnly,
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) },
@@ -648,8 +850,8 @@ object CaptureBubbleManager {
         root.addView(inputActions)
 
         val resultActions = actionRow()
-        val btnRecordResult = actionButton("记这笔", "#FFFFFF", "#3B82F6")
-        val btnAdjustResult = actionButton("改", "#93C5FD", "#1E3A8A")
+        val btnRecordResult = actionButton("记这笔", primaryText, primaryBg)
+        val btnAdjustResult = actionButton("修改", secondaryText, secondaryBg, secondaryStroke)
         resultActions.addView(
             btnRecordResult,
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f).apply { marginEnd = dp(8) },
@@ -660,10 +862,27 @@ object CaptureBubbleManager {
         )
         root.addView(resultActions)
 
+        // 归类中态：明确给出「收起到角落（AI 后台继续）」与「取消（保留备注）」两条退路。
+        val classifyingActions = actionRow()
+        val btnCollapseWhileBusy = actionButton("收起到角落", secondaryText, secondaryBg, secondaryStroke)
+        val btnCancelClassify = actionButton("取消", weakText, weakBg)
+        classifyingActions.addView(
+            btnCollapseWhileBusy,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) },
+        )
+        classifyingActions.addView(
+            btnCancelClassify,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.7f),
+        )
+        root.addView(classifyingActions)
+
         val s = BubbleSession(
             app = app,
             root = root,
-            summaryText = tvSummary,
+            amountText = tvAmount,
+            subText = tvSub,
+            countText = tvCount,
+            sourceBadge = badge,
             statusText = tvStatus,
             noteRow = noteRow,
             noteInput = etNote,
@@ -671,6 +890,8 @@ object CaptureBubbleManager {
             summaryActions = summaryActions,
             inputActions = inputActions,
             resultActions = resultActions,
+            classifyingActions = classifyingActions,
+            bookRow = bookRow,
             inputRecordButton = btnRecordInput,
             resultRecordButton = btnRecordResult,
             resultAdjustButton = btnAdjustResult,
@@ -680,7 +901,7 @@ object CaptureBubbleManager {
 
         fun isActive(): Boolean = session === s
 
-        fun setStatus(text: String, color: String = "#A7F3D0") {
+        fun setStatus(text: String, color: String = BubbleStyle.CARD_TEXT_PRIMARY) {
             tvStatus.text = text
             tvStatus.setTextColor(Color.parseColor(color))
             tvStatus.visibility = View.VISIBLE
@@ -719,9 +940,14 @@ object CaptureBubbleManager {
 
         fun styleSplitChip(active: Boolean) {
             chipSplit.text = if (active) "✓ 拆分" else "拆分"
-            chipSplit.setTextColor(Color.parseColor(if (active) "#FFFFFF" else "#93C5FD"))
+            chipSplit.setTextColor(Color.parseColor(if (active) BubbleStyle.PRIMARY_BTN_TEXT else BubbleStyle.CHIP_TEXT))
             chipSplit.background = GradientDrawable().apply {
-                setColor(Color.parseColor(if (active) "#3B82F6" else "#1E3A8A"))
+                if (active) {
+                    setColor(Color.parseColor(BubbleStyle.PRIMARY_BTN_BG))
+                } else {
+                    setColor(Color.parseColor(BubbleStyle.CHIP_BG))
+                    setStroke(dp(1), Color.parseColor(BubbleStyle.CHIP_STROKE))
+                }
                 cornerRadius = dp(10).toFloat()
             }
             // 图片入口只在拆分开启后出现；和拆分按钮同一行，窗口高度不变。
@@ -762,6 +988,26 @@ object CaptureBubbleManager {
 
         refreshLinkSplitRow()
 
+        s.onCaptureReplaced = { newCapture ->
+            currentBook = com.taostudio.tapaccounting.BookAccountManager.resolveImportBook(
+                app,
+                newCapture.bookName,
+                preferDefaultBook = CaptureTypeRules.isRepayment(newCapture.billType, newCapture.subType),
+            )
+            styleBookChip(currentBook)
+            val newIsRefund = newCapture.subType == LocalBillType.SUBTYPE_REFUND || newCapture.needsRefundLink
+            val newIsIncome = newCapture.billType == LocalBillType.TYPE_INCOME
+            badge.text = CaptureSources.displayName(newCapture.source) + when {
+                newIsRefund -> "·退款"
+                newIsIncome -> "·收入"
+                newCapture.billType == LocalBillType.TYPE_TRANSFER -> "·转账"
+                else -> ""
+            }
+            (badge.background as? GradientDrawable)?.setColor(Color.parseColor(badgeColorOf(newCapture.source)))
+            s.splitEnabled = newCapture.splitRequested
+            refreshLinkSplitRow()
+        }
+
         var imageSplitHandler: ((List<Uri>) -> Unit)? = null
         chipImage.setOnClickListener {
             if (!s.splitEnabled) return@setOnClickListener
@@ -797,6 +1043,7 @@ object CaptureBubbleManager {
             s.inputActions.visibility = if (state == BubbleState.INPUT) View.VISIBLE else View.GONE
             s.summaryActions.visibility = if (state == BubbleState.SUMMARY) View.VISIBLE else View.GONE
             s.resultActions.visibility = if (state == BubbleState.RESULT) View.VISIBLE else View.GONE
+            s.classifyingActions.visibility = if (state == BubbleState.CLASSIFYING) View.VISIBLE else View.GONE
             s.statusText.visibility = if (state == BubbleState.SUMMARY) View.GONE else View.VISIBLE
             // 只在最终确认页显示账本，不在汇总/输入/归类过程中常驻。
             bookRow.visibility = if (state == BubbleState.RESULT) View.VISIBLE else View.GONE
@@ -806,6 +1053,11 @@ object CaptureBubbleManager {
 
             if (state != BubbleState.INPUT && previous == BubbleState.INPUT) {
                 hideInput(app, etNote)
+                // 退出输入态恢复正常贴底距离，软键盘收起后卡片回到底部。
+                currentParams?.let { params ->
+                    params.y = dp(app, 68)
+                    currentView?.let { view -> runCatching { wm.updateViewLayout(view, params) } }
+                }
             }
             when (state) {
                 BubbleState.SUMMARY -> {
@@ -817,8 +1069,8 @@ object CaptureBubbleManager {
                     cancelAutoDismiss()
                     val override = s.inputStatusOverride
                     setStatus(
-                        override ?: "写一句备注，自动归类",
-                        if (override != null) "#FCD34D" else BubbleStyle.CARD_TEXT_SECONDARY,
+                        override ?: "补一句备注，自动归类",
+                        if (override != null) BubbleStyle.CARD_TEXT_WARN else BubbleStyle.CARD_TEXT_SECONDARY,
                     )
                     if (previous != BubbleState.INPUT) enableWindowFocus(app)
                     refreshLinkSplitRow()
@@ -826,7 +1078,9 @@ object CaptureBubbleManager {
 
                 BubbleState.CLASSIFYING -> {
                     cancelAutoDismiss()
-                    setStatus("正在智能归类…", BubbleStyle.CARD_TEXT_SECONDARY)
+                    setStatus("正在智能归类…\n可以收起到角落，AI 会继续在后台跑", BubbleStyle.CARD_TEXT_SECONDARY)
+                    s.backgroundStatus = PeekBgStatus.WORKING
+                    if (isPeeking) updatePeekBadge(s)
                 }
 
                 BubbleState.SPLIT -> {
@@ -835,6 +1089,12 @@ object CaptureBubbleManager {
 
                 BubbleState.RESULT -> {
                     cancelAutoDismiss()
+                    s.backgroundStatus = PeekBgStatus.READY
+                    if (isPeeking) {
+                        extendPeekDeadline()
+                        updatePeekBadge(s)
+                        pulsePeek(app)
+                    }
                 }
 
                 BubbleState.RECORDED -> {
@@ -922,11 +1182,8 @@ object CaptureBubbleManager {
                     val travel = event.rawY - grabberDownY
                     // 快甩也要先过 slop，否则一次点击就会被当成收起。
                     val flung = vy > dp(1100) && travel > touchSlop * 2
-                    val canCollapse = (
-                        s.state == BubbleState.SUMMARY ||
-                            s.state == BubbleState.INPUT ||
-                            s.state == BubbleState.RESULT
-                        ) && !s.busy
+                    // busy 只阻止重复提交，不再封锁收起：归类中也能收起到角落。
+                    val canCollapse = BubbleStatePolicy.canCollapse(s.state, s.busy)
                     if (canCollapse && grabberActive && (grabberArmed || flung)) {
                         enterPeek(app, grabberBaseCenterY)
                     } else {
@@ -1023,7 +1280,7 @@ object CaptureBubbleManager {
                 requestId = UUID.randomUUID().toString(),
             )
             if (result == null) {
-                toast("拆分入账失败：敲敲记账桥接不可用，已保留待记")
+                toast("暂时无法写入账单，拆分结果已保留在待记")
                 return
             }
             if (result.ok || result.duplicate) {
@@ -1109,6 +1366,7 @@ object CaptureBubbleManager {
                         "拆分未完成：${humanizeSplitError(preview.error, preview.message)}",
                         BubbleStyle.DANGER,
                     )
+                    s.backgroundStatus = PeekBgStatus.ERROR
                     applyState(BubbleState.INPUT)
                 }
                 return
@@ -1129,27 +1387,37 @@ object CaptureBubbleManager {
                 return
             }
             if (isActive()) setStatus("正在识别图片并拆分…", BubbleStyle.CARD_TEXT_SECONDARY)
-            val preview = CaptureBridgeClient(app).previewImageSplitMulti(
-                captureId = base.id,
-                totalCents = amountCents,
-                billType = billType,
-                imageUris = imageUris,
-            )
+            val preview = withTimeoutOrNull(IMAGE_SPLIT_TIMEOUT_MS) {
+                CaptureBridgeClient(app).previewImageSplitMulti(
+                    captureId = base.id,
+                    totalCents = amountCents,
+                    billType = billType,
+                    imageUris = imageUris,
+                )
+            }
+            if (preview == null) {
+                if (isActive()) {
+                    setStatus(
+                        "图片拆单超时，备注已保留，可重试或先「保存备注」",
+                        BubbleStyle.CARD_TEXT_WARN,
+                    )
+                    s.backgroundStatus = PeekBgStatus.ERROR
+                    applyState(BubbleState.INPUT)
+                }
+                return
+            }
             if (!preview.ok) {
                 if (isActive()) {
                     setStatus(
                         "拆分未完成：${humanizeSplitError(preview.error, preview.message)}",
                         BubbleStyle.DANGER,
                     )
+                    s.backgroundStatus = PeekBgStatus.ERROR
                     applyState(BubbleState.INPUT)
                 }
                 return
             }
             showSplitConfirm(base, preview)
-        }
-
-        imageSplitHandler = { uris ->
-            scope.launch { previewImageSplitThenConfirm(s.capture, uris) }
         }
 
         suspend fun classifyThenResult() {
@@ -1206,10 +1474,11 @@ object CaptureBubbleManager {
             }
             if (category.isNullOrBlank()) {
                 // AI 超时/没给出结果时不要把用户直接甩进悬浮窗：
-                // 备注还留在输入框里，点「记这笔」即可重试，或先「只存备注」。
+                // 备注还留在输入框里，点「记这笔」即可重试，或先「保存备注」。
                 if (isActive()) {
                     s.inputStatusOverride =
-                        "AI 归类超时或没给出结果，点「记这笔」重试；也可以先「只存备注」"
+                        "AI 归类超时或没给出结果，点「记这笔」重试；也可以先「保存备注」"
+                    s.backgroundStatus = PeekBgStatus.ERROR
                     applyState(BubbleState.INPUT)
                 }
                 return
@@ -1243,7 +1512,7 @@ object CaptureBubbleManager {
             val result = bridge.importBills(listOf(latest.toImportBill()), UUID.randomUUID().toString())
             if (result == null) {
                 if (isActive()) {
-                    setStatus("入账失败：敲敲记账桥接不可用\n已保留在待记，可重试或点「改」", BubbleStyle.DANGER)
+                    setStatus("入账失败：暂时无法写入账单\n已保留在待记，可重试或点「修改」", BubbleStyle.DANGER)
                     applyState(BubbleState.RESULT)
                 }
                 return
@@ -1318,7 +1587,7 @@ object CaptureBubbleManager {
                     repository.updateNoteAndReclassify(app, s.capture.id, noteText)
                 }
             }
-            // 本地备注规则没命中、且有备注时，才做一次轻量 AI 归类；只存备注，不入账。
+            // 本地备注规则没命中、且有备注时，才做一次轻量 AI 归类；保存备注，不入账。
             val classified = if (updated != null && noteText.isNotEmpty() && updated.categoryName.isNullOrBlank()) {
                 withContext(Dispatchers.IO) {
                     CaptureNoteClassifier.classifyAndApply(
@@ -1355,7 +1624,7 @@ object CaptureBubbleManager {
                 return
             }
             if (latest.status == CaptureStatus.RECORDED) {
-                toast("这笔已经入账，未标记不计")
+                toast("这笔已经入账，未跳过")
                 dismissImmediate(app)
                 return
             }
@@ -1364,7 +1633,7 @@ object CaptureBubbleManager {
             }
             CaptureInboxEvents.notifyChanged()
             CaptureNotifier.refreshAll(app)
-            toast("已标记不计，可在待记列表底部恢复")
+            toast("已跳过，可在待记列表底部恢复")
             dismissImmediate(app)
         }
 
@@ -1390,7 +1659,7 @@ object CaptureBubbleManager {
             )
             if (result == null) {
                 if (isActive()) {
-                    setStatus("入账失败：敲敲记账桥接不可用\n已保留在待记", BubbleStyle.DANGER)
+                    setStatus("入账失败：暂时无法写入账单\n已保留在待记", BubbleStyle.DANGER)
                     applyState(BubbleState.RESULT)
                 }
                 return
@@ -1431,36 +1700,86 @@ object CaptureBubbleManager {
             }
         }
 
-        fun runBusy(state: BubbleState? = null, block: suspend () -> Unit) {
+        /** 客户端超时：保留备注，回落输入态；已收起则把胶囊切到「待重试」。 */
+        fun onBusyTimeout() {
+            if (!isActive()) return
+            s.inputStatusOverride = "AI 超时了，备注已保留，点「记这笔」重试；也可以先「保存备注」"
+            s.backgroundStatus = PeekBgStatus.ERROR
+            if (isPeeking) {
+                updatePeekBadge(s)
+                extendPeekDeadline()
+                schedulePeekDismiss(app)
+            } else {
+                applyState(BubbleState.INPUT)
+            }
+        }
+
+        fun runBusy(
+            state: BubbleState? = null,
+            timeoutMs: Long = AI_TIMEOUT_MS,
+            block: suspend () -> Unit,
+        ) {
             if (s.busy) return
             s.busy = true
             cancelAutoDismiss()
+            cancelPeekDismiss()
             if (state != null) applyState(state)
             s.inputRecordButton.alpha = 0.6f
             s.resultRecordButton.alpha = 0.6f
             s.resultAdjustButton.alpha = 0.6f
-            scope.launch {
+            // 取消旧任务后再挂新任务：主动取消绝不能当成错误弹 toast。
+            s.workJob?.cancel()
+            s.workJob = scope.launch {
                 try {
-                    block()
+                    val completed = withTimeoutOrNull(timeoutMs) { block() } != null
+                    if (!completed) onBusyTimeout()
                 } catch (t: Throwable) {
+                    if (t is CancellationException) throw t
                     if (isActive()) {
                         toast("操作失败：${t.message ?: t.javaClass.simpleName}")
+                        s.backgroundStatus = PeekBgStatus.ERROR
                         showSummary()
                     }
                 } finally {
                     s.busy = false
+                    s.workJob = null
                     s.inputRecordButton.alpha = 1f
                     s.resultRecordButton.alpha = 1f
                     s.resultAdjustButton.alpha = 1f
-                    if (isActive()) applyState(s.state)
+                    if (isActive()) {
+                        if (isPeeking) {
+                            // AI 完成后才开始胶囊倒计时，并刷新后台状态文案。
+                            s.backgroundStatus = when (s.state) {
+                                BubbleState.RESULT -> PeekBgStatus.READY
+                                BubbleState.INPUT -> PeekBgStatus.ERROR
+                                else -> PeekBgStatus.IDLE
+                            }
+                            extendPeekDeadline()
+                            updatePeekBadge(s)
+                            schedulePeekDismiss(app)
+                        } else {
+                            applyState(s.state)
+                        }
+                    }
                 }
             }
         }
 
         fun openInput() {
-            s.renderSummary()
+            // 第一时间拆掉所有自动收起定时器，避免刚展开就被缩回胶囊；
+            // state 交给 applyState 切换，保证 INPUT 的聚焦与贴底逻辑一定执行。
             s.inputStatusOverride = null
+            cancelAutoDismiss()
+            cancelPeekDismiss()
+            s.renderSummary()
             applyState(BubbleState.INPUT)
+        }
+
+        // 图片拆单放在 runBusy 里执行：有 busy 保护、60 秒超时，收起后也能在后台继续。
+        imageSplitHandler = { uris ->
+            runBusy(state = BubbleState.CLASSIFYING, timeoutMs = IMAGE_SPLIT_TIMEOUT_MS) {
+                previewImageSplitThenConfirm(s.capture, uris)
+            }
         }
 
         fun openBubbleRefundPicker() {
@@ -1656,6 +1975,16 @@ object CaptureBubbleManager {
             if (s.busy) return@setOnClickListener
             runBusy { fineTune(etNote.text?.toString()?.trim(), null) }
         }
+        // 归类中：收起到角落（AI 后台继续跑）/ 取消（立刻停掉在途任务，保留备注）。
+        btnCollapseWhileBusy.setOnClickListener { enterPeek(app) }
+        btnCancelClassify.setOnClickListener {
+            s.workJob?.cancel()
+            s.workJob = null
+            s.busy = false
+            s.backgroundStatus = PeekBgStatus.IDLE
+            s.inputStatusOverride = "已取消归类，备注还在，可点「记这笔」重试"
+            applyState(BubbleState.INPUT)
+        }
         etNote.setOnEditorActionListener { _, actionId, event ->
             if (actionId == EditorInfo.IME_ACTION_DONE ||
                 (event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
@@ -1671,7 +2000,10 @@ object CaptureBubbleManager {
         applyState(BubbleState.SUMMARY)
 
         val params = WindowManager.LayoutParams().apply {
-            width = (app.resources.displayMetrics.widthPixels * 0.92f).toInt()
+            width = BubbleWindowGeometry.computeCardWidth(
+                app.resources.displayMetrics.widthPixels,
+                app.resources.displayMetrics.density,
+            )
             height = WindowManager.LayoutParams.WRAP_CONTENT
             type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -1724,15 +2056,15 @@ object CaptureBubbleManager {
                         s.refundSource = source
                         s.renderSummary()
                         if (source != null) {
-                            tvSummary.animate().cancel()
-                            tvSummary.scaleX = 1f
-                            tvSummary.scaleY = 1f
-                            tvSummary.animate()
+                            tvAmount.animate().cancel()
+                            tvAmount.scaleX = 1f
+                            tvAmount.scaleY = 1f
+                            tvAmount.animate()
                                 .scaleX(1.05f)
                                 .scaleY(1.05f)
                                 .setDuration(150L)
                                 .withEndAction {
-                                    tvSummary.animate()
+                                    tvAmount.animate()
                                         .scaleX(1f)
                                         .scaleY(1f)
                                         .setDuration(180L)
@@ -1747,6 +2079,7 @@ object CaptureBubbleManager {
             currentView = null
             currentParams = null
             session = null
+            releaseConfigCallbacksIfIdle()
         }
     }
 
@@ -1819,7 +2152,7 @@ object CaptureBubbleManager {
             code == "ai_not_configured" -> message.ifEmpty { "请先在敲敲记账中配置 AI API Key" }
             code == "ai_timeout" -> message.ifEmpty { "AI 拆分超时，请重试或改备注" }
             code == "split_ai_failed" -> message.ifEmpty { "AI 拆分失败，请检查 AI 设置或改备注" }
-            code == "bridge_unavailable" -> "敲敲记账桥接不可用"
+            code == "bridge_unavailable" -> "暂时无法写入账单，已保留在待记"
             code == "missing_category" -> message.ifEmpty { "有条目缺少分类，请改备注或配置 AI/规则" }
             code == "category_not_found" || code.startsWith("category_not_found:") -> {
                 val name = code.removePrefix("category_not_found:")
@@ -1872,6 +2205,8 @@ object CaptureBubbleManager {
         // 只把窗口变成可聚焦，不主动弹键盘：点「智能记账」时整张卡被键盘顶高太突兀，
         // 让用户点输入框再弹，动作发生在预期里。
         params.softInputMode = INPUT_SOFT_INPUT_MODE
+        // 输入态贴底 14dp：软键盘弹起时 ADJUST_RESIZE 让整卡停在键盘上方，不会被顶出屏幕。
+        params.y = dp(app, 14)
         runCatching { wm.updateViewLayout(view, params) }
     }
 
@@ -1897,6 +2232,11 @@ object CaptureBubbleManager {
 
     private fun peekRemainingMs(): Long =
         (peekDeadlineAt - SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+
+    /** 胶囊续期：AI 后台完成或展开再收起时，把倒计时推到 45 秒。 */
+    private fun extendPeekDeadline() {
+        peekDeadlineAt = SystemClock.elapsedRealtime() + PEEK_EXTEND_MS
+    }
 
     /**
      * 胶囊的 60 秒是硬计时：只在第一次出现时定 deadline，
@@ -2026,14 +2366,12 @@ object CaptureBubbleManager {
         pickerTimeoutRunnable = null
     }
 
-    /** 摘要 / 输入 / 结果态都可以向下拖动把手：整张卡滑向右边缘、缩成胶囊。 */
+    /** 摘要 / 输入 / 归类中 / 结果态都可以向下拖动把手：整张卡滑向右边缘、缩成胶囊。 */
     private fun enterPeek(app: Context, baseCenterYOverride: Int? = null) {
         val s = session ?: return
         val view = currentView ?: return
-        val collapsible = s.state == BubbleState.SUMMARY ||
-            s.state == BubbleState.INPUT ||
-            s.state == BubbleState.RESULT
-        if (!collapsible || s.busy) return
+        // busy 只阻止重复提交，不阻止收起；归类中收起后 AI 继续在后台跑。
+        if (!BubbleStatePolicy.canCollapse(s.state, s.busy)) return
         if (collapsing) return
         // 已经过了 60 秒：这一轮不再生成胶囊，卡片回弹即可。
         if (peekDeadlineAt > 0L && peekRemainingMs() <= 0L) {
@@ -2135,6 +2473,7 @@ object CaptureBubbleManager {
         if (peekHintView != null) hideDropHint(app)
         val density = app.resources.displayMetrics.density
         fun dp(v: Int): Int = (v * density + 0.5f).toInt()
+        // 每次实时读取当前屏幕尺寸，旋转后不沿用旧值。
         val screenW = app.resources.displayMetrics.widthPixels
         val screenH = app.resources.displayMetrics.heightPixels
         val windowW = dp(104)
@@ -2142,19 +2481,23 @@ object CaptureBubbleManager {
         val edgeMargin = dp(6)
         val safeTop = dp(24)
         val safeBottom = dp(24)
-        // 60 秒硬计时从胶囊第一次出现开始，之后展开/收起都不续期。
+        // 第一次出现给 60 秒；普通收起剩余不足 20 秒时续到 45 秒；
+        // AI 后台运行中不启动销毁倒计时，完成后由 runBusy 续期并开始计时。
         if (peekDeadlineAt <= 0L) {
             peekDeadlineAt = SystemClock.elapsedRealtime() + 60_000L
+        } else if (!s.busy && peekRemainingMs() < PEEK_RENEW_THRESHOLD_MS) {
+            extendPeekDeadline()
         }
+        ensureConfigCallbacks(app)
 
         val bubble = FrameLayout(app).apply {
             setPadding(dp(5), dp(5), dp(5), dp(5))
         }
 
         val sourceColor = when (s.capture.source) {
-            CaptureSource.WECHAT -> "#07C160"
-            CaptureSource.ALIPAY -> "#1677FF"
-            else -> "#3B82F6"
+            CaptureSource.WECHAT -> BubbleStyle.WECHAT
+            CaptureSource.ALIPAY -> BubbleStyle.ALIPAY
+            else -> BubbleStyle.NEUTRAL_BADGE
         }
         val pill = LinearLayout(app).apply {
             tag = "peek_pill"
@@ -2162,13 +2505,14 @@ object CaptureBubbleManager {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, dp(14), 0)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#E60F172A"))
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.parseColor("#38FFFFFF"))
+                setColor(Color.parseColor(BubbleStyle.PEEK_BG))
+                cornerRadius = dp(999).toFloat()
+                setStroke(dp(1), Color.parseColor(BubbleStyle.PEEK_STROKE))
             }
             elevation = dp(8).toFloat()
         }
         val dot = View(app).apply {
+            tag = "peek_dot"
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.parseColor(sourceColor))
@@ -2181,7 +2525,7 @@ object CaptureBubbleManager {
             text = "待记 ${s.pendingCount.coerceAtLeast(1)}"
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor(BubbleStyle.CARD_TEXT_PRIMARY))
             isSingleLine = true
         }
         pill.addView(label)
@@ -2195,6 +2539,17 @@ object CaptureBubbleManager {
         )
         bubble.contentDescription = "待记 ${s.pendingCount.coerceAtLeast(1)} 笔，点按展开，向下拖动可关闭提醒"
 
+        val (initialX, initialY) = BubbleWindowGeometry.clampPeekPosition(
+            anchorRight = peekAnchoredRight,
+            verticalFraction = peekVerticalFraction,
+            screenW = screenW,
+            screenH = screenH,
+            windowW = windowW,
+            windowH = windowH,
+            edgeMargin = edgeMargin,
+            safeTop = safeTop,
+            safeBottom = safeBottom,
+        )
         val params = WindowManager.LayoutParams(
             windowW,
             windowH,
@@ -2209,16 +2564,10 @@ object CaptureBubbleManager {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = screenW - windowW - edgeMargin
-            // 小圈默认停右下角；卡片收起后才显示，不会挡住悬浮窗。
-            y = (screenH - windowH - dp(84)).coerceIn(safeTop, screenH - windowH - safeBottom)
+            x = initialX
+            y = initialY
         }
 
-        // 删除目标改成底部居中的小胶囊 ✕：只有把胶囊真的拖到它上面松手才关闭。
-        // 原来判定的是「屏幕下 170dp × 中间 60% 宽」一整块隐形区域，
-        // 胶囊本来就停在屏幕下方，随手一拖就会误关，这才是「删除很怪」的根源。
-        val dropCenterX = screenW / 2f
-        val dropCenterY = screenH - dp(84).toFloat()
         // 命中区和 ✕ 的视觉大小对齐：横向宽、纵向紧，松手范围好判断。
         val dropHalfW = dp(88)
         val dropHalfH = dp(34)
@@ -2236,6 +2585,13 @@ object CaptureBubbleManager {
         val touchSlop = ViewConfiguration.get(app).scaledTouchSlop.toFloat()
 
         fun insideDrop(halfW: Int, halfH: Int): Boolean {
+            // 中心点按当前屏幕实时算，旋转后拖动关闭目标跟着底部走。
+            val metrics = app.resources.displayMetrics
+            val (dropCenterX, dropCenterY) = BubbleWindowGeometry.dropTargetCenter(
+                metrics.widthPixels,
+                metrics.heightPixels,
+                metrics.density,
+            )
             val cx = params.x + windowW / 2f
             val cy = params.y + windowH / 2f
             return Math.abs(cx - dropCenterX) <= halfW &&
@@ -2309,10 +2665,14 @@ object CaptureBubbleManager {
                         bubble.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                     }
                     if (dragging) {
+                        // 边界按当前屏幕实时夹紧：旋转后拖动也不会出屏。
+                        val metrics = app.resources.displayMetrics
+                        val liveW = metrics.widthPixels
+                        val liveH = metrics.heightPixels
                         params.x = (startX + dx).toInt()
-                            .coerceIn(edgeMargin, screenW - windowW - edgeMargin)
+                            .coerceIn(edgeMargin, (liveW - windowW - edgeMargin).coerceAtLeast(edgeMargin))
                         params.y = (startY + dy).toInt()
-                            .coerceIn(safeTop, screenH - windowH - safeBottom)
+                            .coerceIn(safeTop, (liveH - windowH - safeBottom).coerceAtLeast(safeTop))
                         runCatching { wm.updateViewLayout(bubble, params) }
                         refreshDropTarget()
                     }
@@ -2335,6 +2695,18 @@ object CaptureBubbleManager {
                     dropArmed = false
                     dropShown = false
                     hideDropHint(app)
+                    if (wasDragging) {
+                        // 记住吸附边与纵向比例，旋转后按新屏幕还原。
+                        val metrics = app.resources.displayMetrics
+                        peekAnchoredRight = params.x + windowW / 2 >= metrics.widthPixels / 2
+                        peekVerticalFraction = BubbleWindowGeometry.verticalFractionFor(
+                            centerY = params.y + windowH / 2,
+                            screenH = metrics.heightPixels,
+                            windowH = windowH,
+                            safeTop = safeTop,
+                            safeBottom = safeBottom,
+                        )
+                    }
 
                     if (wasDragging && releasedArmed &&
                         event.actionMasked == MotionEvent.ACTION_UP
@@ -2342,6 +2714,12 @@ object CaptureBubbleManager {
                         // 关掉前先把胶囊吸进 ✕，动作有落点，而不是原地淡出。
                         cancelPeekDismiss()
                         bubble.setOnTouchListener { _, _ -> true }
+                        val metrics = app.resources.displayMetrics
+                        val (dropCenterX, dropCenterY) = BubbleWindowGeometry.dropTargetCenter(
+                            metrics.widthPixels,
+                            metrics.heightPixels,
+                            metrics.density,
+                        )
                         val tx = dropCenterX - (params.x + windowW / 2f)
                         val ty = dropCenterY - (params.y + windowH / 2f)
                         bubble.animate().cancel()
@@ -2359,7 +2737,9 @@ object CaptureBubbleManager {
                             .start()
                     } else if (wasDragging) {
                         snapPeekToEdge(
-                            app, wm, bubble, params, screenW, edgeMargin, windowW,
+                            app, wm, bubble, params,
+                            app.resources.displayMetrics.widthPixels,
+                            edgeMargin, windowW,
                             vx,
                         )
                         bubble.animate().scaleX(1f).scaleY(1f).alpha(1f)
@@ -2383,6 +2763,7 @@ object CaptureBubbleManager {
             peekView = bubble
             peekParams = params
             isPeeking = true
+            updatePeekBadge(s)
             bubble.animate()
                 .alpha(1f)
                 .scaleX(1f)
@@ -2390,11 +2771,13 @@ object CaptureBubbleManager {
                 .setDuration(160L)
                 .setInterpolator(DecelerateInterpolator())
                 .start()
-            schedulePeekDismiss(app)
+            // AI 后台运行中先不启动销毁倒计时，完成后再计时。
+            if (!s.busy) schedulePeekDismiss(app)
         } catch (_: Throwable) {
             peekView = null
             peekParams = null
             isPeeking = false
+            releaseConfigCallbacksIfIdle()
         }
     }
 
@@ -2415,6 +2798,7 @@ object CaptureBubbleManager {
             params.x + windowSize / 2 < screenW / 2 -> margin
             else -> screenW - windowSize - margin
         }
+        peekAnchoredRight = target + windowSize / 2 >= screenW / 2
         ValueAnimator.ofInt(params.x, target).apply {
             duration = 180L
             interpolator = DecelerateInterpolator()
@@ -2437,11 +2821,11 @@ object CaptureBubbleManager {
             textSize = 12.5f
             gravity = Gravity.CENTER
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Color.parseColor(BubbleStyle.CARD_TEXT_PRIMARY))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#D90F172A"))
-                cornerRadius = dp(app, 20).toFloat()
-                setStroke(dp(app, 1), Color.parseColor("#52FFFFFF"))
+                setColor(Color.parseColor(BubbleStyle.PEEK_BG))
+                cornerRadius = dp(app, 999).toFloat()
+                setStroke(dp(app, 1), Color.parseColor(BubbleStyle.PEEK_STROKE))
             }
             elevation = dp(app, 8).toFloat()
         }
@@ -2484,13 +2868,13 @@ object CaptureBubbleManager {
     private fun setHintHot(app: Context, hot: Boolean) {
         val target = peekHintView as? TextView ?: return
         target.text = if (hot) "松手关闭" else "✕ 拖到此处关闭"
-        target.setTextColor(Color.parseColor(if (hot) "#FFFFFF" else "#E2E8F0"))
+        target.setTextColor(Color.parseColor(if (hot) "#FFFFFF" else BubbleStyle.CARD_TEXT_PRIMARY))
         target.background = GradientDrawable().apply {
-            setColor(Color.parseColor(if (hot) "#F2EF4444" else "#D90F172A"))
-            cornerRadius = dp(app, 20).toFloat()
+            setColor(Color.parseColor(if (hot) "#F2DC4C3E" else BubbleStyle.PEEK_BG))
+            cornerRadius = dp(app, 999).toFloat()
             setStroke(
                 dp(app, 1),
-                Color.parseColor(if (hot) "#FFC9C9" else "#52FFFFFF"),
+                Color.parseColor(if (hot) BubbleStyle.DANGER else BubbleStyle.PEEK_STROKE),
             )
         }
         target.animate()
@@ -2502,11 +2886,11 @@ object CaptureBubbleManager {
         val pill = peekView?.findViewWithTag<View>("peek_pill")
         if (pill != null) {
             pill.background = GradientDrawable().apply {
-                setColor(Color.parseColor("#E60F172A"))
-                cornerRadius = dp(app, 18).toFloat()
+                setColor(Color.parseColor(BubbleStyle.PEEK_BG))
+                cornerRadius = dp(app, 999).toFloat()
                 setStroke(
                     dp(app, 1),
-                    Color.parseColor(if (hot) "#EF4444" else "#38FFFFFF"),
+                    Color.parseColor(if (hot) BubbleStyle.DANGER else BubbleStyle.PEEK_STROKE),
                 )
             }
         }
@@ -2522,8 +2906,31 @@ object CaptureBubbleManager {
     }
 
     private fun updatePeekBadge(s: BubbleSession) {
-        val label = peekView?.findViewWithTag<TextView>("peek_label") ?: return
-        label.text = "待记 ${s.pendingCount.coerceAtLeast(1)}"
+        val view = peekView ?: return
+        val label = view.findViewWithTag<TextView>("peek_label") ?: return
+        val dot = view.findViewWithTag<View>("peek_dot")
+        val sourceColor = when (s.capture.source) {
+            CaptureSource.WECHAT -> BubbleStyle.WECHAT
+            CaptureSource.ALIPAY -> BubbleStyle.ALIPAY
+            else -> BubbleStyle.NEUTRAL_BADGE
+        }
+        val (text, color) = when (s.backgroundStatus) {
+            PeekBgStatus.WORKING -> "归类中…" to BubbleStyle.AI_TEAL
+            PeekBgStatus.READY -> "已归类" to BubbleStyle.SUCCESS
+            PeekBgStatus.ERROR -> "待重试" to BubbleStyle.DANGER
+            PeekBgStatus.IDLE -> "待记 ${s.pendingCount.coerceAtLeast(1)}" to sourceColor
+        }
+        label.text = text
+        dot?.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor(color))
+        }
+        view.contentDescription = when (s.backgroundStatus) {
+            PeekBgStatus.WORKING -> "AI 归类中，点按展开"
+            PeekBgStatus.READY -> "已归类，点按确认入账"
+            PeekBgStatus.ERROR -> "归类失败，点按重试"
+            PeekBgStatus.IDLE -> "待记 ${s.pendingCount.coerceAtLeast(1)} 笔，点按展开，向下拖动可关闭提醒"
+        }
     }
 
     private fun exitPeek(app: Context) {
@@ -2550,6 +2957,10 @@ object CaptureBubbleManager {
         if (currentView != null) return
 
         cancelPeekEntrance()
+        // 展开前按当前屏幕重算宽度与贴底距离，避免横竖屏切换后沿用旧值。
+        val metrics = app.resources.displayMetrics
+        params.width = BubbleWindowGeometry.computeCardWidth(metrics.widthPixels, metrics.density)
+        params.y = if (s.state == BubbleState.INPUT) dp(app, 14) else dp(app, 68)
         root.animate().cancel()
         root.alpha = 0f
         root.scaleX = 0.12f
@@ -2580,11 +2991,19 @@ object CaptureBubbleManager {
                     .setDuration(240L)
                     .setInterpolator(DecelerateInterpolator())
                     .start()
+                // 按当前状态恢复窗口焦点与定时器：
+                when (s.state) {
+                    BubbleState.INPUT -> enableWindowFocus(app)
+                    BubbleState.SUMMARY -> scheduleAutoPeek(app, 2_500L)
+                    // CLASSIFYING 保持等待态，AI 继续跑；退路按钮一直在卡片上。
+                    else -> Unit
+                }
             }
             peekEntranceRunnable = runnable
             root.post(runnable)
         } catch (_: Throwable) {
             currentView = null
+            releaseConfigCallbacksIfIdle()
         }
     }
     /** 到期/主动关闭时：胶囊淡出，只留悬浮窗。 */
@@ -2625,9 +3044,13 @@ object CaptureBubbleManager {
             mainHandler.postDelayed({ removeWindow(app, bubble) }, 300L)
         }
         if (removed && notifyDismissed && wasCurrent) {
+            session?.workJob?.cancel()
             session = null
             peekDeadlineAt = 0L
+            releaseConfigCallbacksIfIdle()
             onDismissed?.invoke()
+        } else if (removed && wasCurrent) {
+            releaseConfigCallbacksIfIdle()
         }
     }
 
@@ -2646,6 +3069,9 @@ object CaptureBubbleManager {
     fun dismissImmediate(context: Context, notifyDismissed: Boolean = true) {
         val app = context.applicationContext
         collapsing = false
+        // 关掉气泡必须终止后台任务：否则点了 ✕ 还会偷偷归类/入账。
+        session?.workJob?.cancel()
+        session?.workJob = null
         cancelAutoDismiss()
         cancelPeekDismiss()
         cancelPeekEntrance()
@@ -2662,6 +3088,7 @@ object CaptureBubbleManager {
         val view = currentView ?: run {
             sweepStaleWindows(app)
             session = null
+            releaseConfigCallbacksIfIdle()
             if (notifyDismissed && hadPeek) onDismissed?.invoke()
             return
         }
@@ -2670,10 +3097,60 @@ object CaptureBubbleManager {
         session = null
         removeWindow(app, view)
         sweepStaleWindows(app)
+        releaseConfigCallbacksIfIdle()
         if (notifyDismissed) {
             onDismissed?.invoke()
         }
     }
+}
+
+/** 气泡深色浮层的统一色板（方案 B：暖曜石 + 鼠尾草青）。 */
+private object BubbleStyle {
+    const val CARD_BG = "#F51E1E1C"
+    const val CARD_STROKE = "#2EFFFFFF"
+    const val CARD_TEXT_PRIMARY = "#F4F3EE"
+    const val CARD_TEXT_SECONDARY = "#B4AFA6"
+    const val CARD_TEXT_WARN = "#FBBF24"
+    const val COUNT_PILL_BG = "#26FFFFFF"
+
+    const val PRIMARY_BTN_BG = "#2DD4BF"
+    const val PRIMARY_BTN_TEXT = "#131312"
+    const val SECONDARY_BTN_BG = "#2B2B28"
+    const val SECONDARY_BTN_STROKE = "#45453F"
+    const val WEAK_BTN_BG = "#252522"
+    const val WEAK_BTN_TEXT = "#A8A29A"
+
+    const val INPUT_BG = "#2A2A27"
+    const val INPUT_STROKE = "#3F3F3A"
+    const val INPUT_HINT = "#8E8B83"
+
+    const val CHIP_BG = "#2A2A27"
+    const val CHIP_STROKE = "#3F3F3A"
+    const val CHIP_TEXT = "#EDEBE4"
+    const val CHIP_WARN_BG = "#33251A"
+    const val CHIP_WARN_STROKE = "#5C4318"
+    const val CHIP_WARN_TEXT = "#F0C987"
+
+    const val PEEK_BG = "#EE1E1E1C"
+    const val PEEK_STROKE = "#33FFFFFF"
+    const val GRABBER = "#40FFFFFF"
+
+    const val WECHAT = "#07C160"
+    const val ALIPAY = "#1677FF"
+    const val NEUTRAL_BADGE = "#3F3F3A"
+    const val AI_TEAL = "#2DD4BF"
+    const val SUCCESS = "#4ADE80"
+    const val DANGER = "#DC4C3E"
+}
+
+/** 为 chip 挂左侧矢量图标，替代 emoji。 */
+private fun applyChipIcon(context: Context, view: TextView, res: Int, color: String) {
+    val drawable = androidx.core.content.ContextCompat.getDrawable(context, res)
+        ?.mutate()?.apply { setTint(Color.parseColor(color)) } ?: return
+    val size = (12 * context.resources.displayMetrics.density + 0.5f).toInt()
+    drawable.setBounds(0, 0, size, size)
+    view.setCompoundDrawables(drawable, null, null, null)
+    view.compoundDrawablePadding = (5 * context.resources.displayMetrics.density + 0.5f).toInt()
 }
 
 /** 气泡里拆分 / 选图 / 关联退款三颗 chip 的可见性（纯逻辑，便于单测）。 */

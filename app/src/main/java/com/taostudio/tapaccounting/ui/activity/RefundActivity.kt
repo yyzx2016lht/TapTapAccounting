@@ -17,11 +17,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.taostudio.tapaccounting.BillColors
 import com.taostudio.tapaccounting.CategoryIconHelper
 import com.taostudio.tapaccounting.TapApplication
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.data.local.entity.Bill
+import com.taostudio.tapaccounting.AmountFormatHelper
 import com.taostudio.tapaccounting.logic.BillMutationService
+import com.taostudio.tapaccounting.logic.CurrencyManager
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.dialog.AmountKeypadDialog
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import java.text.SimpleDateFormat
@@ -50,13 +54,17 @@ class RefundActivity : AppCompatActivity() {
     private var refundAmount: String = "0.00"
     private var currentCategoryIcon: String = ""
     private var iconLoadJob: Job? = null
+    private var isSaving: Boolean = false
 
     private val pickerFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
     private val displayTimeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        EdgeToEdgeInsets.applySurfaceStatusBar(window, decorFitsSystemWindows = false)
         setContentView(R.layout.activity_refund)
+        EdgeToEdgeInsets.applyStatusBarTopPadding(findViewById(R.id.layout_refund_header))
+        EdgeToEdgeInsets.applyBottomNavInsets(findViewById(R.id.scroll_refund))
 
         billId = intent.getLongExtra(BILL_ID, -1L)
         editingRefundId = intent.getLongExtra(EDITING_REFUND_ID, -1L)
@@ -174,6 +182,7 @@ class RefundActivity : AppCompatActivity() {
     }
 
     private fun saveRefund() {
+        if (isSaving) return
         val app = application as TapApplication
         val sourceBill = originalBill ?: return
 
@@ -191,6 +200,10 @@ class RefundActivity : AppCompatActivity() {
         val refundTimeLong = runCatching {
             pickerFormat.parse("$selectedTimeStr:00")?.time ?: System.currentTimeMillis()
         }.getOrDefault(System.currentTimeMillis())
+
+        val btnSave = findViewById<View>(R.id.btn_save)
+        isSaving = true
+        btnSave?.isEnabled = false
 
         lifecycleScope.launch(Dispatchers.IO) {
             try {
@@ -234,6 +247,13 @@ class RefundActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) {
                     Toast.makeText(this@RefundActivity, getString(R.string.refund_failed), Toast.LENGTH_SHORT).show()
                 }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    isSaving = false
+                    if (!isFinishing && !isDestroyed) {
+                        btnSave?.isEnabled = true
+                    }
+                }
             }
         }
     }
@@ -252,12 +272,12 @@ class RefundActivity : AppCompatActivity() {
     }
 
     private fun renderCategoryIcon() {
-        layoutRefundCategoryIcon.setBackgroundResource(R.drawable.bg_circle_income_soft)
+        layoutRefundCategoryIcon.setBackgroundResource(R.drawable.bg_circle_expense_soft)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             ivRefundCategoryIcon.imageTintList = null
         }
-        ivRefundCategoryIcon.setColorFilter(Color.parseColor("#2E7D32"))
-        tvRefundCategoryInitial.setTextColor(Color.parseColor("#2E7D32"))
+        ivRefundCategoryIcon.setColorFilter(BillColors.expense)
+        tvRefundCategoryInitial.setTextColor(BillColors.expense)
         if (currentCategoryIcon.isBlank()) {
             ivRefundCategoryIcon.setImageDrawable(null)
             tvRefundCategoryInitial.visibility = View.VISIBLE
@@ -270,7 +290,8 @@ class RefundActivity : AppCompatActivity() {
     }
 
     private fun formatMoney(amount: Double): String {
-        return "¥${String.format(Locale.getDefault(), "%.2f", amount)}"
+        val symbol = CurrencyManager.getSymbol(originalBill?.currency ?: "CNY")
+        return "$symbol${AmountFormatHelper.formatAmount(amount)}"
     }
 
     private fun buildInitial(text: String): String {

@@ -7,31 +7,11 @@
     android:background="@color/page_background"
     android:orientation="vertical">
 
-    <RelativeLayout
+    <com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
+        android:id="@+id/header_ai_config"
         android:layout_width="match_parent"
-        android:layout_height="56dp"
-        android:background="@color/surface_card"
-        android:paddingHorizontal="12dp">
-
-        <ImageView
-            android:id="@+id/btn_back_to_settings"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_centerVertical="true"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:padding="8dp"
-            android:src="@drawable/ic_chevron_left"
-            android:tint="#333333" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:text="@string/title_ai_config"
-            android:textColor="@color/settings_item_title"
-            android:textSize="@dimen/text_size_18"
-            android:textStyle="bold" />
-    </RelativeLayout>
+        android:layout_height="wrap_content"
+        app:headerTitle="@string/title_ai_config" />
 
     <ScrollView
         android:id="@+id/root_scroll_view"
@@ -45,7 +25,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:paddingTop="16dp"
             android:paddingBottom="32dp">
 
@@ -54,8 +35,8 @@
                 style="@style/AiSectionLabel"
                 android:text="@string/ai_cfg_section_provider" />
 
-            <androidx.cardview.widget.CardView
-                style="@style/SettingsCard"
+            <com.google.android.material.card.MaterialCardView
+                style="@style/WarmPaperCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="20dp">
@@ -93,7 +74,8 @@
                     <!-- API 密钥 -->
                     <LinearLayout
                         android:id="@+id/btn_edit_api_key_row"
-                        style="@style/AiRow">
+                        style="@style/AiRow"
+                        android:background="?attr/selectableItemBackground">
 
                         <LinearLayout style="@style/AiRowText">
 
@@ -120,7 +102,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
-                        android:paddingHorizontal="@dimen/settings_item_padding_h"
+                        android:paddingStart="@dimen/settings_item_padding_h"
+                        android:paddingEnd="@dimen/settings_item_padding_h"
                         android:paddingBottom="12dp"
                         android:visibility="gone">
 
@@ -140,7 +123,8 @@
                                 android:hint="@string/ai_key_replace_hint"
                                 android:importantForAutofill="no"
                                 android:inputType="textPassword"
-                                android:paddingHorizontal="12dp"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
                                 android:singleLine="true"
                                 android:textSize="@dimen/text_size_14" />
 
@@ -150,7 +134,8 @@
                                 android:layout_height="match_parent"
                                 android:background="?attr/selectableItemBackground"
                                 android:gravity="center"
-                                android:paddingHorizontal="12dp"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
                                 android:text="@string/ai_key_show"
                                 android:textColor="@color/settings_item_subtitle"
                                 android:textSize="@dimen/text_size_12" />
@@ -215,15 +200,15 @@
                             android:textColor="@color/brand_primary" />
                     </LinearLayout>
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- 模型 -->
             <TextView
                 style="@style/AiSectionLabel"
                 android:text="@string/ai_cfg_section_models" />
 
-            <androidx.cardview.widget.CardView
-                style="@style/SettingsCard"
+            <com.google.android.material.card.MaterialCardView
+                style="@style/WarmPaperCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="20dp">
@@ -350,15 +335,15 @@
                             android:textSize="@dimen/text_size_14" />
                     </LinearLayout>
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- 深度思考 -->
             <TextView
                 style="@style/AiSectionLabel"
                 android:text="@string/ai_cfg_section_thinking" />
 
-            <androidx.cardview.widget.CardView
-                style="@style/SettingsCard"
+            <com.google.android.material.card.MaterialCardView
+                style="@style/WarmPaperCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
 
@@ -369,7 +354,8 @@
 
                     <LinearLayout
                         android:id="@+id/layout_thinking_text"
-                        style="@style/AiRow">
+                        style="@style/AiRow"
+                        android:background="?attr/selectableItemBackground">
 
                         <LinearLayout style="@style/AiRowText">
 
@@ -391,7 +377,8 @@
 
                     <LinearLayout
                         android:id="@+id/layout_thinking_vision"
-                        style="@style/AiRow">
+                        style="@style/AiRow"
+                        android:background="?attr/selectableItemBackground">
 
                         <LinearLayout style="@style/AiRowText">
 
@@ -410,16 +397,17 @@
                             style="@style/AiSwitch" />
                     </LinearLayout>
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="4dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
                 android:layout_marginTop="10dp"
                 android:lineSpacingExtra="2dp"
                 android:text="@string/ai_cfg_thinking_footnote"
-                android:textColor="#9AA4B2"
+                android:textColor="@color/text_tertiary"
                 android:textSize="@dimen/text_size_11" />
         </LinearLayout>
     </ScrollView>

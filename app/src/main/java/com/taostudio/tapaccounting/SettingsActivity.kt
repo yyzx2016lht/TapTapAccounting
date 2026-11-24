@@ -3,6 +3,8 @@ package com.taostudio.tapaccounting
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PorterDuff
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -11,6 +13,7 @@ import android.view.ViewGroup
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -24,8 +27,9 @@ import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.data.local.entity.Category
 import com.taostudio.tapaccounting.data.repository.CategoryRepository
-import com.taostudio.tapaccounting.ui.common.StatusBarStyle
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -66,6 +70,11 @@ class SettingsActivity : AppCompatActivity() {
         scrollNormalContent = findViewById(R.id.scroll_normal_content)
         layoutSortActions = findViewById(R.id.layout_sort_actions)
         rvSortCategories = findViewById(R.id.rv_sort_categories)
+        val secondaryHeader = findViewById<SecondaryPageHeaderView>(R.id.secondary_header)
+        secondaryHeader.applyEdgeToEdge(window)
+        EdgeToEdgeInsets.applyBottomNavPadding(scrollNormalContent)
+        EdgeToEdgeInsets.applyBottomNavPadding(rvSortCategories)
+
         findViewById<View>(R.id.btn_back).setOnClickListener {
             if (isSortMode) {
                 exitSortMode(resetData = true)
@@ -74,17 +83,29 @@ class SettingsActivity : AppCompatActivity() {
             }
         }
 
-    // 右上角添加按钮
+        // 右上角排序入口
+        findViewById<View>(R.id.btn_header_action_secondary).apply {
+            contentDescription = getString(R.string.sort_category)
+            setOnClickListener {
+                if (!isSortMode) enterSortMode(null)
+            }
+        }
+
+        // 右上角添加按钮
         findViewById<View>(R.id.btn_header_action_text).setOnClickListener {
             val intent = Intent(this@SettingsActivity, AddCategoryActivity::class.java)
             intent.putExtra("type", currentType)
             startActivity(intent)
         }
 
-    // 处理顶部 Tab 切换
+        // 处理顶部 Tab 切换
         val rgType = findViewById<RadioGroup>(R.id.rg_type)
+        val rbExpense = findViewById<RadioButton>(R.id.rb_expense)
+        val rbIncome = findViewById<RadioButton>(R.id.rb_income)
+        updateTypeSegmentStyle(rbExpense, rbIncome)
         rgType.setOnCheckedChangeListener { _, checkedId ->
             currentType = if (checkedId == R.id.rb_income) Prefs.TYPE_INCOME else Prefs.TYPE_EXPENSE
+            updateTypeSegmentStyle(rbExpense, rbIncome)
             // 切换 Tab 时，收起展开项并刷新
             expandedParentName = null
             if (isSortMode) exitSortMode(resetData = true)
@@ -94,9 +115,24 @@ class SettingsActivity : AppCompatActivity() {
         setupSortRecycler()
     }
 
+    private fun updateTypeSegmentStyle(rbExpense: RadioButton, rbIncome: RadioButton) {
+        val activeColor = ContextCompat.getColor(this, R.color.brand_primary)
+        val inactiveColor = ContextCompat.getColor(this, R.color.text_secondary)
+        val expenseChecked = rbExpense.isChecked
+        rbExpense.setBackgroundResource(if (expenseChecked) R.drawable.bg_segmented_selected else 0)
+        if (!expenseChecked) rbExpense.setBackgroundColor(Color.TRANSPARENT)
+        rbExpense.setTextColor(if (expenseChecked) activeColor else inactiveColor)
+        rbExpense.setTypeface(null, if (expenseChecked) Typeface.BOLD else Typeface.NORMAL)
+
+        rbIncome.setBackgroundResource(if (!expenseChecked) R.drawable.bg_segmented_selected else 0)
+        if (expenseChecked) rbIncome.setBackgroundColor(Color.TRANSPARENT)
+        rbIncome.setTextColor(if (!expenseChecked) activeColor else inactiveColor)
+        rbIncome.setTypeface(null, if (!expenseChecked) Typeface.BOLD else Typeface.NORMAL)
+    }
+
     override fun onResume() {
         super.onResume()
-        StatusBarStyle.applyByColor(window, Color.WHITE)
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
         if (isSortMode) enterSortMode(activeSortParentId) else renderUI()
     }
 
@@ -130,12 +166,17 @@ class SettingsActivity : AppCompatActivity() {
                 val item = sortCategories[position]
                 holder.name.text = if (item.parentId != null) "· ${item.name}" else item.name
                 holder.name.textSize = if (item.parentId != null) 10.5f else 11f
-                holder.name.setTextColor(if (item.parentId != null) Color.parseColor("#666666") else Color.parseColor("#333333"))
+                holder.name.setTextColor(
+                    ContextCompat.getColor(
+                        this@SettingsActivity,
+                        if (item.parentId != null) R.color.text_secondary else R.color.text_primary
+                    )
+                )
                 holder.iconContainer.scaleX = 0.88f
                 holder.iconContainer.scaleY = 0.88f
                 holder.itemView.alpha = 0.96f
-                loadSafeCategoryIcon(CategoryIcons.fallback(item.iconId, item.name), holder.icon)
-                holder.icon.setColorFilter(Color.parseColor("#4F5D75"))
+                loadCategoryDisplayIcon(item.name, CategoryIcons.fallback(item.iconId, item.name), holder.icon)
+                holder.icon.setColorFilter(ContextCompat.getColor(this@SettingsActivity, R.color.text_secondary))
             }
         }
         rvSortCategories.adapter = sortAdapter
@@ -189,6 +230,28 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    private fun builtInVectorIconFor(name: String, icon: String): Int? {
+        val leaf = CategoryIcons.leafNameOf(name)
+        val isAutoOrBuiltIn = CategoryIcons.isAutoAssigned(icon) || icon.startsWith("http") || icon.isBlank()
+        if (!isAutoOrBuiltIn) return null
+        return when (leaf) {
+            "经营" -> R.drawable.ic_set_asset
+            "退款" -> R.drawable.ic_refund_arrow
+            "生活费" -> R.drawable.ic_fee_coin
+            else -> null
+        }
+    }
+
+    private fun loadCategoryDisplayIcon(name: String, icon: String, imageView: ImageView) {
+        val vectorRes = builtInVectorIconFor(name, icon)
+        if (vectorRes != null) {
+            Glide.with(this).clear(imageView)
+            imageView.setImageResource(vectorRes)
+            return
+        }
+        loadSafeCategoryIcon(icon, imageView)
+    }
+
     private fun loadSafeCategoryIcon(icon: String, imageView: ImageView) {
         if (icon.isBlank()) {
             imageView.setImageDrawable(null)
@@ -216,6 +279,7 @@ class SettingsActivity : AppCompatActivity() {
         layoutSortActions.visibility = View.VISIBLE
         rvSortCategories.visibility = View.VISIBLE
         findViewById<View>(R.id.btn_header_action_text).visibility = View.GONE
+        findViewById<View>(R.id.btn_header_action_secondary).visibility = View.GONE
 
         lifecycleScope.launch {
             val dbType = if (currentType == Prefs.TYPE_INCOME) 1 else 0
@@ -239,6 +303,7 @@ class SettingsActivity : AppCompatActivity() {
         rvSortCategories.visibility = View.GONE
         scrollNormalContent.visibility = View.VISIBLE
         findViewById<View>(R.id.btn_header_action_text).visibility = View.VISIBLE
+        findViewById<View>(R.id.btn_header_action_secondary).visibility = View.VISIBLE
         if (resetData) sortCategories.clear()
     }
 
@@ -251,6 +316,16 @@ class SettingsActivity : AppCompatActivity() {
     private fun renderCategoryList(allCats: List<CategoryNode>) {
         container.removeAllViews()
         val spanCount = 4
+        val density = resources.displayMetrics.density
+        val cardContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(
+                (8 * density).toInt(),
+                (8 * density).toInt(),
+                (8 * density).toInt(),
+                (8 * density).toInt()
+            )
+        }
 
         allCats.chunked(spanCount).forEach { row ->
             val rowLayout = createRowLayout(spanCount)
@@ -271,14 +346,29 @@ class SettingsActivity : AppCompatActivity() {
                 rowLayout.addView(itemView)
             }
             fillPlaceholder(rowLayout, spanCount - row.size)
-            container.addView(rowLayout)
+            cardContent.addView(rowLayout)
 
             val matchedParent = row.find { it.name == expandedParentName }
             if (matchedParent != null) {
                 val anchorIndex = row.indexOfFirst { it.name == matchedParent.name }.coerceAtLeast(0)
-                container.addView(createSubPanel(matchedParent, anchorIndex, allCats))
+                cardContent.addView(createSubPanel(matchedParent, anchorIndex, allCats))
             }
         }
+
+        // ST-03: 分类网格套 surface_card 卡片容器，和周边设置页保持同一层级语言。
+        val card = com.google.android.material.card.MaterialCardView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+            radius = 20 * density
+            cardElevation = 0f
+            setCardBackgroundColor(ContextCompat.getColor(context, R.color.surface_card))
+            strokeWidth = density.toInt().coerceAtLeast(1)
+            strokeColor = ContextCompat.getColor(context, R.color.card_stroke)
+            addView(cardContent)
+        }
+        container.addView(card)
     }
 
     private fun createSubPanel(parent: CategoryNode, anchorIndexInRow: Int, allCats: List<CategoryNode>): View {
@@ -383,19 +473,32 @@ class SettingsActivity : AppCompatActivity() {
 
         val nameView = view.findViewById<TextView>(R.id.tv_category_name)
         val iconContainer = view.findViewById<View>(R.id.layout_category_icon_container)
+        // ST-03: 图标柔圆底，与卡片容器形成 layers 而不刺眼。
+        iconContainer.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(
+                ContextCompat.getColor(
+                    this@SettingsActivity,
+                    if (isSelected) R.color.ai_accent_soft else R.color.surface_slot
+                )
+            )
+        }
         nameView.text = cat.name
         val iv = view.findViewById<ImageView>(R.id.iv_category_icon)
         if (isSelected) {
-            iv.setColorFilter(Color.parseColor("#2196F3"))
-            nameView.setTextColor(Color.parseColor("#2196F3"))
+            val brand = ContextCompat.getColor(this, R.color.brand_primary)
+            iv.setColorFilter(brand)
+            nameView.setTextColor(brand)
             iconContainer.alpha = 1f
         } else {
-            iv.setColorFilter(if (isSub) Color.parseColor("#667085") else Color.parseColor("#4F5D75"))
-            nameView.setTextColor(Color.parseColor("#334155"))
+            iv.setColorFilter(
+                ContextCompat.getColor(this, if (isSub) R.color.text_tertiary else R.color.text_secondary)
+            )
+            nameView.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
             iconContainer.alpha = 1f
         }
         nameView.textSize = if (isSub) 12f else 13f
-        if (cat.icon.isNotEmpty()) loadSafeCategoryIcon(cat.icon, iv)
+        loadCategoryDisplayIcon(cat.name, cat.icon, iv)
         return view
     }
 
@@ -405,10 +508,11 @@ class SettingsActivity : AppCompatActivity() {
         view.setBackgroundResource(R.drawable.bg_category_manage_item)
         view.findViewById<TextView>(R.id.tv_category_name).text = getString(R.string.add_subcategory)
         val iv = view.findViewById<ImageView>(R.id.iv_category_icon)
+        val brand = ContextCompat.getColor(this, R.color.brand_primary)
         iv.setImageResource(android.R.drawable.ic_menu_add)
-        iv.setColorFilter(Color.parseColor("#2C74FF"), PorterDuff.Mode.SRC_IN)
+        iv.setColorFilter(brand, PorterDuff.Mode.SRC_IN)
         view.findViewById<TextView>(R.id.tv_category_name).apply {
-            setTextColor(Color.parseColor("#2C74FF"))
+            setTextColor(brand)
             textSize = 13f
         }
 
@@ -931,12 +1035,17 @@ class SettingsActivity : AppCompatActivity() {
                 .inflate(R.layout.item_dialog_option_picker, parent, false)
             val titleView = view.findViewById<TextView>(R.id.tv_option_title)
             val subtitleView = view.findViewById<TextView>(R.id.tv_option_subtitle)
-            val checkView = view.findViewById<TextView>(R.id.tv_option_check)
+            val checkView = view.findViewById<ImageView>(R.id.iv_option_check)
             val riskView = view.findViewById<TextView>(R.id.tv_option_risk)
 
             val item = getItem(position)
             titleView.text = item.title
-            titleView.setTextColor(if (item.highRisk) Color.parseColor("#B42318") else Color.parseColor("#1F2A38"))
+            titleView.setTextColor(
+                ContextCompat.getColor(
+                    context,
+                    if (item.highRisk) R.color.danger_color else R.color.text_primary
+                )
+            )
             subtitleView.text = item.desc
             subtitleView.visibility = if (item.desc.isBlank()) View.GONE else View.VISIBLE
             checkView.visibility = View.GONE

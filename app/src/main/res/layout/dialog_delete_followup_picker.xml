@@ -13,7 +13,7 @@
         android:id="@+id/tv_followup_picker_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="#1F2937"
+        android:textColor="@color/text_primary"
         android:textSize="18sp"
         android:textStyle="bold" />
 
@@ -41,7 +41,7 @@
         android:background="@drawable/bg_delete_dialog_cancel_btn"
         android:gravity="center"
         android:text="@string/cancel"
-        android:textColor="#5A677C"
+        android:textColor="@color/text_secondary"
         android:textSize="14sp"
         android:textStyle="bold" />
 

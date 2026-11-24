@@ -3,7 +3,7 @@
     <item android:id="@android:id/background">
         <shape>
             <corners android:radius="3dp" />
-            <solid android:color="#E5E7EB" />
+            <solid android:color="@color/surface_secondary" />
         </shape>
     </item>
 
@@ -11,7 +11,7 @@
         <clip>
             <shape>
                 <corners android:radius="3dp" />
-                <solid android:color="#2563EB" />
+                <solid android:color="@color/brand_primary" />
             </shape>
         </clip>
     </item>

@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#18C13E4A">
+    android:color="@color/chat_bill_action_danger_pressed">
     <item>
         <selector>
             <item android:state_pressed="true">
                 <shape android:shape="rectangle">
-                    <solid android:color="#FFF0F2" />
+                    <solid android:color="@color/chat_bill_action_danger_pressed" />
                     <corners android:radius="10dp" />
                     <stroke
-                        android:width="0.5dp"
-                        android:color="#E8B0B7" />
+                        android:width="1dp"
+                        android:color="@color/chat_bill_action_danger_stroke" />
                 </shape>
             </item>
             <item>
                 <shape android:shape="rectangle">
-                    <solid android:color="#FFF7F8" />
+                    <solid android:color="@color/chat_bill_action_danger_bg" />
                     <corners android:radius="10dp" />
                     <stroke
-                        android:width="0.5dp"
-                        android:color="#F0C6CB" />
+                        android:width="1dp"
+                        android:color="@color/chat_bill_action_danger_stroke" />
                 </shape>
             </item>
         </selector>

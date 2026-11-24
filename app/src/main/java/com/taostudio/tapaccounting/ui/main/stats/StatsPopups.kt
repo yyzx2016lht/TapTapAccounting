@@ -1,16 +1,18 @@
 package com.taostudio.tapaccounting.ui.main.stats
 
-import com.taostudio.tapaccounting.BillColors
+import android.app.Dialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
@@ -19,36 +21,93 @@ import com.github.mikephil.charting.data.Entry
 import com.github.mikephil.charting.data.PieData
 import com.github.mikephil.charting.data.PieDataSet
 import com.github.mikephil.charting.data.PieEntry
-import com.github.mikephil.charting.highlight.Highlight
 import com.github.mikephil.charting.formatter.ValueFormatter
+import com.github.mikephil.charting.highlight.Highlight
 import com.github.mikephil.charting.listener.OnChartValueSelectedListener
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import com.taostudio.tapaccounting.Prefs
-import com.taostudio.tapaccounting.BookAccountManager
+import com.taostudio.tapaccounting.AmountFormatHelper
+import com.taostudio.tapaccounting.BillColors
 import com.taostudio.tapaccounting.CategoryIconHelper
+import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.logic.BillDisplayFormatter
-import com.taostudio.tapaccounting.logic.BillMutationService
 import com.taostudio.tapaccounting.logic.CurrencyManager
 import com.taostudio.tapaccounting.ui.activity.EditBillActivity
 import com.taostudio.tapaccounting.ui.billdetail.BillDetailDataLoader
 import com.taostudio.tapaccounting.ui.billdetail.BillDetailSheetActions
 import com.taostudio.tapaccounting.ui.billdetail.BillDetailSheetBinder
 import com.taostudio.tapaccounting.ui.billdetail.BillDetailSheetRequest
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+
+private fun prepareStatsSheetWindow(dialog: Dialog?, contentView: View) {
+    val bsDialog = dialog as? BottomSheetDialog ?: return
+    bsDialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+        ?.setBackgroundColor(Color.TRANSPARENT)
+    EdgeToEdgeInsets.prepareBottomSheetDialog(bsDialog.window, contentView)
+}
+
+internal fun computeBalancedPieRotation(values: List<Float>, total: Double): Float {
+    if (values.size <= 1 || total <= 0.0) return 270f
+    val sweeps = values.map { (it / total * 360.0).toFloat() }
+    val labeled = values.map { (it / total * 100.0) >= PIE_MIN_LABEL_PERCENT }
+    if (labeled.count { it } <= 1) return 270f
+
+    var bestAngle = 270f
+    var bestScore = Float.MAX_VALUE
+    val minGap = 0.28f
+    for (candidate in 0 until 360 step 6) {
+        var start = candidate.toFloat()
+        val leftY = mutableListOf<Float>()
+        val rightY = mutableListOf<Float>()
+        var edgePenalty = 0f
+        sweeps.forEachIndexed { index, sweep ->
+            if (labeled[index]) {
+                val center = start + sweep / 2f
+                val rad = Math.toRadians(center.toDouble())
+                val y = sin(rad).toFloat()
+                val x = cos(rad).toFloat()
+                if (x >= 0f) rightY.add(y) else leftY.add(y)
+                val absY = abs(y)
+                if (absY > 0.90f) {
+                    edgePenalty += (absY - 0.90f) * 2.5f
+                }
+            }
+            start += sweep
+        }
+
+        fun sideScore(points: List<Float>): Float {
+            if (points.size <= 1) return 0f
+            val sorted = points.sorted()
+            var score = 0f
+            for (i in 1 until sorted.size) {
+                val gap = sorted[i] - sorted[i - 1]
+                if (gap < minGap) score += (minGap - gap)
+            }
+            return score
+        }
+
+        val score = sideScore(leftY) + sideScore(rightY) + edgePenalty
+        if (score < bestScore) {
+            bestScore = score
+            bestAngle = candidate.toFloat()
+        }
+    }
+    return bestAngle
+}
 
 class SubCategoryBottomSheet(
     private val title: String,
@@ -60,7 +119,9 @@ class SubCategoryBottomSheet(
     private val onSubCategoryClick: (String) -> Unit
 ) : BottomSheetDialogFragment() {
 
+    private lateinit var rootView: View
     private lateinit var rvSub: RecyclerView
+    private lateinit var tvTip: TextView
     private lateinit var categoryAdapter: CategoryStatsAdapter
 
     override fun onCreateView(
@@ -69,7 +130,9 @@ class SubCategoryBottomSheet(
         savedInstanceState: Bundle?
     ): View {
         val root = inflater.inflate(R.layout.bottom_sheet_category_report, container, false)
+        rootView = root
         root.findViewById<TextView>(R.id.tv_sheet_title).text = title
+        tvTip = root.findViewById(R.id.tv_sub_category_tip)
 
         // 先构建并排序 categoryStats
         val categoryStats = subStats.map { (name, amount) ->
@@ -101,12 +164,14 @@ class SubCategoryBottomSheet(
     override fun onStart() {
         super.onStart()
         val dialog = dialog as? BottomSheetDialog ?: return
+        prepareStatsSheetWindow(dialog, rootView)
         val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return
         val maxHeight = (resources.displayMetrics.heightPixels * 0.88f).toInt()
         BottomSheetBehavior.from(sheet).apply {
-            peekHeight = maxHeight
             skipCollapsed = true
             isFitToContents = true
+            isHideable = true
+            isDraggable = true
             state = BottomSheetBehavior.STATE_EXPANDED
         }
         sheet.post {
@@ -124,7 +189,8 @@ class SubCategoryBottomSheet(
         pieChart.description.isEnabled = false
         pieChart.legend.isEnabled = false
         pieChart.isDrawHoleEnabled = true
-        pieChart.setHoleColor(Color.TRANSPARENT)
+        pieChart.setHoleColor(ContextCompat.getColor(requireContext(), R.color.surface_card))
+        pieChart.setTransparentCircleColor(ContextCompat.getColor(requireContext(), R.color.surface_card))
         pieChart.setTransparentCircleAlpha(0)
         pieChart.holeRadius = 56f
         pieChart.rotationAngle = 270f
@@ -132,9 +198,9 @@ class SubCategoryBottomSheet(
         pieChart.setDrawCenterText(true)
         pieChart.setUsePercentValues(true)
         pieChart.setEntryLabelColor(Color.TRANSPARENT)
-        pieChart.setExtraOffsets(22f, 12f, 22f, 12f)
+        pieChart.setExtraOffsets(28f, 14f, 28f, 14f)
         pieChart.setNoDataText("暂无图表数据")
-        pieChart.setNoDataTextColor(Color.parseColor("#9AA0A6"))
+        pieChart.setNoDataTextColor(ContextCompat.getColor(requireContext(), R.color.text_tertiary))
         pieChart.useSmallSliceLabelRenderer()
         pieChart.setOnChartValueSelectedListener(object : OnChartValueSelectedListener {
             override fun onValueSelected(e: Entry?, h: Highlight?) {
@@ -160,10 +226,12 @@ class SubCategoryBottomSheet(
 
         val chartNames = sortedCategoryNames.filter { (subStats[it] ?: 0.0) > 0.0 }
         if (chartNames.isEmpty() || totalAmount <= 0.0) {
+            tvTip.visibility = View.GONE
             pieChart.clear()
             pieChart.invalidate()
             return
         }
+        tvTip.visibility = View.VISIBLE
 
         // build entries in the same order as the list
         val entries = chartNames.map { name ->
@@ -178,8 +246,8 @@ class SubCategoryBottomSheet(
         dataSet.xValuePosition = PieDataSet.ValuePosition.OUTSIDE_SLICE
         dataSet.yValuePosition = PieDataSet.ValuePosition.OUTSIDE_SLICE
         dataSet.valueLinePart1OffsetPercentage = 100f
-        dataSet.valueLinePart1Length = if (labeledCount >= 10) 0.22f else 0.30f
-        dataSet.valueLinePart2Length = if (labeledCount >= 10) 0.55f else 0.78f
+        dataSet.valueLinePart1Length = if (labeledCount >= 8) 0.24f else 0.30f
+        dataSet.valueLinePart2Length = if (labeledCount >= 8) 0.45f else 0.65f
         dataSet.selectionShift = 4f
         dataSet.setValueLineVariableLength(true)
         dataSet.setUsingSliceColorAsValueLineColor(true)
@@ -203,57 +271,12 @@ class SubCategoryBottomSheet(
         pieChart.data = PieData(dataSet)
         pieChart.setDrawEntryLabels(false)
         val centerSubtitle = if (isExpense) "子分类支出" else "子分类收入"
-        pieChart.centerText = "${String.format(Locale.getDefault(), "%s%.2f", currencySymbol, totalAmount)}\n$centerSubtitle"
-        pieChart.rotationAngle = findBestInitialRotation(entries.map { it.value })
+        pieChart.centerText = "$currencySymbol${AmountFormatHelper.formatAmount(totalAmount)}\n$centerSubtitle"
+        pieChart.rotationAngle = computeBalancedPieRotation(entries.map { it.value }, totalAmount)
         pieChart.setCenterTextSize(12f)
-        pieChart.setCenterTextColor(Color.parseColor("#374151"))
+        pieChart.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.text_primary))
         pieChart.animateY(260)
         pieChart.invalidate()
-    }
-
-    private fun findBestInitialRotation(values: List<Float>): Float {
-        if (values.size <= 2) return 270f
-        val total = values.sum().takeIf { it > 0f } ?: return 270f
-        val sweeps = values.map { it / total * 360f }
-
-        var bestAngle = 270f
-        var bestScore = Float.MAX_VALUE
-        for (candidate in 0 until 360 step 6) {
-            val score = computeOverlapScore(sweeps, candidate.toFloat(), minGap = 0.15f)
-            if (score < bestScore) {
-                bestScore = score
-                bestAngle = candidate.toFloat()
-            }
-        }
-        return bestAngle
-    }
-
-    private fun computeOverlapScore(sweeps: List<Float>, rotationAngle: Float, minGap: Float): Float {
-        var start = rotationAngle
-        val leftY = mutableListOf<Float>()
-        val rightY = mutableListOf<Float>()
-
-        sweeps.forEach { sweep ->
-            val center = start + sweep / 2f
-            val rad = Math.toRadians(center.toDouble())
-            val y = sin(rad).toFloat()
-            val x = cos(rad).toFloat()
-            if (x >= 0f) rightY.add(y) else leftY.add(y)
-            start += sweep
-        }
-
-        fun sideScore(points: List<Float>): Float {
-            if (points.size <= 1) return 0f
-            val sorted = points.sorted()
-            var score = 0f
-            for (i in 1 until sorted.size) {
-                val gap = sorted[i] - sorted[i - 1]
-                if (gap < minGap) score += (minGap - gap)
-            }
-            return score
-        }
-
-        return sideScore(leftY) + sideScore(rightY)
     }
 }
 
@@ -344,6 +367,7 @@ class BillListBottomSheet(
     override fun onStart() {
         super.onStart()
         val bsDialog = dialog as? BottomSheetDialog ?: return
+        prepareStatsSheetWindow(bsDialog, rootView)
         val bottomSheet =
             bsDialog.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
                 ?: return
@@ -447,10 +471,25 @@ class BillListBottomSheet(
         val baseCategoryName = stripRefundPrefix(bill.categoryName)
         val symbol = CurrencyManager.getSymbol(bill.currency)
 
+        val ctx = itemView.context
         itemView.setBackgroundResource(R.drawable.bg_bill_group_single)
-        iconContainer.setBackgroundResource(R.drawable.bg_circle_soft)
-        tvCategory.setTextColor(if (isRefund) Color.parseColor("#8E98A3") else Color.parseColor("#333333"))
-        tvDetail.setTextColor(if (isRefund) Color.parseColor("#A1A8AF") else Color.parseColor("#999999"))
+        val circleBgColor = when {
+            isRefund -> ContextCompat.getColor(ctx, R.color.surface_secondary)
+            bill.type == Bill.TYPE_EXPENSE -> ContextCompat.getColor(ctx, R.color.expense_soft)
+            bill.type == Bill.TYPE_INCOME -> ContextCompat.getColor(ctx, R.color.income_soft)
+            else -> ContextCompat.getColor(ctx, R.color.surface_secondary)
+        }
+        iconContainer.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(circleBgColor)
+        }
+        tvCategory.setTextColor(
+            ContextCompat.getColor(ctx, if (isRefund) R.color.text_tertiary else R.color.text_primary)
+        )
+        tvDetail.setTextColor(
+            ContextCompat.getColor(ctx, if (isRefund) R.color.text_tertiary else R.color.text_secondary)
+        )
+        tvTime.setTextColor(ContextCompat.getColor(ctx, R.color.text_tertiary))
 
         val categoryText = when {
             isRepayment -> "还款"
@@ -460,7 +499,7 @@ class BillListBottomSheet(
         val (primaryText, secondaryText) = BillDisplayFormatter.resolvePrimarySecondaryText(
             categoryText = categoryText,
             remarkText = bill.remark,
-            suffixText = dfDate.format(Date(bill.time)),
+            suffixText = bill.accountName,
             remarkPriority = remarkPriority
         )
         tvCategory.text = primaryText
@@ -479,20 +518,25 @@ class BillListBottomSheet(
                 bill.type == Bill.TYPE_INCOME -> "+"
                 else -> ""
             }
-            "$sign$symbol${String.format(Locale.getDefault(), "%.2f", bill.amount)}"
+            "$sign$symbol${AmountFormatHelper.formatAmount(bill.amount)}"
         }
         tvAmount.setTextColor(
             when {
-                isRefund -> Color.parseColor("#9AA1AA")
+                isRefund -> ContextCompat.getColor(ctx, R.color.text_tertiary)
                 bill.type == Bill.TYPE_EXPENSE -> BillColors.expense
                 bill.type == Bill.TYPE_INCOME -> BillColors.income
-                else -> Color.parseColor("#757575")
+                else -> ContextCompat.getColor(ctx, R.color.text_secondary)
             }
         )
 
-        tvDetail.text = secondaryText.ifBlank { dfDate.format(Date(bill.time)) }
-        tvDetail.visibility = View.VISIBLE
-        tvTime.visibility = View.GONE
+        if (secondaryText.isNotBlank()) {
+            tvDetail.text = secondaryText
+            tvDetail.visibility = View.VISIBLE
+        } else {
+            tvDetail.visibility = View.GONE
+        }
+        tvTime.text = dfDate.format(Date(bill.time))
+        tvTime.visibility = View.VISIBLE
 
         if (!showCategoryIcon) {
             iconContainer.setBackgroundColor(Color.TRANSPARENT)
@@ -525,10 +569,10 @@ class BillListBottomSheet(
             val iconLookupName = if (isRefund) baseCategoryName else bill.categoryName
             val iconLookupType = if (isRefund) Bill.TYPE_EXPENSE else bill.type
             val iconTint = when {
-                isRefund -> Color.parseColor("#8E98A3")
+                isRefund -> ContextCompat.getColor(ctx, R.color.text_tertiary)
                 bill.type == Bill.TYPE_EXPENSE -> BillColors.expense
                 bill.type == Bill.TYPE_INCOME -> BillColors.income
-                else -> Color.parseColor("#9E9E9E")
+                else -> ContextCompat.getColor(ctx, R.color.text_tertiary)
             }
             ivIcon.layoutParams = ivIcon.layoutParams.apply {
                 val px = (ivIcon.resources.displayMetrics.density * 21).toInt()
@@ -561,6 +605,8 @@ class BillDetailBottomSheet(
     private val bill: Bill
 ) : BottomSheetDialogFragment() {
 
+    private lateinit var rootView: View
+
     /**
      * 统计页只读弹层：保留 BottomSheetDialogFragment 外壳（生命周期不动），
      * 视图绑定统一交给 [BillDetailSheetBinder]，只留「编辑」可用。
@@ -571,6 +617,7 @@ class BillDetailBottomSheet(
         savedInstanceState: Bundle?
     ): View {
         val root = inflater.inflate(R.layout.layout_bill_detail_bottom_sheet, container, false)
+        rootView = root
         val request = BillDetailSheetRequest(bill = bill, readOnly = true)
         val loader = BillDetailDataLoader(requireContext())
         val scope = viewLifecycleOwner.lifecycleScope
@@ -590,11 +637,34 @@ class BillDetailBottomSheet(
         actions.attach(dismiss = { dismissAllowingStateLoss() }, recyclerView = null)
 
         BillDetailSheetBinder.bind(requireContext(), root, loader.initialState(request), actions, scope)
+        applyStatsDetailEnhancements(root)
         scope.launch {
             val model = loader.load(request)
             BillDetailSheetBinder.bind(requireContext(), root, model, actions, scope)
+            applyStatsDetailEnhancements(root)
         }
         return root
+    }
+
+    override fun onStart() {
+        super.onStart()
+        prepareStatsSheetWindow(dialog, rootView)
+    }
+
+    private fun applyStatsDetailEnhancements(root: View) {
+        val ctx = context ?: return
+        if (bill.type == Bill.TYPE_TRANSFER) {
+            root.findViewById<TextView>(R.id.tv_detail_amount)
+                ?.setTextColor(ContextCompat.getColor(ctx, R.color.text_primary))
+        }
+        val refunded = BillDisplayFormatter.refundAmountOfExpenseBill(bill)
+        if (bill.subType != Bill.SUBTYPE_REFUND && bill.type == Bill.TYPE_EXPENSE && refunded > 0.0) {
+            val original = BillDisplayFormatter.originalAmountOfExpenseBill(bill)
+            root.findViewById<TextView>(R.id.tv_detail_amount_formula)?.apply {
+                text = "原金额 ${BillDisplayFormatter.formatMoney(original, bill.currency)} · 退款 ${BillDisplayFormatter.formatMoney(refunded, bill.currency)} · 实付 ${BillDisplayFormatter.formatMoney(bill.amount, bill.currency)}"
+                visibility = View.VISIBLE
+            }
+        }
     }
 }
 

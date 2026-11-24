@@ -4,87 +4,88 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="false"
-    android:background="@color/page_background">
+    android:background="@color/page_background"
+    android:fitsSystemWindows="false">
 
-    <!--
-        fitsSystemWindows="false" 加在 AppBarLayout 及其子层上，
-        彻底截断 insets 向下传递，防止 HomeFragment 切换状态栏模式时
-        AppBarLayout 被动加上状态栏 padding 导致"设置中心"下移。
-        顶部留白由两个固定高度的 View 手动撑开（与统计页相同策略）。
-    -->
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appbar_profile"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@color/page_background"
         android:fitsSystemWindows="false"
-        android:background="#FFFFFF"
         app:elevation="0dp">
 
-        <!-- 状态栏占位 -->
         <View
             android:id="@+id/view_profile_status_spacer"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="24dp"
             android:fitsSystemWindows="false" />
 
-        <!-- 顶部标题栏（与其它页面风格统一） -->
-        <RelativeLayout
+        <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="52dp"
             android:fitsSystemWindows="false"
-            android:paddingHorizontal="16dp">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp">
 
             <TextView
                 android:id="@+id/tv_profile_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_centerInParent="true"
                 android:text="@string/settings_center"
-                android:textColor="@color/settings_item_title"
-                android:textSize="@dimen/text_size_18"
+                android:textColor="@color/text_primary"
+                android:textSize="22sp"
                 android:textStyle="bold" />
-        </RelativeLayout>
+        </LinearLayout>
 
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/nsv_profile"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
         android:fillViewport="true"
+        android:overScrollMode="never"
+        android:paddingBottom="@dimen/floating_nav_bottom_clearance"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingBottom="56dp"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="16dp">
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="16dp">
 
-            <androidx.cardview.widget.CardView
+            <!-- 个人资料名片化卡片 -->
+            <com.google.android.material.card.MaterialCardView
                 android:id="@+id/layout_user_profile_entry"
+                style="@style/SettingsCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
+                android:layout_marginBottom="14dp"
                 android:clickable="true"
                 android:focusable="true"
-                android:foreground="?attr/selectableItemBackground"
-                style="@style/SettingsCard">
+                android:foreground="?attr/selectableItemBackground">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="18dp"
-                    android:paddingVertical="16dp">
+                    android:paddingStart="18dp"
+                    android:paddingEnd="18dp"
+                    android:paddingTop="16dp"
+                    android:paddingBottom="16dp">
 
                     <ImageView
                         android:id="@+id/iv_profile_user_avatar"
-                        android:layout_width="56dp"
-                        android:layout_height="56dp"
+                        android:layout_width="52dp"
+                        android:layout_height="52dp"
                         android:src="@drawable/ic_user_avatar_default" />
 
                     <LinearLayout style="@style/SettingsTextBlock">
@@ -94,199 +95,178 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/profile_me"
-                            android:textColor="@color/settings_item_title"
-                            android:textSize="@dimen/text_size_16"
+                            android:textColor="@color/text_primary"
+                            android:textSize="17sp"
                             android:textStyle="bold" />
 
                         <TextView
                             android:id="@+id/tv_profile_user_avatar_desc"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:layout_marginTop="3dp"
+                            android:ellipsize="end"
+                            android:maxLines="2"
                             android:text="@string/profile_edit_hint"
-                            android:textColor="@color/settings_item_subtitle"
-                            android:textSize="@dimen/text_size_12" />
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12.5sp" />
                     </LinearLayout>
 
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_chevron_right"
-                        android:tint="@color/settings_chevron" />
+                    <ImageView style="@style/SettingsChevron" />
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
-            <androidx.cardview.widget.CardView
+            <!-- 待记收件箱（有抓屏记录/插件时显示，鼠尾草绿强调） -->
+            <com.google.android.material.card.MaterialCardView
                 android:id="@+id/layout_capture_center_entry"
+                style="@style/SettingsCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
+                android:layout_marginBottom="14dp"
                 android:clickable="true"
                 android:focusable="true"
-                android:visibility="gone"
                 android:foreground="?attr/selectableItemBackground"
-                style="@style/SettingsCard">
+                android:visibility="gone">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="18dp"
-                    android:paddingVertical="14dp">
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="14dp"
+                    android:paddingBottom="14dp">
 
-                    <ImageView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="@drawable/bg_capture_icon_soft"
-                        android:padding="9dp"
-                        android:src="@drawable/ic_capture" />
+                    <FrameLayout
+                        style="@style/SettingsBadge">
+
+                        <ImageView
+                            style="@style/SettingsBadgeIcon"
+                            android:src="@drawable/ic_capture" />
+                    </FrameLayout>
 
                     <LinearLayout style="@style/SettingsTextBlock">
 
                         <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="待记收件箱"
-                            android:textColor="@color/settings_item_title"
-                            android:textSize="@dimen/text_size_16"
-                            android:textStyle="bold" />
+                            style="@style/SettingsItemTitle"
+                            android:text="待记收件箱" />
 
                         <TextView
                             android:id="@+id/tv_capture_center_subtitle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="支付后自动留痕，有空再补备注/分类"
-                            android:textColor="@color/settings_item_subtitle"
-                            android:textSize="@dimen/text_size_12" />
+                            style="@style/SettingsItemSubtitle"
+                            android:text="支付后自动留痕，有空再补备注/分类" />
                     </LinearLayout>
 
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_chevron_right"
-                        android:tint="@color/settings_chevron" />
+                    <ImageView style="@style/SettingsChevron" />
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
-            <!-- ══════════════════════════════════
-                 悬浮窗权限提醒卡片（动态显示）
-                 ══════════════════════════════════ -->
-            <androidx.cardview.widget.CardView
+            <!-- 轻盈权限提醒条（动态显示） -->
+            <com.google.android.material.card.MaterialCardView
                 android:id="@+id/card_overlay_reminder"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
+                android:layout_marginBottom="14dp"
                 android:visibility="gone"
-                app:cardBackgroundColor="#FFF8E8"
+                app:cardBackgroundColor="@color/surface_slot"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
-                app:strokeColor="#F0C96A"
-                app:strokeWidth="1.5dp">
+                app:strokeColor="@color/warning_color"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_set_bell"
+                        app:tint="@color/warning_color" />
 
                     <LinearLayout
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical">
+                        android:layout_marginStart="10dp"
+                        android:layout_marginEnd="8dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
 
-                        <ImageView
-                            android:layout_width="40dp"
-                            android:layout_height="40dp"
-                            android:padding="9dp"
-                            android:src="@drawable/ic_set_bell"
-                            android:tint="#FFFFFF"
-                            android:background="@drawable/bg_icon_badge_amber" />
-
-                        <LinearLayout
-                            android:layout_width="0dp"
+                        <TextView
+                            android:id="@+id/tv_overlay_reminder_title"
+                            android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:layout_marginStart="12dp"
-                            android:orientation="vertical">
+                            android:text="@string/quick_accounting_one_step"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
 
-                            <TextView
-                                android:id="@+id/tv_overlay_reminder_title"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/quick_accounting_one_step"
-                                android:textColor="#7A4B00"
-                                android:textSize="@dimen/text_size_14"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/tv_overlay_reminder_desc"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="3dp"
-                                android:text="@string/gesture_setup_hint"
-                                android:textColor="#8A5A00"
-                                android:textSize="@dimen/text_size_12" />
-                        </LinearLayout>
+                        <TextView
+                            android:id="@+id/tv_overlay_reminder_desc"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/gesture_setup_hint"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="11.5sp" />
                     </LinearLayout>
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:orientation="horizontal">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnRequestOverlay"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:text="@string/enable_now"
+                        android:textColor="@color/on_brand_primary"
+                        android:textSize="11.5sp"
+                        android:textStyle="bold"
+                        app:backgroundTint="@color/brand_primary"
+                        app:cornerRadius="999dp" />
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnRequestOverlay"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:text="@string/enable_now"
-                            android:textColor="#FFFFFF"
-                            android:textSize="@dimen/text_size_12"
-                            app:backgroundTint="#E8A000"
-                            app:cornerRadius="8dp" />
-
-                        <View android:layout_width="8dp" android:layout_height="1dp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnShowOverlay"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:text="@string/show_floating_window"
-                            android:textColor="#B26A00"
-                            android:textSize="@dimen/text_size_12"
-                            app:strokeColor="#E8A000"
-                            app:cornerRadius="8dp" />
-                    </LinearLayout>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnShowOverlay"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginStart="6dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="@string/show_floating_window"
+                        android:textColor="@color/text_primary"
+                        android:textSize="11.5sp"
+                        android:visibility="gone"
+                        app:cornerRadius="999dp"
+                        app:strokeColor="@color/divider_soft" />
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- ══════════════════════════════════
-                 分区：数据与偏好
+                 分组 1：记账与显示
                  ══════════════════════════════════ -->
             <LinearLayout style="@style/SettingsSectionHeader">
-
-                <View
-                    android:layout_width="3dp"
-                    android:layout_height="14dp"
-                    android:background="@color/brand_primary"
-                    android:layout_marginEnd="8dp" />
-
                 <TextView
                     style="@style/SettingsSectionTitle"
-                    android:text="@string/data_and_basic" />
+                    android:text="记账与显示" />
             </LinearLayout>
 
-            <androidx.cardview.widget.CardView
+            <com.google.android.material.card.MaterialCardView
+                style="@style/SettingsCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="@dimen/settings_card_margin_bottom"
-                style="@style/SettingsCard">
+                android:layout_marginBottom="@dimen/settings_card_margin_bottom">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -304,9 +284,7 @@
                             android:id="@+id/btn_manage_categories"
                             style="@style/SettingsRow.Clickable">
 
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_blue">
+                            <FrameLayout style="@style/SettingsBadge">
                                 <ImageView
                                     style="@style/SettingsBadgeIcon"
                                     android:src="@drawable/ic_set_category" />
@@ -340,9 +318,7 @@
                             android:id="@+id/btn_bill_display_settings"
                             style="@style/SettingsRow.Clickable">
 
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_purple">
+                            <FrameLayout style="@style/SettingsBadge">
                                 <ImageView
                                     style="@style/SettingsBadgeIcon"
                                     android:src="@drawable/ic_set_bill_display" />
@@ -365,7 +341,210 @@
                             style="@style/SettingsDivider" />
                     </LinearLayout>
 
-                    <!-- 多币种与汇率 -->
+                    <!-- 首页展示趋势图 -->
+                    <LinearLayout
+                        android:id="@+id/group_home_trend_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout style="@style/SettingsRow">
+
+                            <FrameLayout style="@style/SettingsBadge">
+                                <ImageView
+                                    style="@style/SettingsBadgeIcon"
+                                    android:src="@drawable/ic_set_trend" />
+                            </FrameLayout>
+
+                            <LinearLayout style="@style/SettingsTextBlock">
+                                <TextView
+                                    style="@style/SettingsItemTitle"
+                                    android:text="@string/show_trend_card" />
+                                <TextView
+                                    style="@style/SettingsItemSubtitle"
+                                    android:text="@string/trend_card_desc" />
+                            </LinearLayout>
+
+                            <com.google.android.material.switchmaterial.SwitchMaterial
+                                android:id="@+id/switch_show_home_trend_card"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:paddingTop="0dp"
+                                android:paddingBottom="0dp"
+                                app:thumbTint="@color/switch_thumb_tint"
+                                app:trackTint="@color/switch_track_tint" />
+                        </LinearLayout>
+
+                        <View style="@style/SettingsDivider" />
+                    </LinearLayout>
+
+                    <!-- 显示表单账本入口 -->
+                    <LinearLayout
+                        android:id="@+id/group_show_book_entry"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:id="@+id/layout_show_book_entry_container"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical">
+
+                            <LinearLayout style="@style/SettingsRow">
+
+                                <FrameLayout style="@style/SettingsBadge">
+                                    <ImageView
+                                        style="@style/SettingsBadgeIcon"
+                                        android:src="@drawable/ic_set_book" />
+                                </FrameLayout>
+
+                                <LinearLayout style="@style/SettingsTextBlock">
+                                    <TextView
+                                        style="@style/SettingsItemTitle"
+                                        android:text="@string/show_book_entry" />
+                                    <TextView
+                                        style="@style/SettingsItemSubtitle"
+                                        android:text="@string/book_entry_desc" />
+                                </LinearLayout>
+
+                                <com.google.android.material.switchmaterial.SwitchMaterial
+                                    android:id="@+id/switch_show_book_entry"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    app:thumbTint="@color/switch_thumb_tint"
+                                    app:trackTint="@color/switch_track_tint" />
+                            </LinearLayout>
+
+                            <View style="@style/SettingsDivider" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- 桌面小组件 -->
+                    <LinearLayout
+                        android:id="@+id/group_widget_settings"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:id="@+id/layout_widget_settings_entry"
+                            style="@style/SettingsRow.Clickable">
+
+                            <FrameLayout style="@style/SettingsBadge">
+                                <ImageView
+                                    style="@style/SettingsBadgeIcon"
+                                    android:src="@drawable/ic_set_widget" />
+                            </FrameLayout>
+
+                            <LinearLayout style="@style/SettingsTextBlock">
+                                <TextView
+                                    style="@style/SettingsItemTitle"
+                                    android:text="桌面小组件" />
+                                <TextView
+                                    style="@style/SettingsItemSubtitle"
+                                    android:text="在桌面显示总支出、预算和剩余额度" />
+                            </LinearLayout>
+
+                            <ImageView style="@style/SettingsChevron" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ══════════════════════════════════
+                 分组 2：资产与多币种
+                 ══════════════════════════════════ -->
+            <LinearLayout style="@style/SettingsSectionHeader">
+                <TextView
+                    style="@style/SettingsSectionTitle"
+                    android:text="资产与多币种" />
+            </LinearLayout>
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/SettingsCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/settings_card_margin_bottom">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <!-- 记账时启用资产功能 -->
+                    <LinearLayout
+                        android:id="@+id/group_asset_feature"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout style="@style/SettingsRow">
+
+                            <FrameLayout style="@style/SettingsBadge">
+                                <ImageView
+                                    style="@style/SettingsBadgeIcon"
+                                    android:src="@drawable/ic_set_asset" />
+                            </FrameLayout>
+
+                            <LinearLayout style="@style/SettingsTextBlock">
+                                <TextView
+                                    style="@style/SettingsItemTitle"
+                                    android:text="@string/enable_asset_feature" />
+                                <TextView
+                                    style="@style/SettingsItemSubtitle"
+                                    android:text="@string/asset_disable_hint" />
+                            </LinearLayout>
+
+                            <com.google.android.material.switchmaterial.SwitchMaterial
+                                android:id="@+id/switch_asset_feature"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:paddingTop="0dp"
+                                android:paddingBottom="0dp"
+                                app:thumbTint="@color/switch_thumb_tint"
+                                app:trackTint="@color/switch_track_tint" />
+                        </LinearLayout>
+
+                        <View style="@style/SettingsDivider" />
+                    </LinearLayout>
+
+                    <!-- 启用多币种功能 -->
+                    <LinearLayout
+                        android:id="@+id/group_multi_currency"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout style="@style/SettingsRow">
+
+                            <FrameLayout style="@style/SettingsBadge">
+                                <ImageView
+                                    style="@style/SettingsBadgeIcon"
+                                    android:src="@drawable/ic_set_currency" />
+                            </FrameLayout>
+
+                            <LinearLayout style="@style/SettingsTextBlock">
+                                <TextView
+                                    style="@style/SettingsItemTitle"
+                                    android:text="@string/enable_multi_currency" />
+                                <TextView
+                                    style="@style/SettingsItemSubtitle"
+                                    android:text="@string/multi_currency_desc" />
+                            </LinearLayout>
+
+                            <com.google.android.material.switchmaterial.SwitchMaterial
+                                android:id="@+id/switch_show_multi_cur"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:paddingTop="0dp"
+                                android:paddingBottom="0dp"
+                                app:thumbTint="@color/switch_thumb_tint"
+                                app:trackTint="@color/switch_track_tint" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- 多币种与汇率管理 -->
                     <LinearLayout
                         android:id="@+id/group_manage_currencies"
                         android:layout_width="match_parent"
@@ -373,13 +552,15 @@
                         android:orientation="vertical"
                         android:visibility="gone">
 
+                        <View
+                            android:id="@+id/divider_after_currencies"
+                            style="@style/SettingsDivider" />
+
                         <LinearLayout
                             android:id="@+id/btn_manage_currencies"
                             style="@style/SettingsRow.Clickable">
 
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_green">
+                            <FrameLayout style="@style/SettingsBadge">
                                 <ImageView
                                     style="@style/SettingsBadgeIcon"
                                     android:src="@drawable/ic_set_currency" />
@@ -396,13 +577,66 @@
 
                             <ImageView style="@style/SettingsChevron" />
                         </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ══════════════════════════════════
+                 分组 3：AI 与手势
+                 ══════════════════════════════════ -->
+            <LinearLayout style="@style/SettingsSectionHeader">
+                <TextView
+                    style="@style/SettingsSectionTitle"
+                    android:text="AI 与手势" />
+            </LinearLayout>
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/SettingsCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/settings_card_margin_bottom">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <!-- AI 智能功能（鼠尾草绿点缀） -->
+                    <LinearLayout
+                        android:id="@+id/group_ai_feature_entry"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:id="@+id/layout_ai_feature_entry"
+                            style="@style/SettingsRow.Clickable">
+
+                            <FrameLayout
+                                style="@style/SettingsBadge">
+                                <ImageView
+                                    style="@style/SettingsBadgeIcon"
+                                    android:src="@drawable/ic_set_ai" />
+                            </FrameLayout>
+
+                            <LinearLayout style="@style/SettingsTextBlock">
+                                <TextView
+                                    style="@style/SettingsItemTitle"
+                                    android:text="@string/ai_feature_title" />
+                                <TextView
+                                    style="@style/SettingsItemSubtitle"
+                                    android:text="@string/ai_feature_manage_desc" />
+                            </LinearLayout>
+
+                            <ImageView style="@style/SettingsChevron" />
+                        </LinearLayout>
 
                         <View
-                            android:id="@+id/divider_after_currencies"
+                            android:id="@+id/divider_ai_feature_entry"
                             style="@style/SettingsDivider" />
                     </LinearLayout>
 
-                    <!-- 手势设置入口 -->
+                    <!-- 快捷记账与手势 -->
                     <LinearLayout
                         android:id="@+id/group_sensitivity"
                         android:layout_width="match_parent"
@@ -413,9 +647,7 @@
                             android:id="@+id/btn_sensitivity"
                             style="@style/SettingsRow.Clickable">
 
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_orange">
+                            <FrameLayout style="@style/SettingsBadge">
                                 <ImageView
                                     style="@style/SettingsBadgeIcon"
                                     android:src="@drawable/ic_set_quick_entry" />
@@ -432,11 +664,129 @@
 
                             <ImageView style="@style/SettingsChevron" />
                         </LinearLayout>
-
-                        <View
-                            android:id="@+id/divider_after_sensitivity"
-                            style="@style/SettingsDivider" />
                     </LinearLayout>
+
+                    <!-- 兼容隐藏项：使用快捷手势开关 -->
+                    <LinearLayout
+                        android:id="@+id/group_quick_gesture"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <View style="@style/SettingsDivider" />
+
+                        <LinearLayout style="@style/SettingsRow">
+                            <FrameLayout style="@style/SettingsBadge">
+                                <ImageView
+                                    style="@style/SettingsBadgeIcon"
+                                    android:src="@drawable/ic_set_gesture" />
+                            </FrameLayout>
+                            <LinearLayout style="@style/SettingsTextBlock">
+                                <TextView
+                                    style="@style/SettingsItemTitle"
+                                    android:text="@string/use_quick_gesture" />
+                                <TextView
+                                    style="@style/SettingsItemSubtitle"
+                                    android:text="@string/gesture_desc_setting" />
+                            </LinearLayout>
+                            <com.google.android.material.switchmaterial.SwitchMaterial
+                                android:id="@+id/switch_quick_gesture"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                app:thumbTint="@color/switch_thumb_tint"
+                                app:trackTint="@color/switch_track_tint" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- 兼容隐藏项：启用 AI 识别（已在 AI 设置页管理） -->
+                    <LinearLayout
+                        android:id="@+id/group_enable_ai_prefs"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <View style="@style/SettingsDivider" />
+
+                        <LinearLayout style="@style/SettingsRow">
+                            <FrameLayout
+                                style="@style/SettingsBadge">
+                                <ImageView
+                                    style="@style/SettingsBadgeIcon"
+                                    android:src="@drawable/ic_set_ai" />
+                            </FrameLayout>
+                            <LinearLayout style="@style/SettingsTextBlock">
+                                <TextView
+                                    style="@style/SettingsItemTitle"
+                                    android:text="@string/enable_ai_feature" />
+                                <TextView
+                                    style="@style/SettingsItemSubtitle"
+                                    android:text="@string/ai_feature_entry_hint" />
+                            </LinearLayout>
+                            <com.google.android.material.switchmaterial.SwitchMaterial
+                                android:id="@+id/switch_enable_ai_in_prefs"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                app:thumbTint="@color/switch_thumb_tint"
+                                app:trackTint="@color/switch_track_tint" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 兼容保留隐藏旧 AI 入口 -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_ai_settings_entry"
+                style="@style/SettingsCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/btn_open_ai_settings_page"
+                    style="@style/SettingsRow.Clickable">
+
+                    <FrameLayout
+                        style="@style/SettingsBadge">
+                        <ImageView
+                            style="@style/SettingsBadgeIcon"
+                            android:src="@drawable/ic_set_ai" />
+                    </FrameLayout>
+
+                    <LinearLayout style="@style/SettingsTextBlock">
+                        <TextView
+                            style="@style/SettingsItemTitle"
+                            android:text="@string/ai_feature_title" />
+                        <TextView
+                            style="@style/SettingsItemSubtitle"
+                            android:text="@string/ai_config_entry" />
+                    </LinearLayout>
+
+                    <ImageView style="@style/SettingsChevron" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- ══════════════════════════════════
+                 分组 4：备份与数据
+                 ══════════════════════════════════ -->
+            <LinearLayout style="@style/SettingsSectionHeader">
+                <TextView
+                    style="@style/SettingsSectionTitle"
+                    android:text="备份与数据" />
+            </LinearLayout>
+
+            <com.google.android.material.card.MaterialCardView
+                style="@style/SettingsCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/settings_card_margin_bottom">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
 
                     <!-- 备份与恢复 -->
                     <LinearLayout
@@ -449,9 +799,7 @@
                             android:id="@+id/btn_backup_restore"
                             style="@style/SettingsRow.Clickable">
 
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_pink">
+                            <FrameLayout style="@style/SettingsBadge">
                                 <ImageView
                                     style="@style/SettingsBadgeIcon"
                                     android:src="@drawable/ic_set_backup" />
@@ -474,7 +822,7 @@
                             style="@style/SettingsDivider" />
                     </LinearLayout>
 
-                    <!-- 回收站：已删除账单的恢复入口，放在数据管理类目里 -->
+                    <!-- 回收站 -->
                     <LinearLayout
                         android:id="@+id/group_trash_entry"
                         android:layout_width="match_parent"
@@ -485,9 +833,7 @@
                             android:id="@+id/layout_trash_entry"
                             style="@style/SettingsRow.Clickable">
 
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_amber">
+                            <FrameLayout style="@style/SettingsBadge">
                                 <ImageView
                                     style="@style/SettingsBadgeIcon"
                                     android:src="@drawable/ic_set_trash" />
@@ -511,86 +857,6 @@
                             style="@style/SettingsDivider" />
                     </LinearLayout>
 
-                    <!-- 同步远程配置 -->
-                    <LinearLayout
-                        android:id="@+id/group_sync_remote_config"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:visibility="gone">
-
-                        <LinearLayout
-                            android:id="@+id/btn_sync_remote_config"
-                            style="@style/SettingsRow.Clickable">
-
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_cyan">
-                                <ImageView
-                                    style="@style/SettingsBadgeIcon"
-                                    android:src="@drawable/ic_set_sync"
-                                    android:rotation="180" />
-                            </FrameLayout>
-
-                            <LinearLayout style="@style/SettingsTextBlock">
-
-                                <TextView
-                                    style="@style/SettingsItemTitle"
-                                    android:text="@string/sync_remote_config" />
-
-                                <TextView
-                                    style="@style/SettingsItemSubtitle"
-                                    android:text="@string/sync_remote_desc" />
-                            </LinearLayout>
-
-                            <ImageView style="@style/SettingsChevron" />
-                        </LinearLayout>
-
-                        <View
-                            android:id="@+id/divider_ai_feature_entry"
-                            style="@style/SettingsDivider"
-                            android:visibility="visible" />
-                    </LinearLayout>
-
-                    <!-- AI 功能入口 -->
-                    <LinearLayout
-                        android:id="@+id/group_ai_feature_entry"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <LinearLayout
-                            android:id="@+id/layout_ai_feature_entry"
-                            style="@style/SettingsRow.Clickable"
-                            android:visibility="visible">
-
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_indigo">
-                                <ImageView
-                                    style="@style/SettingsBadgeIcon"
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
-                                    android:src="@drawable/ic_set_ai" />
-                            </FrameLayout>
-
-                            <LinearLayout style="@style/SettingsTextBlock">
-                                <TextView
-                                    style="@style/SettingsItemTitle"
-                                    android:text="@string/ai_feature_title" />
-                                <TextView
-                                    style="@style/SettingsItemSubtitle"
-                                    android:text="@string/ai_feature_manage_desc" />
-                            </LinearLayout>
-
-                            <ImageView style="@style/SettingsChevron" />
-                        </LinearLayout>
-
-                        <View
-                            android:id="@+id/divider_storage_cleanup_entry"
-                            style="@style/SettingsDivider" />
-                    </LinearLayout>
-
                     <!-- 存储清理 -->
                     <LinearLayout
                         android:id="@+id/group_storage_cleanup"
@@ -602,13 +868,9 @@
                             android:id="@+id/layout_storage_cleanup_entry"
                             style="@style/SettingsRow.Clickable">
 
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_coral">
+                            <FrameLayout style="@style/SettingsBadge">
                                 <ImageView
                                     style="@style/SettingsBadgeIcon"
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
                                     android:src="@drawable/ic_set_storage" />
                             </FrameLayout>
 
@@ -623,375 +885,65 @@
 
                             <ImageView style="@style/SettingsChevron" />
                         </LinearLayout>
-
-                        <View
-                            android:id="@+id/divider_widget_settings_entry"
-                            style="@style/SettingsDivider" />
                     </LinearLayout>
 
-                    <!-- 桌面小组件 -->
+                    <!-- 同步远程配置（按密码解锁显示） -->
                     <LinearLayout
-                        android:id="@+id/group_widget_settings"
+                        android:id="@+id/group_sync_remote_config"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="vertical">
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <View style="@style/SettingsDivider" />
 
                         <LinearLayout
-                            android:id="@+id/layout_widget_settings_entry"
+                            android:id="@+id/btn_sync_remote_config"
                             style="@style/SettingsRow.Clickable">
 
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_indigo">
+                            <FrameLayout style="@style/SettingsBadge">
                                 <ImageView
                                     style="@style/SettingsBadgeIcon"
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
-                                    android:src="@drawable/ic_set_widget" />
+                                    android:rotation="180"
+                                    android:src="@drawable/ic_set_sync" />
                             </FrameLayout>
 
                             <LinearLayout style="@style/SettingsTextBlock">
                                 <TextView
                                     style="@style/SettingsItemTitle"
-                                    android:text="桌面小组件" />
+                                    android:text="@string/sync_remote_config" />
                                 <TextView
                                     style="@style/SettingsItemSubtitle"
-                                    android:text="在桌面显示总支出、预算和预算剩余" />
+                                    android:text="@string/sync_remote_desc" />
                             </LinearLayout>
 
                             <ImageView style="@style/SettingsChevron" />
                         </LinearLayout>
                     </LinearLayout>
-
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
             <!-- ══════════════════════════════════
-                 分区：手势与偏好
+                 分组 5：关于与诊断
                  ══════════════════════════════════ -->
             <LinearLayout style="@style/SettingsSectionHeader">
-
-                <View
-                    android:layout_width="3dp"
-                    android:layout_height="14dp"
-                    android:background="@color/brand_primary"
-                    android:layout_marginEnd="8dp" />
-
                 <TextView
                     style="@style/SettingsSectionTitle"
-                    android:text="@string/gesture_and_interaction" />
+                    android:text="关于与诊断" />
             </LinearLayout>
 
-            <androidx.cardview.widget.CardView
+            <com.google.android.material.card.MaterialCardView
+                style="@style/SettingsCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="@dimen/settings_card_margin_bottom"
-                style="@style/SettingsCard">
+                android:layout_marginBottom="16dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                    <!-- 使用快捷手势 -->
-                    <LinearLayout
-                        android:id="@+id/group_quick_gesture"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:visibility="gone">
-
-                        <LinearLayout
-                            style="@style/SettingsRow">
-
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_teal">
-                                <ImageView
-                                    style="@style/SettingsBadgeIcon"
-                                    android:src="@drawable/ic_set_gesture" />
-                            </FrameLayout>
-
-                            <LinearLayout style="@style/SettingsTextBlock">
-                                <TextView
-                                    style="@style/SettingsItemTitle"
-                                    android:text="@string/use_quick_gesture" />
-                                <TextView
-                                    style="@style/SettingsItemSubtitle"
-                                    android:text="@string/gesture_desc_setting" />
-                            </LinearLayout>
-
-                            <com.google.android.material.switchmaterial.SwitchMaterial
-                                android:id="@+id/switch_quick_gesture"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
-                                app:thumbTint="@color/switch_thumb_tint"
-                                app:trackTint="@color/switch_track_tint" />
-                        </LinearLayout>
-
-                        <View
-                            style="@style/SettingsDivider" />
-                    </LinearLayout>
-
-                    <!-- 显示表单账本入口 -->
-                    <LinearLayout
-                        android:id="@+id/group_show_book_entry"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <LinearLayout
-                            android:id="@+id/layout_show_book_entry_container"
-                            style="@style/SettingsRow">
-
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_cyan">
-                                <ImageView
-                                    style="@style/SettingsBadgeIcon"
-                                    android:src="@drawable/ic_set_book" />
-                            </FrameLayout>
-
-                            <LinearLayout style="@style/SettingsTextBlock">
-
-                                <TextView
-                                    style="@style/SettingsItemTitle"
-                                    android:text="@string/show_book_entry" />
-
-                                <TextView
-                                    style="@style/SettingsItemSubtitle"
-                                    android:text="@string/book_entry_desc" />
-                            </LinearLayout>
-
-                            <com.google.android.material.switchmaterial.SwitchMaterial
-                                android:id="@+id/switch_show_book_entry"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                app:thumbTint="@color/switch_thumb_tint"
-                                app:trackTint="@color/switch_track_tint" />
-                        </LinearLayout>
-
-                        <View
-                            style="@style/SettingsDivider" />
-                    </LinearLayout>
-
-                    <!-- 记账时启用资产功能 -->
-                    <LinearLayout
-                        android:id="@+id/group_asset_feature"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <LinearLayout
-                            style="@style/SettingsRow">
-
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_indigo">
-                                <ImageView
-                                    style="@style/SettingsBadgeIcon"
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
-                                    android:src="@drawable/ic_set_asset" />
-                            </FrameLayout>
-
-                            <LinearLayout style="@style/SettingsTextBlock">
-                                <TextView
-                                    style="@style/SettingsItemTitle"
-                                    android:text="@string/enable_asset_feature" />
-
-                                <TextView
-                                    style="@style/SettingsItemSubtitle"
-                                    android:text="@string/asset_disable_hint" />
-                            </LinearLayout>
-
-                            <com.google.android.material.switchmaterial.SwitchMaterial
-                                android:id="@+id/switch_asset_feature"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
-                                app:thumbTint="@color/switch_thumb_tint"
-                                app:trackTint="@color/switch_track_tint" />
-                        </LinearLayout>
-
-                        <View
-                            style="@style/SettingsDivider" />
-                    </LinearLayout>
-
-                    <!-- 显示首页趋势卡片 -->
-                    <LinearLayout
-                        android:id="@+id/group_home_trend_card"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <LinearLayout
-                            style="@style/SettingsRow">
-
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_cyan">
-                                <ImageView
-                                    style="@style/SettingsBadgeIcon"
-                                    android:src="@drawable/ic_set_trend" />
-                            </FrameLayout>
-
-                            <LinearLayout style="@style/SettingsTextBlock">
-
-                                <TextView
-                                    style="@style/SettingsItemTitle"
-                                    android:text="@string/show_trend_card" />
-
-                                <TextView
-                                    style="@style/SettingsItemSubtitle"
-                                    android:text="@string/trend_card_desc" />
-                            </LinearLayout>
-
-                            <com.google.android.material.switchmaterial.SwitchMaterial
-                                android:id="@+id/switch_show_home_trend_card"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
-                                app:thumbTint="@color/switch_thumb_tint"
-                                app:trackTint="@color/switch_track_tint" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <!-- 启用 AI 功能 -->
-                    <LinearLayout
-                        android:id="@+id/group_enable_ai_prefs"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:visibility="gone">
-
-                        <LinearLayout
-                            style="@style/SettingsRow">
-
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_purple">
-                                <ImageView
-                                    style="@style/SettingsBadgeIcon"
-                                    android:src="@drawable/ic_set_ai" />
-                            </FrameLayout>
-
-                            <LinearLayout style="@style/SettingsTextBlock">
-                                <TextView
-                                    style="@style/SettingsItemTitle"
-                                    android:text="@string/enable_ai_feature" />
-                                <TextView
-                                    style="@style/SettingsItemSubtitle"
-                                    android:text="@string/ai_feature_entry_hint" />
-                            </LinearLayout>
-
-                            <com.google.android.material.switchmaterial.SwitchMaterial
-                                android:id="@+id/switch_enable_ai_in_prefs"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
-                                app:thumbTint="@color/switch_thumb_tint"
-                                app:trackTint="@color/switch_track_tint" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                </LinearLayout>
-            </androidx.cardview.widget.CardView>
-
-            <!-- ══════════════════════════════════
-                 分区：AI 智能功能
-                 ══════════════════════════════════ -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:gravity="center_vertical"
-                android:layout_marginBottom="8dp"
-                android:layout_marginTop="4dp"
-                android:visibility="gone">
-
-                <View
-                    android:layout_width="3dp"
-                    android:layout_height="16dp"
-                    android:background="@drawable/bg_section_indicator_purple"
-                    android:layout_marginEnd="8dp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/ai_feature_title"
-                    android:textColor="@color/settings_item_title"
-                    android:textSize="@dimen/text_size_14"
-                    android:textStyle="bold"
-                    android:letterSpacing="0.02" />
-            </LinearLayout>
-
-            <androidx.cardview.widget.CardView
-                android:id="@+id/card_ai_settings_entry"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:visibility="gone"
-                style="@style/SettingsCard">
-
-                <LinearLayout
-                    android:id="@+id/btn_open_ai_settings_page"
-                    style="@style/SettingsRow.Clickable">
-
-                    <FrameLayout
-                        style="@style/SettingsBadge"
-                        android:background="@drawable/bg_icon_badge_pink">
-                        <ImageView
-                            style="@style/SettingsBadgeIcon"
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:src="@drawable/ic_set_ai" />
-                    </FrameLayout>
-
-                    <LinearLayout style="@style/SettingsTextBlock">
-
-                        <TextView
-                            style="@style/SettingsItemTitle"
-                            android:text="@string/ai_feature_title" />
-
-                        <TextView
-                            style="@style/SettingsItemSubtitle"
-                            android:text="@string/ai_config_entry" />
-                    </LinearLayout>
-
-                    <ImageView style="@style/SettingsChevron" />
-                </LinearLayout>
-            </androidx.cardview.widget.CardView>
-
-            <!-- ══════════════════════════════════
-                 分区：高级与调试
-                 ══════════════════════════════════ -->
-            <LinearLayout style="@style/SettingsSectionHeader">
-
-                <View
-                    android:layout_width="3dp"
-                    android:layout_height="14dp"
-                    android:background="@color/brand_primary"
-                    android:layout_marginEnd="8dp" />
-
-                <TextView
-                    style="@style/SettingsSectionTitle"
-                    android:text="@string/advanced_debug" />
-            </LinearLayout>
-
-            <androidx.cardview.widget.CardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="@dimen/settings_card_margin_bottom"
-                style="@style/SettingsCard">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <!-- Shizuku 模式 -->
+                    <!-- Shizuku 模式（按密码解锁显示） -->
                     <LinearLayout
                         android:id="@+id/group_shizuku_mode"
                         android:layout_width="match_parent"
@@ -1003,9 +955,7 @@
                             android:id="@+id/layout_shizuku_mode_row"
                             style="@style/SettingsRow">
 
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_cyan">
+                            <FrameLayout style="@style/SettingsBadge">
                                 <ImageView
                                     style="@style/SettingsBadgeIcon"
                                     android:src="@drawable/ic_set_shizuku_mode" />
@@ -1024,7 +974,8 @@
                                 android:id="@+id/switch_shizuku_mode"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
+                                android:paddingTop="0dp"
+                                android:paddingBottom="0dp"
                                 app:thumbTint="@color/switch_thumb_tint"
                                 app:trackTint="@color/switch_track_tint" />
                         </LinearLayout>
@@ -1035,7 +986,7 @@
                             android:visibility="gone" />
                     </LinearLayout>
 
-                    <!-- Shizuku 深度保活（仅开启 Shizuku 模式后显示） -->
+                    <!-- Shizuku 深度保活 -->
                     <LinearLayout
                         android:id="@+id/group_shizuku_persistence"
                         android:layout_width="match_parent"
@@ -1047,9 +998,7 @@
                             android:id="@+id/layout_shizuku_persistence"
                             style="@style/SettingsRow">
 
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_amber">
+                            <FrameLayout style="@style/SettingsBadge">
                                 <ImageView
                                     style="@style/SettingsBadgeIcon"
                                     android:src="@drawable/ic_set_shizuku_guard" />
@@ -1068,55 +1017,14 @@
                                 android:id="@+id/switch_shizuku_persistence"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
+                                android:paddingTop="0dp"
+                                android:paddingBottom="0dp"
                                 app:thumbTint="@color/switch_thumb_tint"
                                 app:trackTint="@color/switch_track_tint" />
                         </LinearLayout>
 
                         <View
                             android:id="@+id/divider_after_shizuku_persistence"
-                            style="@style/SettingsDivider" />
-                    </LinearLayout>
-
-                    <!-- 启用多币种功能 -->
-                    <LinearLayout
-                        android:id="@+id/group_multi_currency"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <LinearLayout
-                            style="@style/SettingsRow">
-
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_green">
-                                <ImageView
-                                    style="@style/SettingsBadgeIcon"
-                                    android:src="@drawable/ic_set_currency" />
-                            </FrameLayout>
-
-                            <LinearLayout style="@style/SettingsTextBlock">
-
-                                <TextView
-                                    style="@style/SettingsItemTitle"
-                                    android:text="@string/enable_multi_currency" />
-
-                                <TextView
-                                    style="@style/SettingsItemSubtitle"
-                                    android:text="@string/multi_currency_desc" />
-                            </LinearLayout>
-
-                            <com.google.android.material.switchmaterial.SwitchMaterial
-                                android:id="@+id/switch_show_multi_cur"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
-                                app:thumbTint="@color/switch_thumb_tint"
-                                app:trackTint="@color/switch_track_tint" />
-                        </LinearLayout>
-
-                        <View
                             style="@style/SettingsDivider" />
                     </LinearLayout>
 
@@ -1127,12 +1035,9 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
 
-                        <LinearLayout
-                            style="@style/SettingsRow">
+                        <LinearLayout style="@style/SettingsRow">
 
-                            <FrameLayout
-                                style="@style/SettingsBadge"
-                                android:background="@drawable/bg_icon_badge_cyan">
+                            <FrameLayout style="@style/SettingsBadge">
                                 <ImageView
                                     style="@style/SettingsBadgeIcon"
                                     android:src="@drawable/ic_set_devlog" />
@@ -1150,10 +1055,11 @@
                                     style="@style/Widget.MaterialComponents.Button.TextButton"
                                     android:layout_width="wrap_content"
                                     android:layout_height="28dp"
-                                    android:layout_marginTop="0dp"
                                     android:layout_marginStart="-8dp"
+                                    android:layout_marginTop="0dp"
                                     android:minHeight="0dp"
-                                    android:paddingVertical="0dp"
+                                    android:paddingTop="0dp"
+                                    android:paddingBottom="0dp"
                                     android:text="@string/view_log"
                                     android:textColor="@color/brand_primary"
                                     android:textSize="@dimen/settings_subtitle_size"
@@ -1164,14 +1070,14 @@
                                 android:id="@+id/switch_logging"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:paddingVertical="0dp"
+                                android:paddingTop="0dp"
+                                android:paddingBottom="0dp"
                                 app:thumbTint="@color/switch_thumb_tint"
                                 app:trackTint="@color/switch_track_tint" />
                         </LinearLayout>
                     </LinearLayout>
-
                 </LinearLayout>
-            </androidx.cardview.widget.CardView>
+            </com.google.android.material.card.MaterialCardView>
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

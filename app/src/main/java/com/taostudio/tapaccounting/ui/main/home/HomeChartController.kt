@@ -1,7 +1,6 @@
 package com.taostudio.tapaccounting.ui.main.home
 
 import com.taostudio.tapaccounting.BillColors
-import android.graphics.Color
 import android.text.SpannableString
 import android.view.View
 import android.text.Spanned
@@ -23,6 +22,7 @@ import com.taostudio.tapaccounting.logic.BillStatsContribution
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import android.graphics.Typeface
+import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -65,7 +65,9 @@ internal class HomeChartController(
             isHighlightPerTapEnabled = false
             isHighlightPerDragEnabled = false
             setNoDataText("暂无图表数据")
-            setNoDataTextColor(Color.parseColor("#9AA0A6"))
+            setNoDataTextColor(fragment.requireContext().getColor(R.color.text_tertiary))
+            // 顶部留白 14dp：最高柱的柱顶金额不被卡片顶边截断。
+            setExtraOffsets(0f, 14f, 0f, 4f)
 
             axisLeft.axisMinimum = 0f
             axisLeft.setDrawGridLines(false)
@@ -75,7 +77,9 @@ internal class HomeChartController(
 
             xAxis.position = XAxis.XAxisPosition.BOTTOM
             xAxis.setDrawGridLines(false)
-            xAxis.setDrawAxisLine(false)
+            xAxis.setDrawAxisLine(true)
+            xAxis.axisLineColor = fragment.requireContext().getColor(R.color.divider_soft)
+            xAxis.axisLineWidth = 1f
             xAxis.granularity = 1f
 
             legend.isEnabled = false
@@ -139,21 +143,31 @@ internal class HomeChartController(
         val btnConfirm = view.findViewById<TextView>(R.id.btnConfirmSettings)
 
         fun updateTypeBg() {
-            tvTypeExpense.setBackgroundResource(if (tempType == 0) R.drawable.bg_segmented_selected else 0)
-            tvTypeExpense.elevation = 0f
-            tvTypeBoth.setBackgroundResource(if (tempType == 2) R.drawable.bg_segmented_selected else 0)
-            tvTypeBoth.elevation = 0f
+            val selectedColor = ContextCompat.getColor(fragment.requireContext(), R.color.text_primary)
+            val normalColor = ContextCompat.getColor(fragment.requireContext(), R.color.text_secondary)
+            fun style(tv: TextView, on: Boolean) {
+                tv.setBackgroundResource(if (on) R.drawable.bg_segment_on_pill else 0)
+                tv.elevation = 0f
+                tv.setTextColor(if (on) selectedColor else normalColor)
+                tv.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+            }
+            style(tvTypeExpense, tempType == 0)
+            style(tvTypeBoth, tempType == 2)
         }
 
         fun updateRangeBg() {
-            tvRangeWeek.setBackgroundResource(if (!tempHidden && tempRange == 2) R.drawable.bg_segmented_selected else 0)
-            tvRangeWeek.elevation = 0f
-            tvRange7d.setBackgroundResource(if (!tempHidden && tempRange == 0) R.drawable.bg_segmented_selected else 0)
-            tvRange7d.elevation = 0f
-            tvRange15d.setBackgroundResource(if (!tempHidden && tempRange == 1) R.drawable.bg_segmented_selected else 0)
-            tvRange15d.elevation = 0f
-            tvRangeHide.setBackgroundResource(if (tempHidden) R.drawable.bg_segmented_selected else 0)
-            tvRangeHide.elevation = 0f
+            val selectedColor = ContextCompat.getColor(fragment.requireContext(), R.color.text_primary)
+            val normalColor = ContextCompat.getColor(fragment.requireContext(), R.color.text_secondary)
+            fun style(tv: TextView, on: Boolean) {
+                tv.setBackgroundResource(if (on) R.drawable.bg_segment_on_pill else 0)
+                tv.elevation = 0f
+                tv.setTextColor(if (on) selectedColor else normalColor)
+                tv.setTypeface(null, if (on) Typeface.BOLD else Typeface.NORMAL)
+            }
+            style(tvRangeWeek, !tempHidden && tempRange == 2)
+            style(tvRange7d, !tempHidden && tempRange == 0)
+            style(tvRange15d, !tempHidden && tempRange == 1)
+            style(tvRangeHide, tempHidden)
         }
 
         tvTypeExpense.setOnClickListener { tempType = 0; updateTypeBg() }
@@ -198,16 +212,21 @@ internal class HomeChartController(
         }
 
         tvMonthExpense.text = buildHeadlineAmount(expense)
-        tvMonthIncome.text = "¥${AmountFormatHelper.formatAmount(incomeOverride ?: income)}"
-        tvMonthBalance.text = "¥${AmountFormatHelper.formatAmount(balanceOverride ?: (income - expense))}"
+        tvMonthIncome.text = AmountFormatHelper.formatMoney(incomeOverride ?: income)
+        tvMonthBalance.text = AmountFormatHelper.formatMoney(balanceOverride ?: (income - expense))
     }
 
     private fun buildHeadlineAmount(amount: Double): SpannableString {
-        val raw = "¥${AmountFormatHelper.formatAmount(amount)}"
-        val symbolEnd = raw.indexOfFirst { it.isDigit() || it == ',' || it == '.' }
-            .coerceAtLeast(1)
+        val raw = AmountFormatHelper.formatMoney(amount)
+        val firstDigitIdx = raw.indexOfFirst { it.isDigit() }
+        val dotIdx = raw.lastIndexOf('.')
         return SpannableString(raw).apply {
-            setSpan(RelativeSizeSpan(0.6f), 0, symbolEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (firstDigitIdx > 0) {
+                setSpan(RelativeSizeSpan(0.58f), 0, firstDigitIdx, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            if (dotIdx > 0 && dotIdx < raw.length - 1) {
+                setSpan(RelativeSizeSpan(0.68f), dotIdx, raw.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
             setSpan(StyleSpan(Typeface.BOLD), 0, raw.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
     }
@@ -270,7 +289,8 @@ internal class HomeChartController(
                     0, 2 -> dfWeekday.format(currCal.time)
                     else -> dfDay.format(currCal.time)
                 }
-                displayLabels.add(label)
+                // 15 日密集模式隔日展示精简日期，避免 X 轴文字互相压盖。
+                displayLabels.add(if (currentTimeRange == 1 && displayLabels.size % 2 == 1) "" else label)
             }
             currCal.add(Calendar.DAY_OF_YEAR, 1)
         }
@@ -297,9 +317,9 @@ internal class HomeChartController(
         }
 
         tvChartTotal.text = when (currentType) {
-            2 -> "收入: ${String.format(Locale.getDefault(), "%,.2f", totalIncome)}, 支出: ${String.format(Locale.getDefault(), "%,.2f", totalExpense)}"
-            1 -> "总计: ${String.format(Locale.getDefault(), "%,.2f", totalIncome)}"
-            else -> "总计: ${String.format(Locale.getDefault(), "%,.2f", totalExpense)}"
+            2 -> "收入 ¥${AmountFormatHelper.formatAmount(totalIncome.toDouble())} · 支出 ¥${AmountFormatHelper.formatAmount(totalExpense.toDouble())}"
+            1 -> "总计 ¥${AmountFormatHelper.formatAmount(totalIncome.toDouble())}"
+            else -> "总计 ¥${AmountFormatHelper.formatAmount(totalExpense.toDouble())}"
         }
         val monthStart = Calendar.getInstance().apply {
             set(Calendar.YEAR, getSelectedYear())
@@ -327,7 +347,15 @@ internal class HomeChartController(
             }
         }
         barChart.xAxis.setLabelCount(displayLabels.size, false)
-        barChart.xAxis.textColor = fragment.requireContext().getColor(android.R.color.darker_gray)
+        barChart.xAxis.textColor = fragment.requireContext().getColor(R.color.text_tertiary)
+        barChart.xAxis.textSize = 11f
+        barChart.setExtraOffsets(0f, 14f, 0f, 4f)
+
+        val maxValue = maxOf(
+            expenseMap.values.maxOrNull() ?: 0f,
+            incomeMap.values.maxOrNull() ?: 0f
+        )
+        barChart.axisLeft.axisMaximum = if (maxValue > 0f) maxValue * 1.24f else 1f
 
         val dataSets = mutableListOf<BarDataSet>()
         val formatterK = object : ValueFormatter() {
@@ -363,9 +391,10 @@ internal class HomeChartController(
         val isDenseRange = currentTimeRange == 1
         // 15日柱子密集（每柱槽位约20dp）：金额用紧凑格式+更小字号，由渲染器做防重叠绘制；
         // 7日/本周维持原有 K 格式与 11f 字号不变。
-        val chartValueFormatter = if (isDenseRange) formatterCompact else formatterK
+        val chartValueFormatter = if (isDenseRange || currentType == 2) formatterCompact else formatterK
         val chartValueTextSize = if (isDenseRange) 9f else 11f
-        val shouldDrawValues = currentType != 2
+        // 收&支分组模式同样绘制柱顶数值，由渲染器统一做防重叠。
+        val shouldDrawValues = true
 
         if (currentType == 0 || currentType == 2) {
             dataSets.add(
@@ -381,10 +410,10 @@ internal class HomeChartController(
         if (currentType == 1 || currentType == 2) {
             dataSets.add(
                 BarDataSet(incomeEntries, "收入").apply {
-                    color = Color.parseColor("#4CAF50")
+                    color = BillColors.income
                     setDrawValues(shouldDrawValues)
                     valueTextSize = chartValueTextSize
-                    valueTextColor = Color.parseColor("#4CAF50")
+                    valueTextColor = BillColors.income
                     valueFormatter = chartValueFormatter
                 }
             )
@@ -393,32 +422,18 @@ internal class HomeChartController(
         val barData = BarData(dataSets.toList() as List<com.github.mikephil.charting.interfaces.datasets.IBarDataSet>)
         barChart.data = barData
         getRoundedBarChartRenderer()?.let {
-            it.fullRound = (currentTimeRange == 0 || currentTimeRange == 2)
-            it.denseValueLabels = isDenseRange
+            it.denseValueLabels = isDenseRange || currentType == 2
         }
 
         if (currentType == 2) {
-            val groupSpace: Float
-            val barSpace: Float
-            val barWidth: Float
-
-            if (currentTimeRange == 0 || currentTimeRange == 2) {
-                groupSpace = 0.2f
-                barSpace = 0.25f
-                barWidth = 0.15f
-            } else {
-                groupSpace = 0.2f
-                barSpace = 0.2f
-                barWidth = 0.2f
-            }
-
-            barData.barWidth = barWidth
+            // (0.24 + 0.06) * 2 + 0.40 = 1.00f，每组稳居日期刻度正中，组内 6% 呼吸缝、组间 40% 留白
+            barData.barWidth = 0.24f
             barChart.xAxis.setCenterAxisLabels(true)
-            barChart.groupBars(0f, groupSpace, barSpace)
+            barChart.groupBars(0f, 0.40f, 0.06f)
             barChart.xAxis.axisMinimum = 0f
             barChart.xAxis.axisMaximum = dates.size.toFloat()
         } else {
-            barData.barWidth = if (currentTimeRange == 0 || currentTimeRange == 2) 0.28f else 0.30f
+            barData.barWidth = if (isDenseRange) 0.32f else 0.36f
             barChart.xAxis.setCenterAxisLabels(false)
             barChart.xAxis.axisMinimum = -0.5f
             barChart.xAxis.axisMaximum = dates.size - 0.5f

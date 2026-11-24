@@ -5,6 +5,8 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 
 /**
  * 导入迁移引导页。
@@ -16,12 +18,19 @@ class ImportOnboardingActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_import_onboarding)
 
+        findViewById<SecondaryPageHeaderView>(R.id.secondary_header).applyEdgeToEdge(window)
+        EdgeToEdgeInsets.applyBottomNavPadding(findViewById(R.id.scroll_import_onboarding))
         findViewById<android.view.View>(R.id.btn_back)?.setOnClickListener { finish() }
 
         // 标记已看过引导
         Prefs.setImportOnboardingSeen(this, true)
 
         setupSourceButtons()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
     }
 
     private fun setupSourceButtons() {

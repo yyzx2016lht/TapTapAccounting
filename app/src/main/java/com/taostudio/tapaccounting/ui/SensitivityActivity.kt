@@ -41,7 +41,9 @@ import com.taostudio.tapaccounting.RecentTasksHelper
 import com.taostudio.tapaccounting.ShizukuSafe
 import com.taostudio.tapaccounting.tap.TapActionRegistry
 import com.google.android.material.snackbar.Snackbar
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import com.taostudio.tapaccounting.tap.TapModel
 import java.util.Locale
 
@@ -125,7 +127,9 @@ class SensitivityActivity : AppCompatActivity() {
     }
 
     private fun initViews() {
-        findViewById<ImageView>(R.id.toolbar).setOnClickListener { finish() }
+        findViewById<SecondaryPageHeaderView>(R.id.secondary_header).applyEdgeToEdge(window)
+        findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
+        EdgeToEdgeInsets.applyBottomNavPadding(findViewById(R.id.scroll_sensitivity))
 
         cardFlipSensitivity = findViewById(R.id.card_flip_sensitivity)
         cardTapSensitivity = findViewById(R.id.card_tap_sensitivity)
@@ -167,7 +171,7 @@ class SensitivityActivity : AppCompatActivity() {
         // 让包含开关的整行都可点击
         makeSwitchRowsClickable()
 
-        switchFlipEnable.post { showInitialOnboardingIfNeeded() }
+        switchTapEnable.post { showInitialOnboardingIfNeeded() }
     }
 
     private fun initGestureSwitches() {
@@ -182,6 +186,7 @@ class SensitivityActivity : AppCompatActivity() {
         switchFlipEnable.isChecked = Prefs.isFlipEnabled(this)
         updateGestureDependentSections()
         switchFlipEnable.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingUi) return@setOnCheckedChangeListener
             Prefs.setFlipEnabled(this, isChecked)
             updateGestureDependentSections()
             val intent = Intent(this, OverlayService::class.java).apply {
@@ -200,6 +205,7 @@ class SensitivityActivity : AppCompatActivity() {
         switchTapEnable.isChecked = Prefs.isDoubleTapEnabled(this)
         updateGestureDependentSections()
         switchTapEnable.setOnCheckedChangeListener { _, isChecked ->
+            if (isUpdatingUi) return@setOnCheckedChangeListener
             Prefs.setDoubleTapEnabled(this, isChecked)
             updateGestureDependentSections()
             val intent = Intent(this, OverlayService::class.java).apply {
@@ -531,7 +537,7 @@ class SensitivityActivity : AppCompatActivity() {
                 .inflate(R.layout.item_dialog_option_picker, parent, false)
             val titleView = view.findViewById<TextView>(R.id.tv_option_title)
             val subtitleView = view.findViewById<TextView>(R.id.tv_option_subtitle)
-            val checkView = view.findViewById<TextView>(R.id.tv_option_check)
+            val checkView = view.findViewById<ImageView>(R.id.iv_option_check)
             val riskView = view.findViewById<TextView>(R.id.tv_option_risk)
 
             val item = getItem(position)
@@ -652,7 +658,20 @@ class SensitivityActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
         KeepAliveDiagnostics.logSnapshot(this, "sensitivity-onResume")
+        isUpdatingUi = true
+        switchTapEnable.isChecked = Prefs.isDoubleTapEnabled(this)
+        switchFlipEnable.isChecked = Prefs.isFlipEnabled(this)
+        isUpdatingUi = false
+        updateGestureDependentSections()
+        loadData()
+        if (::tvTapModelName.isInitialized) {
+            tvTapModelName.text = TapModel.resolve(this).displayName
+        }
+        if (::tvTapActionDoubleName.isInitialized) {
+            tvTapActionDoubleName.text = getVisibleTapActionName(Prefs.getTapActionDouble(this))
+        }
         // 刷新无障碍服务和通知状态
         val tvAccessibilityStatus = findViewById<TextView>(R.id.tv_accessibility_status)
         val btnAccessibility = findViewById<View>(R.id.btn_accessibility_service)
@@ -809,7 +828,7 @@ class SensitivityActivity : AppCompatActivity() {
         val card = androidx.cardview.widget.CardView(this).apply {
             radius = 16 * dp
             cardElevation = 0f
-            setCardBackgroundColor(android.graphics.Color.parseColor("#EEF2FF"))
+            setCardBackgroundColor(ContextCompat.getColor(this@SensitivityActivity, R.color.brand_primary_soft))
             useCompatPadding = false
         }
         val inner = android.widget.LinearLayout(this).apply {
@@ -818,31 +837,31 @@ class SensitivityActivity : AppCompatActivity() {
         }
         inner.addView(android.widget.TextView(this).apply {
             text = getString(R.string.onboarding_gesture_tip_title)
-            setTextColor(android.graphics.Color.parseColor("#3949AB"))
+            setTextColor(ContextCompat.getColor(this@SensitivityActivity, R.color.brand_primary))
             textSize = 15f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         })
         inner.addView(android.widget.TextView(this).apply {
             text = getString(R.string.onboarding_gesture_tip_desc)
-            setTextColor(android.graphics.Color.parseColor("#5C6BC0"))
+            setTextColor(ContextCompat.getColor(this@SensitivityActivity, R.color.text_secondary))
             textSize = 13f
             setLineSpacing(3 * dp, 1f)
             setPadding(0, (6 * dp).toInt(), 0, (8 * dp).toInt())
         })
         inner.addView(android.widget.TextView(this).apply {
             text = getString(R.string.onboarding_gesture_tip_footer)
-            setTextColor(android.graphics.Color.parseColor("#3949AB"))
+            setTextColor(ContextCompat.getColor(this@SensitivityActivity, R.color.brand_primary))
             textSize = 12f
             setPadding(0, 0, 0, (10 * dp).toInt())
         })
         val dismissBtn = android.widget.TextView(this).apply {
             text = getString(R.string.onboarding_welcome_dismiss)
-            setTextColor(android.graphics.Color.parseColor("#3949AB"))
+            setTextColor(ContextCompat.getColor(this@SensitivityActivity, R.color.brand_primary))
             textSize = 13f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(android.graphics.Color.parseColor("#DDE3F9"))
+                setColor(ContextCompat.getColor(this@SensitivityActivity, R.color.surface_card))
                 cornerRadius = 8 * dp
             }
         }

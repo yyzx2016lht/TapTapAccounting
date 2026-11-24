@@ -3,6 +3,7 @@ package com.taostudio.tapaccounting
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.media.MediaPlayer
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -12,11 +13,13 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,6 +72,7 @@ class StoragePreviewActivity : AppCompatActivity() {
         setContentView(R.layout.activity_storage_preview)
 
         header = findViewById(R.id.secondary_header)
+        header.applyEdgeToEdge(window)
         findViewById<ImageView>(R.id.btn_back).setOnClickListener { finish() }
         btnImages = findViewById(R.id.btn_tab_images)
         btnAudios = findViewById(R.id.btn_tab_audios)
@@ -76,11 +80,17 @@ class StoragePreviewActivity : AppCompatActivity() {
         tvSummary = findViewById(R.id.tv_preview_summary)
         tvEmpty = findViewById(R.id.tv_preview_empty)
         recyclerView = findViewById(R.id.rv_preview)
+        EdgeToEdgeInsets.applyBottomNavPadding(recyclerView)
 
         btnImages.setOnClickListener { switchTab(PreviewTab.IMAGES) }
         btnAudios.setOnClickListener { switchTab(PreviewTab.AUDIOS) }
 
         loadFiles()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, this)
     }
 
     override fun onStop() {
@@ -107,9 +117,16 @@ class StoragePreviewActivity : AppCompatActivity() {
             }
 
             withContext(Dispatchers.Main) {
-                header.setTitle(
-                    category?.let { getString(it.titleRes) } ?: getString(R.string.preview_cleanup)
-                )
+                val shortTitle = when (category) {
+                    StorageCleanupCategory.VOICE -> "语音记录"
+                    StorageCleanupCategory.IMAGES -> "聊天图片"
+                    StorageCleanupCategory.CHAT_AVATAR -> "头像缓存"
+                    StorageCleanupCategory.BOOK_COVER_BG -> "账本封面与背景"
+                    StorageCleanupCategory.SCREEN_CAPTURES -> "截屏缓存"
+                    StorageCleanupCategory.TEMP_CACHE -> "临时缓存"
+                    null -> getString(R.string.preview_cleanup)
+                }
+                header.setTitle(shortTitle)
                 imageFiles = images
                 audioFiles = audios
                 otherFiles = others
@@ -184,19 +201,19 @@ class StoragePreviewActivity : AppCompatActivity() {
     }
 
     private fun updateTabStyle() {
-        val selectedBg = 0xFF5C80EA.toInt()
-        val selectedText = 0xFFFFFFFF.toInt()
-        val normalBg = 0xFFEAF0FB.toInt()
-        val normalText = 0xFF44556E.toInt()
+        val selectedBg = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this, R.color.brand_primary))
+        val selectedText = ContextCompat.getColor(this, R.color.on_brand_primary)
+        val normalBg = android.content.res.ColorStateList.valueOf(ContextCompat.getColor(this, R.color.brand_primary_soft))
+        val normalText = ContextCompat.getColor(this, R.color.text_secondary)
         if (currentTab == PreviewTab.IMAGES) {
-            btnImages.setBackgroundColor(selectedBg)
+            btnImages.backgroundTintList = selectedBg
             btnImages.setTextColor(selectedText)
-            btnAudios.setBackgroundColor(normalBg)
+            btnAudios.backgroundTintList = normalBg
             btnAudios.setTextColor(normalText)
         } else {
-            btnAudios.setBackgroundColor(selectedBg)
+            btnAudios.backgroundTintList = selectedBg
             btnAudios.setTextColor(selectedText)
-            btnImages.setBackgroundColor(normalBg)
+            btnImages.backgroundTintList = normalBg
             btnImages.setTextColor(normalText)
         }
     }
@@ -266,7 +283,7 @@ class StoragePreviewActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val file = data[position]
-            holder.tvName.text = file.name
+            holder.tvName.visibility = View.GONE
             holder.ivThumb.setImageBitmap(decodeSampledBitmap(file, 320))
             holder.itemView.setOnClickListener { onClick(file, position) }
         }

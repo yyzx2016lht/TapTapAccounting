@@ -11,7 +11,8 @@
         android:layout_width="match_parent"
         android:layout_height="@dimen/toolbar_height"
         android:background="@color/surface_card"
-        android:paddingHorizontal="@dimen/card_padding"
+        android:paddingStart="@dimen/card_padding"
+        android:paddingEnd="@dimen/card_padding"
         android:elevation="4dp">
         <ImageView
             android:id="@+id/btn_back"
@@ -42,7 +43,8 @@
             android:textColor="@color/brand_primary"
             android:textSize="@dimen/text_size_14"
             android:textStyle="bold"
-            android:paddingHorizontal="@dimen/space_12"
+            android:paddingStart="@dimen/space_12"
+            android:paddingEnd="@dimen/space_12"
             android:background="?attr/selectableItemBackground"/>
     </RelativeLayout>
 
@@ -62,12 +64,13 @@
             <androidx.cardview.widget.CardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                app:cardCornerRadius="@dimen/radius_12"
+                app:cardCornerRadius="@dimen/radius_16"
                 app:cardElevation="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:divider="@drawable/divider_horizontal"
                     android:orientation="vertical"
                     android:showDividers="middle">
 
@@ -77,7 +80,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="56dp"
                         android:gravity="center_vertical"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:background="?android:attr/selectableItemBackground">
                         <TextView
                             android:layout_width="100dp"
@@ -95,7 +99,7 @@
                                 android:layout_width="@dimen/icon_size_24"
                                 android:layout_height="@dimen/icon_size_24"
                                 android:layout_marginEnd="8dp"
-                                android:src="@android:drawable/ic_menu_gallery"/>
+                                android:src="@drawable/ic_asset_empty"/>
                             <TextView
                                 android:id="@+id/tv_type_name"
                                 android:layout_width="wrap_content"
@@ -117,7 +121,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="56dp"
                         android:gravity="center_vertical"
-                        android:paddingHorizontal="16dp">
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
                         <TextView
                             android:layout_width="100dp"
                             android:layout_height="wrap_content"
@@ -143,7 +148,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="56dp"
                         android:gravity="center_vertical"
-                        android:paddingHorizontal="16dp">
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp">
                         <TextView
                             android:layout_width="100dp"
                             android:layout_height="wrap_content"
@@ -171,7 +177,8 @@
                         android:layout_height="64dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:visibility="gone">
                         <TextView
                             android:layout_width="100dp"
@@ -218,9 +225,7 @@
                                 android:gravity="end"
                                 android:text="@string/interest_rate_hint"
                                 android:textColor="@color/text_secondary"
-                                android:textSize="@dimen/text_size_12"
-                                android:maxLines="1"
-                                android:ellipsize="end"/>
+                                android:textSize="@dimen/text_size_12"/>
                         </LinearLayout>
                     </LinearLayout>
 
@@ -231,7 +236,8 @@
                         android:layout_height="56dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:visibility="gone">
                         <TextView
                             android:layout_width="100dp"
@@ -259,7 +265,9 @@
                         android:id="@+id/layout_credit_cycle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:divider="@drawable/divider_horizontal"
                         android:orientation="vertical"
+                        android:showDividers="middle"
                         android:visibility="gone">
 
                         <LinearLayout
@@ -269,7 +277,8 @@
                             android:background="?android:attr/selectableItemBackground"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingHorizontal="16dp">
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp">
 
                             <TextView
                                 android:layout_width="100dp"
@@ -304,7 +313,8 @@
                             android:background="?android:attr/selectableItemBackground"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingHorizontal="16dp">
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp">
 
                             <TextView
                                 android:layout_width="100dp"
@@ -339,7 +349,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="56dp"
                         android:gravity="center_vertical"
-                        android:paddingHorizontal="16dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:background="?android:attr/selectableItemBackground">
                         <TextView
                             android:layout_width="100dp"
@@ -376,12 +387,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                app:cardCornerRadius="@dimen/radius_12"
+                app:cardCornerRadius="@dimen/radius_16"
                 app:cardElevation="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:divider="@drawable/divider_horizontal"
                     android:orientation="vertical"
                     android:showDividers="middle">
 
@@ -446,7 +458,8 @@
                             android:layout_width="match_parent"
                             android:layout_height="56dp"
                             android:gravity="center_vertical"
-                            android:paddingHorizontal="16dp">
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp">
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
@@ -460,7 +473,9 @@
                                 android:layout_height="wrap_content"
                                 android:layout_alignParentEnd="true"
                                 android:layout_centerVertical="true"
-                                android:checked="true"/>
+                                android:checked="true"
+                                app:thumbTint="@color/switch_thumb_tint"
+                                app:trackTint="@color/switch_track_tint" />
                         </RelativeLayout>
                         <TextView
                             android:id="@+id/tv_include_net_hint"
@@ -482,7 +497,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                app:cardCornerRadius="@dimen/radius_12"
+                app:cardCornerRadius="@dimen/radius_16"
                 app:cardElevation="0dp">
                 <EditText
                     android:id="@+id/et_remark"
@@ -493,8 +508,10 @@
                     android:hint="@string/remark"
                     android:textColor="@color/brand_primary"
                     android:textColorHint="@color/text_secondary"
-                    android:paddingHorizontal="16dp"
-                    android:paddingVertical="12dp"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
                     android:textSize="@dimen/text_size_16"
                     android:inputType="textNoSuggestions"
                     android:imeOptions="actionDone|flagNoExtractUi"
@@ -527,15 +544,16 @@
                 android:hint="@string/hint_search_account_type"
                 android:textColor="@color/brand_primary"
                 android:textColorHint="@color/text_secondary"
-                android:paddingHorizontal="16dp"
-                android:background="@android:drawable/edit_text"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:background="@drawable/bg_model_search_field"
                 android:textSize="@dimen/text_size_14"/>
         </RelativeLayout>
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rv_icon_list"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#FFFFFF"
+            android:background="@color/surface_card"
             android:padding="8dp"/>
     </LinearLayout>
 

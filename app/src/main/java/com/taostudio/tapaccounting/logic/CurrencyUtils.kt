@@ -3,6 +3,7 @@ package com.taostudio.tapaccounting.logic
 import com.taostudio.tapaccounting.CurrencyData
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.abs
 
 object CurrencyUtils {
     fun formatAmount(amount: Double, currencyCode: String): String {
@@ -15,7 +16,8 @@ object CurrencyUtils {
         formatter.minimumFractionDigits = decimals
         formatter.maximumFractionDigits = decimals
 
-        return "$symbol${formatter.format(rounded)}"
+        val sign = if (rounded < 0) "-" else ""
+        return "$sign$symbol${formatter.format(abs(rounded))}"
     }
 
     fun decimalPlaces(currencyCode: String): Int {

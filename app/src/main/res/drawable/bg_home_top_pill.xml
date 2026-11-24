@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/form_row_press">
+    <item>
+        <shape>
+            <solid android:color="@color/surface_card" />
+            <corners android:radius="@dimen/radius_pill" />
+            <stroke
+                android:width="1dp"
+                android:color="@color/card_stroke" />
+        </shape>
+    </item>
+</ripple>

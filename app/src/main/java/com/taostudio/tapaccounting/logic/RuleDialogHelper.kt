@@ -212,8 +212,16 @@ object RuleDialogHelper {
         btnDeleteRule.visibility = if (rule != null && onDelete != null) View.VISIBLE else View.GONE
         btnDeleteRule.setOnClickListener {
             if (rule != null && onDelete != null) {
-                onDelete(rule)
-                dialog.dismiss()
+                val confirmDialog = AlertDialog.Builder(ctx)
+                    .setTitle("确认删除规则")
+                    .setMessage("确定要删除「${rule.keyword}」规则吗？")
+                    .setPositiveButton(R.string.delete) { _, _ ->
+                        onDelete(rule)
+                        dialog.dismiss()
+                    }
+                    .setNegativeButton(R.string.cancel, null)
+                    .create()
+                OverlayDialogs.showPageCenterDialog(dialog = confirmDialog, ctx = ctx, isDanger = true)
             }
         }
 

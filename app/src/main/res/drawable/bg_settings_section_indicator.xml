@@ -5,5 +5,5 @@
         android:width="3dp"
         android:height="14dp" />
     <corners android:radius="2dp" />
-    <solid android:color="@color/brand_primary" />
+    <solid android:color="@color/ai_accent" />
 </shape>

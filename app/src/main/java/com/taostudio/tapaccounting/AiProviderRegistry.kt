@@ -141,8 +141,8 @@ object AiProviderRegistry {
     fun capabilitySummary(preset: AiProviderPreset): String = buildList {
         add("文本")
         if (preset.supportsVision) add("图片")
-        if (preset.supportsCloudSpeech) add("云端语音")
-    }.joinToString(" · ")
+        if (preset.supportsCloudSpeech) add("语音")
+    }.joinToString(" / ")
 
     fun applyDefaultModels(ctx: Context, preset: AiProviderPreset) {
         val resolved = AiModelDefaults.resolve(ctx, preset)

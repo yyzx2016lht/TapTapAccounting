@@ -1,6 +1,7 @@
 package com.taostudio.tapaccounting.ui.recurring
 
 import android.app.Dialog
+import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -8,14 +9,15 @@ import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
-import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.tabs.TabLayout
 import com.taostudio.tapaccounting.BookAccountManager
 import com.taostudio.tapaccounting.Prefs
@@ -27,8 +29,10 @@ import com.taostudio.tapaccounting.data.local.entity.RecurringPattern
 import com.taostudio.tapaccounting.data.local.entity.RecurringStatus
 import com.taostudio.tapaccounting.data.repository.CategoryRepository
 import com.taostudio.tapaccounting.logic.RecurringBillingService
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.common.MultiSelectMotion
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
+import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,29 +51,44 @@ class RecurringBillsActivity : AppCompatActivity() {
     private lateinit var db: AppDatabase
     private lateinit var adapter: RecurringPatternAdapter
     private lateinit var rvBills: RecyclerView
+    private lateinit var layoutEmpty: View
     private lateinit var tvEmpty: TextView
+    private lateinit var tvEmptyHint: TextView
     private lateinit var tvSummary: TextView
     private lateinit var tvPendingNotice: TextView
     private lateinit var layoutBulkActions: View
     private lateinit var tvBulkSelected: TextView
+    private lateinit var btnBulkConfirm: View
+    private lateinit var btnBulkDismiss: View
     private lateinit var tabLayout: TabLayout
-    private lateinit var switchAutoDetect: Switch
+    private lateinit var switchAutoDetect: SwitchMaterial
     private lateinit var tvAutoDetectTolerance: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_recurring_bills)
+        findViewById<SecondaryPageHeaderView>(R.id.secondary_header).applyEdgeToEdge(window)
+        EdgeToEdgeInsets.applySurfaceStatusBar(
+            window = window,
+            statusBarColor = ContextCompat.getColor(this, R.color.page_background),
+            decorFitsSystemWindows = false
+        )
 
         findViewById<View>(R.id.btn_back)?.setOnClickListener { finish() }
 
         db = AppDatabase.getDatabase(this)
         rvBills = findViewById(R.id.rv_recurring_bills)
         rvBills.layoutManager = LinearLayoutManager(this)
+        EdgeToEdgeInsets.applyBottomNavPadding(rvBills)
+        layoutEmpty = findViewById(R.id.layout_recurring_empty)
         tvEmpty = findViewById(R.id.tv_recurring_empty)
+        tvEmptyHint = findViewById(R.id.tv_recurring_empty_hint)
         tvSummary = findViewById(R.id.tv_recurring_summary)
         tvPendingNotice = findViewById(R.id.tv_pending_notice)
         layoutBulkActions = findViewById(R.id.layout_recurring_bulk_actions)
         tvBulkSelected = findViewById(R.id.tv_recurring_bulk_selected)
+        btnBulkConfirm = findViewById(R.id.btn_recurring_bulk_confirm)
+        btnBulkDismiss = findViewById(R.id.btn_recurring_bulk_dismiss)
         tabLayout = findViewById(R.id.tab_recurring)
         switchAutoDetect = findViewById(R.id.switch_recurring_auto_detect)
         tvAutoDetectTolerance = findViewById(R.id.tv_recurring_auto_detect_tolerance)
@@ -82,11 +101,11 @@ class RecurringBillsActivity : AppCompatActivity() {
             onSelectionChanged = { count -> bindBulkSelection(count) }
         )
         rvBills.adapter = adapter
-        findViewById<View>(R.id.btn_add_recurring)?.setOnClickListener { showPatternDialog(null) }
-        findViewById<View>(R.id.btn_recurring_bulk_confirm)?.setOnClickListener {
+        findViewById<View>(R.id.btn_header_action_text)?.setOnClickListener { showPatternDialog(null) }
+        btnBulkConfirm.setOnClickListener {
             bulkUpdateStatus(RecurringStatus.CONFIRMED)
         }
-        findViewById<View>(R.id.btn_recurring_bulk_dismiss)?.setOnClickListener {
+        btnBulkDismiss.setOnClickListener {
             bulkUpdateStatus(RecurringStatus.DISMISSED)
         }
         findViewById<View>(R.id.btn_recurring_bulk_delete)?.setOnClickListener {
@@ -123,7 +142,23 @@ class RecurringBillsActivity : AppCompatActivity() {
         )
     }
 
+    private fun prepareBottomSheet(dialog: BottomSheetDialog, contentView: View, onShownExtra: (() -> Unit)? = null) {
+        dialog.setOnShowListener {
+            dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+                ?.setBackgroundColor(Color.TRANSPARENT)
+            EdgeToEdgeInsets.prepareBottomSheetDialog(dialog.window, contentView)
+            onShownExtra?.invoke()
+        }
+    }
+
     private fun bindBulkSelection(count: Int) {
+        val currentStatus = when (tabLayout.selectedTabPosition) {
+            1 -> RecurringStatus.SUGGESTED
+            2 -> RecurringStatus.DISMISSED
+            else -> RecurringStatus.CONFIRMED
+        }
+        btnBulkConfirm.visibility = if (currentStatus == RecurringStatus.CONFIRMED) View.GONE else View.VISIBLE
+        btnBulkDismiss.visibility = if (currentStatus == RecurringStatus.DISMISSED) View.GONE else View.VISIBLE
         val wasVisible = layoutBulkActions.visibility == View.VISIBLE
         val shouldBeVisible = count > 0
         val offset = if (wasVisible != shouldBeVisible) captureRecurringListOffset() else null
@@ -190,6 +225,7 @@ class RecurringBillsActivity : AppCompatActivity() {
             val dialog = BottomSheetDialog(this)
             var handled = false
             dialog.setContentView(view)
+            prepareBottomSheet(dialog, view)
             dialog.setOnDismissListener {
                 if (!handled) {
                     Prefs.setRecurringAutoDetectGuideSeen(this)
@@ -237,7 +273,7 @@ class RecurringBillsActivity : AppCompatActivity() {
         view.findViewById<View>(R.id.btn_recurring_tolerance_cancel).setOnClickListener {
             dialog.dismiss()
         }
-        dialog.setOnShowListener {
+        prepareBottomSheet(dialog, view) {
             input.requestFocus()
         }
         dialog.show()
@@ -448,6 +484,7 @@ class RecurringBillsActivity : AppCompatActivity() {
 
             BottomSheetDialog(this@RecurringBillsActivity).also { dialog ->
                 dialog.setContentView(view)
+                prepareBottomSheet(dialog, view)
                 btnCancel.setOnClickListener { dialog.dismiss() }
                 btnSave.setOnClickListener {
                     savePatternFromDialog(
@@ -625,6 +662,7 @@ class RecurringBillsActivity : AppCompatActivity() {
             getString(R.string.recurring_bulk_delete_count_fmt, selected.size)
         val dialog = BottomSheetDialog(this)
         dialog.setContentView(view)
+        prepareBottomSheet(dialog, view)
         view.findViewById<View>(R.id.btn_recurring_bulk_delete_confirm).setOnClickListener {
             dialog.dismiss()
             bulkDelete(selected)
@@ -666,15 +704,20 @@ class RecurringBillsActivity : AppCompatActivity() {
             updatePendingNotice(status)
             if (bills.isEmpty()) {
                 tvSummary.visibility = View.GONE
-                tvEmpty.visibility = View.VISIBLE
+                layoutEmpty.visibility = View.VISIBLE
                 tvEmpty.text = when (status) {
                     RecurringStatus.SUGGESTED -> getString(R.string.recurring_empty_pending)
                     RecurringStatus.CONFIRMED -> getString(R.string.recurring_empty_mine)
                     RecurringStatus.DISMISSED -> getString(R.string.recurring_empty_dismissed)
                 }
+                tvEmptyHint.text = when (status) {
+                    RecurringStatus.SUGGESTED -> "开启上方「自动识别周期账单」后，系统会定期扫描房租、会员等重复扣款并提示确认"
+                    RecurringStatus.CONFIRMED -> "可点击右上角「+ 添加」手动创建，或开启自动识别从历史账单导入"
+                    RecurringStatus.DISMISSED -> "被忽略的周期建议会收在这里，随时可转回待确认"
+                }
                 rvBills.visibility = View.GONE
             } else {
-                tvEmpty.visibility = View.GONE
+                layoutEmpty.visibility = View.GONE
                 rvBills.visibility = View.VISIBLE
                 bindSummary(status, bills)
                 adapter.submitList(bills)

@@ -22,82 +22,72 @@
             app:navigationIcon="@drawable/ic_chevron_left"
             app:navigationIconTint="@color/text_primary">
 
-            <TextView
-                android:id="@+id/tv_toolbar_asset_name"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="start|center_vertical"
-                android:text="@string/account"
-                android:textColor="@color/text_primary"
-                android:textSize="@dimen/text_size_18"
-                android:textStyle="bold" />
-
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_gravity="end"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingEnd="8dp">
 
                 <TextView
-                    android:id="@+id/tv_btn_search"
-                    android:layout_width="wrap_content"
-                    android:layout_height="40dp"
+                    android:id="@+id/tv_toolbar_asset_name"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginEnd="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:paddingHorizontal="6dp"
-                    android:text="@string/search"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/account"
                     android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_size_14"
+                    android:textSize="@dimen/text_size_18"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/tv_btn_stats"
+                <LinearLayout
+                    android:id="@+id/layout_toolbar_actions"
                     android:layout_width="wrap_content"
-                    android:layout_height="40dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:paddingHorizontal="6dp"
-                    android:text="@string/statistics"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_size_14"
-                    android:textStyle="bold" />
+                    android:layout_height="match_parent"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/tv_btn_edit"
-                    android:layout_width="wrap_content"
-                    android:layout_height="40dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:paddingHorizontal="6dp"
-                    android:text="@string/edit"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_size_14"
-                    android:textStyle="bold" />
+                    <ImageView
+                        android:id="@+id/tv_btn_search"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginEnd="4dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:contentDescription="@string/search"
+                        android:focusable="true"
+                        android:padding="13dp"
+                        android:src="@drawable/ic_asset_action_search"
+                        app:tint="@color/text_primary" />
 
-                <TextView
-                    android:id="@+id/tv_btn_manage"
-                    android:layout_width="wrap_content"
-                    android:layout_height="40dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:paddingHorizontal="6dp"
-                    android:text="@string/asset_manage_entry"
-                    android:textColor="@color/text_primary"
-                    android:textSize="@dimen/text_size_14"
-                    android:textStyle="bold" />
+                    <ImageView
+                        android:id="@+id/tv_btn_stats"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginEnd="4dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:contentDescription="@string/statistics"
+                        android:focusable="true"
+                        android:padding="13dp"
+                        android:src="@drawable/ic_asset_action_stats"
+                        app:tint="@color/text_primary" />
+
+                    <ImageView
+                        android:id="@+id/tv_btn_manage"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:layout_marginEnd="0dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:contentDescription="@string/asset_manage_entry"
+                        android:focusable="true"
+                        android:padding="13dp"
+                        android:src="@drawable/ic_more_vert"
+                        app:tint="@color/text_primary" />
+                </LinearLayout>
             </LinearLayout>
         </androidx.appcompat.widget.Toolbar>
 
@@ -124,7 +114,7 @@
                 android:maxLines="1"
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
-                android:textColor="#333333"
+                android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_tertiary"
                 android:textSize="@dimen/text_size_14" />
         </LinearLayout>
@@ -147,8 +137,10 @@
                 android:focusable="true"
                 android:gravity="center_horizontal"
                 android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="4dp">
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
 
                 <TextView
                     android:id="@+id/tv_balance_label"
@@ -160,11 +152,13 @@
 
                 <TextView
                     android:id="@+id/tv_asset_balance"
+        android:maxLines="1"
+        android:fontFeatureSettings="tnum"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="¥0.00"
-                    android:textColor="@color/asset_overview_amount"
+                    android:textColor="@color/text_primary"
                     android:textSize="@dimen/text_size_28"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -193,7 +187,8 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:gravity="center"
-                    android:paddingHorizontal="10dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
                     android:text="@string/asset_unarchive_short"
                     android:textColor="@color/brand_primary"
                     android:textSize="@dimen/text_size_12" />
@@ -235,7 +230,7 @@
         android:layout_gravity="bottom|end"
         android:layout_margin="24dp"
         android:layout_marginBottom="80dp"
-        android:src="@android:drawable/ic_input_add"
+        android:src="@drawable/ic_add_plus"
         app:backgroundTint="@color/brand_primary"
         app:tint="@android:color/white"
         app:elevation="12dp" />
@@ -248,13 +243,15 @@
         android:background="@color/surface_card"
         android:elevation="16dp"
         android:orientation="vertical"
-        android:paddingHorizontal="16dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:paddingTop="10dp"
         android:paddingBottom="12dp"
         android:visibility="gone">
 
         <TextView
             android:id="@+id/tv_ms_summary"
+        android:fontFeatureSettings="tnum"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
@@ -277,9 +274,9 @@
             android:layout_height="48dp"
             android:background="@drawable/shape_button_outline"
             android:gravity="center"
-            android:text="@string/close_symbol"
+            android:text="@string/cancel"
             android:textColor="@color/text_secondary"
-            android:textSize="@dimen/text_size_18" />
+            android:textSize="@dimen/text_size_14" />
 
         <TextView
             android:id="@+id/btn_ms_select_all"

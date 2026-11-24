@@ -16,6 +16,7 @@ import com.kizitonwose.calendar.core.daysOfWeek
 import com.kizitonwose.calendar.view.MonthDayBinder
 import com.kizitonwose.calendar.view.ViewContainer
 import com.taostudio.tapaccounting.R
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.main.YearMonthPickerDialog
 import java.time.DayOfWeek
 import java.time.Instant
@@ -39,13 +40,7 @@ object ElegantDatePickerSheet {
     ) {
         val dialog = BottomSheetDialog(context)
         val view = LayoutInflater.from(context).inflate(R.layout.layout_elegant_date_picker, null)
-        val baseBottomPadding = view.paddingBottom
-        view.setPadding(
-            view.paddingLeft,
-            view.paddingTop,
-            view.paddingRight,
-            baseBottomPadding + navigationBarHeight(context)
-        )
+        EdgeToEdgeInsets.applyBottomNavInsets(view)
         val calendarView = view.findViewById<com.kizitonwose.calendar.view.CalendarView>(R.id.calendar_picker_view)
         val tvMonthTitle = view.findViewById<TextView>(R.id.tv_calendar_month_title)
         val btnPrevYear = view.findViewById<ImageView>(R.id.btn_calendar_prev_year)
@@ -121,19 +116,19 @@ object ElegantDatePickerSheet {
 
                 when {
                     isStart || isEnd -> {
-                        container.dayText.setTextColor(Color.WHITE)
+                        container.dayText.setTextColor(context.getColor(R.color.on_brand_primary))
                         container.dayText.setBackgroundResource(R.drawable.bg_elegant_calendar_day_selected)
                     }
                     inRange -> {
-                        container.dayText.setTextColor(Color.parseColor("#5C6BC0"))
+                        container.dayText.setTextColor(context.getColor(R.color.brand_primary))
                         container.dayText.setBackgroundResource(R.drawable.bg_elegant_calendar_day_today)
                     }
                     date == today -> {
-                        container.dayText.setTextColor(Color.parseColor("#5C6BC0"))
+                        container.dayText.setTextColor(context.getColor(R.color.brand_primary))
                         container.dayText.setBackgroundResource(R.drawable.bg_elegant_calendar_day_today)
                     }
                     else -> {
-                        container.dayText.setTextColor(Color.parseColor("#24374F"))
+                        container.dayText.setTextColor(context.getColor(R.color.text_primary))
                         container.dayText.background = null
                     }
                 }
@@ -227,11 +222,15 @@ object ElegantDatePickerSheet {
             )
             if (bottomSheetId == 0) return@setOnShowListener
             val bottomSheet = dialog.findViewById<View>(bottomSheetId) ?: return@setOnShowListener
+            bottomSheet.setBackgroundColor(Color.TRANSPARENT)
+            EdgeToEdgeInsets.prepareBottomSheetWindow(dialog.window, view)
             val behavior = BottomSheetBehavior.from(bottomSheet)
             val maxHeight = (context.resources.displayMetrics.heightPixels * 0.88f).toInt()
             behavior.apply {
                 skipCollapsed = true
                 isFitToContents = true
+                isHideable = true
+                isDraggable = true
                 state = BottomSheetBehavior.STATE_EXPANDED
             }
             bottomSheet.post {
@@ -242,7 +241,6 @@ object ElegantDatePickerSheet {
                     height = desiredHeight
                 }
                 bottomSheet.requestLayout()
-                behavior.peekHeight = desiredHeight
             }
         }
         try {
@@ -261,13 +259,7 @@ object ElegantDatePickerSheet {
     ) {
         val dialog = BottomSheetDialog(context)
         val view = LayoutInflater.from(context).inflate(R.layout.layout_elegant_date_picker, null)
-        val baseBottomPadding = view.paddingBottom
-        view.setPadding(
-            view.paddingLeft,
-            view.paddingTop,
-            view.paddingRight,
-            baseBottomPadding + navigationBarHeight(context)
-        )
+        EdgeToEdgeInsets.applyBottomNavInsets(view)
         val calendarView = view.findViewById<com.kizitonwose.calendar.view.CalendarView>(R.id.calendar_picker_view)
         val tvMonthTitle = view.findViewById<TextView>(R.id.tv_calendar_month_title)
         val btnPrevYear = view.findViewById<ImageView>(R.id.btn_calendar_prev_year)
@@ -331,15 +323,15 @@ object ElegantDatePickerSheet {
 
                 when {
                     date == selectedDate -> {
-                        container.dayText.setTextColor(Color.WHITE)
+                        container.dayText.setTextColor(context.getColor(R.color.on_brand_primary))
                         container.dayText.setBackgroundResource(R.drawable.bg_elegant_calendar_day_selected)
                     }
                     date == today -> {
-                        container.dayText.setTextColor(Color.parseColor("#5C6BC0"))
+                        container.dayText.setTextColor(context.getColor(R.color.brand_primary))
                         container.dayText.setBackgroundResource(R.drawable.bg_elegant_calendar_day_today)
                     }
                     else -> {
-                        container.dayText.setTextColor(Color.parseColor("#24374F"))
+                        container.dayText.setTextColor(context.getColor(R.color.text_primary))
                         container.dayText.background = null
                     }
                 }
@@ -415,11 +407,15 @@ object ElegantDatePickerSheet {
             )
             if (bottomSheetId == 0) return@setOnShowListener
             val bottomSheet = dialog.findViewById<View>(bottomSheetId) ?: return@setOnShowListener
+            bottomSheet.setBackgroundColor(Color.TRANSPARENT)
+            EdgeToEdgeInsets.prepareBottomSheetWindow(dialog.window, view)
             val behavior = BottomSheetBehavior.from(bottomSheet)
             val maxHeight = (context.resources.displayMetrics.heightPixels * 0.88f).toInt()
             behavior.apply {
                 skipCollapsed = true
                 isFitToContents = true
+                isHideable = true
+                isDraggable = true
                 state = BottomSheetBehavior.STATE_EXPANDED
             }
             bottomSheet.post {
@@ -430,7 +426,6 @@ object ElegantDatePickerSheet {
                     height = desiredHeight
                 }
                 bottomSheet.requestLayout()
-                behavior.peekHeight = desiredHeight
             }
         }
         try {

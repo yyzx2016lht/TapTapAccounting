@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F4F7FB"
+    android:background="@color/page_background"
     android:orientation="vertical">
 
     <LinearLayout
@@ -63,7 +63,7 @@
         android:layout_marginTop="14dp"
         android:layout_marginBottom="8dp"
         android:text="@string/category_list"
-        android:textColor="#5A6880"
+        android:textColor="@color/text_secondary"
         android:textSize="13sp"
         android:textStyle="bold" />
 
@@ -81,7 +81,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@android:color/white"
+        android:background="@color/surface_card"
         android:elevation="8dp"
         android:orientation="horizontal"
         android:paddingStart="16dp"
@@ -98,7 +98,7 @@
             android:background="@drawable/bg_segmented_container"
             android:gravity="center"
             android:text="@string/cancel"
-            android:textColor="#718096"
+            android:textColor="@color/text_secondary"
             android:textSize="16sp"
             android:textStyle="bold" />
 
@@ -111,7 +111,7 @@
             android:background="@drawable/bg_rule_primary_action"
             android:gravity="center"
             android:text="@string/save_sort"
-            android:textColor="#FFFFFF"
+            android:textColor="@color/on_brand_primary"
             android:textSize="16sp"
             android:textStyle="bold" />
     </LinearLayout>

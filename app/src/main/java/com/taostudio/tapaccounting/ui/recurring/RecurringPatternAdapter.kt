@@ -1,10 +1,15 @@
 package com.taostudio.tapaccounting.ui.recurring
 
+import android.content.res.ColorStateList
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
+import com.taostudio.tapaccounting.AmountFormatHelper
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.data.local.entity.RecurringPattern
 import com.taostudio.tapaccounting.data.local.entity.RecurringStatus
@@ -65,7 +70,7 @@ class RecurringPatternAdapter(
         private val tvStatus: TextView = itemView.findViewById(R.id.tv_recurring_status)
         private val tvNextExpected: TextView = itemView.findViewById(R.id.tv_next_expected)
         private val tvMeta: TextView = itemView.findViewById(R.id.tv_recurring_meta)
-        private val tvSelected: TextView = itemView.findViewById(R.id.tv_recurring_selected)
+        private val ivSelected: ImageView = itemView.findViewById(R.id.iv_recurring_selected)
         private val layoutActions: View = itemView.findViewById(R.id.layout_actions)
         private val btnConfirm: TextView = itemView.findViewById(R.id.btn_confirm)
         private val btnDismiss: TextView = itemView.findViewById(R.id.btn_dismiss)
@@ -75,7 +80,7 @@ class RecurringPatternAdapter(
             tvMerchant.text = pattern.merchantKey
             tvAmount.text = context.getString(
                 R.string.recurring_amount_approx,
-                String.format(Locale.getDefault(), "%.2f", pattern.amountApprox)
+                AmountFormatHelper.formatAmount(pattern.amountApprox)
             )
             tvFrequency.text = when (pattern.frequency) {
                 com.taostudio.tapaccounting.data.local.entity.RecurringFrequency.WEEKLY ->
@@ -89,39 +94,59 @@ class RecurringPatternAdapter(
             tvNextExpected.text = pattern.nextExpectedAt?.let {
                 context.getString(R.string.recurring_next_expected, fullDf.format(Date(it)))
             } ?: context.getString(R.string.recurring_next_unknown)
-            tvMeta.text = context.getString(
-                R.string.recurring_meta_fmt,
-                pattern.categoryName
-                    ?.let { BillDisplayFormatter.normalizeCategoryDisplayName(it) }
-                    ?.ifBlank { null }
-                    ?: typeLabel(pattern),
-                if (pattern.toAccountName.isNotBlank()) {
-                    "${pattern.accountName.orEmpty()} -> ${pattern.toAccountName}"
-                } else {
-                    pattern.accountName ?: pattern.bookName
-                }
-            )
+
+            val categoryOrType = pattern.categoryName
+                ?.let { BillDisplayFormatter.normalizeCategoryDisplayName(it) }
+                ?.ifBlank { null }
+                ?: typeLabel(pattern)
+            val accountOrBook = if (pattern.toAccountName.isNotBlank()) {
+                val from = pattern.accountName?.trim().orEmpty()
+                if (from.isNotEmpty()) "$from -> ${pattern.toAccountName}" else pattern.toAccountName
+            } else {
+                pattern.accountName?.trim()?.ifEmpty { null }
+                    ?: pattern.bookName.trim().ifEmpty { null }
+            }
+            tvMeta.text = if (accountOrBook.isNullOrBlank()) {
+                categoryOrType
+            } else {
+                context.getString(R.string.recurring_meta_fmt, categoryOrType, accountOrBook)
+            }
 
             val now = System.currentTimeMillis()
             val dueSoonAt = now + 3L * 24L * 3600_000L
-            val statusText = when {
+            val (statusText, statusColorRes) = when {
                 pattern.nextExpectedAt != null && pattern.nextExpectedAt < now ->
-                    context.getString(R.string.recurring_status_overdue)
+                    context.getString(R.string.recurring_status_overdue) to R.color.expense_color
                 pattern.nextExpectedAt != null && pattern.nextExpectedAt <= dueSoonAt ->
-                    context.getString(R.string.recurring_status_due_soon)
+                    context.getString(R.string.recurring_status_due_soon) to R.color.warning_color
                 pattern.status == RecurringStatus.SUGGESTED ->
-                    context.getString(R.string.recurring_status_suggested)
+                    context.getString(R.string.recurring_status_suggested) to R.color.brand_primary
                 pattern.status == RecurringStatus.CONFIRMED ->
-                    context.getString(R.string.recurring_status_tracking)
+                    context.getString(R.string.recurring_status_tracking) to R.color.income_color
                 pattern.status == RecurringStatus.DISMISSED ->
-                    context.getString(R.string.recurring_status_muted)
-                else -> context.getString(R.string.recurring_status_suggested)
+                    context.getString(R.string.recurring_status_muted) to R.color.text_tertiary
+                else -> context.getString(R.string.recurring_status_suggested) to R.color.brand_primary
             }
+            val statusColor = ContextCompat.getColor(context, statusColorRes)
             tvStatus.text = statusText
+            tvStatus.setTextColor(statusColor)
+            tvStatus.setBackgroundResource(R.drawable.bg_budget_status_pill)
+            tvStatus.backgroundTintList = ColorStateList.valueOf(
+                ColorUtils.setAlphaComponent(statusColor, 0x1F)
+            )
+
             val selected = selectedIds.contains(pattern.id)
-            tvSelected.visibility = if (selectionMode) View.VISIBLE else View.GONE
-            tvSelected.alpha = if (selected) 1f else 0.28f
-            tvSelected.text = if (selected) "✓" else ""
+            ivSelected.visibility = if (selectionMode) View.VISIBLE else View.GONE
+            if (selected) {
+                ivSelected.setBackgroundResource(R.drawable.bg_recurring_checkbox_checked)
+                ivSelected.setImageResource(R.drawable.ic_check)
+                ivSelected.imageTintList = ColorStateList.valueOf(
+                    ContextCompat.getColor(context, android.R.color.white)
+                )
+            } else {
+                ivSelected.setBackgroundResource(R.drawable.bg_recurring_checkbox_unchecked)
+                ivSelected.setImageDrawable(null)
+            }
             itemView.alpha = if (selectionMode && !selected) 0.72f else 1f
             itemView.setOnClickListener {
                 if (selectionMode) {
@@ -136,9 +161,9 @@ class RecurringPatternAdapter(
                 true
             }
 
-            layoutActions.visibility = View.VISIBLE
             when (pattern.status) {
                 RecurringStatus.SUGGESTED -> {
+                    layoutActions.visibility = View.VISIBLE
                     btnConfirm.visibility = View.VISIBLE
                     btnDismiss.visibility = View.VISIBLE
                     btnConfirm.text = context.getString(R.string.recurring_add_to_mine)
@@ -147,10 +172,12 @@ class RecurringPatternAdapter(
                     btnDismiss.setOnClickListener { onDismiss(pattern) }
                 }
                 RecurringStatus.CONFIRMED -> {
+                    layoutActions.visibility = View.GONE
                     btnConfirm.visibility = View.GONE
                     btnDismiss.visibility = View.GONE
                 }
                 RecurringStatus.DISMISSED -> {
+                    layoutActions.visibility = View.VISIBLE
                     btnConfirm.visibility = View.VISIBLE
                     btnDismiss.visibility = View.GONE
                     btnConfirm.text = context.getString(R.string.recurring_restore_pending)

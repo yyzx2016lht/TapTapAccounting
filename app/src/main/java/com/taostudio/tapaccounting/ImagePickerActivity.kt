@@ -7,6 +7,12 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import com.taostudio.tapaccounting.capture.contract.CaptureContract
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -27,6 +33,7 @@ class ImagePickerActivity : Activity() {
         /** P2-25: 宿主销毁时清空静态回调，避免悬挂 OverlayManager */
         fun clearCallbacks() {
             onImagesPicked = null
+            onImagePicked = null
             onPickCancelled = null
         }
         var onImagesPicked: ((List<Uri>) -> Unit)? = null
@@ -61,6 +68,8 @@ class ImagePickerActivity : Activity() {
         }
     }
 
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // 透明窗口，不显示任何界面
@@ -70,7 +79,7 @@ class ImagePickerActivity : Activity() {
     private fun openImagePicker() {
         val maxItems = intent?.getIntExtra(EXTRA_MAX_ITEMS, DEFAULT_MAX_ITEMS)
             ?.coerceAtLeast(1) ?: DEFAULT_MAX_ITEMS
-        val intent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+        val pickerIntent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             Intent(android.provider.MediaStore.ACTION_PICK_IMAGES).apply {
                 type = "image/*"
                 putExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, maxItems)
@@ -82,7 +91,14 @@ class ImagePickerActivity : Activity() {
                 addCategory(Intent.CATEGORY_OPENABLE)
             }
         }
-        startActivityForResult(intent, REQUEST_PICK_IMAGE)
+        runCatching {
+            startActivityForResult(pickerIntent, REQUEST_PICK_IMAGE)
+        }.onFailure {
+            Toast.makeText(this, getString(R.string.image_read_failed), Toast.LENGTH_SHORT).show()
+            onPickCancelled?.invoke()
+            clearCallbacks()
+            finish()
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -108,38 +124,49 @@ class ImagePickerActivity : Activity() {
                         Toast.makeText(this, "未选择图片，待记仍保留", Toast.LENGTH_SHORT).show()
                     } else {
                         onPickCancelled?.invoke()
+                        clearCallbacks()
                     }
+                    finish()
                 } else {
-                    val stableUris = uris.mapIndexedNotNull { index, uri ->
-                        runCatching { copyImageToCache(uri, index) }.getOrNull()
-                    }
-                    if (stableUris.isEmpty()) {
-                        Toast.makeText(this, getString(R.string.image_read_failed), Toast.LENGTH_SHORT).show()
-                        if (!isCaptureMode) {
-                            onPickCancelled?.invoke()
+                    ioScope.launch {
+                        val stableUris = withContext(Dispatchers.IO) {
+                            uris.mapIndexedNotNull { index, uri ->
+                                runCatching { copyImageToCache(uri, index) }.getOrNull()
+                            }
                         }
-                    } else if (isCaptureMode) {
-                        // 待记图片记账：选图完成后交给 capture 专用 Activity，不走 OverlayManager 回调
-                        if (!launchCaptureAccounting(stableUris)) {
-                            Toast.makeText(this, "启动图片记账失败，待记仍保留", Toast.LENGTH_SHORT).show()
+                        if (isFinishing || isDestroyed) return@launch
+                        if (stableUris.isEmpty()) {
+                            Toast.makeText(this@ImagePickerActivity, getString(R.string.image_read_failed), Toast.LENGTH_SHORT).show()
+                            if (!isCaptureMode) {
+                                onPickCancelled?.invoke()
+                                clearCallbacks()
+                            }
+                        } else if (isCaptureMode) {
+                            // 待记图片记账：选图完成后交给 capture 专用 Activity，不走 OverlayManager 回调
+                            if (!launchCaptureAccounting(stableUris)) {
+                                Toast.makeText(this@ImagePickerActivity, "启动图片记账失败，待记仍保留", Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            // 优先调多图回调，兼容单图回调
+                            val multiCb = onImagesPicked
+                            val singleCb = onImagePicked
+                            clearCallbacks()
+                            if (multiCb != null) {
+                                multiCb(stableUris)
+                            } else {
+                                singleCb?.invoke(stableUris.first())
+                            }
                         }
                         finish()
-                        return
-                    } else {
-                        // 优先调多图回调，兼容单图回调
-                        val multiCb = onImagesPicked
-                        if (multiCb != null) {
-                            multiCb(stableUris)
-                        } else {
-                            onImagePicked?.invoke(stableUris.first())
-                        }
                     }
+                    return
                 }
             } else {
                 if (isCaptureMode) {
                     Toast.makeText(this, "已取消图片记账，待记仍保留", Toast.LENGTH_SHORT).show()
                 } else {
                     onPickCancelled?.invoke()
+                    clearCallbacks()
                 }
             }
         }
@@ -179,6 +206,8 @@ class ImagePickerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        ioScope.cancel()
+        clearCallbacks()
         super.onDestroy()
     }
 

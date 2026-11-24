@@ -5,8 +5,10 @@
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:background="@drawable/bg_model_item"
-    android:paddingHorizontal="12dp"
-    android:paddingVertical="10dp"
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp"
     android:layout_marginBottom="6dp">
 
     <TextView
@@ -14,7 +16,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
-        android:textColor="#25344A"
+        android:textColor="@color/text_primary"
         android:textSize="14sp"
         android:maxLines="1"
         android:ellipsize="end" />
@@ -24,10 +26,12 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:background="@drawable/bg_model_selected_tag"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="3dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="3dp"
+        android:paddingBottom="3dp"
         android:text="@string/current"
-        android:textColor="#2F5BDA"
+        android:textColor="@color/ai_accent"
         android:textSize="11sp"
         android:visibility="gone" />
 

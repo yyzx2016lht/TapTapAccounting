@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="wrap_content"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingBottom="6dp">
+    android:paddingBottom="8dp">
 
     <LinearLayout
         android:id="@+id/layout_mode_switch"
@@ -11,7 +11,8 @@
         android:layout_height="52dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="14dp">
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
 
         <TextView
             android:layout_width="0dp"
@@ -47,7 +48,7 @@
 
     <LinearLayout
         android:id="@+id/panel_month"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="268dp"
         android:orientation="horizontal"
         android:paddingTop="8dp"
@@ -55,10 +56,12 @@
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rv_year_list"
-            android:layout_width="112dp"
+            android:layout_width="0dp"
             android:layout_height="match_parent"
+            android:layout_weight="1"
             android:overScrollMode="never"
-            android:paddingHorizontal="4dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
             android:scrollbars="none" />
 
         <View
@@ -68,10 +71,12 @@
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rv_month_grid"
-            android:layout_width="152dp"
+            android:layout_width="0dp"
             android:layout_height="match_parent"
+            android:layout_weight="1.35"
             android:overScrollMode="never"
-            android:paddingHorizontal="4dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
             android:scrollbars="none" />
     </LinearLayout>
 

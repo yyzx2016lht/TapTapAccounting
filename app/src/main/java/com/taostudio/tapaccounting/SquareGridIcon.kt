@@ -20,7 +20,7 @@ object SquareGridIcon {
     const val URL = "icon://squares"
 
     private const val SIZE = 128
-    private const val STROKE_COLOR = "#5C6BC0"
+    private const val STROKE_COLOR = "#18181B"
 
     /** 与 ic_profile_category 的 viewport 相同，再整体放大到 [SIZE]。 */
     private const val VIEWPORT = 24f

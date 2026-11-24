@@ -10,26 +10,26 @@
         android:strokeWidth="1.8"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M6,3.4 H18 A2.6,2.6 0 0 1 20.6,6 V18 A2.6,2.6 0 0 1 18,20.6 H6 A2.6,2.6 0 0 1 3.4,18 V6 A2.6,2.6 0 0 1 6,3.4 Z" />
+        android:pathData="M 13 16 H 8" />
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
         android:strokeWidth="1.8"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M7.4,8.6 H16.6" />
+        android:pathData="M 14 8 H 8" />
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
         android:strokeWidth="1.8"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M7.4,12.2 H13.6" />
+        android:pathData="M 16 12 H 8" />
     <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
         android:strokeWidth="1.8"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M7.4,15.8 H10.6" />
+        android:pathData="M 4 3 a 1 1 0 0 1 1 -1 1.3 1.3 0 0 1 0.7 0.2 l 0.933 0.6 a 1.3 1.3 0 0 0 1.4 0 l 0.934 -0.6 a 1.3 1.3 0 0 1 1.4 0 l 0.933 0.6 a 1.3 1.3 0 0 0 1.4 0 l 0.933 -0.6 a 1.3 1.3 0 0 1 1.4 0 l 0.934 0.6 a 1.3 1.3 0 0 0 1.4 0 l 0.933 -0.6 A 1.3 1.3 0 0 1 19 2 a 1 1 0 0 1 1 1 v 18 a 1 1 0 0 1 -1 1 1.3 1.3 0 0 1 -0.7 -0.2 l -0.933 -0.6 a 1.3 1.3 0 0 0 -1.4 0 l -0.934 0.6 a 1.3 1.3 0 0 1 -1.4 0 l -0.933 -0.6 a 1.3 1.3 0 0 0 -1.4 0 l -0.933 0.6 a 1.3 1.3 0 0 1 -1.4 0 l -0.934 -0.6 a 1.3 1.3 0 0 0 -1.4 0 l -0.933 0.6 a 1.3 1.3 0 0 1 -0.7 0.2 1 1 0 0 1 -1 -1 z" />
 </vector>

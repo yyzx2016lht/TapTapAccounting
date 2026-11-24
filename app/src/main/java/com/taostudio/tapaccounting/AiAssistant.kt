@@ -142,6 +142,22 @@ class AiAssistant(private val ctx: Context) {
         private const val MINI_BUBBLE_DEFAULT_Y_RATIO = 0.42f
         private const val MINI_BUBBLE_ANIM_MS = 140L
 
+        /**
+         * 悬浮拖拽关闭区 / 常驻小圆的固定深色浮层色板，与 `CaptureBubbleManager.BubbleStyle`
+         * 同源（暖曜石）；Intentional fixed floating overlay palette, does not follow
+         * system night mode. 热态高亮分支的字面量一并收敛为命名常量。
+         */
+        private const val OVERLAY_TEXT = "#E2E8F0"
+        private const val OVERLAY_BG = "#D90F172A"
+        private const val OVERLAY_STROKE = "#52FFFFFF"
+        private const val OVERLAY_HOT_BG = "#F2EF4444"
+        private const val OVERLAY_HOT_STROKE = "#FFC9C9"
+        private const val MINI_PILL_BG = "#EE1E1E1C"
+        private const val MINI_PILL_STROKE = "#33FFFFFF"
+        private const val MINI_LABEL_TEXT = "#F4F3EE"
+        private const val MINI_BADGE_DOT = "#34D399"
+        private const val MINI_BADGE_STROKE = "#0F172A"
+
     }
 
     fun showInputPanel(
@@ -905,11 +921,11 @@ class AiAssistant(private val ctx: Context) {
             textSize = 12.5f
             gravity = Gravity.CENTER
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(Color.parseColor("#E2E8F0"))
+            setTextColor(Color.parseColor(OVERLAY_TEXT))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#D90F172A"))
+                setColor(Color.parseColor(OVERLAY_BG))
                 cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), Color.parseColor("#52FFFFFF"))
+                setStroke(dp(1), Color.parseColor(OVERLAY_STROKE))
             }
             elevation = dp(8).toFloat()
         }
@@ -941,13 +957,13 @@ class AiAssistant(private val ctx: Context) {
     private fun setDismissZoneHot(hot: Boolean) {
         val zone = dismissZoneView as? TextView ?: return
         zone.text = if (hot) "松手关闭" else "✕ 拖到此处关闭"
-        zone.setTextColor(Color.parseColor(if (hot) "#FFFFFF" else "#E2E8F0"))
+        zone.setTextColor(if (hot) Color.WHITE else Color.parseColor(OVERLAY_TEXT))
         zone.background = android.graphics.drawable.GradientDrawable().apply {
-            setColor(Color.parseColor(if (hot) "#F2EF4444" else "#D90F172A"))
+            setColor(Color.parseColor(if (hot) OVERLAY_HOT_BG else OVERLAY_BG))
             cornerRadius = dp(20).toFloat()
             setStroke(
                 dp(1),
-                Color.parseColor(if (hot) "#FFC9C9" else "#52FFFFFF"),
+                Color.parseColor(if (hot) OVERLAY_HOT_STROKE else OVERLAY_STROKE),
             )
         }
         zone.animate()
@@ -1026,9 +1042,9 @@ class AiAssistant(private val ctx: Context) {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, dp(12), 0)
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(Color.parseColor("#EE1E1E1C"))
+                setColor(Color.parseColor(MINI_PILL_BG))
                 cornerRadius = dp(999).toFloat()
-                setStroke(dp(1), Color.parseColor("#33FFFFFF"))
+                setStroke(dp(1), Color.parseColor(MINI_PILL_STROKE))
             }
             elevation = dp(8).toFloat()
         }
@@ -1045,15 +1061,15 @@ class AiAssistant(private val ctx: Context) {
             text = "AI 记账"
             textSize = 12f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(Color.parseColor("#F4F3EE"))
+            setTextColor(Color.parseColor(MINI_LABEL_TEXT))
             isSingleLine = true
         }
         pill.addView(label)
         val badge = View(appCtx).apply {
             background = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(Color.parseColor("#34D399"))
-                setStroke(dp(1), Color.parseColor("#0F172A"))
+                setColor(Color.parseColor(MINI_BADGE_DOT))
+                setStroke(dp(1), Color.parseColor(MINI_BADGE_STROKE))
             }
             visibility = View.GONE
         }

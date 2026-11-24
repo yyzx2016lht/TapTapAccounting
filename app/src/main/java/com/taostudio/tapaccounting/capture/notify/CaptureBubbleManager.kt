@@ -37,6 +37,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import com.taostudio.tapaccounting.ImagePickerActivity
 import com.taostudio.tapaccounting.capture.CaptureApp
 import com.taostudio.tapaccounting.capture.CaptureInboxEvents
@@ -529,10 +530,10 @@ object CaptureBubbleManager {
             capture.billType == LocalBillType.TYPE_TRANSFER -> "·转账"
             else -> ""
         }
-        fun badgeColorOf(source: String?): String = when (source) {
-            CaptureSource.WECHAT -> BubbleStyle.WECHAT
-            CaptureSource.ALIPAY -> BubbleStyle.ALIPAY
-            else -> BubbleStyle.NEUTRAL_BADGE
+        fun badgeColorOf(source: String?): Int = when (source) {
+            CaptureSource.WECHAT -> ContextCompat.getColor(app, R.color.wechat_brand)
+            CaptureSource.ALIPAY -> ContextCompat.getColor(app, R.color.alipay_brand)
+            else -> Color.parseColor(BubbleStyle.NEUTRAL_BADGE)
         }
         val badge = TextView(app).apply {
             text = CaptureSources.displayName(capture.source) + typeSuffix
@@ -541,7 +542,7 @@ object CaptureBubbleManager {
             setTextColor(Color.parseColor(BubbleStyle.CARD_TEXT_PRIMARY))
             setPadding(dp(7), dp(3), dp(7), dp(3))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor(badgeColorOf(capture.source)))
+                setColor(badgeColorOf(capture.source))
                 cornerRadius = dp(6).toFloat()
             }
         }
@@ -901,9 +902,9 @@ object CaptureBubbleManager {
 
         fun isActive(): Boolean = session === s
 
-        fun setStatus(text: String, color: String = BubbleStyle.CARD_TEXT_PRIMARY) {
+        fun setStatus(text: String, color: Int = Color.parseColor(BubbleStyle.CARD_TEXT_PRIMARY)) {
             tvStatus.text = text
-            tvStatus.setTextColor(Color.parseColor(color))
+            tvStatus.setTextColor(color)
             tvStatus.visibility = View.VISIBLE
         }
 
@@ -1003,7 +1004,7 @@ object CaptureBubbleManager {
                 newCapture.billType == LocalBillType.TYPE_TRANSFER -> "·转账"
                 else -> ""
             }
-            (badge.background as? GradientDrawable)?.setColor(Color.parseColor(badgeColorOf(newCapture.source)))
+            (badge.background as? GradientDrawable)?.setColor(badgeColorOf(newCapture.source))
             s.splitEnabled = newCapture.splitRequested
             refreshLinkSplitRow()
         }
@@ -1070,7 +1071,7 @@ object CaptureBubbleManager {
                     val override = s.inputStatusOverride
                     setStatus(
                         override ?: "补一句备注，自动归类",
-                        if (override != null) BubbleStyle.CARD_TEXT_WARN else BubbleStyle.CARD_TEXT_SECONDARY,
+                        if (override != null) Color.parseColor(BubbleStyle.CARD_TEXT_WARN) else Color.parseColor(BubbleStyle.CARD_TEXT_SECONDARY),
                     )
                     if (previous != BubbleState.INPUT) enableWindowFocus(app)
                     refreshLinkSplitRow()
@@ -1078,7 +1079,7 @@ object CaptureBubbleManager {
 
                 BubbleState.CLASSIFYING -> {
                     cancelAutoDismiss()
-                    setStatus("正在智能归类…\n可以收起到角落，AI 会继续在后台跑", BubbleStyle.CARD_TEXT_SECONDARY)
+                    setStatus("正在智能归类…\n可以收起到角落，AI 会继续在后台跑", Color.parseColor(BubbleStyle.CARD_TEXT_SECONDARY))
                     s.backgroundStatus = PeekBgStatus.WORKING
                     if (isPeeking) updatePeekBadge(s)
                 }
@@ -1353,7 +1354,7 @@ object CaptureBubbleManager {
                 fineTune(base.note, BubbleRecordPolicy.Block.AMOUNT_MISSING.message)
                 return
             }
-            if (isActive()) setStatus("正在按备注拆分，最多 45 秒…", BubbleStyle.CARD_TEXT_SECONDARY)
+            if (isActive()) setStatus("正在按备注拆分，最多 45 秒…", Color.parseColor(BubbleStyle.CARD_TEXT_SECONDARY))
             val preview = CaptureBridgeClient(app).previewSplit(
                 captureId = base.id,
                 note = base.note,
@@ -1364,7 +1365,7 @@ object CaptureBubbleManager {
                 if (isActive()) {
                     setStatus(
                         "拆分未完成：${humanizeSplitError(preview.error, preview.message)}",
-                        BubbleStyle.DANGER,
+                        ContextCompat.getColor(app, R.color.danger_color),
                     )
                     s.backgroundStatus = PeekBgStatus.ERROR
                     applyState(BubbleState.INPUT)
@@ -1386,7 +1387,7 @@ object CaptureBubbleManager {
                 toast("图片拆单只支持普通支出/收入")
                 return
             }
-            if (isActive()) setStatus("正在识别图片并拆分…", BubbleStyle.CARD_TEXT_SECONDARY)
+            if (isActive()) setStatus("正在识别图片并拆分…", Color.parseColor(BubbleStyle.CARD_TEXT_SECONDARY))
             val preview = withTimeoutOrNull(IMAGE_SPLIT_TIMEOUT_MS) {
                 CaptureBridgeClient(app).previewImageSplitMulti(
                     captureId = base.id,
@@ -1399,7 +1400,7 @@ object CaptureBubbleManager {
                 if (isActive()) {
                     setStatus(
                         "图片拆单超时，备注已保留，可重试或先「保存备注」",
-                        BubbleStyle.CARD_TEXT_WARN,
+                        Color.parseColor(BubbleStyle.CARD_TEXT_WARN),
                     )
                     s.backgroundStatus = PeekBgStatus.ERROR
                     applyState(BubbleState.INPUT)
@@ -1410,7 +1411,7 @@ object CaptureBubbleManager {
                 if (isActive()) {
                     setStatus(
                         "拆分未完成：${humanizeSplitError(preview.error, preview.message)}",
-                        BubbleStyle.DANGER,
+                        ContextCompat.getColor(app, R.color.danger_color),
                     )
                     s.backgroundStatus = PeekBgStatus.ERROR
                     applyState(BubbleState.INPUT)
@@ -1512,7 +1513,7 @@ object CaptureBubbleManager {
             val result = bridge.importBills(listOf(latest.toImportBill()), UUID.randomUUID().toString())
             if (result == null) {
                 if (isActive()) {
-                    setStatus("入账失败：暂时无法写入账单\n已保留在待记，可重试或点「修改」", BubbleStyle.DANGER)
+                    setStatus("入账失败：暂时无法写入账单\n已保留在待记，可重试或点「修改」", ContextCompat.getColor(app, R.color.danger_color))
                     applyState(BubbleState.RESULT)
                 }
                 return
@@ -1541,7 +1542,7 @@ object CaptureBubbleManager {
                         dismissImmediate(app)
                     } else if (isActive()) {
                         val cat = latest.categoryName?.takeIf { it.isNotBlank() }
-                        setStatus("✓ 已记" + (cat?.let { " · 归类：$it" } ?: ""), BubbleStyle.SUCCESS)
+                        setStatus("✓ 已记" + (cat?.let { " · 归类：$it" } ?: ""), ContextCompat.getColor(app, R.color.income_color))
                         applyState(BubbleState.RECORDED)
                     }
                 }
@@ -1556,7 +1557,7 @@ object CaptureBubbleManager {
                         dismissImmediate(app)
                     } else if (isActive()) {
                         val cat = latest.categoryName?.takeIf { it.isNotBlank() }
-                        setStatus("✓ 已记" + (cat?.let { " · 归类：$it" } ?: ""), BubbleStyle.SUCCESS)
+                        setStatus("✓ 已记" + (cat?.let { " · 归类：$it" } ?: ""), ContextCompat.getColor(app, R.color.income_color))
                         applyState(BubbleState.RECORDED)
                     }
                 }
@@ -1568,7 +1569,7 @@ object CaptureBubbleManager {
                         val cat = latest.categoryName?.takeIf { it.isNotBlank() }
                         setStatus(
                             "归类：${cat ?: "—"}\n入账未完成：${humanizeImportError(error)}",
-                            BubbleStyle.DANGER,
+                            ContextCompat.getColor(app, R.color.danger_color),
                         )
                         applyState(BubbleState.RESULT)
                     }
@@ -1659,7 +1660,7 @@ object CaptureBubbleManager {
             )
             if (result == null) {
                 if (isActive()) {
-                    setStatus("入账失败：暂时无法写入账单\n已保留在待记", BubbleStyle.DANGER)
+                    setStatus("入账失败：暂时无法写入账单\n已保留在待记", ContextCompat.getColor(app, R.color.danger_color))
                     applyState(BubbleState.RESULT)
                 }
                 return
@@ -1687,14 +1688,14 @@ object CaptureBubbleManager {
                 }
                 CaptureNotifier.refreshAll(app)
                 if (isActive()) {
-                    setStatus("✓ 已按普通收入记", BubbleStyle.SUCCESS)
+                    setStatus("✓ 已按普通收入记", ContextCompat.getColor(app, R.color.income_color))
                     applyState(BubbleState.RECORDED)
                 }
             } else {
                 val error = first?.optString("error").orEmpty()
                     .ifBlank { result.optString("error", "未知错误") }
                 if (isActive()) {
-                    setStatus("入账未完成：${humanizeImportError(error)}", BubbleStyle.DANGER)
+                    setStatus("入账未完成：${humanizeImportError(error)}", ContextCompat.getColor(app, R.color.danger_color))
                     applyState(BubbleState.RESULT)
                 }
             }
@@ -2404,9 +2405,9 @@ object CaptureBubbleManager {
         }
 
         val sourceColor = when (s.capture.source) {
-            CaptureSource.WECHAT -> BubbleStyle.WECHAT
-            CaptureSource.ALIPAY -> BubbleStyle.ALIPAY
-            else -> BubbleStyle.NEUTRAL_BADGE
+            CaptureSource.WECHAT -> ContextCompat.getColor(app, R.color.wechat_brand)
+            CaptureSource.ALIPAY -> ContextCompat.getColor(app, R.color.alipay_brand)
+            else -> Color.parseColor(BubbleStyle.NEUTRAL_BADGE)
         }
         val pill = LinearLayout(app).apply {
             tag = "peek_pill"
@@ -2424,7 +2425,7 @@ object CaptureBubbleManager {
             tag = "peek_dot"
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor(sourceColor))
+                setColor(sourceColor)
             }
         }
         pill.addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { marginEnd = dp(8) })
@@ -2777,13 +2778,13 @@ object CaptureBubbleManager {
     private fun setHintHot(app: Context, hot: Boolean) {
         val target = peekHintView as? TextView ?: return
         target.text = if (hot) "松手关闭" else "✕ 拖到此处关闭"
-        target.setTextColor(Color.parseColor(if (hot) "#FFFFFF" else BubbleStyle.CARD_TEXT_PRIMARY))
+        target.setTextColor(if (hot) Color.WHITE else Color.parseColor(BubbleStyle.CARD_TEXT_PRIMARY))
         target.background = GradientDrawable().apply {
-            setColor(Color.parseColor(if (hot) "#F2DC4C3E" else BubbleStyle.PEEK_BG))
+            setColor(Color.parseColor(if (hot) BubbleStyle.HOT_BG else BubbleStyle.PEEK_BG))
             cornerRadius = dp(app, 999).toFloat()
             setStroke(
                 dp(app, 1),
-                Color.parseColor(if (hot) BubbleStyle.DANGER else BubbleStyle.PEEK_STROKE),
+                if (hot) ContextCompat.getColor(app, R.color.danger_color) else Color.parseColor(BubbleStyle.PEEK_STROKE),
             )
         }
         target.animate()
@@ -2799,7 +2800,7 @@ object CaptureBubbleManager {
                 cornerRadius = dp(app, 999).toFloat()
                 setStroke(
                     dp(app, 1),
-                    Color.parseColor(if (hot) BubbleStyle.DANGER else BubbleStyle.PEEK_STROKE),
+                    if (hot) ContextCompat.getColor(app, R.color.danger_color) else Color.parseColor(BubbleStyle.PEEK_STROKE),
                 )
             }
         }
@@ -2819,20 +2820,20 @@ object CaptureBubbleManager {
         val label = view.findViewWithTag<TextView>("peek_label") ?: return
         val dot = view.findViewWithTag<View>("peek_dot")
         val sourceColor = when (s.capture.source) {
-            CaptureSource.WECHAT -> BubbleStyle.WECHAT
-            CaptureSource.ALIPAY -> BubbleStyle.ALIPAY
-            else -> BubbleStyle.NEUTRAL_BADGE
+            CaptureSource.WECHAT -> ContextCompat.getColor(s.app, R.color.wechat_brand)
+            CaptureSource.ALIPAY -> ContextCompat.getColor(s.app, R.color.alipay_brand)
+            else -> Color.parseColor(BubbleStyle.NEUTRAL_BADGE)
         }
         val (text, color) = when (s.backgroundStatus) {
-            PeekBgStatus.WORKING -> "归类中…" to BubbleStyle.AI_TEAL
-            PeekBgStatus.READY -> "已归类" to BubbleStyle.SUCCESS
-            PeekBgStatus.ERROR -> "待重试" to BubbleStyle.DANGER
+            PeekBgStatus.WORKING -> "归类中…" to ContextCompat.getColor(s.app, R.color.ai_accent)
+            PeekBgStatus.READY -> "已归类" to ContextCompat.getColor(s.app, R.color.income_color)
+            PeekBgStatus.ERROR -> "待重试" to ContextCompat.getColor(s.app, R.color.danger_color)
             PeekBgStatus.IDLE -> "待记 ${s.pendingCount.coerceAtLeast(1)}" to sourceColor
         }
         label.text = text
         dot?.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
-            setColor(Color.parseColor(color))
+            setColor(color)
         }
         view.contentDescription = when (s.backgroundStatus) {
             PeekBgStatus.WORKING -> "AI 归类中，点按展开"
@@ -3013,7 +3014,14 @@ object CaptureBubbleManager {
     }
 }
 
-/** 气泡深色浮层的统一色板（方案 B：暖曜石 + 鼠尾草青）。 */
+/**
+ * 气泡深色浮层的统一色板（方案 B：暖曜石 + 鼠尾草青）。
+ *
+ * Intentional fixed floating overlay palette; does not follow system night mode.
+ * CARD / CHIP / INPUT / PEEK 及按钮组色板刻意固定，与昼夜主题无关；
+ * 品牌/语义色（WECHAT/ALIPAY/SUCCESS/DANGER/AI_TEAL）已收敛到 `R.color.*`
+ * 成对 token，调用方经由 `ContextCompat.getColor` 解析，此处仅保留色值备查。
+ */
 private object BubbleStyle {
     const val CARD_BG = "#F51E1E1C"
     const val CARD_STROKE = "#2EFFFFFF"
@@ -3050,6 +3058,10 @@ private object BubbleStyle {
     const val AI_TEAL = "#2DD4BF"
     const val SUCCESS = "#4ADE80"
     const val DANGER = "#DC4C3E"
+
+    /** 拖拽关闭热态：固定深色浮层高亮，不跟随昼夜主题。 */
+    const val HOT_TEXT = "#FFFFFF"
+    const val HOT_BG = "#F2DC4C3E"
 }
 
 /** 为 chip 挂左侧矢量图标，替代 emoji。 */

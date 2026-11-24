@@ -3,7 +3,6 @@ package com.taostudio.tapaccounting.ui.activity
 import com.taostudio.tapaccounting.BillColors
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -15,6 +14,7 @@ import android.widget.Toast
 import com.taostudio.tapaccounting.ui.common.BillUndoController
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.bumptech.glide.Glide
 import kotlinx.coroutines.Dispatchers
@@ -587,20 +587,20 @@ class BillDetailActivity : AppCompatActivity() {
         tvAmountRow.text = "$sign$symbol${String.format(Locale.getDefault(), "%.2f", bill.amount)}"
 
         if (forceGrayStyle || isRefund) {
-            tvAmountRow.setTextColor(Color.parseColor("#9AA1AA"))
-            tvCategory.setTextColor(Color.parseColor("#8E98A3"))
-            tvDetail?.setTextColor(Color.parseColor("#A1A8AF"))
-            tvTime?.setTextColor(Color.parseColor("#A1A8AF"))
-            tvAsset?.setTextColor(Color.parseColor("#A1A8AF"))
+            tvAmountRow.setTextColor(ContextCompat.getColor(this, R.color.text_tertiary))
+            tvCategory.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+            tvDetail?.setTextColor(ContextCompat.getColor(this, R.color.text_tertiary))
+            tvTime?.setTextColor(ContextCompat.getColor(this, R.color.text_tertiary))
+            tvAsset?.setTextColor(ContextCompat.getColor(this, R.color.text_tertiary))
         } else {
-            tvCategory.setTextColor(Color.parseColor("#1A1A1A"))
-            tvDetail?.setTextColor(Color.parseColor("#8A8A8E"))
-            tvTime?.setTextColor(Color.parseColor("#8A8A8E"))
-            tvAsset?.setTextColor(Color.parseColor("#8A8A8E"))
+            tvCategory.setTextColor(ContextCompat.getColor(this, R.color.text_primary))
+            tvDetail?.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+            tvTime?.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+            tvAsset?.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
             when (bill.type) {
                 Bill.TYPE_EXPENSE -> tvAmountRow.setTextColor(BillColors.expense)
                 Bill.TYPE_INCOME -> tvAmountRow.setTextColor(BillColors.income)
-                else -> tvAmountRow.setTextColor(Color.parseColor("#5F6772"))
+                else -> tvAmountRow.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
             }
         }
 
@@ -613,10 +613,10 @@ class BillDetailActivity : AppCompatActivity() {
         val iconLookupName = if (isRefund) baseCategory else bill.categoryName
         val iconLookupType = if (isRefund) Bill.TYPE_EXPENSE else bill.type
         val iconTint = when {
-            forceGrayStyle || isRefund -> Color.parseColor("#8E98A3")
+            forceGrayStyle || isRefund -> ContextCompat.getColor(this, R.color.text_secondary)
             bill.type == Bill.TYPE_EXPENSE -> BillColors.expense
             bill.type == Bill.TYPE_INCOME -> BillColors.income
-            else -> Color.parseColor("#9E9E9E")
+            else -> ContextCompat.getColor(this, R.color.text_secondary)
         }
         ivIcon?.layoutParams = ivIcon?.layoutParams?.apply {
             val px = (ivIcon.resources.displayMetrics.density * 21).toInt()
@@ -930,7 +930,7 @@ class BillDetailActivity : AppCompatActivity() {
             when (currentUiType) {
                 Bill.TYPE_EXPENSE -> BillColors.expense
                 Bill.TYPE_INCOME -> BillColors.income
-                else -> Color.parseColor("#6F7A8A")
+                else -> ContextCompat.getColor(this, R.color.text_secondary)
             }
         )
         if (currentCategoryIcon.isBlank()) {
@@ -1010,19 +1010,19 @@ class BillDetailActivity : AppCompatActivity() {
     }
 
     private fun resolveAmountColor(uiType: Int): Int {
-        if (bill?.excludeFromStats == true) return Color.parseColor("#9AA1AA")
+        if (bill?.excludeFromStats == true) return ContextCompat.getColor(this, R.color.text_tertiary)
         return when (uiType) {
             Bill.TYPE_EXPENSE -> BillColors.expense
             Bill.TYPE_INCOME -> BillColors.income
-            else -> Color.parseColor("#6F7A8A")
+            else -> ContextCompat.getColor(this, R.color.text_secondary)
         }
     }
 
     private fun resolveIconTintColor(uiType: Int): Int {
         return when (uiType) {
-            Bill.TYPE_EXPENSE -> Color.parseColor("#C62828")
+            Bill.TYPE_EXPENSE -> ContextCompat.getColor(this, R.color.danger_color)
             Bill.TYPE_INCOME -> BillColors.income
-            else -> Color.parseColor("#7A8598")
+            else -> ContextCompat.getColor(this, R.color.text_secondary)
         }
     }
 

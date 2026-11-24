@@ -136,7 +136,17 @@ class PendingListActivity : Activity() {
     private var historyFilter: String? = null
     private var pendingExportJson: String? = null
     private val noteSaveJobs = mutableMapOf<String, Job>()
-    private val splitDrafts = mutableMapOf<String, MutableList<CaptureBridgeClient.SplitItem>>()
+    /**
+     * 拆分草稿两级存储（内存 + SharedPreferences），见 [SplitDraftStore]。
+     * P0-7：进程重建可按 captureId 恢复；键格式与既有落盘兼容。
+     */
+    private val splitDraftStore = SplitDraftStore(
+        prefsRead = { key -> splitPrefs().getString(key, null) },
+        prefsWrite = { key, value ->
+            if (value == null) splitPrefs().edit().remove(key).apply()
+            else splitPrefs().edit().putString(key, value).apply()
+        },
+    )
     private var skipNextResumeLoad = false
     private var loadJob: Job? = null
     private var inboxEventsJob: Job? = null
@@ -210,7 +220,7 @@ class PendingListActivity : Activity() {
 
     override fun onPause() {
         // P0-7：拆分草稿在 onPause 落盘，进程被杀下次仍可按 captureId 恢复。
-        persistAllSplitDrafts()
+        splitDraftStore.persistAll()
         super.onPause()
     }
 
@@ -1772,11 +1782,8 @@ class PendingListActivity : Activity() {
         val isIncome = item.billType == LocalBillType.TYPE_INCOME
         val isTransfer = CaptureTypeRules.isTransferLike(item.billType, item.subType)
         // 拆分状态提前声明：复选框在备注下，工作区紧随其后，靠闭包共享。
-        // P0-7：内存为空时从落盘恢复，保证进程重建后按 captureId 恢复预览。
-        val splitSubItems = splitDrafts.getOrPut(item.id) {
-            val restored = loadPersistedSplitDraft(item.id)
-            if (restored.isNotEmpty()) restored else mutableListOf()
-        }
+        // P0-7：内存为空时从落盘恢复，保证进程重建后按 captureId 恢复预览（见 SplitDraftStore）。
+        val splitSubItems = splitDraftStore.drafts(item.id)
         var splitRequested = (item.splitRequested || splitSubItems.isNotEmpty()) &&
             !isTransfer && !isRefund
         var splitCheckBox: CheckBox? = null
@@ -2398,7 +2405,7 @@ class PendingListActivity : Activity() {
         var btnQuickRecord: View? = null
 
         fun renderSubItems() {
-            persistSplitDraft(item.id)
+            splitDraftStore.persist(item.id)
             subItemsContainer.removeAllViews()
             val total = item.amountCents ?: 0L
             val currentSum = splitSubItems.sumOf { it.amountCents }
@@ -2426,7 +2433,7 @@ class PendingListActivity : Activity() {
                             val newName = s?.toString()?.trim().orEmpty()
                             if (index < splitSubItems.size) {
                                 splitSubItems[index] = splitSubItems[index].copy(name = newName)
-                                persistSplitDraft(item.id)
+                                splitDraftStore.persist(item.id)
                             }
                         }
                     })
@@ -2450,7 +2457,7 @@ class PendingListActivity : Activity() {
                             val cents = (s?.toString()?.toDoubleOrNull()?.times(100.0))?.toLong() ?: 0L
                             if (index < splitSubItems.size) {
                                 splitSubItems[index] = splitSubItems[index].copy(amountCents = cents)
-                                persistSplitDraft(item.id)
+                                splitDraftStore.persist(item.id)
                                 val nowSum = splitSubItems.sumOf { it.amountCents }
                                 val nowDiff = total - nowSum
                                 splitSummaryText.text = "已拆合计 ¥${String.format(Locale.CHINA, "%.2f", nowSum / 100.0)} / 应付 ¥${String.format(Locale.CHINA, "%.2f", total / 100.0)}${if (nowDiff != 0L) " (差额: ¥${String.format(Locale.CHINA, "%.2f", nowDiff / 100.0)})" else " (已配平)"}"
@@ -2545,9 +2552,8 @@ class PendingListActivity : Activity() {
         fun applySplitRequested(active: Boolean) {
             splitRequested = active
             if (!active) {
-                splitDrafts.remove(item.id)
+                splitDraftStore.remove(item.id)
                 splitSubItems.clear()
-                clearPersistedSplitDraft(item.id)
             }
             splitCheckBox?.let { if (it.isChecked != active) it.isChecked = active }
             if (!isRefund && !isTransfer) {
@@ -3350,57 +3356,9 @@ class PendingListActivity : Activity() {
     // ── P0-7 拆分草稿持久化（进程重建可按 captureId 恢复）──
     // 复用已有的 capture_plugin_prefs（与 CapturePrefs 同文件），只加 split_drafts_v1 键；
     // 不新增 DB 字段/迁移（见报告风险），至少覆盖 Activity 重建与进程被杀场景。
+    // 两级存储实现见 SplitDraftStore；键格式 split_draft_<captureId> 与既有落盘兼容。
     private fun splitPrefs() =
         applicationContext.getSharedPreferences("capture_plugin_prefs", MODE_PRIVATE)
-
-    private fun persistSplitDraft(captureId: String) {
-        val items = splitDrafts[captureId]
-        val prefs = splitPrefs()
-        if (items.isNullOrEmpty()) {
-            prefs.edit().remove("split_draft_$captureId").apply()
-            return
-        }
-        val arr = JSONArray()
-        items.forEach { sub ->
-            arr.put(
-                JSONObject().apply {
-                    put("name", sub.name)
-                    put("amountCents", sub.amountCents)
-                    put("categoryName", sub.categoryName ?: "")
-                    put("inferred", sub.inferred)
-                },
-            )
-        }
-        prefs.edit().putString("split_draft_$captureId", arr.toString()).apply()
-    }
-
-    private fun persistAllSplitDrafts() {
-        splitDrafts.keys.toList().forEach { persistSplitDraft(it) }
-    }
-
-    private fun loadPersistedSplitDraft(captureId: String): MutableList<CaptureBridgeClient.SplitItem> {
-        val raw = splitPrefs().getString("split_draft_$captureId", null) ?: return mutableListOf()
-        return runCatching {
-            val arr = JSONArray(raw)
-            mutableListOf<CaptureBridgeClient.SplitItem>().apply {
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    add(
-                        CaptureBridgeClient.SplitItem(
-                            name = obj.optString("name"),
-                            amountCents = obj.optLong("amountCents", 0L),
-                            categoryName = obj.optString("categoryName").takeIf { it.isNotBlank() },
-                            inferred = obj.optBoolean("inferred", false),
-                        ),
-                    )
-                }
-            }
-        }.getOrElse { mutableListOf() }
-    }
-
-    private fun clearPersistedSplitDraft(captureId: String) {
-        splitPrefs().edit().remove("split_draft_$captureId").apply()
-    }
 
     /** 转为普通收入：不再二次确认、不弹分类器，直接转换后聚焦备注走备注链路（P1-4/P2-3 同口径）。 */
     private fun refreshSinglePendingCard(updated: PaymentCapture) {
@@ -3452,13 +3410,11 @@ class PendingListActivity : Activity() {
         missingItems: List<PaymentCapture>,
     ) {
         val assetFeatureEnabled = latestSnapshot?.accountingContext?.assetFeatureEnabled != false
-        val unmappedAssetItems = readyItems.filter { item ->
-            val isLinkedRefund = CaptureTypeRules.isRefundLike(item.subType, item.needsRefundLink) &&
-                (item.refundSourceBillId ?: 0L) > 0L
-            !isLinkedRefund && (item.assetName ?: item.paymentMethodRaw).isNullOrBlank()
-        }
+        // 资产守卫分区口径见 BatchImportOrchestrator（已链退款豁免资产检查）。
+        val assetGuard = BatchImportOrchestrator.partitionUnmappedAssets(readyItems)
+        val unmappedAssetItems = assetGuard.unmapped
         if (unmappedAssetItems.isNotEmpty()) {
-            val readyWithAsset = readyItems.filterNot { it.id in unmappedAssetItems.map { u -> u.id }.toSet() }
+            val readyWithAsset = assetGuard.readyWithAsset
             val builder = AlertDialog.Builder(this)
                 .setTitle("部分待记未绑定账户")
                 .setMessage(
@@ -3508,13 +3464,8 @@ class PendingListActivity : Activity() {
     private fun classifyPendingWithAi() {
         if (isAiBusy) return
         val items = latestSnapshot?.pendingItems.orEmpty()
-        val targets = items.filter {
-            !it.splitRequested &&
-                !it.note.isNullOrBlank() &&
-                it.categoryName.isNullOrBlank() &&
-                !CaptureTypeRules.isTransferLike(it.billType, it.subType) &&
-                !it.isRefundCapture()
-        }
+        // AI 目标口径见 BatchImportOrchestrator（有备注、缺分类、非拆分、非转账、非退款）。
+        val targets = BatchImportOrchestrator.selectAiClassifyTargets(items)
         if (targets.isEmpty()) {
             toast("没有需要 AI 归类的待记")
             return
@@ -3589,14 +3540,8 @@ class PendingListActivity : Activity() {
                     requestedIds.mapNotNull { repo.findById(it) }
                 }
 
-                // 一键入账前兜底：只给“有备注、还没分类”的条目补一次 AI。
-                val aiTargets = freshItems.filter {
-                    !it.splitRequested &&
-                        !it.note.isNullOrBlank() &&
-                        it.categoryName.isNullOrBlank() &&
-                        !CaptureTypeRules.isTransferLike(it.billType, it.subType) &&
-                        !it.isRefundCapture()
-                }
+                // 一键入账前兜底：只给“有备注、还没分类”的条目补一次 AI（口径同 classifyPendingWithAi）。
+                val aiTargets = BatchImportOrchestrator.selectAiClassifyTargets(freshItems)
                 if (aiTargets.isNotEmpty() && Prefs.getAiKey(this@PendingListActivity).isNotBlank()) {
                     val outcome = withContext(Dispatchers.IO) {
                         bridge.classifyNotes(
@@ -3638,17 +3583,16 @@ class PendingListActivity : Activity() {
                     }
                 }
 
-                val freshPlan = currentPlan(freshItems)
-                val freshReady = freshPlan.ready
-                val unlinkedRefunds = freshPlan.unlinkedRefunds
-                val allMissing = freshPlan.missingCategory
-                noNoteSkipped = allMissing.filter { it.note.isNullOrBlank() }
-                noteMissingForPrompt = allMissing.filter { !it.note.isNullOrBlank() }
-                val transfersIncompleteList = freshPlan.transfersIncomplete
-                val transfersReadyList = freshPlan.transfersReady
-                val possibleDuplicatesList = freshPlan.possibleDuplicates
-                val splitSkippedList = freshPlan.splits
-                val blockedList = freshPlan.blocked
+                val freshBuckets = BatchImportOrchestrator.splitSkipBuckets(currentPlan(freshItems))
+                val freshReady = freshBuckets.ready
+                val unlinkedRefunds = freshBuckets.unlinkedRefunds
+                noNoteSkipped = freshBuckets.noNoteSkipped
+                noteMissingForPrompt = freshBuckets.noteMissingForPrompt
+                val transfersIncompleteList = freshBuckets.transfersIncomplete
+                val transfersReadyList = freshBuckets.transfersReady
+                val possibleDuplicatesList = freshBuckets.possibleDuplicates
+                val splitSkippedList = freshBuckets.splits
+                val blockedList = freshBuckets.blocked
 
                 if (freshReady.isNotEmpty()) {
                     val bills = freshReady.map { item ->
@@ -3874,10 +3818,19 @@ class PendingListActivity : Activity() {
         blocked: List<PaymentCapture>,
         emptyAssetImportedCount: Int = 0,
     ) {
-        if (importedItems.isEmpty() && failedItems.isEmpty() &&
-            noNoteSkipped.isEmpty() && noteMissing.isEmpty() && unlinkedRefunds.isEmpty() &&
-            transfersIncomplete.isEmpty() && transfersReady.isEmpty() &&
-            possibleDuplicates.isEmpty() && splits.isEmpty() && blocked.isEmpty()
+        // 空态口径见 BatchImportOrchestrator.isEmptyResult；全空不弹面板只 Toast。
+        if (BatchImportOrchestrator.isEmptyResult(
+                importedCount = importedItems.size,
+                failedCount = failedItems.size,
+                noNoteSkippedCount = noNoteSkipped.size,
+                noteMissingCount = noteMissing.size,
+                unlinkedRefundsCount = unlinkedRefunds.size,
+                transfersIncompleteCount = transfersIncomplete.size,
+                transfersReadyCount = transfersReady.size,
+                possibleDuplicatesCount = possibleDuplicates.size,
+                splitsCount = splits.size,
+                blockedCount = blocked.size,
+            )
         ) {
             toast("没有可入账的账单")
             return
@@ -4063,8 +4016,7 @@ class PendingListActivity : Activity() {
 
     private fun ignore(item: PaymentCapture) {
         if (!statusUpdateInFlightIds.add(item.id)) return
-        splitDrafts.remove(item.id)
-        clearPersistedSplitDraft(item.id)
+        splitDraftStore.remove(item.id)
         scope.launch {
             try {
                 withContext(Dispatchers.IO) {
@@ -4167,8 +4119,7 @@ class PendingListActivity : Activity() {
             return
         }
         if (result.ok || result.duplicate) {
-            splitDrafts.remove(item.id)
-            clearPersistedSplitDraft(item.id)
+            splitDraftStore.remove(item.id)
             withContext(Dispatchers.IO) {
                 CaptureApp.from(this@PendingListActivity).repository
                     .updateStatus(item.id, CaptureStatus.RECORDED)
@@ -4365,7 +4316,8 @@ class PendingListActivity : Activity() {
                 return
             }
         }
-        if (refund && !asNormalIncome && (refundSourceBillId ?: 0L) <= 0L) {
+        // P0-4 未链退款拦截口径见 BatchImportOrchestrator（委托 RefundLinkController）。
+        if (BatchImportOrchestrator.shouldBlockUnlinkedRefundImport(corrected, asNormalIncome)) {
             toast("退款需先关联原消费账单")
             showRefundSourcePicker(corrected)
             return
@@ -4394,9 +4346,13 @@ class PendingListActivity : Activity() {
         }
         // 转为普通收入后按普通收入校验：分类必须有，不能靠 refund 绕过（备注无值可商户兜底）。
         // P1-4：有备注无分类先拦并弹分类器（不只 Toast），选完自动续入账；取消则停留在待记。
-        val effectiveRefund = refund && !asNormalIncome
-        if (!effectiveRefund && type in setOf(LocalBillType.TYPE_EXPENSE, LocalBillType.TYPE_INCOME) &&
-            corrected.categoryName.isNullOrBlank()
+        // 拦截口径见 BatchImportOrchestrator.isBlockedByMissingCategory（备注不能替代分类）。
+        if (BatchImportOrchestrator.isBlockedByMissingCategory(
+                type = type,
+                isRefund = refund,
+                asNormalIncome = asNormalIncome,
+                categoryName = corrected.categoryName,
+            )
         ) {
             toast("请先为该笔账单选择分类")
             showCategoryPicker(corrected, latestSnapshot?.accountingContext) { chosen ->

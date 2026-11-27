@@ -30,7 +30,6 @@ import com.taostudio.tapaccounting.data.repository.CategoryRepository
 import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -253,23 +252,9 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun loadSafeCategoryIcon(icon: String, imageView: ImageView) {
-        if (icon.isBlank()) {
-            imageView.setImageDrawable(null)
-            return
-        }
-        val file = File(icon)
-        if (file.exists()) {
-            Glide.with(this)
-                .load(file)
-                .diskCacheStrategy(DiskCacheStrategy.NONE)
-                .skipMemoryCache(true)
-                .into(imageView)
-        } else {
-            Glide.with(this)
-                .load(icon)
-                .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
-                .into(imageView)
-        }
+        // 口径统一见 CategoryIconGlide：分类图标（含本地裁剪图）允许内存缓存，
+        // 仅聊天原图/票据文件保留 NONE + 不进内存（那些调用点不走这里）。
+        CategoryIconGlide.loadCategoryIcon(Glide.with(this), icon, imageView)
     }
 
     private fun enterSortMode(sortParentId: Long?) {

@@ -1,18 +1,17 @@
 package com.taostudio.tapaccounting.ui.activity
 
 import android.graphics.Color
-import android.graphics.Rect
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.widget.NestedScrollView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -21,7 +20,6 @@ import com.taostudio.tapaccounting.TapApplication
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.logic.AccountingFormController
 import com.taostudio.tapaccounting.logic.RuleCorrectionCoordinator
-import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -46,16 +44,6 @@ class EditBillActivity : AppCompatActivity() {
     private fun showBottomSheet() {
         bottomSheet = BottomSheetDialog(this)
         val view = layoutInflater.inflate(R.layout.layout_floating_window, null)
-        val scrollHost = NestedScrollView(this).apply {
-            isFillViewport = false
-            addView(
-                view,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ),
-            )
-        }
 
         formController = AccountingFormController(
             ctx = this,
@@ -74,19 +62,18 @@ class EditBillActivity : AppCompatActivity() {
             loadBillData()
         }
 
-        view.findViewById<EditText?>(R.id.et_remark)?.setOnFocusChangeListener { remark, hasFocus ->
-            if (!hasFocus) return@setOnFocusChangeListener
-            scrollHost.postDelayed({
-                val extra = (remark.resources.displayMetrics.density * 64f).toInt()
-                remark.requestRectangleOnScreen(
-                    Rect(0, 0, remark.width, remark.height + extra),
-                    true,
-                )
-            }, 220L)
+        view.findViewById<View?>(R.id.scroll_form_fields)?.let { scrollFields ->
+            ViewCompat.setOnApplyWindowInsetsListener(scrollFields) { _, insets ->
+                if (insets.isVisible(WindowInsetsCompat.Type.ime()) && formController?.etFee?.hasFocus() == true) {
+                    formController?.scrollFocusedInputIntoView()
+                }
+                insets
+            }
         }
 
         bottomSheet?.setOnShowListener {
-            bottomSheet?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            // 备注输入由独立贴键盘输入栏承载，主卡片不随软键盘顶升，避免顶进状态栏与重影。
+            bottomSheet?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
             bottomSheet?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
                 sheet.setBackgroundColor(Color.TRANSPARENT)
                 BottomSheetBehavior.from(sheet).apply {
@@ -112,8 +99,7 @@ class EditBillActivity : AppCompatActivity() {
             finish()
         }
 
-        EdgeToEdgeInsets.applyBottomNavInsets(view)
-        bottomSheet?.setContentView(scrollHost)
+        bottomSheet?.setContentView(view)
         bottomSheet?.show()
     }
 

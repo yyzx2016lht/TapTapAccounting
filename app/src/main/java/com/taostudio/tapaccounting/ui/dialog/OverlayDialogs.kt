@@ -18,10 +18,9 @@ import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import com.bumptech.glide.Glide
-import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.taostudio.tapaccounting.CategoryIconGlide
 import com.taostudio.tapaccounting.CategoryNode
 import com.taostudio.tapaccounting.R
-import java.io.File
 
 /**
  * 对话框统一样式与调度入口。
@@ -60,23 +59,9 @@ object OverlayDialogs {
     }
 
     internal fun loadSafeCategoryIcon(ctx: Context, icon: String, imageView: ImageView) {
-        if (icon.isBlank()) {
-            imageView.setImageDrawable(null)
-            return
-        }
-        val file = File(icon)
-        if (file.exists()) {
-            Glide.with(ctx)
-                .load(file)
-                .diskCacheStrategy(DiskCacheStrategy.NONE)
-                .skipMemoryCache(true)
-                .into(imageView)
-        } else {
-            Glide.with(ctx)
-                .load(icon)
-                .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
-                .into(imageView)
-        }
+        // 口径统一见 CategoryIconGlide：分类图标（含本地裁剪图）允许内存缓存，
+        // 仅聊天原图/票据文件保留 NONE + 不进内存（那些调用点不走这里）。
+        CategoryIconGlide.loadCategoryIcon(Glide.with(ctx), icon, imageView)
     }
 
     private fun canUseOverlayWindow(ctx: Context): Boolean {

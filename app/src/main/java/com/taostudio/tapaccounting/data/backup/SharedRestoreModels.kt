@@ -4,23 +4,29 @@ import com.google.gson.JsonParser
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.data.local.entity.Book
 import com.taostudio.tapaccounting.data.local.entity.Budget
+import com.taostudio.tapaccounting.data.local.entity.DeletedBill
 import com.taostudio.tapaccounting.data.local.entity.SharedLedger
 import com.taostudio.tapaccounting.data.local.entity.SharedMember
+import com.taostudio.tapaccounting.data.local.entity.SyncedRemoteFile
 import com.taostudio.tapaccounting.data.local.entity.SyncOperation
 import com.taostudio.tapaccounting.data.local.entity.SyncQueue
+import com.taostudio.tapaccounting.data.repository.normalizeBudgetBookName
 import com.taostudio.tapaccounting.data.sync.SharedOperationCodec
 import com.taostudio.tapaccounting.data.sync.protocol.Operation
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Controls whether restored shared data becomes private data or reconnects to its remote ledger. */
+/** Controls whether restored shared data becomes private data, reconnects, or is skipped. */
 enum class SharedRestoreMode {
     /** Safe default: retain business data, but remove every shared marker and connection. */
     LOCAL_COPY,
 
-    /** Recreate the ledger descriptors, members, and pending local outbox. */
-    RECONNECT
+    /** Recreate the ledger descriptors, members, pending local outbox, and processed bundle list. */
+    RECONNECT,
+
+    /** Keep active shared ledgers untouched on this device and restore only non-shared local data. */
+    SKIP_ACTIVE_SHARED
 }
 
 /** Whether an encrypted backup can resume the same shared-member seats on another device. */
@@ -42,14 +48,14 @@ enum class SharedRestoreDecision {
     /** Nothing selected touches shared identity: run a plain local-copy restore, no prompt at all. */
     LOCAL_COPY,
 
-    /** The backup can resume the original member seat: let the user pick reconnect or local copy. */
+    /** The backup can resume the original member seat on a device with no active shared ledger. */
     ASK_SHARED_MODE,
 
     /** The backup carries shared identity but lacks members or credentials: local copy only. */
     ASK_INCOMPLETE_IDENTITY,
 
-    /** This device still owns an active shared ledger that the selection would overwrite. */
-    BLOCKED_BY_ACTIVE_LEDGER
+    /** This device still owns active shared ledgers: skip them and restore local books/modules only. */
+    SKIP_ACTIVE_SHARED
 }
 
 /**
@@ -58,22 +64,20 @@ enum class SharedRestoreDecision {
  * [writesSharedEntities] is the only selection fact that matters: it is true when the restore will
  * write bills or budgets, which are the only entity types the sync protocol can carry.
  *
- * [backupLedgersAlreadyOnDevice] is what makes a same-device reconnect legal. When every ledger in
- * the backup is still connected here, reconnecting only refreshes this device's own runtime state
- * ([BackupRepository.restoreSharedSnapshot] upserts by uuid), so the user does not have to leave the
- * shared ledger just to restore. When the backup carries a ledger this device does not have, the
- * restored bills would mix two ledgers and the restore is refused instead.
+ * Whenever this device already has an active shared ledger, restore MUST skip shared ledgers rather
+ * than overwriting them or triggering a same-device full sync against WebDAV. Reconnecting shared
+ * identity is reserved for a device that does not currently have active shared ledgers (e.g. a new
+ * phone or clean reinstall).
  */
 internal fun decideSharedRestore(
     writesSharedEntities: Boolean,
     backupReadiness: SharedRecoveryReadiness,
     deviceHasActiveLedger: Boolean,
-    backupLedgersAlreadyOnDevice: Boolean
+    @Suppress("UNUSED_PARAMETER") backupLedgersAlreadyOnDevice: Boolean = false
 ): SharedRestoreDecision = when {
     !writesSharedEntities -> SharedRestoreDecision.LOCAL_COPY
-    backupReadiness == SharedRecoveryReadiness.READY &&
-        (!deviceHasActiveLedger || backupLedgersAlreadyOnDevice) -> SharedRestoreDecision.ASK_SHARED_MODE
-    deviceHasActiveLedger -> SharedRestoreDecision.BLOCKED_BY_ACTIVE_LEDGER
+    deviceHasActiveLedger -> SharedRestoreDecision.SKIP_ACTIVE_SHARED
+    backupReadiness == SharedRecoveryReadiness.READY -> SharedRestoreDecision.ASK_SHARED_MODE
     backupReadiness == SharedRecoveryReadiness.INCOMPLETE -> SharedRestoreDecision.ASK_INCOMPLETE_IDENTITY
     else -> SharedRestoreDecision.LOCAL_COPY
 }
@@ -125,11 +129,19 @@ data class PendingSyncOperationBackup(
     val payloadJson: String?
 )
 
+/** Portable record of an immutable remote operation bundle already processed by a ledger. */
+data class SyncedRemoteFileBackup(
+    val ledgerUuid: String,
+    val remotePath: String,
+    val processedAt: Long
+)
+
 data class SharedRestoreData(
     val ledgers: List<SharedLedgerBackup> = emptyList(),
     val members: List<SharedMemberBackup> = emptyList(),
     val pendingQueue: List<PendingSyncQueueBackup> = emptyList(),
-    val pendingOperations: List<PendingSyncOperationBackup> = emptyList()
+    val pendingOperations: List<PendingSyncOperationBackup> = emptyList(),
+    val syncedRemoteFiles: List<SyncedRemoteFileBackup> = emptyList()
 )
 
 internal fun assessSharedRecoveryReadiness(
@@ -170,7 +182,8 @@ internal fun buildSharedRestoreData(
     ledgers: List<SharedLedger>,
     members: List<SharedMember>,
     queue: List<SyncQueue>,
-    pendingOperations: List<SyncOperation>
+    pendingOperations: List<SyncOperation>,
+    syncedRemoteFiles: List<SyncedRemoteFile> = emptyList()
 ): SharedRestoreData {
     val bookById = books.associateBy(Book::id)
     val ledgerById = ledgers.associateBy(SharedLedger::id)
@@ -245,11 +258,22 @@ internal fun buildSharedRestoreData(
         )
     }
 
+    val portableRemoteFiles = syncedRemoteFiles.mapNotNull { file ->
+        val ledger = ledgerById[file.ledgerId] ?: return@mapNotNull null
+        if (file.remotePath.isBlank()) return@mapNotNull null
+        SyncedRemoteFileBackup(
+            ledgerUuid = ledger.uuid,
+            remotePath = file.remotePath,
+            processedAt = file.processedAt
+        )
+    }
+
     return SharedRestoreData(
         ledgers = portableLedgers,
         members = portableMembers,
         pendingQueue = portableQueue,
-        pendingOperations = portableOperations
+        pendingOperations = portableOperations,
+        syncedRemoteFiles = portableRemoteFiles
     )
 }
 
@@ -271,6 +295,15 @@ internal fun sanitizeBudgetForRestore(budget: Budget, mode: SharedRestoreMode): 
         sharedDeviceId = null,
         memberBudgetAllocations = null
     )
+
+internal fun shouldSkipBillOnActiveSharedRestore(bill: Bill, skippedBookNames: Set<String>): Boolean =
+    bill.isShared || bill.bookName in skippedBookNames
+
+internal fun shouldSkipBudgetOnActiveSharedRestore(budget: Budget, skippedBookNames: Set<String>): Boolean =
+    budget.isShared || normalizeBudgetBookName(budget.bookName) in skippedBookNames
+
+internal fun shouldSkipDeletedBillOnActiveSharedRestore(deletedBill: DeletedBill, skippedBookNames: Set<String>): Boolean =
+    deletedBill.bookName in skippedBookNames
 
 /** Validate the complete reconnect snapshot before any table is changed. */
 internal fun validateSharedReconnect(
@@ -334,6 +367,11 @@ internal fun validateSharedReconnect(
             newDeviceId = newDeviceId
         )
     }
+
+    data.syncedRemoteFiles.forEach { file ->
+        require(file.ledgerUuid in ledgerByUuid) { "已同步远端文件记录缺少对应共享账本" }
+        require(file.remotePath.isNotBlank()) { "已同步远端文件路径无效" }
+    }
 }
 
 internal fun materializePendingOperation(
@@ -387,25 +425,23 @@ internal fun materializePendingOperation(
 }
 
 /**
- * Rejects a restore that would overwrite shared entities while this device still syncs them.
+ * Rejects a restore that would overwrite or reconnect shared entities while this device still syncs them.
  *
- * Only bills and budgets carry shared identity, so only those two can be blocked. Every other
+ * Only bills and budgets carry shared identity, so only those two are gated. Every other
  * module stays restorable: blocking a category-only restore forced users to leave their shared
  * ledger just to correct a local category list.
  *
- * Same-device reconnect is the exception. The backup ledgers are already connected here, and
- * [BackupRepository] upserts them by uuid instead of inserting a second copy. Stripping that path
- * made the restore dialog's only legal choice fail inside the transaction.
+ * When this device already has active shared ledgers and [writesSharedEntities] is true, only
+ * [SharedRestoreMode.SKIP_ACTIVE_SHARED] is allowed so existing shared ledgers, their bills and
+ * budgets, and sync state stay untouched while non-shared local books still restore.
  */
 internal fun requireSharedRestoreGuard(
     hasActiveSharedLedgers: Boolean,
     writesSharedEntities: Boolean,
-    sharedRestoreMode: SharedRestoreMode = SharedRestoreMode.LOCAL_COPY,
-    reconnectsExistingLedgers: Boolean = false
+    sharedRestoreMode: SharedRestoreMode = SharedRestoreMode.LOCAL_COPY
 ) {
-    val sameDeviceReconnect = sharedRestoreMode == SharedRestoreMode.RECONNECT && reconnectsExistingLedgers
-    require(!hasActiveSharedLedgers || !writesSharedEntities || sameDeviceReconnect) {
-        "本机有正在同步的共享账本，账单和预算不能直接覆盖或合并；请先退出共享账本，或只恢复分类、资产、规则等本地数据"
+    require(!hasActiveSharedLedgers || !writesSharedEntities || sharedRestoreMode == SharedRestoreMode.SKIP_ACTIVE_SHARED) {
+        "本机有正在同步的共享账本，账单和预算恢复必须跳过活跃共享账本"
     }
 }
 

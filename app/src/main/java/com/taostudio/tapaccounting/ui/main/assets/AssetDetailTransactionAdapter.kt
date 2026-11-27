@@ -10,6 +10,7 @@ import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.taostudio.tapaccounting.BillColors
@@ -142,10 +143,148 @@ internal class AssetDetailTransactionAdapter(
         }
     }
 
+    /**
+     * Diff 行：`rows` 元素 + 绑定时实际用到的全部外部状态。
+     * 内容比对包含：行数据（月头汇总/账单/分组）、选中与半选态、展开态（分组 ▴/▾）、
+     * 余额行文案、显示签名（多选模式/资产币种/余额表版本），保证局部刷新不丢数据。
+     */
+    private data class AssetRow(
+        val row: Any,
+        val selected: Boolean,
+        val partiallySelected: Boolean,
+        val expanded: Boolean,
+        val balanceLabel: String?,
+        val displaySig: String
+    )
+
+    private data class AssetFlags(val signature: String)
+
+    private fun currentAssetFlags(): AssetFlags {
+        val sig = listOf(
+            isMultiSelectMode,
+            currentAsset?.currency,
+            currentAsset?.name,
+            balanceAfterByBillId.hashCode(),
+            expandedGroupIds.hashCode()
+        ).joinToString("|")
+        return AssetFlags(sig)
+    }
+
+    private fun buildAssetRows(
+        source: List<Any>,
+        flags: AssetFlags,
+        selected: Set<Bill>
+    ): List<AssetRow> {
+        val selectedIds = selected.mapTo(hashSetOf()) { it.id }
+        return source.map { row ->
+            when (row) {
+                is AssetDetailActivity.BillRow -> AssetRow(
+                    row = row,
+                    selected = row.bill.id in selectedIds,
+                    partiallySelected = false,
+                    expanded = false,
+                    balanceLabel = balanceLabelFor(row.bill),
+                    displaySig = flags.signature
+                )
+                is AssetDetailActivity.GroupRow -> {
+                    val allSelected = row.bills.all { it.id in selectedIds }
+                    val anySelected = row.bills.any { it.id in selectedIds }
+                    AssetRow(
+                        row = row,
+                        selected = allSelected,
+                        partiallySelected = !allSelected && anySelected,
+                        expanded = row.groupId in expandedGroupIds,
+                        balanceLabel = groupBalanceLabelFor(row),
+                        displaySig = flags.signature
+                    )
+                }
+                is AssetDetailActivity.MonthHeaderRow -> {
+                    val headerPosition = source.indexOf(row)
+                    val (allSelected, partially) = if (headerPosition >= 0) {
+                        sectionSelectionState(headerPosition, source, selected)
+                    } else false to false
+                    AssetRow(
+                        row = row,
+                        selected = allSelected,
+                        partiallySelected = partially,
+                        expanded = false,
+                        balanceLabel = null,
+                        displaySig = flags.signature
+                    )
+                }
+                else -> AssetRow(
+                    row = row,
+                    selected = false,
+                    partiallySelected = false,
+                    expanded = false,
+                    balanceLabel = null,
+                    displaySig = flags.signature
+                )
+            }
+        }
+    }
+
+    private inner class AssetDiffCallback(
+        private val oldRows: List<AssetRow>,
+        private val newRows: List<AssetRow>
+    ) : DiffUtil.Callback() {
+        override fun getOldListSize(): Int = oldRows.size
+        override fun getNewListSize(): Int = newRows.size
+
+        override fun areItemsTheSame(oldPos: Int, newPos: Int): Boolean {
+            val old = oldRows[oldPos].row
+            val new = newRows[newPos].row
+            return when {
+                old is AssetDetailActivity.DetailActionHeaderRow &&
+                    new is AssetDetailActivity.DetailActionHeaderRow -> true
+                old is AssetDetailActivity.MonthHeaderRow &&
+                    new is AssetDetailActivity.MonthHeaderRow -> old.monthLabel == new.monthLabel
+                old is AssetDetailActivity.BillRow &&
+                    new is AssetDetailActivity.BillRow -> old.bill.id == new.bill.id
+                old is AssetDetailActivity.GroupRow &&
+                    new is AssetDetailActivity.GroupRow -> old.groupId == new.groupId
+                else -> false
+            }
+        }
+
+        override fun areContentsTheSame(oldPos: Int, newPos: Int): Boolean =
+            oldRows[oldPos] == newRows[newPos]
+
+        override fun getChangePayload(oldPos: Int, newPos: Int): Any? {
+            val old = oldRows[oldPos]
+            val new = newRows[newPos]
+            if (old.row != new.row || old.displaySig != new.displaySig ||
+                old.balanceLabel != new.balanceLabel || old.expanded != new.expanded
+            ) return null
+            if (old.selected != new.selected || old.partiallySelected != new.partiallySelected) {
+                return PAYLOAD_SELECTION_CHANGE
+            }
+            return null
+        }
+    }
+
     fun submitList(newList: List<Bill>) {
         preloadCategoryIconUrls(newList)
+        // Diff 基线：当前行 + 当前选中 + 当前显示签名。
+        val oldRows = buildAssetRows(rows, currentAssetFlags(), selectedBills.toSet())
+        val newBuilt = buildRowsFromBills(newList)
         rows.clear()
-        rows.add(AssetDetailActivity.DetailActionHeaderRow)
+        rows.addAll(newBuilt)
+        lastSubmittedBills = newList
+        val availableIds = getSelectableBills().map { it.id }.toSet()
+        selectedBills.removeAll { it.id !in availableIds }
+        if (getSelectableBills().isEmpty()) {
+            isMultiSelectMode = false
+        }
+        onSelectionChanged?.invoke(selectedBills.size)
+        // Diff 精准下发：分组展开/折叠、月头汇总变化都走局部更新，不再整表闪烁。
+        val newRows = buildAssetRows(rows, currentAssetFlags(), selectedBills.toSet())
+        DiffUtil.calculateDiff(AssetDiffCallback(oldRows, newRows)).dispatchUpdatesTo(this)
+    }
+
+    private fun buildRowsFromBills(newList: List<Bill>): List<Any> {
+        val built = mutableListOf<Any>()
+        built.add(AssetDetailActivity.DetailActionHeaderRow)
         if (newList.isNotEmpty()) {
             val sorted = newList.sortedWith(compareByDescending<Bill> { it.time }.thenByDescending { it.id })
             val grouped = sorted.groupBy { monthKeyFormat.format(Date(it.time)) }
@@ -161,28 +300,21 @@ internal class AssetDetailTransactionAdapter(
                 }
 
                 val monthLabel = formatMonthHeaderLabel(Date(monthBills.first().time))
-                rows.add(AssetDetailActivity.MonthHeaderRow(monthLabel, monthlyInflow, monthlyOutflow))
+                built.add(AssetDetailActivity.MonthHeaderRow(monthLabel, monthlyInflow, monthlyOutflow))
                 PaymentGroups.arrange(monthBills).forEach { item ->
                     when (item) {
-                        is PaymentGroups.Item.Single -> rows.add(AssetDetailActivity.BillRow(item.bill))
+                        is PaymentGroups.Item.Single -> built.add(AssetDetailActivity.BillRow(item.bill))
                         is PaymentGroups.Item.Group -> {
-                            rows.add(AssetDetailActivity.GroupRow(item.groupId, item.bills))
+                            built.add(AssetDetailActivity.GroupRow(item.groupId, item.bills))
                             if (item.groupId in expandedGroupIds) {
-                                item.bills.forEach { rows.add(AssetDetailActivity.BillRow(it, inGroup = true)) }
+                                item.bills.forEach { built.add(AssetDetailActivity.BillRow(it, inGroup = true)) }
                             }
                         }
                     }
                 }
             }
         }
-        lastSubmittedBills = newList
-        val availableIds = getSelectableBills().map { it.id }.toSet()
-        selectedBills.removeAll { it.id !in availableIds }
-        if (getSelectableBills().isEmpty()) {
-            isMultiSelectMode = false
-        }
-        onSelectionChanged?.invoke(selectedBills.size)
-        notifyDataSetChanged()
+        return built
     }
 
     private fun formatMonthHeaderLabel(monthDate: Date): String {
@@ -256,19 +388,72 @@ internal class AssetDetailTransactionAdapter(
         notifyItemRangeChanged(0, itemCount, PAYLOAD_MODE_CHANGE)
     }
 
-    private fun selectableBillsForSection(headerPosition: Int): List<Bill> {
+    /** 与 [BillViewHolder.updateBalanceAfter] 同口径：退款状态 + 余额行文案，供 Diff 内容比对。 */
+    private fun balanceLabelFor(bill: Bill): String? {
+        val asset = currentAsset
+        val refundStatus = refundStatusText(bill)
+        val balanceLabel = if (
+            asset != null && AssetBillBalanceDisplay.shouldShowBalanceForBill(
+                asset,
+                bill.time,
+                allAssetBills,
+                assetId,
+                asset.name
+            )
+        ) {
+            balanceAfterByBillId[bill.id]?.let { balanceAfter ->
+                AssetBillBalanceHistory.formatBalanceAfterLabel(balanceAfter, asset.currency)
+            }
+        } else {
+            null
+        }
+        val labels = listOfNotNull(refundStatus, balanceLabel)
+        return labels.joinToString(" · ").ifEmpty { null }
+    }
+
+    /** 与 [GroupViewHolder.updateBalanceAfter] 同口径：组内最晚入账那条之后的余额。 */
+    private fun groupBalanceLabelFor(row: AssetDetailActivity.GroupRow): String? {
+        val asset = currentAsset
+        val latest = row.bills.firstOrNull() ?: return null
+        return if (
+            asset != null && AssetBillBalanceDisplay.shouldShowBalanceForBill(
+                asset,
+                latest.time,
+                allAssetBills,
+                assetId,
+                asset.name
+            )
+        ) {
+            balanceAfterByBillId[latest.id]?.let {
+                AssetBillBalanceHistory.formatBalanceAfterLabel(it, asset.currency)
+            }
+        } else {
+            null
+        }
+    }
+
+    private fun selectableBillsForSection(
+        headerPosition: Int,
+        source: List<Any> = rows,
+        selected: Set<Bill> = selectedBills
+    ): List<Bill> {
         return billsInRows(
-            rows.asSequence()
+            source.asSequence()
                 .drop(headerPosition + 1)
                 .takeWhile { it !is AssetDetailActivity.MonthHeaderRow }
                 .asIterable()
         )
     }
 
-    private fun sectionSelectionState(headerPosition: Int): Pair<Boolean, Boolean> {
-        val bills = selectableBillsForSection(headerPosition)
+    private fun sectionSelectionState(
+        headerPosition: Int,
+        source: List<Any> = rows,
+        selected: Set<Bill> = selectedBills
+    ): Pair<Boolean, Boolean> {
+        val bills = selectableBillsForSection(headerPosition, source, selected)
         if (bills.isEmpty()) return false to false
-        val selectedCount = bills.count { selectedBills.contains(it) }
+        val selectedIds = selected.mapTo(hashSetOf()) { it.id }
+        val selectedCount = bills.count { it.id in selectedIds }
         return (selectedCount == bills.size) to (selectedCount in 1 until bills.size)
     }
 
@@ -276,9 +461,11 @@ internal class AssetDetailTransactionAdapter(
         val bills = selectableBillsForSection(headerPosition)
         if (bills.isEmpty()) return
         if (checked) {
-            selectedBills.addAll(bills)
+            val existingIds = selectedBills.mapTo(hashSetOf()) { it.id }
+            bills.filter { it.id !in existingIds }.forEach { selectedBills.add(it) }
         } else {
-            selectedBills.removeAll(bills.toSet())
+            val removeIds = bills.mapTo(hashSetOf()) { it.id }
+            selectedBills.removeAll { it.id in removeIds }
         }
         isMultiSelectMode = true
         onSelectionChanged?.invoke(selectedBills.size)
@@ -522,40 +709,23 @@ internal class AssetDetailTransactionAdapter(
                 animate = animate,
                 isModeActive = { isMultiSelectMode }
             )
-            cbSelect.isChecked = selectedBills.contains(bill)
+            cbSelect.isChecked = selectedBills.any { it.id == bill.id }
         }
 
         fun updateSelection(bill: Bill) {
-            cbSelect.isChecked = selectedBills.contains(bill)
+            cbSelect.isChecked = selectedBills.any { it.id == bill.id }
         }
 
         /** 回收时清理勾选框宽度/透明度等动画残留，避免复用给其他位置时带着半途状态。 */
         fun resetRowMotion() = RowModeMotion.reset(itemView, cbSelect)
 
         fun updateBalanceAfter(bill: Bill) {
-            val asset = currentAsset
-            val refundStatus = refundStatusText(bill)
-            val balanceLabel = if (
-                asset != null && AssetBillBalanceDisplay.shouldShowBalanceForBill(
-                    asset,
-                    bill.time,
-                    allAssetBills,
-                    assetId,
-                    asset.name
-                )
-            ) {
-                balanceAfterByBillId[bill.id]?.let { balanceAfter ->
-                    AssetBillBalanceHistory.formatBalanceAfterLabel(balanceAfter, asset.currency)
-                }
-            } else {
-                null
-            }
-            val labels = listOfNotNull(refundStatus, balanceLabel)
-            if (labels.isEmpty()) {
+            val label = balanceLabelFor(bill)
+            if (label == null) {
                 tvAsset.visibility = View.GONE
                 return
             }
-            tvAsset.text = labels.joinToString(" · ")
+            tvAsset.text = label
             tvAsset.visibility = View.VISIBLE
         }
 
@@ -720,8 +890,9 @@ internal class AssetDetailTransactionAdapter(
 
             itemView.setOnClickListener {
                 if (isMultiSelectMode) {
-                    if (selectedBills.contains(bill)) {
-                        selectedBills.remove(bill)
+                    val existing = selectedBills.firstOrNull { it.id == bill.id }
+                    if (existing != null) {
+                        selectedBills.remove(existing)
                     } else {
                         selectedBills.add(bill)
                     }
@@ -745,7 +916,8 @@ internal class AssetDetailTransactionAdapter(
             notifyItemRangeChanged(0, itemCount, PAYLOAD_MODE_CHANGE)
             onSelectionChanged?.invoke(selectedBills.size)
         } else {
-            selectedBills.addAll(bills)
+            val existingIds = selectedBills.mapTo(hashSetOf()) { it.id }
+            bills.filter { it.id !in existingIds }.forEach { selectedBills.add(it) }
             notifySelectionChanged()
         }
     }
@@ -766,28 +938,13 @@ internal class AssetDetailTransactionAdapter(
                 animate = animate,
                 isModeActive = { isMultiSelectMode }
             )
-            cbSelect.isChecked = row.bills.all { selectedBills.contains(it) }
+            val selectedIds = selectedBills.mapTo(hashSetOf()) { it.id }
+            cbSelect.isChecked = row.bills.all { it.id in selectedIds }
         }
 
         /** 对账看的是这一笔扣款后的余额，即组内最晚入账那一条之后的余额。 */
         fun updateBalanceAfter(row: AssetDetailActivity.GroupRow) {
-            val asset = currentAsset
-            val latest = row.bills.first()
-            val label = if (
-                asset != null && AssetBillBalanceDisplay.shouldShowBalanceForBill(
-                    asset,
-                    latest.time,
-                    allAssetBills,
-                    assetId,
-                    asset.name
-                )
-            ) {
-                balanceAfterByBillId[latest.id]?.let {
-                    AssetBillBalanceHistory.formatBalanceAfterLabel(it, asset.currency)
-                }
-            } else {
-                null
-            }
+            val label = groupBalanceLabelFor(row)
             tvAsset.text = label.orEmpty()
             tvAsset.visibility = if (label == null) View.GONE else View.VISIBLE
         }
@@ -849,10 +1006,12 @@ internal class AssetDetailTransactionAdapter(
 
             itemView.setOnClickListener {
                 if (isMultiSelectMode) {
-                    if (row.bills.all { selectedBills.contains(it) }) {
-                        selectedBills.removeAll(row.bills.toSet())
+                    val selectedIds = selectedBills.mapTo(hashSetOf()) { it.id }
+                    if (row.bills.all { it.id in selectedIds }) {
+                        selectedBills.removeAll { it.id in row.bills.mapTo(hashSetOf()) { b -> b.id } }
                     } else {
-                        selectedBills.addAll(row.bills)
+                        val existing = selectedBills.mapTo(hashSetOf()) { it.id }
+                        row.bills.filter { it.id !in existing }.forEach { selectedBills.add(it) }
                     }
                     notifySelectionChanged()
                 } else {

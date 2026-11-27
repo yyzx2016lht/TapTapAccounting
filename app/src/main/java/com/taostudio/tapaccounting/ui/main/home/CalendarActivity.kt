@@ -516,9 +516,10 @@ class CalendarActivity : AppCompatActivity() {
         return max(base, bill.amount)
     }
 
+    /** 金额统一出口：经 [AmountFormatHelper.formatMoney]，负号一律在币种符号前（如 `-¥11.00`）。 */
     private fun formatMoney(amount: Double, currency: String = "CNY"): String {
         val symbol = CurrencyManager.getSymbol(currency)
-        return "$symbol${String.format(Locale.getDefault(), "%.2f", amount)}"
+        return AmountFormatHelper.formatMoney(amount, symbol)
     }
 
     private val billDetailSheetController by lazy(LazyThreadSafetyMode.NONE) {

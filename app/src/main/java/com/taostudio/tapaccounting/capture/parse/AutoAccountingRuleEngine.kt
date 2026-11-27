@@ -18,8 +18,8 @@ import kotlin.math.roundToLong
 /**
  * 原样执行 AutoAccounting 云端规则（QuickJS）。
  *
- * 规则在插件进程里跑；hook 进程只投递原始 JSON，不加载本类。
- * 规则内容来自 `assets/autoaccounting_rules.json`（GPL/第三方云端内容，仅个人使用）。
+ * 规则在主应用进程里跑；hook 进程只投递原始 JSON，不加载本类。
+ * 规则内容来自 `assets/autoaccounting_rules.json`（随包内置的 AutoAccounting 规则）。
  *
  * 设计取舍：
  * - 每次 parse() 建一个 JSRuntime/JSContext，同一个 context 里依次跑候选规则；

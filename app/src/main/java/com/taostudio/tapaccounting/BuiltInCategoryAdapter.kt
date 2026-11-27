@@ -1,12 +1,13 @@
 package com.taostudio.tapaccounting
 
-import android.graphics.Color
 import android.graphics.PorterDuff
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 
@@ -22,8 +23,24 @@ class BuiltInCategoryAdapter(
     private val multiSelection = BuiltInCategorySelection()
 
     fun updateList(newItems: List<BuiltInCategory>) {
+        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize(): Int = items.size
+            override fun getNewListSize(): Int = newItems.size
+            override fun areItemsTheSame(oldPos: Int, newPos: Int): Boolean {
+                val a = items[oldPos]
+                val b = newItems[newPos]
+                return a.name == b.name && a.icon == b.icon
+            }
+            override fun areContentsTheSame(oldPos: Int, newPos: Int): Boolean {
+                val a = items[oldPos]
+                val b = newItems[newPos]
+                val selectedA = if (isMultiSelect) multiSelection.isSelected(a) else a.icon == selectedIconUrl
+                val selectedB = if (isMultiSelect) multiSelection.isSelected(b) else b.icon == selectedIconUrl
+                return a == b && selectedA == selectedB
+            }
+        })
         items = newItems
-        notifyDataSetChanged()
+        diff.dispatchUpdatesTo(this)
     }
 
     fun setSelectedIcon(iconUrl: String?) {
@@ -60,7 +77,7 @@ class BuiltInCategoryAdapter(
         val item = items[position]
         holder.tv.text = item.name
         Glide.with(holder.itemView)
-            .load(CategoryIcons.fallback(item.icon, item.name))
+            .load(CategoryIcons.resolveDisplayIcon(holder.itemView.context, item.icon, item.name))
             .into(holder.iv)
 
         val isSelected = if (isMultiSelect) {
@@ -68,17 +85,18 @@ class BuiltInCategoryAdapter(
         } else {
             item.icon == selectedIconUrl
         }
+        val ctx = holder.itemView.context
         if (isSelected) {
-            val brandColor = androidx.core.content.ContextCompat.getColor(holder.itemView.context, R.color.brand_primary)
-            holder.container.setBackgroundColor(Color.TRANSPARENT)
+            val brandColor = ContextCompat.getColor(ctx, R.color.brand_primary)
+            holder.container.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             holder.iconWrap.setBackgroundResource(R.drawable.bg_category_icon_dot_selected)
             holder.iv.setColorFilter(brandColor, PorterDuff.Mode.SRC_IN)
             holder.tv.setTextColor(brandColor)
         } else {
-            holder.container.setBackgroundColor(Color.TRANSPARENT)
+            holder.container.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             holder.iconWrap.background = null
-            holder.iv.setColorFilter(Color.parseColor("#7D8796"), PorterDuff.Mode.SRC_IN)
-            holder.tv.setTextColor(Color.parseColor("#6E7A8C"))
+            holder.iv.setColorFilter(ContextCompat.getColor(ctx, R.color.text_secondary), PorterDuff.Mode.SRC_IN)
+            holder.tv.setTextColor(ContextCompat.getColor(ctx, R.color.text_tertiary))
         }
 
         holder.itemView.setOnClickListener {
@@ -113,4 +131,3 @@ class BuiltInCategoryAdapter(
         }
     }
 }
-

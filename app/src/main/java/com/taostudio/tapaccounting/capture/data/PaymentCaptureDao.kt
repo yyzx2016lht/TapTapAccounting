@@ -56,6 +56,21 @@ interface PaymentCaptureDao {
     @Query("UPDATE payment_captures SET toAssetName = :toAssetName, updatedAt = :updatedAt WHERE id = :id")
     suspend fun updateToAssetName(id: String, toAssetName: String?, updatedAt: Long): Int
 
+    /** 把待记转账里还没解析的原始转入键（如 OPPO/一加钱包）统一换成真实资产名。 */
+    @Query(
+        "UPDATE payment_captures SET toAssetName = :newName, updatedAt = :updatedAt " +
+            "WHERE toAssetName = :oldName AND status = 'PENDING'"
+    )
+    suspend fun resolvePendingToAssetName(oldName: String, newName: String, updatedAt: Long): Int
+
+    /** 资产改名后，历史/待记里的转出资产名跟着走。 */
+    @Query("UPDATE payment_captures SET assetName = :newName, updatedAt = :updatedAt WHERE assetName = :oldName")
+    suspend fun renameAssetName(oldName: String, newName: String, updatedAt: Long): Int
+
+    /** 资产改名后，历史/待记里的转入资产名跟着走。 */
+    @Query("UPDATE payment_captures SET toAssetName = :newName, updatedAt = :updatedAt WHERE toAssetName = :oldName")
+    suspend fun renameToAssetName(oldName: String, newName: String, updatedAt: Long): Int
+
     @Query(
         "UPDATE payment_captures SET refundSourceBillId = :billId, needsRefundLink = :needsLink, " +
             "updatedAt = :updatedAt WHERE id = :id"

@@ -20,10 +20,10 @@ class SharedSyncGate {
 object SharedSyncPolicy {
     /** 后台完整远端轮询间隔；本地待上传内容不受此间隔影响。 */
     const val BACKGROUND_QUIET_PERIOD_MS = 5 * 60_000L
-    const val SERVER_BUSY_COOLDOWN_MS = 30_000L
-    const val RATE_LIMIT_COOLDOWN_MS = 60_000L
-    private const val MIN_COOLDOWN_MS = 5_000L
-    private const val MAX_COOLDOWN_MS = 5 * 60_000L
+    const val SERVER_BUSY_COOLDOWN_MS = 15 * 60_000L
+    const val RATE_LIMIT_COOLDOWN_MS = 20 * 60_000L
+    const val MIN_COOLDOWN_MS = 5_000L
+    const val MAX_COOLDOWN_MS = 30 * 60_000L
 
     enum class BackgroundMode { SKIP, UPLOAD_ONLY, FULL }
 

@@ -1004,6 +1004,7 @@ internal class BubbleCardUi(
                             if (picked.isEmpty()) {
                                 repository.updateToAssetName(latest.id, null)
                             } else {
+                                repository.rememberToAssetMapping(app, latest.toAssetName, picked)
                                 repository.updateToAssetName(latest.id, picked)
                             }
                             if (picked.isNotEmpty() && BubbleRecordPolicy.isTransfer(latest)) {

@@ -71,6 +71,22 @@ internal object DataFilter {
     private val WALLET_CONSUME_PATTERN =
         Regex("""本次消费(?:金额)?\s*[：:]?\s*([0-9]+(?:\.[0-9]{1,2})?)\s*元""")
 
+    /**
+     * OPPO / 一加钱包（com.finshell.wallet）交通卡“充值成功”通知的金额。
+     *
+     * 通知历史里长这样：
+     *   充值成功 / 本次充值：50.00 元，当前余额：60.40 元
+     *
+     * 充值不是消费：调用方按“转账（转入卡资产）”投递，付款账户由同金额的支出补齐。
+     */
+    fun parseWalletRechargeCents(text: String?): Long? {
+        val match = WALLET_RECHARGE_PATTERN.find(text.orEmpty()) ?: return null
+        return yuanToCents(match.groupValues[1])
+    }
+
+    private val WALLET_RECHARGE_PATTERN =
+        Regex("""本次充值(?:金额)?\s*[：:]?\s*([0-9]+(?:\.[0-9]{1,2})?)\s*元""")
+
     private fun yuanToCents(value: String): Long? {
         val parts = value.trim().split('.')
         val yuan = parts.getOrNull(0)?.toLongOrNull() ?: return null

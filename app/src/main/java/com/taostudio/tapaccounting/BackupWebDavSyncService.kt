@@ -4,7 +4,6 @@ import android.content.Context
 import android.util.Log
 import android.view.View
 import android.widget.EditText
-import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
@@ -38,12 +37,20 @@ internal class BackupWebDavSyncService(
 ) {
     private val appContext: Context = activity.applicationContext
 
+    private var selectedIntervalHours: Int = 12
+    private var selectedAutoMode: String = "lite"
+
     fun setupAutoBackupUi() {
+        val rowToggle = activity.findViewById<View>(R.id.row_auto_backup_toggle)
+        val rowAutoCloud = activity.findViewById<View>(R.id.row_auto_cloud_sync)
         val switchEnabled = activity.findViewById<SwitchMaterial>(R.id.switch_auto_backup)
         val switchCloud = activity.findViewById<SwitchMaterial>(R.id.switch_auto_cloud)
         val groupOptions = activity.findViewById<View>(R.id.group_auto_backup_options)
-        val rgInterval = activity.findViewById<RadioGroup>(R.id.rg_auto_backup_interval)
-        val rgMode = activity.findViewById<RadioGroup>(R.id.rg_auto_backup_mode)
+        val segInterval6h = activity.findViewById<TextView>(R.id.seg_interval_6h)
+        val segInterval12h = activity.findViewById<TextView>(R.id.seg_interval_12h)
+        val segInterval24h = activity.findViewById<TextView>(R.id.seg_interval_24h)
+        val segModeLite = activity.findViewById<TextView>(R.id.seg_auto_mode_lite)
+        val segModeFull = activity.findViewById<TextView>(R.id.seg_auto_mode_full)
 
         // Load saved settings
         val enabled = AutoBackupWorker.isEnabled(appContext)
@@ -51,16 +58,52 @@ internal class BackupWebDavSyncService(
         val cloudEnabled = AutoBackupWorker.isCloudEnabled(appContext)
         val mode = AutoBackupWorker.getBackupMode(appContext)
 
+        selectedIntervalHours = when (intervalHours) {
+            6 -> 6
+            24 -> 24
+            else -> 12
+        }
+        selectedAutoMode = if (mode == "full") "full" else "lite"
+
         switchEnabled.isChecked = enabled
         switchCloud.isChecked = cloudEnabled
         groupOptions.visibility = if (enabled) View.VISIBLE else View.GONE
 
-        when (intervalHours) {
-            6 -> rgInterval.check(R.id.rb_interval_6h)
-            24 -> rgInterval.check(R.id.rb_interval_24h)
-            else -> rgInterval.check(R.id.rb_interval_12h)
+        fun renderIntervalSegments() {
+            applySegmentedPillStyle(segInterval6h, selectedIntervalHours == 6)
+            applySegmentedPillStyle(segInterval12h, selectedIntervalHours == 12)
+            applySegmentedPillStyle(segInterval24h, selectedIntervalHours == 24)
         }
-        rgMode.check(if (mode == "full") R.id.rb_auto_mode_full else R.id.rb_auto_mode_lite)
+
+        fun renderModeSegments() {
+            applySegmentedPillStyle(segModeLite, selectedAutoMode != "full")
+            applySegmentedPillStyle(segModeFull, selectedAutoMode == "full")
+        }
+
+        renderIntervalSegments()
+        renderModeSegments()
+
+        listOf(6 to segInterval6h, 12 to segInterval12h, 24 to segInterval24h).forEach { (hours, view) ->
+            view.setOnClickListener {
+                if (selectedIntervalHours != hours) {
+                    selectedIntervalHours = hours
+                    renderIntervalSegments()
+                    saveAutoBackupSettings()
+                }
+            }
+        }
+        listOf("lite" to segModeLite, "full" to segModeFull).forEach { (targetMode, view) ->
+            view.setOnClickListener {
+                if (selectedAutoMode != targetMode) {
+                    selectedAutoMode = targetMode
+                    renderModeSegments()
+                    saveAutoBackupSettings()
+                }
+            }
+        }
+
+        rowToggle.setOnClickListener { switchEnabled.performClick() }
+        rowAutoCloud.setOnClickListener { switchCloud.performClick() }
 
         switchEnabled.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked && !hasUsableBackupPasswordKey(appContext)) {
@@ -72,8 +115,6 @@ internal class BackupWebDavSyncService(
             saveAutoBackupSettings()
         }
         switchCloud.setOnCheckedChangeListener { _, _ -> saveAutoBackupSettings() }
-        rgInterval.setOnCheckedChangeListener { _, _ -> saveAutoBackupSettings() }
-        rgMode.setOnCheckedChangeListener { _, _ -> saveAutoBackupSettings() }
 
         updateAutoBackupStatus()
     }
@@ -81,16 +122,13 @@ internal class BackupWebDavSyncService(
     fun saveAutoBackupSettings() {
         val enabled = activity.findViewById<SwitchMaterial>(R.id.switch_auto_backup).isChecked
         val cloudEnabled = activity.findViewById<SwitchMaterial>(R.id.switch_auto_cloud).isChecked
-        val intervalHours = when (activity.findViewById<RadioGroup>(R.id.rg_auto_backup_interval).checkedRadioButtonId) {
-            R.id.rb_interval_6h -> 6
-            R.id.rb_interval_24h -> 24
-            else -> 12
-        }
-        val mode = when (activity.findViewById<RadioGroup>(R.id.rg_auto_backup_mode).checkedRadioButtonId) {
-            R.id.rb_auto_mode_full -> "full"
-            else -> "lite"
-        }
-        AutoBackupWorker.saveSettings(appContext, enabled, intervalHours, cloudEnabled, mode)
+        AutoBackupWorker.saveSettings(
+            appContext,
+            enabled,
+            selectedIntervalHours,
+            cloudEnabled,
+            selectedAutoMode
+        )
         updateAutoBackupStatus()
     }
 
@@ -160,7 +198,7 @@ internal class BackupWebDavSyncService(
             val config = readCloudConfigOrToast() ?: return@setOnClickListener
             performCloudDownload(config)
         }
-        activity.findViewById<MaterialButton>(R.id.btn_show_cleanup_policy).setOnClickListener {
+        activity.findViewById<View>(R.id.btn_show_cleanup_policy).setOnClickListener {
             val dialog = AlertDialog.Builder(activity)
                 .setTitle(R.string.cloud_retention_title)
                 .setMessage(activity.getString(R.string.backup_retain_policy_desc))

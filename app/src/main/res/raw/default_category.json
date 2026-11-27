@@ -2,15 +2,27 @@
   "支出": [
     {
       "name": "餐饮",
-      "icon": "http://res3.qianjiapp.com/cateic_yinshi.png"
+      "icon": "https://local.tabler.icons/tabler_dining.png"
     },
     {
       "name": "买菜",
-      "icon": "http://res3.qianjiapp.com/cate_shucai.png"
+      "icon": "https://local.tabler.icons/tabler_grocery.png"
     },
     {
       "name": "水果",
       "icon": "http://res3.qianjiapp.com/cate_shuiguo.png"
+    },
+    {
+      "name": "零食",
+      "icon": "http://res3.qianjiapp.com/cateic_lingshi.png"
+    },
+    {
+      "name": "咖啡",
+      "icon": "http://res3.qianjiapp.com/cate_ruixing.png"
+    },
+    {
+      "name": "奶茶",
+      "icon": "https://local.tabler.icons/tabler_bubble_tea.png"
     },
     {
       "name": "交通",
@@ -18,43 +30,47 @@
     },
     {
       "name": "住房",
-      "icon": "http://res3.qianjiapp.com/ic_cate2_zujin.png"
+      "icon": "https://local.tabler.icons/tabler_housing.png"
     },
     {
-      "name": "居家",
-      "icon": "http://res3.qianjiapp.com/ic_cate2_shuidianmei.png"
+      "name": "房租",
+      "icon": "https://local.tabler.icons/tabler_rent_house.png"
     },
     {
       "name": "水电",
-      "icon": "http://res3.qianjiapp.com/cateic_shuifei.png.png"
-    },
-    {
-      "name": "网费",
-      "icon": "http://res3.qianjiapp.com/cateic_wangluo.png"
+      "icon": "https://local.tabler.icons/tabler_utilities.png"
     },
     {
       "name": "日用",
-      "icon": "http://res3.qianjiapp.com/cateic_riyongpin.png"
+      "icon": "https://local.tabler.icons/tabler_daily_use.png"
     },
     {
-      "name": "服饰鞋包",
-      "icon": "http://res3.qianjiapp.com/cateic_yifu.png"
+      "name": "服饰",
+      "icon": "http://res3.qianjiapp.com/cateic_fushi.png"
+    },
+    {
+      "name": "美妆",
+      "icon": "http://res3.qianjiapp.com/cateic_meizhuang.png"
     },
     {
       "name": "数码",
       "icon": "http://res3.qianjiapp.com/cateic_shuma.png"
     },
     {
+      "name": "手机",
+      "icon": "http://res3.qianjiapp.com/cate_phone.png"
+    },
+    {
       "name": "医疗",
       "icon": "http://res3.qianjiapp.com/cateic_yiliao.png"
     },
     {
-      "name": "学习",
-      "icon": "http://res3.qianjiapp.com/cateic_xuexi.png"
+      "name": "药品",
+      "icon": "http://res3.qianjiapp.com/ic_cate2_yaoping.png"
     },
     {
-      "name": "育儿",
-      "icon": "http://res3.qianjiapp.com/cateic_pengyou.png"
+      "name": "学习",
+      "icon": "https://local.tabler.icons/tabler_reading.png"
     },
     {
       "name": "宠物",
@@ -62,51 +78,47 @@
     },
     {
       "name": "娱乐",
-      "icon": "http://res3.qianjiapp.com/cateic_yule.png"
+      "icon": "https://local.tabler.icons/tabler_cocktail.png"
+    },
+    {
+      "name": "电影",
+      "icon": "http://res3.qianjiapp.com/ic_cate2_dianying.png"
     },
     {
       "name": "运动",
       "icon": "http://res3.qianjiapp.com/cateic_yundong.png"
     },
     {
-      "name": "旅行",
-      "icon": "http://res3.qianjiapp.com/cateic_lvxing.png"
+      "name": "健身",
+      "icon": "https://local.tabler.icons/tabler_jianshen.png"
     },
     {
       "name": "人情",
-      "icon": "http://res3.qianjiapp.com/cateic_renqing.png"
+      "icon": "https://local.tabler.icons/tabler_wedding_gift.png"
     },
     {
-      "name": "捐赠",
-      "icon": "http://res3.qianjiapp.com/ic_cate2_juanzeng.png"
+      "name": "红包",
+      "icon": "https://local.tabler.icons/tabler_send_red_packet.png"
     },
     {
       "name": "保险",
       "icon": "http://res3.qianjiapp.com/ic_cate2_baoxian.png"
     },
     {
-      "name": "税费",
-      "icon": "http://res3.qianjiapp.com/cate_guanshui.png"
-    },
-    {
       "name": "养车",
-      "icon": "http://res3.qianjiapp.com/ic_cate2_qichebaoxian.png"
+      "icon": "https://local.tabler.icons/tabler_car_care.png"
     },
     {
-      "name": "美妆",
-      "icon": "http://res3.qianjiapp.com/cateic_meizhuang.png"
-    },
-    {
-      "name": "零食",
-      "icon": "http://res3.qianjiapp.com/cateic_lingshi.png"
+      "name": "洗车",
+      "icon": "https://local.tabler.icons/tabler_car_wash.png"
     },
     {
       "name": "办公",
-      "icon": "http://res3.qianjiapp.com/cateic_gongzuo.png"
+      "icon": "https://local.tabler.icons/tabler_office.png"
     },
     {
       "name": "维修",
-      "icon": "http://res3.qianjiapp.com/cate_tool.png"
+      "icon": "https://local.tabler.icons/tabler_repair.png"
     },
     {
       "name": "会员",
@@ -115,56 +127,80 @@
     {
       "name": "其他",
       "icon": "http://res3.qianjiapp.com/cateic_other.png"
+    },
+    {
+      "name": "出行",
+      "icon": "https://local.tabler.icons/tabler_transit.png"
+    },
+    {
+      "name": "网络",
+      "icon": "https://local.tabler.icons/tabler_internet_fee.png"
+    },
+    {
+      "name": "儿童",
+      "icon": "https://local.tabler.icons/tabler_parenting.png"
+    },
+    {
+      "name": "酒店",
+      "icon": "http://res3.qianjiapp.com/cateic3_jiudian.png"
+    },
+    {
+      "name": "关税",
+      "icon": "https://local.tabler.icons/tabler_taxes.png"
     }
   ],
   "收入": [
     {
       "name": "工资",
-      "icon": "http://res3.qianjiapp.com/cateic_gongzi.png"
+      "icon": "http://res3.qianjiapp.com/ic_cate2_gongzi.png"
     },
     {
       "name": "奖金",
       "icon": "http://res3.qianjiapp.com/ic_cate2_jiangjin.png"
     },
     {
-      "name": "兼职",
-      "icon": "http://res3.qianjiapp.com/cateic_gongzuo.png"
+      "name": "提成",
+      "icon": "https://local.tabler.icons/tabler_income_tax.png"
     },
     {
-      "name": "经营",
-      "icon": "http://res3.qianjiapp.com/cateic_other.png"
-    },
-    {
-      "name": "投资",
-      "icon": "http://res3.qianjiapp.com/cateic_licai.png"
+      "name": "分红",
+      "icon": "https://local.tabler.icons/tabler_dividend.png"
     },
     {
       "name": "利息",
-      "icon": "http://res3.qianjiapp.com/cateic_lixi.png"
+      "icon": "https://local.tabler.icons/tabler_investment.png"
     },
     {
-      "name": "退税",
-      "icon": "http://res3.qianjiapp.com/ic_cate2_tuishui.png"
+      "name": "兼职",
+      "icon": "https://local.tabler.icons/tabler_part_time.png"
+    },
+    {
+      "name": "副业",
+      "icon": "https://local.tabler.icons/tabler_side_hustle.png"
+    },
+    {
+      "name": "外快",
+      "icon": "https://local.tabler.icons/tabler_side_income.png"
     },
     {
       "name": "报销",
-      "icon": "http://res3.qianjiapp.com/ic_cate2_yibao.png"
+      "icon": "https://local.tabler.icons/tabler_reimburse.png"
     },
     {
-      "name": "租金",
-      "icon": "http://res3.qianjiapp.com/ic_cate2_zujin.png"
+      "name": "闲鱼",
+      "icon": "http://res3.qianjiapp.com/cateic_xianyu.png"
     },
     {
-      "name": "二手",
-      "icon": "http://res3.qianjiapp.com/ic_cate3_zhuanrang.png"
+      "name": "转让",
+      "icon": "https://local.tabler.icons/tabler_secondhand.png"
     },
     {
-      "name": "礼金",
-      "icon": "http://res3.qianjiapp.com/cateic_fahongbao.png"
+      "name": "退款",
+      "icon": "https://local.tabler.icons/tabler_refund.png"
     },
     {
-      "name": "红包",
-      "icon": "http://res3.qianjiapp.com/cateic_fahongbao.png"
+      "name": "退货",
+      "icon": "https://local.tabler.icons/tabler_return_goods.png"
     },
     {
       "name": "奖学金",

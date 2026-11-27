@@ -48,6 +48,10 @@ interface AssetMappingDao {
     @Query("DELETE FROM asset_mapping_rules WHERE id = :id")
     suspend fun deleteById(id: Long): Int
 
+    /** 资产改名：所有指向旧名字的映射跟着改，避免改名后映射失效。 */
+    @Query("UPDATE asset_mapping_rules SET targetAssetName = :newName WHERE targetAssetName = :oldName")
+    suspend fun renameTargetAsset(oldName: String, newName: String): Int
+
     @Query("SELECT COUNT(*) FROM asset_mapping_rules")
     suspend fun count(): Int
 }

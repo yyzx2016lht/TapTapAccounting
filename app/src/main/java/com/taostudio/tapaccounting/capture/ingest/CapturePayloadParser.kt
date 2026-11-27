@@ -26,8 +26,10 @@ internal object CapturePayloadParser {
         val amountCents = when {
             obj.hasValue("amountCents") -> obj.longOrNull("amountCents")
             obj.hasValue("amount_cents") -> obj.longOrNull("amount_cents")
-            obj.hasValue("amount") -> (obj.optDouble("amount", 0.0) * 100.0).roundToLong().takeIf {
-                obj.opt("amount") is Number
+            obj.hasValue("amount") -> when (val raw = obj.opt("amount")) {
+                is Number -> (raw.toDouble() * 100.0).roundToLong()
+                is String -> raw.trim().toDoubleOrNull()?.let { (it * 100.0).roundToLong() }
+                else -> null
             }
             else -> null
         }

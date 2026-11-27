@@ -684,6 +684,11 @@ class AddAssetActivity : AppCompatActivity() {
                     db.billDao().bindToAccountIdByLegacyName(pending.asset.id, pending.oldName)
                     db.billDao().syncAccountNameByAssetId(pending.asset.id, pending.asset.name)
                     db.billDao().syncToAccountNameByAssetId(pending.asset.id, pending.asset.name)
+                    // 抓取侧也同步：映射目标、待记/历史里的资产名，避免改名后旧映射失效。
+                    val renamedAt = System.currentTimeMillis()
+                    db.assetMappingDao().renameTargetAsset(pending.oldName, pending.asset.name)
+                    db.paymentCaptureDao().renameAssetName(pending.oldName, pending.asset.name, renamedAt)
+                    db.paymentCaptureDao().renameToAssetName(pending.oldName, pending.asset.name, renamedAt)
                 }
                 pending.asset.id
             }

@@ -1,0 +1,39 @@
+﻿=== dump summary: 04-home-profile-tab (density 450, dp = px/2.8125) ===
+TextView                         73x22  dp @ 540,182  click=false id=tv_profile_title               text='设置中心' desc=''
+ScrollView                      384x688 dp @ 540,1230 click=false scroll id=                               text='' desc=''
+FrameLayout                     352x88  dp @ 540,431  click=true  id=layout_user_profile_entry      text='' desc=''
+TextView                         32x20  dp @ 338,404  click=false id=tv_profile_user_name           text='阿涛' desc=''
+TextView                         85x15  dp @ 412,464  click=false id=tv_profile_user_avatar_desc    text='记录每一笔开销' desc=''
+TextView                        111x17  dp @ 393,676  click=false id=tv_overlay_reminder_title      text='快捷记账还差一步' desc=''
+TextView                        242x15  dp @ 577,730  click=false id=tv_overlay_reminder_desc       text='把后台运行设为不受限制后，手势会更稳定。' desc=''
+Button                          312x38  dp @ 528,846  click=true  id=btnRequestOverlay              text='查看准备项' desc=''  <-- SMALL-TAP(<48dp)
+TextView                         95x17  dp @ 216,1036 click=false id=                               text='数据与基础设置' desc=''
+LinearLayout                    352x60  dp @ 540,1172 click=true  id=btn_manage_categories          text='' desc=''
+TextView                         90x18  dp @ 374,1147 click=false id=                               text='收支分类管理' desc=''
+TextView                        121x15  dp @ 418,1200 click=false id=                               text='自定义支出与收入分类' desc=''
+LinearLayout                    352x60  dp @ 540,1342 click=true  id=btn_bill_display_settings      text='' desc=''
+TextView                         90x18  dp @ 374,1317 click=false id=                               text='账单显示效果' desc=''
+TextView                        193x15  dp @ 520,1370 click=false id=                               text='分类图标、分类层级与备注展示策略' desc=''
+LinearLayout                    352x60  dp @ 540,1512 click=true  id=btn_sensitivity                text='' desc=''
+TextView                         60x18  dp @ 332,1487 click=false id=                               text='快捷记账' desc=''
+TextView                        218x15  dp @ 554,1540 click=false id=                               text='翻转、敲击背板、动作选择和后台稳定性' desc=''
+LinearLayout                    352x60  dp @ 540,1682 click=true  id=btn_backup_restore             text='' desc=''
+TextView                         75x18  dp @ 353,1657 click=false id=                               text='备份与恢复' desc=''
+TextView                        133x15  dp @ 435,1710 click=false id=                               text='导出或导入本地账单数据' desc=''
+LinearLayout                    352x60  dp @ 540,1852 click=true  id=layout_trash_entry             text='' desc=''
+TextView                         45x18  dp @ 311,1827 click=false id=                               text='回收站' desc=''
+TextView                        145x15  dp @ 452,1880 click=false id=tv_trash_entry_subtitle        text='已删除 176 条账单，可恢复' desc=''
+LinearLayout                    352x60  dp @ 540,2022 click=true  id=layout_ai_feature_entry        text='' desc=''
+TextView                         47x18  dp @ 314,1997 click=false id=                               text='AI 功能' desc=''
+TextView                        186x15  dp @ 509,2050 click=false id=                               text='管理图片记账、语音识别等 AI 能力' desc=''
+LinearLayout                    352x32  dp @ 540,2152 click=true  id=layout_storage_cleanup_entry   text='' desc=''  <-- SMALL-TAP(<48dp)
+TextView                         60x18  dp @ 332,2167 click=false id=                               text='存储清理' desc=''
+FrameLayout                      96x20  dp @ 135,2224 click=true  id=nav_home                       text='' desc='账单'  <-- SMALL-TAP(<48dp)
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_small_label_view text='账单' desc=''
+FrameLayout                      96x20  dp @ 405,2224 click=true  id=nav_stats                      text='' desc='统计'  <-- SMALL-TAP(<48dp)
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_small_label_view text='统计' desc=''
+FrameLayout                      96x20  dp @ 675,2224 click=true  id=nav_assets                     text='' desc='资产'  <-- SMALL-TAP(<48dp)
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_small_label_view text='资产' desc=''
+FrameLayout                      96x20  dp @ 945,2224 click=false id=nav_profile                    text='' desc='设置'
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_large_label_view text='设置' desc=''
+

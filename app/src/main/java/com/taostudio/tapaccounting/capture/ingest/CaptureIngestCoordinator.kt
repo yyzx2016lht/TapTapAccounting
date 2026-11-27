@@ -78,7 +78,14 @@ internal object CaptureIngestCoordinator {
                     }
                 }
                 if (recentIngestedIds.size > MAX_SEEN) {
+                    // 先清过期，仍超限则按时间淘汰最旧，保证 MAX_SEEN 硬上限生效。
                     recentIngestedIds.entries.removeAll { now - it.value > DEDUP_TTL_MS }
+                    if (recentIngestedIds.size > MAX_SEEN) {
+                        recentIngestedIds.entries
+                            .sortedBy { it.value }
+                            .take(recentIngestedIds.size - MAX_SEEN)
+                            .forEach { recentIngestedIds.remove(it.key) }
+                    }
                 }
 
                 AutoAccountingRuleEngine.init(app)
@@ -92,6 +99,13 @@ internal object CaptureIngestCoordinator {
                         .filter { it.assetCategory == Asset.CATEGORY_CREDIT_CARD }
                         .map { it.name }
                 }.getOrDefault(emptyList())
+                // 充值账户（公交卡/话费/储值卡）用于识别“充值到账 + 付款支出”的转账合并。
+                val rechargeAssetNames = runCatching {
+                    db.assetDao().getAllAssetsList()
+                        .filter { it.assetCategory == Asset.CATEGORY_RECHARGE }
+                        .map { it.name }
+                        .toSet()
+                }.getOrDefault(emptySet())
                 val enriched = analysis.payload?.let { item ->
                     val mappedAsset = item.assetName
                         ?: CaptureRuleMatcher.resolveAssetName(app, item.paymentMethodRaw)
@@ -138,10 +152,18 @@ internal object CaptureIngestCoordinator {
                     RefundSignalDetector.apply(item, ruleName = analysis.ruleName)
                 }
 
+                // 未命中规则的事件也可以进历史，但必须有金额：
+                // - 规则命中 / 插件已解析金额 → 保留；
+                // - 银行/通知里的 `交易金额:26.61`、`￥12.34` 等文本金额 → 保留，方便补规则；
+                // - 普通聊天没有金额 → 不落库，避免把历史塞满。
+                // 表内只保留最近 2000 条。
                 val rawJson = payload.rawJson
-                if (!rawJson.isNullOrBlank() &&
-                    (analysis.matched || enriched != null || (payload.amountCents ?: 0L) > 0L)
-                ) {
+                val knownAmountCents = resolvedEnriched?.amountCents ?: payload.amountCents
+                val worthHistory = analysis.matched ||
+                    enriched != null ||
+                    (knownAmountCents ?: 0L) > 0L ||
+                    RawAmountDetector.hasAmount(rawJson)
+                if (!rawJson.isNullOrBlank() && worthHistory) {
                     eventRepository.insert(
                         source = payload.source,
                         rawType = payload.rawType,
@@ -169,6 +191,7 @@ internal object CaptureIngestCoordinator {
                         transferIncomeDedupEnabled = CapturePrefs.isTransferIncomeDedupEnabled(app),
                         transferIncomeDedupWindowMillis = CapturePrefs.getTransferIncomeDedupWindowMillis(app),
                         ruleName = analysis.ruleName,
+                        rechargeAssetNames = rechargeAssetNames,
                     )
                 }
                 // 手动关联：入库后不自动猜原账单，等待用户在气泡/待记页选择。
@@ -359,7 +382,7 @@ internal object CaptureIngestCoordinator {
         return when (outcome) {
             is AutoAccountingRuleEngine.ParseOutcome.NoMatch -> {
                 if (payload.billType == null) {
-                    Log.i(TAG, "rule no match, raw event recorded but no pending bill")
+                    Log.i(TAG, "rule no match, no pending bill (raw kept only when it contains an amount)")
                     Enriched(null, matched = false, ruleName = null, autoType = null, channel = null)
                 } else {
                     Log.i(TAG, "rule no match, keep explicit type=${payload.billType}")

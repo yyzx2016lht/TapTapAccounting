@@ -1,9 +1,11 @@
 package com.taostudio.tapaccounting
 
+import android.graphics.Color
+import android.graphics.Typeface
 import android.view.View
 import android.widget.ImageView
-import android.widget.RadioGroup
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.taostudio.tapaccounting.data.backup.BackupDefaultDirHelper
@@ -16,16 +18,24 @@ internal enum class BackupPreset { LITE, FULL, CUSTOM }
  */
 internal class BackupSectionBinder(private val activity: BackupActivity) {
     private val appContext = activity.applicationContext
+    private var currentPreset: BackupPreset = BackupPreset.LITE
 
     fun setupBackupPresetUi() {
-        val rgPreset = activity.findViewById<RadioGroup>(R.id.rg_backup_preset)
-        rgPreset.setOnCheckedChangeListener { _, checkedId ->
-            val preset = when (checkedId) {
-                R.id.rb_backup_preset_full -> BackupPreset.FULL
-                R.id.rb_backup_preset_custom -> BackupPreset.CUSTOM
-                else -> BackupPreset.LITE
+        val segLite = activity.findViewById<TextView>(R.id.seg_backup_preset_lite)
+        val segFull = activity.findViewById<TextView>(R.id.seg_backup_preset_full)
+        val segCustom = activity.findViewById<TextView>(R.id.seg_backup_preset_custom)
+
+        val segments = listOf(
+            BackupPreset.LITE to segLite,
+            BackupPreset.FULL to segFull,
+            BackupPreset.CUSTOM to segCustom
+        )
+        segments.forEach { (preset, view) ->
+            view.setOnClickListener {
+                if (currentPreset != preset) {
+                    applyBackupPreset(preset)
+                }
             }
-            applyBackupPreset(preset)
         }
         applyBackupPreset(BackupPreset.LITE)
         val assets = activity.findViewById<MaterialCheckBox>(R.id.cb_assets)
@@ -39,6 +49,9 @@ internal class BackupSectionBinder(private val activity: BackupActivity) {
     }
 
     fun applyBackupPreset(preset: BackupPreset) {
+        currentPreset = preset
+        updatePresetSegmentStyle(preset)
+
         val showCustom = preset == BackupPreset.CUSTOM
         val visibility = if (showCustom) View.VISIBLE else View.GONE
         activity.findViewById<View>(R.id.group_backup_core).visibility = visibility
@@ -70,15 +83,27 @@ internal class BackupSectionBinder(private val activity: BackupActivity) {
             BackupPreset.LITE -> {
                 setAll(true)
                 activity.findViewById<MaterialCheckBox>(R.id.cb_chat_media).isChecked = false
-                hint.text = activity.getString(R.string.backup_lite_hint)
+                hint.text = activity.getString(R.string.backup_preset_lite_one_line)
             }
             BackupPreset.FULL -> {
                 setAll(true)
-                hint.text = activity.getString(R.string.backup_full_hint)
+                hint.text = activity.getString(R.string.backup_preset_full_one_line)
             }
             BackupPreset.CUSTOM -> {
-                hint.text = activity.getString(R.string.backup_custom_hint)
+                hint.text = activity.getString(R.string.backup_preset_custom_one_line)
             }
+        }
+    }
+
+    private fun updatePresetSegmentStyle(selectedPreset: BackupPreset) {
+        val segments = listOf(
+            BackupPreset.LITE to activity.findViewById<TextView>(R.id.seg_backup_preset_lite),
+            BackupPreset.FULL to activity.findViewById<TextView>(R.id.seg_backup_preset_full),
+            BackupPreset.CUSTOM to activity.findViewById<TextView>(R.id.seg_backup_preset_custom)
+        )
+        segments.forEach { (preset, view) ->
+            val selected = preset == selectedPreset
+            applySegmentedPillStyle(view, selected)
         }
     }
 
@@ -110,27 +135,29 @@ internal class BackupSectionBinder(private val activity: BackupActivity) {
         tv.text = when {
             defaultDir == null -> activity.getString(R.string.backup_private_dir_unavailable)
             !BackupDefaultDirHelper.hasStoragePermission(appContext) ->
-                activity.getString(R.string.backup_public_dir_permission_needed, defaultDir.absolutePath)
-            defaultDir.exists() -> activity.getString(R.string.backup_private_dir_hint, defaultDir.absolutePath)
-            else -> activity.getString(R.string.backup_private_dir_not_exists, defaultDir.absolutePath)
+                activity.getString(R.string.backup_dir_permission_short)
+            else -> defaultDir.absolutePath
         }
     }
 
     fun updateBackupProtectionHint() {
-        activity.findViewById<TextView>(R.id.tv_backup_portable_hint).text = activity.getString(
-            if (hasUsableBackupPasswordKey(appContext)) {
-                R.string.backup_password_configured_desc
-            } else {
-                R.string.backup_password_unconfigured_desc
-            }
+        val badge = activity.findViewById<TextView>(R.id.tv_backup_encryption_badge)
+        val configured = hasUsableBackupPasswordKey(appContext)
+        badge.setText(if (configured) R.string.backup_encrypted_badge else R.string.backup_unencrypted_badge)
+        badge.setBackgroundResource(if (configured) R.drawable.bg_ai_pill_ok else R.drawable.bg_ai_pill_warn)
+        badge.setTextColor(
+            ContextCompat.getColor(
+                activity,
+                if (configured) R.color.success_color else R.color.warning_color
+            )
         )
     }
 
     fun currentBackupModeTag(): String =
-        when (activity.findViewById<RadioGroup>(R.id.rg_backup_preset).checkedRadioButtonId) {
-            R.id.rb_backup_preset_full -> "full"
-            R.id.rb_backup_preset_custom -> "custom"
-            else -> "lite"
+        when (currentPreset) {
+            BackupPreset.FULL -> "full"
+            BackupPreset.CUSTOM -> "custom"
+            BackupPreset.LITE -> "lite"
         }
 
     fun setupCleanupButtons() {
@@ -151,5 +178,18 @@ internal class BackupSectionBinder(private val activity: BackupActivity) {
         activity.findViewById<MaterialButton>(R.id.btn_cleanup_all).setOnClickListener {
             activity.showCleanupAllDialog()
         }
+    }
+}
+
+internal fun applySegmentedPillStyle(view: TextView, selected: Boolean) {
+    val context = view.context
+    if (selected) {
+        view.setBackgroundResource(R.drawable.bg_segmented_pill_active)
+        view.setTextColor(ContextCompat.getColor(context, R.color.text_primary))
+        view.setTypeface(null, Typeface.BOLD)
+    } else {
+        view.setBackgroundColor(Color.TRANSPARENT)
+        view.setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
+        view.setTypeface(null, Typeface.NORMAL)
     }
 }

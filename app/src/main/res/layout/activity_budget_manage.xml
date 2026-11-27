@@ -6,96 +6,100 @@
     android:background="@color/stats_empty_bg"
     android:orientation="vertical">
 
-    <RelativeLayout
+    <FrameLayout
         android:id="@+id/budget_top_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:minHeight="56dp"
         android:background="@color/surface_card"
         android:paddingStart="12dp"
         android:paddingEnd="12dp">
 
-        <ImageView
-            android:id="@+id/btn_back"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_centerVertical="true"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/back"
-            android:padding="8dp"
-            android:src="@drawable/ic_chevron_left"
-            app:tint="@color/stats_segmented_text_active" />
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_centerInParent="true"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+        <RelativeLayout
+            android:layout_width="match_parent"
+            android:layout_height="56dp">
 
             <ImageView
-                android:id="@+id/btn_prev_month"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
+                android:id="@+id/btn_back"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_centerVertical="true"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="上个月"
-                android:padding="9dp"
+                android:contentDescription="@string/back"
+                android:padding="8dp"
                 android:src="@drawable/ic_chevron_left"
-                app:tint="@color/stats_segmented_text_inactive" />
+                app:tint="@color/stats_segmented_text_active" />
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_marginEnd="6dp"
-                android:gravity="center"
-                android:orientation="vertical">
+                android:layout_centerInParent="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-                <TextView
-                    android:id="@+id/tv_budget_month"
+                <ImageView
+                    android:id="@+id/btn_prev_month"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="上个月"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_chevron_left"
+                    app:tint="@color/stats_segmented_text_inactive" />
+
+                <LinearLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:textColor="@color/stats_segmented_text_active"
-                    android:textSize="@dimen/text_size_16"
-                    android:textStyle="bold" />
+                    android:layout_marginStart="6dp"
+                    android:layout_marginEnd="6dp"
+                    android:gravity="center"
+                    android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/tv_budget_book"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="@dimen/text_size_11" />
+                    <TextView
+                        android:id="@+id/tv_budget_month"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/stats_segmented_text_active"
+                        android:textSize="@dimen/text_size_16"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tv_budget_book"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="@dimen/text_size_11" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/btn_next_month"
+                    android:layout_width="34dp"
+                    android:layout_height="34dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="下个月"
+                    android:padding="9dp"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="@color/stats_segmented_text_inactive" />
             </LinearLayout>
 
-            <ImageView
-                android:id="@+id/btn_next_month"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="下个月"
-                android:padding="9dp"
-                android:src="@drawable/ic_chevron_right"
-                app:tint="@color/stats_segmented_text_inactive" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/btn_budget_year"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true"
-            android:background="@drawable/bg_ripple_pill"
-            android:gravity="center"
-            android:minWidth="48dp"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:text="@string/budget_year_entry"
-            android:textColor="@color/brand_primary"
-            android:textSize="@dimen/text_size_14"
-            android:textStyle="bold" />
-    </RelativeLayout>
+            <TextView
+                android:id="@+id/btn_budget_year"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_alignParentEnd="true"
+                android:layout_centerVertical="true"
+                android:background="@drawable/bg_ripple_pill"
+                android:gravity="center"
+                android:minWidth="48dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="@string/budget_year_entry"
+                android:textColor="@color/brand_primary"
+                android:textSize="@dimen/text_size_14"
+                android:textStyle="bold" />
+        </RelativeLayout>
+    </FrameLayout>
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/nsv_budget_manage"

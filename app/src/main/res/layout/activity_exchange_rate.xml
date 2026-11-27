@@ -12,7 +12,6 @@
         android:layout_height="wrap_content"
         app:headerActionIcon="@drawable/ic_refresh_outline"
         app:headerActionVisible="true"
-        app:headerSubtitle="@string/exchange_rate_desc"
         app:headerTitle="@string/exchange_rate_settings" />
 
     <com.google.android.material.card.MaterialCardView
@@ -45,7 +44,7 @@
                     android:id="@+id/tv_rate_summary"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="已显示 0 种外币"
+                    android:text="基准 · CNY"
                     android:textColor="@color/text_primary"
                     android:textSize="16sp"
                     android:textStyle="bold" />
@@ -108,17 +107,6 @@
             </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="18dp"
-        android:layout_marginTop="14dp"
-        android:layout_marginBottom="8dp"
-        android:text="@string/enabled_currencies"
-        android:textColor="@color/text_secondary"
-        android:textSize="13sp"
-        android:textStyle="bold" />
 
     <FrameLayout
         android:layout_width="match_parent"

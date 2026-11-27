@@ -23,9 +23,10 @@ internal object HomeBillFormatHelper {
         return (originalAmountOfExpenseBill(bill) - bill.amount).coerceAtLeast(0.0)
     }
 
+    /** 金额统一出口：经 [AmountFormatHelper.formatMoney]，负号一律在币种符号前（如 `-¥11.00`）。 */
     fun formatMoney(amount: Double, currency: String = "CNY"): String {
         val symbol = CurrencyManager.getSymbol(currency)
-        return AmountFormatHelper.formatCurrency(symbol, amount)
+        return AmountFormatHelper.formatMoney(amount, symbol)
     }
 
     fun formatRateValue(rate: Double): String {

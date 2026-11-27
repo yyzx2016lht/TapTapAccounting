@@ -1,7 +1,6 @@
 package com.taostudio.tapaccounting.ui
 
 import android.os.Bundle
-import android.text.TextUtils
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -125,7 +124,7 @@ class ExchangeRateActivity : AppCompatActivity() {
             } else null
         }
 
-        tvRateSummary.text = "已显示 ${items.size} 种外币（不含主币种 CNY）"
+        tvRateSummary.text = getString(R.string.rate_base_cny)
         layoutEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         rvRates.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
 
@@ -173,7 +172,6 @@ class ExchangeRateActivity : AppCompatActivity() {
             // 1 CNY = X 目标币种（简明单行防止折行）
             holder.tvInfo.text = "1 CNY = ${formatRate(item.rate)} ${item.info.code}"
             holder.tvInfo.maxLines = 1
-            holder.tvInfo.ellipsize = TextUtils.TruncateAt.END
             holder.tvInfo.setTextColor(ContextCompat.getColor(ctx, R.color.text_secondary))
 
             // 1 目标币种 ≈ 反向人民币(CNY)。

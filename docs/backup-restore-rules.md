@@ -14,57 +14,53 @@
 历史上这条判定被写成了「本机有共享账本 + 选中了任意数据库模块」，分类、资产、规则、聊天都被算进去，
 结果是用户只想改一个本地分类，也被要求先退出共享账本。这是本次修正的核心。
 
-## 二、四个正交事实
+## 二、三个正交事实
 
-恢复判定只依赖四件事，互不推导：
+恢复判定只依赖三件事，互不推导：
 
 | 事实 | 来源 | 含义 |
 | --- | --- | --- |
 | `writesSharedEntities` | 恢复选项里的 `restoreBills \|\| restoreBudgets` | 本次恢复会不会写入共享实体 |
 | `backupReadiness` | 备份里的共享账本描述 + 成员 + 坚果云凭据 | 备份能否恢复原成员身份（`READY` / `INCOMPLETE` / `NOT_PRESENT`） |
 | `deviceHasActiveLedger` | 本机 `shared_ledger` 表是否非空 | 本机是否仍在同步某个共享账本 |
-| `backupLedgersAlreadyOnDevice` | 备份里的 ledger uuid 是否都还在本机 | 是否属于「同机重连」 |
 
 ## 三、决策表
 
-`decideSharedRestore(writesSharedEntities, backupReadiness, deviceHasActiveLedger, backupLedgersAlreadyOnDevice)`：
+`decideSharedRestore(writesSharedEntities, backupReadiness, deviceHasActiveLedger)`：
 
-| writesSharedEntities | deviceHasActiveLedger | backupReadiness | backup 账本都在本机 | 决策 |
-| --- | --- | --- | --- | --- |
-| 否 | 任意 | 任意 | 任意 | `LOCAL_COPY`：直接按本地副本恢复，不弹任何共享相关弹窗 |
-| 是 | 任意 | `READY` | 是 | `ASK_SHARED_MODE`：弹「共享账本恢复方式」（同机时只提供覆盖重连） |
-| 是 | 是 | 任意 | 否 | `BLOCKED_BY_ACTIVE_LEDGER`：弹「共享账本正在同步」，只允许恢复本地数据 |
-| 是 | 否 | `READY` | 否 | `ASK_SHARED_MODE`：弹「共享账本恢复方式」（重连 / 本地副本） |
-| 是 | 否 | `INCOMPLETE` | 否 | `ASK_INCOMPLETE_IDENTITY`：告知只能恢复为本地副本 |
-| 是 | 否 | `NOT_PRESENT` | 否 | `LOCAL_COPY` |
+| writesSharedEntities | deviceHasActiveLedger | backupReadiness | 决策 |
+| --- | --- | --- | --- |
+| 否 | 任意 | 任意 | `LOCAL_COPY`：直接按本地副本恢复，不弹任何共享相关弹窗 |
+| 是 | 是 | 任意 | `SKIP_ACTIVE_SHARED`：告知将跳过本机正在同步的共享账本及其账单/预算，仅恢复非共享本地数据 |
+| 是 | 否 | `READY` | `ASK_SHARED_MODE`：弹「共享账本恢复方式」（重连 / 本地副本） |
+| 是 | 否 | `INCOMPLETE` | `ASK_INCOMPLETE_IDENTITY`：告知只能恢复为本地副本 |
+| 是 | 否 | `NOT_PRESENT` | `LOCAL_COPY` |
 
-`requireSharedRestoreGuard(hasActiveSharedLedgers, writesSharedEntities)` 是决策表的最后一道兜底，
-在 Room 事务内、任何表被改动之前执行，拒绝条件与 `BLOCKED_BY_ACTIVE_LEDGER` 完全一致。
+`requireSharedRestoreGuard(hasActiveSharedLedgers, writesSharedEntities, sharedRestoreMode)` 是决策表的最后一道兜底，
+在 Room 事务内、任何表被改动之前执行：当 `hasActiveSharedLedgers && writesSharedEntities` 时，
+**只允许 `SharedRestoreMode.SKIP_ACTIVE_SHARED`**，拒绝 `LOCAL_COPY` 和 `RECONNECT`。
 
-### 为什么「备份账本都在本机」可以放行
+### 为什么有活跃共享账本时必须跳过（而不是同机重连）
 
-本机仍连着共享账本、备份里也带着同一个账本时，恢复账单并不会把两个账本的数据混在一起：
-`restoreSharedSnapshot` 按 uuid **upsert** 而不是 insert，账本行的本地 id 保持不变，引用它的成员、
-outbox、同步状态都不需要搬家；成员表用 preflight 取回的**云端实时名册**覆盖，不会丢新加入的成员。
+本机仍连着共享账本时，云端已经记录了当前设备正在同步的账本、成员与远端操作包清单。如果允许在同机直接覆盖或重连：
+1. `restoreSharedSnapshot` 写入旧的成员/状态并触发全量同步，会重新拉取大量历史包，在坚果云高频请求下极易触发 429/503 限流；
+2. 若恢复为 `LOCAL_COPY` 并去掉共享标记，下次同步会把云端账单再拉回来变成重复；
+3. 本机已经与云端保持最新同步，真正需要还原的只是本机的本地账本与本机设置。
 
-反过来，备份里带了一个本机没有的账本，恢复账单就会把两个账本的数据混到一起，因此仍然拦截。
+因此，只要本机仍有活跃共享账本，恢复流程一律进入 `SKIP_ACTIVE_SHARED`：
+- 保留本机 `shared_ledger`、`shared_member`、`sync_queue`、`sync_operation`、`sync_remote_file`、`shared_recovery_secrets` 与设备 ID 原封不动，不跑 `SharedReconnectPreflight`，不调度全量同步；
+- 覆盖恢复清理 `bills` / `deleted_bills` / `budgets` 时按活跃共享账本排除（`deleteNonSharedExcludingBooks` / `deleteExcludingBooks` / `deleteNonSharedExcludingBookIds`）；
+- 导入时跳过 `isShared == true` 以及属于活跃共享账本或备份内共享账本的账单、删除记录与预算，仅把其余非共享数据按 `LOCAL_COPY` 写入；
+- 如用户确实需要从备份恢复或重连共享账本本身，应先在账本列表里退出共享账本。
 
-同机场景下不提供「恢复为本地副本」：账本行还在，账单却被去掉共享标记，下次同步会把同一批账单再拉回来
-变成重复。要恢复为不再同步的副本，用户应当先在账本列表里退出共享账本（那是已有且有确认的显式操作）。
+### 换机重连保留 `sync_remote_file` 清单
 
-同机重连也**不轮换设备 ID**：本机 outbox 里已有的操作都带着当前设备 ID，轮换会让同一台设备在
-`sync_operation` 和 `sync_state` 里出现两个身份。只有真正的换机才轮换——旧设备的 ID 绝不能被复制到
-另一台手机上。
+备份模块 `sync_remote_files`（`BackupModuleId.SYNC_REMOTE_FILES`）会导出每条 `sync_remote_file` 记录（映射为 `ledgerUuid` + `remotePath` + `processedAt`）。
+在新设备执行 `SharedRestoreMode.RECONNECT` 时，`restoreSharedSnapshot` 会一并重建 `sync_remote_file`（`insertIgnoreAll`），避免换机后第一轮同步重复下载并重放历史远端操作包。
 
-## 四、被共享账本占用时的出路
+## 四、被共享账本占用时的处理
 
-命中 `BLOCKED_BY_ACTIVE_LEDGER` 时，界面不再让用户先选恢复方式再失败，而是前置说明并给出两条路：
-
-- **只恢复本地数据**：用「用户实际勾选」减去账单、预算、聊天记录、聊天媒体，其余照常恢复。
-  例如用户只勾了分类，得到的就是只覆盖分类。
-- **取消**：用户自己去账本列表退出共享账本后再来。
-
-注意用的是**用户实际勾选**，不是覆盖模式补齐后的集合，否则「只勾分类」会被补齐出的账单重新拖回冲突。
+命中 `SKIP_ACTIVE_SHARED` 时，界面在确认弹窗内直接说明「本机有正在同步的共享账本，本次恢复将自动跳过共享账本及其账单、预算，仅恢复非共享本地账本和其他本地数据」，用户无需先取消勾选账单/预算即可一键执行。
 
 ## 五、账单与分类的重新连接
 
@@ -96,40 +92,48 @@ outbox、同步状态都不需要搬家；成员表用 preflight 取回的**云�
 
 这四者要么都不恢复，要么一起恢复（`requireOverwriteRestoreDependenciesAreComplete`）。
 
-**分类和资产不在这个集合里**。它们按名称对齐，保留本机已有 ID：
+**分类和资产不在这个集合里**，但两者的处理方式不同：
 
-- 备份里有、本机也有同名同类型 → 就地更新图标、排序、类型、父级，**ID 不变**
-- 备份里有、本机没有 → 新增
-- 本机有、备份里没有 → 删除（账单外键由 `SET_NULL` 自动断开，账单自己的 `categoryName` 快照仍在）
+- **资产**：按名称对齐，保留本机已有 ID（`alignAssetsForOverwrite`）：
+  - 备份里有、本机也有 → 就地更新并保留原有 `id`
+  - 备份里有、本机没有 → 新增
+  - 本机有、备份里没有 → 删除（账单的 `accountId` 只在资产真的被删除时才通过 `SET_NULL` 断开）
+- **分类**：清空本机现有/默认分类并按备份完整重建（`alignCategoriesForOverwrite`）：
+  - 先调用 `deleteAll()` 清空 `categories`，避免默认分类残留或同名冲突导致就地对齐错配；
+  - 再按层级深度（父级先于子级，带 `MAX_CATEGORY_DEPTH` 环路保护）以 `id = 0` 重新插入，并通过 `categoryIdMap` 还原一/二级父子关系、`sortOrder`、`iconId`、`type`；
+  - 清空重建后，未同批覆盖（或因活跃共享账本跳过）的引用表按路径/名称重新连接：
+    - `bills`：`deleteAll()` 触发外键 `SET_NULL` 后，由 `relinkBillsWithoutCategory()` 按叶子名 + 收支类型唯一命中回填 `categoryId`（账单自带的 `categoryName` 快照不变）；
+    - `budgets`（无外键约束）：由 `relinkBudgetsAndPatternsAfterCategoryRebuild` 用 `CategoryPathResolver.resolve` 按展示路径/叶子名更新 `categoryId` 与 `categoryKey`（更新前校验 `getBySlot` 避免唯一索引冲突）；
+    - `recurring_patterns`：由 `relinkBudgetsAndPatternsAfterCategoryRebuild` 用 `CategoryPathResolver.resolve` 按 `billType` + `categoryName` 更新 `categoryId`。
 
 因此：
 
 - 「只覆盖分类」不再需要连带恢复账单，也就不再触碰共享账本的冲突面
-- 账单、投资批次、聊天记录里对分类和资产的引用不会因为重建 ID 而断裂
+- 分类表的一/二级层级与顺序能 100% 忠实还原，未覆盖的账单、预算、周期模式也会按路径/名称重新挂回新分类 ID
 - 覆盖资产不会再把本机资产整体换 ID，账单的 `accountId` 只在资产真的被删除时才断开
 
 ## 七、不变量
 
 1. 只要 `writesSharedEntities == false`，恢复流程不出现任何共享账本相关的弹窗或拦截。
-2. `ASK_SHARED_MODE` 只在两种情况下出现：本机没有活跃共享账本，或备份里的账本本机都还在。
-   两种情况都不会让 `restoreSharedSnapshot` 撞上 `shared_ledger.uuid` 唯一索引。
-3. `restoreSharedSnapshot` 对账本行是 upsert，对 outbox 是 `insertIgnore` 合并，
-   因此同机重连不会丢备份之后产生的待上传操作，也不会改变账本的本地 id。
-4. 覆盖恢复后，本机账单对分类/资产的引用要么仍然有效，要么按覆盖语义被显式置空，不会指向无关记录。
-5. 账单分类名的存储分隔符唯一：`" - "`（`CategoryNameNormalizer.UNIFIED_CHILD_SEPARATOR`）。
+2. `ASK_SHARED_MODE` 只在本机没有活跃共享账本时出现（换机 / 重装场景），不会与活跃共享账本发生主键或同步状态冲突。
+3. 只要本机存在活跃共享账本且 `writesSharedEntities == true`，事务入口 `requireSharedRestoreGuard` 与 UI 决策统一强制 `SKIP_ACTIVE_SHARED`，
+   不修改活跃共享账本及其账单、预算、成员、outbox 与 `sync_remote_file`，也不调度同步。
+4. 换机 `RECONNECT` 时，`restoreSharedSnapshot` 会同时重建 `sync_remote_file`（`insertIgnoreAll`）并轮换新设备 ID。
+5. 覆盖恢复后，本机账单对分类/资产的引用要么仍然有效，要么按覆盖语义被显式置空，不会指向无关记录。
+6. 账单分类名的存储分隔符唯一：`" - "`（`CategoryNameNormalizer.UNIFIED_CHILD_SEPARATOR`）。
    恢复时的「按名字回填 `categoryId`」先经 `normalizeForStorage`，因此历史遗留的 `>`、`/::/`、
    `·` 等写法同样能匹配上分类。
 
-## 八、同机重连后需要人工确认的点
+## 八、换机重连后需要人工确认的点
 
-同机重连会覆盖本机的共享运行状态，这些行为没有自动化测试覆盖（项目只有纯 JVM 单测，没有
+换机重连会重建本机的共享运行状态，这些行为没有自动化测试覆盖（项目只有纯 JVM 单测，没有
 Robolectric / instrumentation），发版前需要真机走一遍：
 
-1. 两端各记几笔，本机还有未上传操作时用备份同机重连，确认未上传操作没有被丢弃、随后能上传成功。
-2. 重连后确认另一端能看到本机的账单，本机也能拉到另一端的新账单。
+1. 两端各记几笔，旧机有待上传操作时在新机执行换机恢复，确认待上传操作没有被丢弃、随后能上传成功。
+2. 换机重连后确认 `sync_remote_file` 已随备份恢复，不会把历史远端操作包全部重新下载一遍。
 3. 共享账本里另一方已退出/账本已解散时，确认 preflight 仍然按原逻辑拒绝重连。
-4. 同机重连**不轮换设备 ID**（`reconnectDeviceId`），换机才轮换。否则同一台设备会在
-   `sync_operation` 与 `sync_state` 里留下两个身份。
+4. 换机重连必须生成新的设备 ID（`reconnectDeviceId(false)`），否则同一身份在两台设备上会在
+   `sync_operation` 与 `sync_state` 里冲突。
 
 ## 九、分类路径分隔符：唯一的规范格式
 

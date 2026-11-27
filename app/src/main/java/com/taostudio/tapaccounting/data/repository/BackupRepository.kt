@@ -13,6 +13,9 @@ import com.taostudio.tapaccounting.data.backup.materializePendingOperation
 import com.taostudio.tapaccounting.data.backup.requireSharedRestoreGuard
 import com.taostudio.tapaccounting.data.backup.sanitizeBillForRestore
 import com.taostudio.tapaccounting.data.backup.sanitizeBudgetForRestore
+import com.taostudio.tapaccounting.data.backup.shouldSkipBillOnActiveSharedRestore
+import com.taostudio.tapaccounting.data.backup.shouldSkipBudgetOnActiveSharedRestore
+import com.taostudio.tapaccounting.data.backup.shouldSkipDeletedBillOnActiveSharedRestore
 import com.taostudio.tapaccounting.data.backup.validateSharedReconnect
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.AccountingRule
@@ -28,8 +31,10 @@ import com.taostudio.tapaccounting.data.local.entity.InvestmentLot
 import com.taostudio.tapaccounting.data.local.entity.RecurringPattern
 import com.taostudio.tapaccounting.data.local.entity.SharedLedger
 import com.taostudio.tapaccounting.data.local.entity.SharedMember
+import com.taostudio.tapaccounting.data.local.entity.SyncedRemoteFile
 import com.taostudio.tapaccounting.data.sync.protocol.Operation
 import com.taostudio.tapaccounting.logic.CategoryNameNormalizer
+import com.taostudio.tapaccounting.logic.CategoryPathResolver
 import com.taostudio.tapaccounting.logic.UncategorizedBillRelinker
 
 internal data class RestoredBudgetCategory(
@@ -116,6 +121,44 @@ class BackupRepository(private val db: AppDatabase) {
          * ever builds two levels, so anything deeper is already invalid data.
          */
         private const val MAX_CATEGORY_DEPTH = 8
+
+        internal fun orderCategoriesForRebuild(incoming: List<Category>): List<Category> {
+            val incomingById = incoming.associateBy(Category::id)
+            fun depthOf(category: Category): Int {
+                var depth = 0
+                var parentId = category.parentId
+                while (parentId != null && depth < MAX_CATEGORY_DEPTH) {
+                    parentId = incomingById[parentId]?.parentId
+                    depth++
+                }
+                return depth
+            }
+            return incoming.sortedBy(::depthOf)
+        }
+
+        internal fun relinkBudgetAfterCategoryRebuild(
+            budget: Budget,
+            newCategories: List<Category>
+        ): Budget? {
+            if (budget.categoryKey == Budget.TOTAL_CATEGORY_KEY || budget.categoryName.isNullOrBlank()) {
+                return null
+            }
+            val cat = CategoryPathResolver.resolve(newCategories, Bill.TYPE_EXPENSE, budget.categoryName)
+                ?: return null
+            if (cat.id == budget.categoryId && cat.id == budget.categoryKey) return null
+            return budget.copy(categoryId = cat.id, categoryKey = cat.id)
+        }
+
+        internal fun relinkPatternAfterCategoryRebuild(
+            pattern: RecurringPattern,
+            newCategories: List<Category>
+        ): RecurringPattern? {
+            if (pattern.categoryName.isNullOrBlank()) return null
+            val cat = CategoryPathResolver.resolve(newCategories, pattern.billType, pattern.categoryName)
+                ?: return null
+            if (cat.id == pattern.categoryId) return null
+            return pattern.copy(categoryId = cat.id)
+        }
 
         /** Path separator used by archives written before [CategoryNameNormalizer] unified on " - ". */
         private const val LEGACY_CHILD_SEPARATOR = ">"
@@ -262,7 +305,8 @@ class BackupRepository(private val db: AppDatabase) {
                 ledgers = db.sharedLedgerDao().getAll(),
                 members = db.sharedMemberDao().getAll(),
                 queue = db.syncQueueDao().getAll(),
-                pendingOperations = db.syncOperationDao().getPending()
+                pendingOperations = db.syncOperationDao().getPending(),
+                syncedRemoteFiles = db.syncedRemoteFileDao().getAll()
             )
             mapOf(
                 "assets" to db.assetDao().getAllAssetsList(),
@@ -278,7 +322,8 @@ class BackupRepository(private val db: AppDatabase) {
                 "shared_ledgers" to sharedData.ledgers,
                 "shared_members" to sharedData.members,
                 "sync_queue" to sharedData.pendingQueue,
-                "sync_operations" to sharedData.pendingOperations
+                "sync_operations" to sharedData.pendingOperations,
+                "sync_remote_files" to sharedData.syncedRemoteFiles
             )
         }
     }
@@ -317,9 +362,13 @@ class BackupRepository(private val db: AppDatabase) {
             val categoryIdMap = mutableMapOf<Long, Long>()
             val assetIdMap = mutableMapOf<Long, Long>()
             val billIdMap = mutableMapOf<Long, Long>()
+            val skipActiveShared = sharedRestoreMode == SharedRestoreMode.SKIP_ACTIVE_SHARED
+            val skipScope = resolveActiveSharedSkipScope(sharedRestoreMode, sharedRestoreData)
 
             books.orEmpty().forEach { book ->
-                if (book.name.isNotBlank()) db.bookDao().resolveOrCreateId(book.name)
+                if (book.name.isNotBlank() && (!skipActiveShared || book.name !in skipScope.skippedBookNames)) {
+                    db.bookDao().resolveOrCreateId(book.name)
+                }
             }
 
             if (categories != null) {
@@ -332,8 +381,13 @@ class BackupRepository(private val db: AppDatabase) {
             }
 
             if (bills != null) {
-                db.billDao().deleteAll()
-                db.deletedBillDao().deleteAll()
+                if (skipActiveShared && skipScope.activeBookNames.isNotEmpty()) {
+                    db.billDao().deleteNonSharedExcludingBooks(skipScope.activeBookNames.toList())
+                    db.deletedBillDao().deleteExcludingBooks(skipScope.activeBookNames.toList())
+                } else {
+                    db.billDao().deleteAll()
+                    db.deletedBillDao().deleteAll()
+                }
                 // 全量覆盖恢复会重排账单自增 ID：清空旧 captureId 入账回执，并将未入账退款的
                 // refundSourceBillId 置空，防止待记退款错退到重排后的无关账单。
                 db.externalImportDao().deleteAll()
@@ -346,6 +400,9 @@ class BackupRepository(private val db: AppDatabase) {
                 val pendingRelated = mutableListOf<Pair<Long, Long>>()
 
                 bills.forEach { bill ->
+                    if (skipActiveShared && shouldSkipBillOnActiveSharedRestore(bill, skipScope.skippedBookNames)) {
+                        return@forEach
+                    }
                     val restoredBill = sanitizeBillForRestore(bill, sharedRestoreMode)
                     val remappedCategoryId = resolveCategoryId(bill, categoryIdMap, existingCategoriesByName)
                     val remappedAccountId = resolveAssetId(bill.accountId, bill.accountName, assetIdMap, existingAssetsByName)
@@ -380,9 +437,16 @@ class BackupRepository(private val db: AppDatabase) {
                     db.billDao().updateBill(current.copy(relatedBillId = newRelatedId))
                 }
 
-                val deletedOriginalIds = deletedBills.orEmpty()
+                val filteredDeletedBills = if (skipActiveShared) {
+                    deletedBills.orEmpty().filterNot {
+                        shouldSkipDeletedBillOnActiveSharedRestore(it, skipScope.skippedBookNames)
+                    }
+                } else {
+                    deletedBills.orEmpty()
+                }
+                val deletedOriginalIds = filteredDeletedBills
                     .mapTo(hashSetOf(), DeletedBill::originalBillId)
-                deletedBills.orEmpty().forEach { deletedBill ->
+                filteredDeletedBills.forEach { deletedBill ->
                     db.deletedBillDao().insert(
                         prepareDeletedBillForRestore(
                             deletedBill,
@@ -408,9 +472,9 @@ class BackupRepository(private val db: AppDatabase) {
                 }
             }
 
-            // Restoring categories without bills leaves every existing bill in place; reconnect the
-            // ones that were already carrying an empty category id.
-            if (categories != null && bills == null) relinkBillsWithoutCategory()
+            // Restoring categories without bills (or skipping active shared ledgers) leaves existing
+            // bills in place; reconnect the ones carrying an empty category id.
+            if (categories != null && (bills == null || skipActiveShared)) relinkBillsWithoutCategory()
 
             if (rules != null) {
                 val incomingRules = convertRulesToAccountingRules(rules)
@@ -446,9 +510,16 @@ class BackupRepository(private val db: AppDatabase) {
             }
 
             if (budgets != null) {
-                db.budgetDao().deleteAll()
+                if (skipActiveShared && skipScope.activeBookIds.isNotEmpty()) {
+                    db.budgetDao().deleteNonSharedExcludingBookIds(skipScope.activeBookIds.toList())
+                } else {
+                    db.budgetDao().deleteAll()
+                }
                 val currentCategories = db.categoryDao().getAllCategoriesList()
                 budgets.forEach { budget ->
+                    if (skipActiveShared && shouldSkipBudgetOnActiveSharedRestore(budget, skipScope.skippedBookNames)) {
+                        return@forEach
+                    }
                     prepareBudgetForRestore(budget, categoryIdMap, currentCategories, sharedRestoreMode)
                         ?.let { db.budgetDao().saveForSlot(it) }
                 }
@@ -462,6 +533,13 @@ class BackupRepository(private val db: AppDatabase) {
                         prepareRecurringPatternForRestore(pattern, categoryIdMap, currentCategories)
                     )
                 }
+            }
+
+            if (categories != null) {
+                relinkBudgetsAndPatternsAfterCategoryRebuild(
+                    relinkBudgets = budgets == null || skipActiveShared,
+                    relinkPatterns = recurringPatterns == null
+                )
             }
 
             if (sharedRestoreMode == SharedRestoreMode.RECONNECT && sharedRestoreData != null) {
@@ -518,38 +596,50 @@ class BackupRepository(private val db: AppDatabase) {
             val categoryIdMap = mutableMapOf<Long, Long>()
             val assetIdMap = mutableMapOf<Long, Long>()
             val billIdMap = mutableMapOf<Long, Long>()
+            val skipActiveShared = sharedRestoreMode == SharedRestoreMode.SKIP_ACTIVE_SHARED
+            val skipScope = resolveActiveSharedSkipScope(sharedRestoreMode, sharedRestoreData)
 
             books.orEmpty().forEach { book ->
-                if (book.name.isNotBlank()) db.bookDao().resolveOrCreateId(book.name)
+                if (book.name.isNotBlank() && (!skipActiveShared || book.name !in skipScope.skippedBookNames)) {
+                    db.bookDao().resolveOrCreateId(book.name)
+                }
             }
 
-            // ── 分类：按名称去重 ──
+            // ── 分类：全新空库（无任何账单/回收站记录）恢复时，先清掉首次启动种入的默认分类，
+            // 避免重装后合并恢复多出一堆不需要的默认分类；已有账单的老库仍按名称去重合并 ──
             if (categories != null) {
-                val existingByName = db.categoryDao().getAllCategoriesList().associateBy { it.name }
-                val roots = categories.filter { it.parentId == null }
-                val children = categories.filter { it.parentId != null }
+                val isFreshEmptyDb = db.billDao().getAllBillsList().isEmpty() &&
+                    db.deletedBillDao().getCount() == 0
+                if (isFreshEmptyDb && categories.isNotEmpty()) {
+                    alignCategoriesForOverwrite(categories, categoryIdMap)
+                    insertedCategories = categories.size
+                } else {
+                    val existingByName = db.categoryDao().getAllCategoriesList().associateBy { it.name }
+                    val roots = categories.filter { it.parentId == null }
+                    val children = categories.filter { it.parentId != null }
 
-                roots.forEach { cat ->
-                    val existing = existingByName[cat.name]
-                    if (existing != null) {
-                        categoryIdMap[cat.id] = existing.id
-                        skippedCategories++
-                    } else {
-                        val newId = db.categoryDao().insertCategory(cat.copy(id = 0))
-                        categoryIdMap[cat.id] = newId
-                        insertedCategories++
+                    roots.forEach { cat ->
+                        val existing = existingByName[cat.name]
+                        if (existing != null) {
+                            categoryIdMap[cat.id] = existing.id
+                            skippedCategories++
+                        } else {
+                            val newId = db.categoryDao().insertCategory(cat.copy(id = 0))
+                            categoryIdMap[cat.id] = newId
+                            insertedCategories++
+                        }
                     }
-                }
-                children.forEach { cat ->
-                    val existing = existingByName[cat.name]
-                    if (existing != null) {
-                        categoryIdMap[cat.id] = existing.id
-                        skippedCategories++
-                    } else {
-                        val newParentId = cat.parentId?.let { categoryIdMap[it] }
-                        val newId = db.categoryDao().insertCategory(cat.copy(id = 0, parentId = newParentId))
-                        categoryIdMap[cat.id] = newId
-                        insertedCategories++
+                    children.forEach { cat ->
+                        val existing = existingByName[cat.name]
+                        if (existing != null) {
+                            categoryIdMap[cat.id] = existing.id
+                            skippedCategories++
+                        } else {
+                            val newParentId = cat.parentId?.let { categoryIdMap[it] }
+                            val newId = db.categoryDao().insertCategory(cat.copy(id = 0, parentId = newParentId))
+                            categoryIdMap[cat.id] = newId
+                            insertedCategories++
+                        }
                     }
                 }
             }
@@ -577,6 +667,10 @@ class BackupRepository(private val db: AppDatabase) {
                 val pendingRelated = mutableListOf<Pair<Long, Long>>()
 
                 bills.forEach { bill ->
+                    if (skipActiveShared && shouldSkipBillOnActiveSharedRestore(bill, skipScope.skippedBookNames)) {
+                        skippedBills++
+                        return@forEach
+                    }
                     val restoredBill = sanitizeBillForRestore(bill, sharedRestoreMode)
                     val isReconnectingSharedBill =
                         sharedRestoreMode == SharedRestoreMode.RECONNECT && restoredBill.isShared
@@ -671,6 +765,9 @@ class BackupRepository(private val db: AppDatabase) {
                 val currentAssets = db.assetDao().getAllAssetsList().associateBy(Asset::name)
                 val deletedOriginalIds = deletedBills.mapTo(hashSetOf(), DeletedBill::originalBillId)
                 deletedBills.forEach { deletedBill ->
+                    if (skipActiveShared && shouldSkipDeletedBillOnActiveSharedRestore(deletedBill, skipScope.skippedBookNames)) {
+                        return@forEach
+                    }
                     if (deletedBillSignature(deletedBill) in existingSignatures) return@forEach
                     val restored = prepareDeletedBillForRestore(
                         deletedBill,
@@ -725,6 +822,9 @@ class BackupRepository(private val db: AppDatabase) {
             if (budgets != null) {
                 val currentCategories = db.categoryDao().getAllCategoriesList()
                 budgets.forEach { budget ->
+                    if (skipActiveShared && shouldSkipBudgetOnActiveSharedRestore(budget, skipScope.skippedBookNames)) {
+                        return@forEach
+                    }
                     val restored = prepareBudgetForRestore(
                         budget,
                         categoryIdMap,
@@ -780,19 +880,14 @@ class BackupRepository(private val db: AppDatabase) {
         newDeviceId: String?
     ) {
         val localLedgerUuids = db.sharedLedgerDao().getAll().mapTo(hashSetOf()) { it.uuid }
-        val backupLedgerUuids = sharedRestoreData?.ledgers?.mapTo(hashSetOf()) { it.uuid }.orEmpty()
-        // Same predicate as the dialog: every ledger in the backup is already connected here.
-        // An empty backup set must not count; `all` on an empty collection is true.
-        val reconnectsExistingLedgers = localLedgerUuids.isNotEmpty() &&
-            backupLedgerUuids.isNotEmpty() &&
-            backupLedgerUuids.all { it in localLedgerUuids }
         requireSharedRestoreGuard(
             hasActiveSharedLedgers = localLedgerUuids.isNotEmpty(),
             writesSharedEntities = bills != null || budgets != null,
-            sharedRestoreMode = sharedRestoreMode,
-            reconnectsExistingLedgers = reconnectsExistingLedgers
+            sharedRestoreMode = sharedRestoreMode
         )
-        if (sharedRestoreMode == SharedRestoreMode.LOCAL_COPY) return
+        if (sharedRestoreMode == SharedRestoreMode.LOCAL_COPY ||
+            sharedRestoreMode == SharedRestoreMode.SKIP_ACTIVE_SHARED
+        ) return
 
         val reconnectData = requireNotNull(sharedRestoreData) {
             "重新连接共享账本需要完整的共享恢复数据"
@@ -928,59 +1023,90 @@ class BackupRepository(private val db: AppDatabase) {
             db.syncOperationDao().insertIgnore(restoredOperation)
             db.syncQueueDao().insertIgnore(restoredQueue)
         }
+
+        val restoredRemoteFiles = data.syncedRemoteFiles.mapNotNull { file ->
+            val ledgerId = ledgerIdByUuid[file.ledgerUuid] ?: return@mapNotNull null
+            SyncedRemoteFile(
+                ledgerId = ledgerId,
+                remotePath = file.remotePath,
+                processedAt = file.processedAt
+            )
+        }
+        if (restoredRemoteFiles.isNotEmpty()) {
+            db.syncedRemoteFileDao().insertIgnoreAll(restoredRemoteFiles)
+        }
+    }
+
+    private data class ActiveSharedSkipScope(
+        val activeBookIds: Set<Long> = emptySet(),
+        val activeBookNames: Set<String> = emptySet(),
+        val skippedBookNames: Set<String> = emptySet()
+    )
+
+    private suspend fun resolveActiveSharedSkipScope(
+        sharedRestoreMode: SharedRestoreMode,
+        sharedRestoreData: SharedRestoreData?
+    ): ActiveSharedSkipScope {
+        if (sharedRestoreMode != SharedRestoreMode.SKIP_ACTIVE_SHARED) return ActiveSharedSkipScope()
+        val activeBookIds = db.sharedLedgerDao().getAll().mapTo(hashSetOf()) { it.bookId }
+        val activeBookNames = if (activeBookIds.isNotEmpty()) {
+            db.bookDao().getAll().filter { it.id in activeBookIds }.mapTo(hashSetOf()) { it.name }
+        } else {
+            emptySet()
+        }
+        val skippedBookNames = activeBookNames + sharedRestoreData?.ledgers.orEmpty().map { it.bookName }
+        return ActiveSharedSkipScope(
+            activeBookIds = activeBookIds,
+            activeBookNames = activeBookNames,
+            skippedBookNames = skippedBookNames
+        )
     }
 
     /**
-     * Overwrite restore for categories is a *name-aligned* reconcile, not a table rebuild.
+     * Overwrite restore for categories clears all existing/default categories and rebuilds the exact
+     * parent-child hierarchy from the backup.
      *
-     * Categories carry no portable identity in the archive, so regenerating their Room ids used to
-     * break every bill, budget and recurring pattern pointing at them — which is why an overwrite
-     * had to force the whole relational group back in. Matching by name keeps the id of every
-     * category the backup also has, so a category-only overwrite is safe and self-contained.
+     * Parents are inserted before children using [orderCategoriesForRebuild] and `categoryIdMap`
+     * remaps each `parentId` to the newly inserted Room id. Untouched bills (via `SET_NULL` +
+     * [relinkBillsWithoutCategory]), budgets, and recurring patterns are relinked by path/name
+     * afterwards ([relinkBudgetsAndPatternsAfterCategoryRebuild]).
      */
     private suspend fun alignCategoriesForOverwrite(
         incoming: List<Category>,
         categoryIdMap: MutableMap<Long, Long>
     ) {
-        val existing = db.categoryDao().getAllCategoriesList()
-        val existingByName = existing.groupBy(Category::name)
-        val matchedLocalIds = mutableSetOf<Long>()
-        val incomingById = incoming.associateBy(Category::id)
-
-        fun depthOf(category: Category): Int {
-            var depth = 0
-            var parentId = category.parentId
-            while (parentId != null && depth < MAX_CATEGORY_DEPTH) {
-                parentId = incomingById[parentId]?.parentId
-                depth++
-            }
-            return depth
-        }
-
-        fun takeLocalMatch(category: Category): Category? {
-            val candidates = existingByName[category.name].orEmpty()
-                .filter { it.id !in matchedLocalIds }
-            return candidates.firstOrNull { it.type == category.type } ?: candidates.firstOrNull()
-        }
-
+        db.categoryDao().deleteAll()
         // Parents must exist before their children so the parent id map is already populated.
-        incoming.sortedBy { depthOf(it) }.forEach { category ->
-            val local = takeLocalMatch(category)
+        orderCategoriesForRebuild(incoming).forEach { category ->
             val parentId = category.parentId?.let { categoryIdMap[it] }
-            if (local == null) {
-                categoryIdMap[category.id] =
-                    db.categoryDao().insertCategory(category.copy(id = 0, parentId = parentId))
-            } else {
-                matchedLocalIds += local.id
-                db.categoryDao().updateCategory(category.copy(id = local.id, parentId = parentId))
-                categoryIdMap[category.id] = local.id
+            categoryIdMap[category.id] = db.categoryDao().insertCategory(
+                category.copy(id = 0, parentId = parentId)
+            )
+        }
+    }
+
+    private suspend fun relinkBudgetsAndPatternsAfterCategoryRebuild(
+        relinkBudgets: Boolean,
+        relinkPatterns: Boolean
+    ) {
+        if (!relinkBudgets && !relinkPatterns) return
+        val newCategories = db.categoryDao().getAllCategoriesList()
+        if (newCategories.isEmpty()) return
+
+        if (relinkBudgets) {
+            db.budgetDao().getAll().forEach { budget ->
+                val relinked = relinkBudgetAfterCategoryRebuild(budget, newCategories) ?: return@forEach
+                if (db.budgetDao().getBySlot(budget.bookId, budget.yearMonth, relinked.categoryKey) == null) {
+                    db.budgetDao().update(relinked)
+                }
             }
         }
 
-        // Overwrite semantics: categories the backup does not contain disappear. Bills that pointed
-        // at them keep their own categoryName snapshot and lose only the id, through SET_NULL.
-        existing.forEach { local ->
-            if (local.id !in matchedLocalIds) db.categoryDao().deleteById(local.id)
+        if (relinkPatterns) {
+            db.recurringPatternDao().getAll().forEach { pattern ->
+                val relinked = relinkPatternAfterCategoryRebuild(pattern, newCategories) ?: return@forEach
+                db.recurringPatternDao().update(relinked)
+            }
         }
     }
 
@@ -1048,9 +1174,13 @@ class BackupRepository(private val db: AppDatabase) {
      * Overwrite restore rebuilds the bill id space, so every table that stores a bill id must be
      * rewritten in the same transaction.
      *
-     * Categories and assets are deliberately *not* part of this group: they are matched by name and
-     * keep their existing ids ([alignCategoriesForOverwrite], [alignAssetsForOverwrite]), so a
-     * category-only or asset-only overwrite no longer drags bills in with it.
+     * Categories and assets are deliberately *not* part of this group:
+     * - Categories clear existing/default rows and rebuild the backup's hierarchy
+     *   ([alignCategoriesForOverwrite]), then relink untouched bills, budgets, and recurring
+     *   patterns by path/name ([relinkBillsWithoutCategory], [relinkBudgetsAndPatternsAfterCategoryRebuild]).
+     * - Assets match by name and keep their existing ids ([alignAssetsForOverwrite]).
+     *
+     * So a category-only or asset-only overwrite no longer drags bills in with it.
      */
     private fun requireOverwriteRestoreDependenciesAreComplete(
         bills: List<Bill>?,

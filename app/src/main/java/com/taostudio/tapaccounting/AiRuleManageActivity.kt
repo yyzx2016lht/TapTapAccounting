@@ -30,7 +30,10 @@ class AiRuleManageActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         db = AppDatabase.getDatabase(this)
         root = FrameLayout(this)
-        val header = SecondaryPageHeaderView(this).apply { setTitle(getString(R.string.ai_rule_manage_title)) }
+        val header = SecondaryPageHeaderView(this).apply {
+            setTitle(getString(R.string.ai_rule_manage_title))
+            setActionText("+ 新增")
+        }
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(getColor(R.color.page_background))
@@ -41,6 +44,11 @@ class AiRuleManageActivity : AppCompatActivity() {
         header.applyEdgeToEdge(window)
         header.findViewById<View>(R.id.btn_back).setOnClickListener { finish() }
         ruleViews = RuleMappingViews(this, lifecycleScope) { loadRules() }
+        header.findViewById<View>(R.id.btn_header_action_text).setOnClickListener {
+            ruleViews.openAddCategoryRuleDialog(accountingContext = null) { updated ->
+                render(updated)
+            }
+        }
         loadRules()
     }
 
@@ -55,6 +63,12 @@ class AiRuleManageActivity : AppCompatActivity() {
 
     private fun render(rules: List<AccountingRule>) {
         root.removeAllViews()
-        root.addView(ruleViews.buildCategoryRuleTab(rules, accountingContext = null))
+        root.addView(
+            ruleViews.buildCategoryRuleTab(
+                rules,
+                accountingContext = null,
+                showInlineAddButton = false,
+            )
+        )
     }
 }

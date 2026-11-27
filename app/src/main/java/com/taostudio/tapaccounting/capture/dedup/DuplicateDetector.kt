@@ -51,6 +51,7 @@ object DuplicateDetector {
     fun findDuplicate(
         incoming: PaymentCapture,
         candidates: List<PaymentCapture>,
+        rechargeAssetNames: Set<String> = emptySet(),
     ): PaymentCapture? {
         val incomingAmount = incoming.amountCents ?: return null
         if (incomingAmount <= 0L) return null
@@ -65,7 +66,7 @@ object DuplicateDetector {
                     candidate.status in DEDUP_PARENT_STATUSES
             }
             .sortedBy { if (it.status == CaptureStatus.RECORDED) 1 else 0 }
-            .firstOrNull { isDuplicate(incoming, it) }
+            .firstOrNull { isDuplicate(incoming, it, rechargeAssetNames) }
     }
 
     /**
@@ -130,7 +131,11 @@ object DuplicateDetector {
      * 7. 同来源的提现/转账阶段报文（发起/到账/确认收款，5分钟内、金额一致）-> 判定为【重复】。
      * 8. 流水号不参与判重：同一笔交易不同报文的流水号经常不一致。
      */
-    fun isDuplicate(incoming: PaymentCapture, existing: PaymentCapture): Boolean {
+    fun isDuplicate(
+        incoming: PaymentCapture,
+        existing: PaymentCapture,
+        rechargeAssetNames: Set<String> = emptySet(),
+    ): Boolean {
         if (incoming.amountCents != existing.amountCents) return false
 
         val timeDiff = abs(incoming.paidAt - existing.paidAt)
@@ -150,6 +155,11 @@ object DuplicateDetector {
         // 还款 vs 转出账户支出：同一笔资金动作的流出与还款两条报文。
         // 必须在下面的“类型不同不算重复”之前裁决，否则 2/1 和 0/0 永远合并不了。
         if (isRepaymentFundingPair(incoming, existing)) return true
+
+        // 充值转账/到账 ↔ 付款支出：同一笔资金从付款账户流进充值账户。
+        // 同样必须在“类型不同不算重复”之前裁决。
+        if (isRechargeTransferExpensePair(incoming, existing, rechargeAssetNames)) return true
+        if (isRechargeIncomeExpensePair(incoming, existing, rechargeAssetNames)) return true
 
         // 交易类型不同不属于普通重复（应由转账识别处理）
         if (incoming.billType != null && existing.billType != null && incoming.billType != existing.billType) {
@@ -327,6 +337,165 @@ object DuplicateDetector {
             !capture.needsRefundLink
 
     /**
+     * 钱包/卡类“充值”通知生成的转账。
+     *
+     * 不绑定具体 App 或资产名：插件在 rawJson 写 `walletKind=recharge`，渠道名含“充值”也认。
+     * 转入资产由主应用的资产映射解析，资产改名不影响这里的判断。
+     */
+    private fun isRechargeTransfer(capture: PaymentCapture): Boolean {
+        if (capture.billType != LocalBillType.TYPE_TRANSFER) return false
+        if (capture.toAssetName.isNullOrBlank()) return false
+        val raw = capture.rawJson.orEmpty()
+        if (raw.contains("\"walletKind\":\"recharge\"") || raw.contains("\"walletKind\": \"recharge\"")) {
+            return true
+        }
+        return capture.channel.orEmpty().contains("充值")
+    }
+
+    /**
+     * 充值类支出的商户/渠道关键词。
+     *
+     * 只在“转账还不知道付款账户”时用来挑第一笔支出，避免把同金额的普通消费吞进来；
+     * 转账已经知道付款账户后，只按账户一致配对，不再看关键词。
+     */
+    private val TOP_UP_EXPENSE_KEYWORDS = listOf(
+        "岭南通", "羊城通", "深圳通", "交通卡", "公交卡", "一卡通", "通卡", "储值卡",
+    )
+
+    private fun looksLikeTopUpExpense(capture: PaymentCapture): Boolean {
+        val text = "${capture.merchant.orEmpty()} ${capture.channel.orEmpty()}"
+        return TOP_UP_EXPENSE_KEYWORDS.any { text.contains(it) }
+    }
+
+    private fun isRechargeAsset(name: String?, rechargeAssetNames: Set<String>): Boolean {
+        val asset = normalizeAssetName(name)
+        if (asset.isEmpty()) return false
+        return rechargeAssetNames.any { normalizeAssetName(it) == asset }
+    }
+
+    /**
+     * 充值转账 ↔ 付款支出。
+     *
+     * 典型：微信“岭南通 50.00”支出 + 钱包“充值成功 50.00”。
+     * 条件：
+     * 1. 恰好一侧是充值转账（walletKind=recharge / 渠道含充值），另一侧是普通支出；
+     * 2. 金额、币种一致，时间差在 5 分钟内；
+     * 3. 转账已知付款账户时，支出账户必须一致；
+     *    未知时只认充值类商户，或“转入资产是充值账户 + 支出是银行通知”。
+     */
+    fun isRechargeTransferExpensePair(
+        a: PaymentCapture,
+        b: PaymentCapture,
+        rechargeAssetNames: Set<String> = emptySet(),
+    ): Boolean {
+        val (transfer, expense) = when {
+            isRechargeTransfer(a) && isPlainExpense(b) -> a to b
+            isRechargeTransfer(b) && isPlainExpense(a) -> b to a
+            else -> return false
+        }
+        if (transfer.id == expense.id) return false
+
+        val amount = transfer.amountCents ?: return false
+        if (amount <= 0L || amount != expense.amountCents) return false
+        if (!currenciesMatch(transfer.currency, expense.currency)) return false
+        if (abs(transfer.paidAt - expense.paidAt) > DEFAULT_WINDOW_MILLIS) return false
+
+        val fromAsset = normalizeAssetName(transfer.assetName)
+        val expenseAsset = normalizeAssetName(expense.assetName ?: expense.paymentMethodRaw)
+        if (fromAsset.isNotEmpty()) {
+            return expenseAsset.isNotEmpty() && fromAsset == expenseAsset
+        }
+        if (looksLikeTopUpExpense(expense)) return true
+        // 直接用工行/建行卡充值、没有微信/支付宝账单时，支出侧只有银行动账：
+        // 转入资产是充值账户（公交卡/话费/储值卡）且支出是银行通知，也认。
+        return isRechargeAsset(transfer.toAssetName, rechargeAssetNames) && isBankNotification(expense)
+    }
+
+    /**
+     * 充值到账（收入） ↔ 付款支出。
+     *
+     * 有些卡/钱包的“到账”会被识别成收入而不是转账。满足以下条件才合并：
+     * 1. 收入落到的资产是充值账户（公交卡/话费/储值卡）；
+     * 2. 收入文案含“充值/存入/转存”；
+     * 3. 另一侧是普通支出，两个账户不同；
+     * 4. 金额、币种一致，时间差在 5 分钟内。
+     */
+    fun isRechargeIncomeExpensePair(
+        a: PaymentCapture,
+        b: PaymentCapture,
+        rechargeAssetNames: Set<String> = emptySet(),
+    ): Boolean {
+        val (income, expense) = when {
+            isRechargeIncome(a, rechargeAssetNames) && isPlainExpense(b) -> a to b
+            isRechargeIncome(b, rechargeAssetNames) && isPlainExpense(a) -> b to a
+            else -> return false
+        }
+        if (income.id == expense.id) return false
+
+        val amount = income.amountCents ?: return false
+        if (amount <= 0L || amount != expense.amountCents) return false
+        if (!currenciesMatch(income.currency, expense.currency)) return false
+        if (abs(income.paidAt - expense.paidAt) > DEFAULT_WINDOW_MILLIS) return false
+
+        val incomeAsset = normalizeAssetName(income.assetName)
+        val expenseAsset = normalizeAssetName(expense.assetName ?: expense.paymentMethodRaw)
+        if (incomeAsset.isEmpty() || expenseAsset.isEmpty()) return false
+        return incomeAsset != expenseAsset
+    }
+
+    private fun isRechargeIncome(capture: PaymentCapture, rechargeAssetNames: Set<String>): Boolean {
+        if (capture.billType != LocalBillType.TYPE_INCOME) return false
+        // 退款/返现也可能写“存入”，不能当成充值到账去和一笔支出合并。
+        if (capture.subType == LocalBillType.SUBTYPE_REFUND || capture.needsRefundLink) return false
+        if (!isRechargeAsset(capture.assetName, rechargeAssetNames)) return false
+        val text = "${capture.merchant.orEmpty()} ${capture.channel.orEmpty()} ${capture.rawJson.orEmpty()}"
+        return text.contains("充值") || text.contains("存入") || text.contains("转存")
+    }
+
+    /**
+     * 收入 + 支出 → 转账（充值到账场景）。
+     *
+     * 到账侧保留为父单，支出侧补上付款账户；父单 id 不变，子单由调用方标 DUPLICATE。
+     * 只有 [isRechargeIncomeExpensePair] 已经裁决为同一笔时才会走到这里，
+     * 所以这里不需要再查一次充值账户。
+     */
+    private fun mergeRechargeIncomeExpense(
+        existing: PaymentCapture,
+        incoming: PaymentCapture,
+    ): PaymentCapture? {
+        val (income, expense) = when {
+            existing.billType == LocalBillType.TYPE_INCOME && isPlainExpense(incoming) -> existing to incoming
+            incoming.billType == LocalBillType.TYPE_INCOME && isPlainExpense(existing) -> incoming to existing
+            else -> return null
+        }
+        // 父单 id 必须保持 existing.id：若返回 incoming.id，调用方会把子单复活成 PENDING，
+        // 原账单又仍是 PENDING，造成双重记账且 groupId 链断裂。
+        return existing.copy(
+            billType = LocalBillType.TYPE_TRANSFER,
+            subType = LocalBillType.SUBTYPE_NORMAL,
+            assetName = expense.assetName?.takeIf { it.isNotBlank() } ?: expense.paymentMethodRaw,
+            paymentMethodRaw = expense.paymentMethodRaw ?: expense.assetName,
+            toAssetName = income.assetName,
+            merchant = selectBetterMerchant(expense.merchant, income.merchant),
+            channel = mergeChannels(expense.channel, income.channel, expense.source, income.source),
+            amountCents = income.amountCents ?: expense.amountCents,
+            paidAt = minOf(income.paidAt, expense.paidAt),
+            note = selectBetterNote(expense.note, income.note),
+            categoryName = null,
+            categorySource = null,
+            categoryRuleId = null,
+            bookName = existing.bookName?.takeIf { it.isNotBlank() }
+                ?: incoming.bookName?.takeIf { it.isNotBlank() },
+            excludeFromStats = income.excludeFromStats || expense.excludeFromStats,
+            needsRefundLink = false,
+            refundSourceBillId = null,
+            rawJson = selectBetterRawJson(expense.rawJson, income.rawJson),
+            ruleName = expense.ruleName ?: income.ruleName,
+            updatedAt = System.currentTimeMillis(),
+        )
+    }
+
+    /**
      * 将两笔重复账单智能合并为一笔更完善的主账单：
      * - 资产：优先选择更具体的名称（长名称优先），若一方为空则补充另一方
      * - 商户：优先选择更具体非脏文本的商户名称
@@ -334,6 +503,7 @@ object DuplicateDetector {
      * - 备注：合并互补备注
      */
     fun merge(existing: PaymentCapture, incoming: PaymentCapture): PaymentCapture {
+        mergeRechargeIncomeExpense(existing, incoming)?.let { return it }
         val transferSide = when {
             existing.billType == LocalBillType.TYPE_TRANSFER -> existing
             incoming.billType == LocalBillType.TYPE_TRANSFER -> incoming
@@ -406,6 +576,9 @@ object DuplicateDetector {
             existing.needsRefundLink || incoming.needsRefundLink
         }
         val betterRawJson = selectBetterRawJson(existing.rawJson, incoming.rawJson)
+        // 转账单不应残留支出侧的消费分类。
+        val isTransferMerge = betterBillType == LocalBillType.TYPE_TRANSFER
+        val betterRuleId = existing.categoryRuleId ?: incoming.categoryRuleId
 
         return existing.copy(
             billType = betterBillType,
@@ -418,8 +591,9 @@ object DuplicateDetector {
             merchant = betterMerchant,
             channel = mergedChannel,
             note = betterNote,
-            categoryName = betterCategory,
-            categorySource = betterCategorySource,
+            categoryName = if (isTransferMerge) null else betterCategory,
+            categorySource = if (isTransferMerge) null else betterCategorySource,
+            categoryRuleId = if (isTransferMerge) null else betterRuleId,
             bookName = betterBook,
             excludeFromStats = excludeStats,
             rawJson = betterRawJson,
@@ -433,7 +607,13 @@ object DuplicateDetector {
         if (raw2.isNullOrBlank()) return raw1
         val hasFee1 = raw1.contains("_parsedFeeCents") || raw1.contains("手续费") || raw1.contains("服务费")
         val hasFee2 = raw2.contains("_parsedFeeCents") || raw2.contains("手续费") || raw2.contains("服务费")
-        return if (!hasFee1 && hasFee2) raw2 else raw1
+        if (!hasFee1 && hasFee2) return raw2
+        if (hasFee1 && !hasFee2) return raw1
+        // 手续费优先级相同的情况下，保留带 walletKind 的钱包侧原始账单（充值语义）。
+        val hasWallet1 = raw1.contains("walletKind")
+        val hasWallet2 = raw2.contains("walletKind")
+        if (!hasWallet1 && hasWallet2) return raw2
+        return raw1
     }
 
     private fun selectBetterAsset(

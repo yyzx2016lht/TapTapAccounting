@@ -889,13 +889,13 @@ internal fun AssetDetailActivity.showAssetManageDialog() {
             ManageOption(
                 title = getString(R.string.asset_action_unarchive),
                 desc = getString(R.string.asset_action_unarchive_desc),
-                onClick = { setCurrentAssetArchived(false) }
+                onClick = { confirmArchiveChange(asset, archive = false) }
             )
         } else {
             ManageOption(
                 title = getString(R.string.asset_action_archive),
                 desc = getString(R.string.asset_action_archive_desc),
-                onClick = { setCurrentAssetArchived(true) }
+                onClick = { confirmArchiveChange(asset, archive = true) }
             )
         },
         ManageOption(
@@ -1039,6 +1039,32 @@ internal fun AssetDetailActivity.showAddBillForAsset() {
         prefillData = prefill,
         onShow = { hideAssetDetailFab() },
         onDismiss = { showAssetDetailFab() }
+    )
+}
+
+internal fun AssetDetailActivity.confirmArchiveChange(asset: Asset, archive: Boolean) {
+    val themeContext = ContextThemeWrapper(this, R.style.Theme_TapAccounting)
+    val actionTitle = getString(
+        if (archive) R.string.asset_action_archive else R.string.asset_action_unarchive
+    )
+    // 与编辑页「计入总资产」同义：收纳后不计入总资产、流水仍保留，可随时恢复。
+    val actionMessage = getString(
+        if (archive) R.string.asset_action_archive_desc else R.string.asset_action_unarchive_desc
+    )
+    val dialog = AlertDialog.Builder(themeContext)
+        .setTitle(actionTitle)
+        .setMessage(actionMessage)
+        .setPositiveButton(actionTitle) { _, _ ->
+            setCurrentAssetArchived(archive)
+        }
+        .setNegativeButton(getString(R.string.cancel), null)
+        .create()
+    OverlayDialogs.showPageCenterDialog(
+        dialog,
+        this,
+        widthRatio = 0.88f,
+        cancelOnTouchOutside = true,
+        useSolidPanelBackground = true
     )
 }
 

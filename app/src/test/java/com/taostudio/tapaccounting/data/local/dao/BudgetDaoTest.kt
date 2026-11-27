@@ -155,5 +155,9 @@ class BudgetDaoTest {
         override suspend fun deleteAll() {
             rows.clear()
         }
+
+        override suspend fun deleteNonSharedExcludingBookIds(excludedBookIds: List<Long>) {
+            rows.removeAll { !it.isShared && it.bookId !in excludedBookIds }
+        }
     }
 }

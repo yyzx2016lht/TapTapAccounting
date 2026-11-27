@@ -1,5 +1,7 @@
 package com.taostudio.tapaccounting.data.sync
 
+import com.taostudio.tapaccounting.data.sync.protocol.Operation
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -74,17 +76,48 @@ class SharedSyncPolicyTest {
     }
 
     @Test
-    fun `503 uses a short cooldown instead of fifteen minutes`() {
-        assertTrue(
-            SharedSyncPolicy.cooldownMillis(503, retryAfterMillis = null) ==
-                SharedSyncPolicy.SERVER_BUSY_COOLDOWN_MS
+    fun `503 and 429 use updated fifteen and twenty minute cooldown defaults`() {
+        assertEquals(15 * 60_000L, SharedSyncPolicy.SERVER_BUSY_COOLDOWN_MS)
+        assertEquals(20 * 60_000L, SharedSyncPolicy.RATE_LIMIT_COOLDOWN_MS)
+        assertEquals(
+            15 * 60_000L,
+            SharedSyncPolicy.cooldownMillis(503, retryAfterMillis = null)
+        )
+        assertEquals(
+            20 * 60_000L,
+            SharedSyncPolicy.cooldownMillis(429, retryAfterMillis = null)
         )
     }
 
     @Test
-    fun `server retry-after takes precedence but is capped`() {
-        assertTrue(SharedSyncPolicy.cooldownMillis(429, retryAfterMillis = 90_000L) == 90_000L)
-        assertTrue(SharedSyncPolicy.cooldownMillis(429, retryAfterMillis = 30 * 60_000L) == 5 * 60_000L)
+    fun `server retry-after takes precedence within five seconds to thirty minutes`() {
+        assertEquals(5_000L, SharedSyncPolicy.cooldownMillis(429, retryAfterMillis = 1_000L))
+        assertEquals(90_000L, SharedSyncPolicy.cooldownMillis(429, retryAfterMillis = 90_000L))
+        assertEquals(30 * 60_000L, SharedSyncPolicy.cooldownMillis(429, retryAfterMillis = 30 * 60_000L))
+        assertEquals(30 * 60_000L, SharedSyncPolicy.cooldownMillis(429, retryAfterMillis = 60 * 60_000L))
+    }
+
+    @Test
+    fun `wins falls back to existing entity revision when sync_operation history is absent`() {
+        fun op(type: String, revision: Long, deviceId: String = "device-b") = Operation(
+            operationId = "123e4567-e89b-42d3-a456-426614174000",
+            type = type,
+            entityType = "bill",
+            entityId = "123e4567-e89b-42d3-a456-426614174001",
+            revision = revision,
+            deviceId = deviceId,
+            memberId = "123e4567-e89b-42d3-a456-426614174003",
+            timestamp = 1_000L
+        )
+
+        assertTrue(SharedSyncEngine.wins(null, op("update", revision = 1L), existingRevision = 0L))
+        assertFalse(SharedSyncEngine.wins(null, op("update", revision = 2L), existingRevision = 3L, existingDeviceId = "device-b"))
+        assertFalse(SharedSyncEngine.wins(null, op("update", revision = 3L, deviceId = "device-a"), existingRevision = 3L, existingDeviceId = "device-b"))
+        assertFalse(SharedSyncEngine.wins(null, op("update", revision = 3L, deviceId = "device-b"), existingRevision = 3L, existingDeviceId = "device-b"))
+        assertTrue(SharedSyncEngine.wins(null, op("update", revision = 3L, deviceId = "device-c"), existingRevision = 3L, existingDeviceId = "device-b"))
+        assertTrue(SharedSyncEngine.wins(null, op("update", revision = 4L), existingRevision = 3L, existingDeviceId = "device-b"))
+        assertTrue(SharedSyncEngine.wins(null, op("delete", revision = 4L), existingRevision = 3L, existingDeviceId = "device-b"))
+        assertFalse(SharedSyncEngine.wins(null, op("delete", revision = 2L), existingRevision = 3L, existingDeviceId = "device-b"))
     }
 
     @Test

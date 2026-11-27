@@ -31,6 +31,15 @@ internal class RuleMappingViews(
     internal val density = activity.resources.displayMetrics.density
     internal fun dp(v: Int): Int = (v * density + 0.5f).toInt()
 
+    /**
+     * 兼容 PendingListActivity（CaptureTheme，非 AppCompat）与 AiRuleManageActivity（AppCompat），
+     * 避免在非 AppCompat 宿主上直接构造 AppCompat AlertDialog 崩溃。
+     */
+    internal fun dialogBuilder(): androidx.appcompat.app.AlertDialog.Builder =
+        androidx.appcompat.app.AlertDialog.Builder(
+            androidx.appcompat.view.ContextThemeWrapper(activity, R.style.Theme_TapAccounting),
+        )
+
     /** 全站统一的开关视觉：强调色轨道 + 高对比滑块，深浅色都清楚。 */
     internal fun styleSwitch(sw: Switch) {
         sw.trackTintList = android.content.res.ColorStateList(
@@ -62,7 +71,19 @@ internal class RuleMappingViews(
     fun buildCategoryRuleTab(
         rules: List<AccountingRule>,
         accountingContext: AccountingContext?,
-    ): View = renderCategoryRuleTab(rules, accountingContext)
+        showInlineAddButton: Boolean = true,
+    ): View = renderCategoryRuleTab(rules, accountingContext, showInlineAddButton)
+
+    fun openAddCategoryRuleDialog(
+        accountingContext: AccountingContext?,
+        onMutated: (List<AccountingRule>) -> Unit,
+    ) {
+        showEditCategoryRuleDialog(
+            existing = null,
+            categoryPaths = buildCategoryDisplayList(accountingContext),
+            onMutated = onMutated,
+        )
+    }
 
     fun buildSettingsTab(
         onSimulateExpense: () -> Unit,
@@ -98,8 +119,8 @@ internal class RuleMappingViews(
         isSingleLine = true
         setTextColor(CaptureUi.textPrimary(activity))
         setHintTextColor(CaptureUi.textMuted(activity))
-        setPadding(dp(14), dp(10), dp(14), dp(10))
-        background = CaptureUi.roundedBg(CaptureUi.bgSurface(activity), dp(12), dp(1), CaptureUi.border(activity))
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+        background = CaptureUi.roundedBg(CaptureUi.bgSurface(activity), dp(999), dp(1), CaptureUi.border(activity))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,

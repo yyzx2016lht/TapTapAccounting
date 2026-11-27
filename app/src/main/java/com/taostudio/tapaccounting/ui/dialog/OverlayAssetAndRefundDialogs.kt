@@ -614,12 +614,22 @@ internal object OverlayAssetAndRefundDialogs {
                     // 有关键词就不限时（afterTime=0 走全历史），空关键词走默认窗口。
                     val queryAfter = if (activeKeyword.isBlank()) afterTime else 0L
                     scope.launch(Dispatchers.IO) {
-                        val page = db.billDao().getRefundCandidateBillsPage(
-                            keyword = keyword,
-                            afterTime = queryAfter,
-                            limit = pageSize,
-                            offset = offset
-                        )
+                        // 纯文本关键词跳过 PRINTF/CAST(amount) 全表格式化（见 BillDao 注释与路由）。
+                        val page = if (com.taostudio.tapaccounting.logic.BillSearchQueryRouter.matchesAmountQuery(activeKeyword)) {
+                            db.billDao().getRefundCandidateBillsPageWithAmount(
+                                keyword = keyword,
+                                afterTime = queryAfter,
+                                limit = pageSize,
+                                offset = offset
+                            )
+                        } else {
+                            db.billDao().getRefundCandidateBillsPage(
+                                keyword = keyword,
+                                afterTime = queryAfter,
+                                limit = pageSize,
+                                offset = offset
+                            )
+                        }
                         withContext(Dispatchers.Main) {
                             // 过期响应（期间又触发了搜索/刷新）直接丢弃
                             if (generation != queryGeneration) return@withContext

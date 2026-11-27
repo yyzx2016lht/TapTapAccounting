@@ -5,12 +5,15 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.view.ContextThemeWrapper
 import com.taostudio.tapaccounting.ui.common.BillUndoController
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SwitchCompat
@@ -37,6 +40,7 @@ import com.taostudio.tapaccounting.logic.BillDeleteUndo
 import com.taostudio.tapaccounting.logic.BillDisplayFormatter
 import com.taostudio.tapaccounting.logic.BillMutationService
 import com.taostudio.tapaccounting.logic.CurrencyManager
+import com.taostudio.tapaccounting.logic.TransferConstraintGuard
 import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.dialog.AmountKeypadDialog
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
@@ -236,7 +240,10 @@ class BillDetailActivity : AppCompatActivity() {
     private fun bindBill(loadedBill: Bill) {
         bill = loadedBill
         currentUiType = resolveUiType(loadedBill)
-        currentAmountText = formatEditableAmount(loadedBill.amount)
+        // 有退款的支出 amount 存的是净额；可编辑金额与保存语义都是 original（毛额），
+        // 与 EditBillActivity / replaceBill 保持一致，否则无改动保存一次就会把净额压小。
+        val grossAmount = if (loadedBill.originalAmount > loadedBill.amount) loadedBill.originalAmount else loadedBill.amount
+        currentAmountText = formatEditableAmount(grossAmount)
         currentBillTimeMillis = loadedBill.time
         originalRecordedTimeMillis = loadedBill.time
         currentAssetName = loadedBill.accountName
@@ -255,7 +262,7 @@ class BillDetailActivity : AppCompatActivity() {
 
         initialUiType = currentUiType
         initialCategoryName = currentCategoryName
-        initialAmount = loadedBill.amount
+        initialAmount = if (loadedBill.originalAmount > loadedBill.amount) loadedBill.originalAmount else loadedBill.amount
         initialAssetName = currentAssetName
         initialBookName = currentBookName
         initialExcludeFromStats = currentExcludeFromStats
@@ -269,7 +276,7 @@ class BillDetailActivity : AppCompatActivity() {
     private fun renderBillState() {
         tvCategory.text = currentCategoryName.ifBlank { if (isTransferFamily(currentUiType)) getTypeDisplayName(currentUiType) else getString(R.string.select_category) }
         tvCategoryInitial.text = buildCategoryInitial(tvCategory.text.toString())
-        tvAmount.text = formatAmountDisplay(currentAmountText.toDoubleOrNull() ?: 0.0, currentUiType)
+        tvAmount.text = formatAmountDisplay(displayAmount(), currentUiType)
         tvAmount.setTextColor(resolveAmountColor(currentUiType))
         tvBillDate.text = billDateFormat.format(Date(currentBillTimeMillis))
         tvRecordTime.text = recordTimeFormat.format(Date(originalRecordedTimeMillis))
@@ -699,7 +706,7 @@ class BillDetailActivity : AppCompatActivity() {
     private fun showAmountKeypad() {
         AmountKeypadDialog.show(this, currentAmountText) { result ->
             currentAmountText = result
-            tvAmount.text = formatAmountDisplay(result.toDoubleOrNull() ?: 0.0, currentUiType)
+            tvAmount.text = formatAmountDisplay(displayAmount(), currentUiType)
             tvAmount.setTextColor(resolveAmountColor(currentUiType))
             renderAmountDetails()
         }
@@ -747,11 +754,21 @@ class BillDetailActivity : AppCompatActivity() {
             Toast.makeText(this, getString(R.string.bill_not_exist), Toast.LENGTH_SHORT).show()
             return
         }
+        // 退款单删除先二次确认：明确告知会恢复原账单扣减金额，确认后才执行删除。
+        if (TransferConstraintGuard.requiresRefundDeleteConfirm(currentBill.subType)) {
+            showRefundDeleteConfirm { performDeleteBill(currentBill) }
+            return
+        }
+        performDeleteBill(currentBill)
+    }
+
+    private fun performDeleteBill(target: Bill) {
+        if (isDeleting) return
         isDeleting = true
         val app = application as TapApplication
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val rows = BillDeleteUndo.delete(app.database, listOf(currentBill)) ?: return@launch
+                val rows = BillDeleteUndo.delete(app.database, listOf(target)) ?: return@launch
                 withContext(Dispatchers.Main) {
                     // 本页马上要 finish，Snackbar 挂不住，交给承载页在 onResume 时弹。
                     BillUndoController.request(getString(R.string.bill_deleted_undo), rows)
@@ -764,6 +781,45 @@ class BillDetailActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    private fun showRefundDeleteConfirm(onConfirmed: () -> Unit) {
+        val panel = LayoutInflater.from(this)
+            .inflate(R.layout.dialog_delete_followup_confirm, null, false)
+        panel.findViewById<TextView>(R.id.tv_followup_confirm_title).text =
+            getString(R.string.refund_delete_title)
+        panel.findViewById<TextView>(R.id.tv_followup_confirm_message).text =
+            getString(R.string.refund_delete_confirm_message)
+        panel.findViewById<View>(R.id.fl_followup_confirm_icon)?.apply {
+            visibility = View.VISIBLE
+            setBackgroundResource(R.drawable.bg_dialog_icon_badge_danger)
+        }
+        panel.findViewById<ImageView>(R.id.iv_followup_confirm_icon)?.apply {
+            setImageResource(R.drawable.ic_set_trash)
+            setColorFilter(ContextCompat.getColor(this@BillDetailActivity, R.color.danger_color))
+        }
+        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, R.style.Theme_TapAccounting))
+            .setView(panel)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        panel.findViewById<TextView>(R.id.btn_followup_confirm_cancel).setOnClickListener {
+            dialog.dismiss()
+        }
+        panel.findViewById<TextView>(R.id.btn_followup_confirm_ok).apply {
+            text = getString(R.string.delete)
+            setBackgroundResource(R.drawable.bg_delete_followup_danger_btn)
+            setOnClickListener {
+                dialog.dismiss()
+                onConfirmed()
+            }
+        }
+        OverlayDialogs.showPageCenterDialog(
+            dialog = dialog,
+            ctx = this,
+            widthRatio = 0.86f,
+            cancelOnTouchOutside = true,
+            useSolidPanelBackground = true
+        )
     }
 
     private fun saveBill() {
@@ -880,6 +936,7 @@ class BillDetailActivity : AppCompatActivity() {
                     }
                 }
             } catch (error: Exception) {
+                android.util.Log.e("SAVE_DEBUG", "BillDetail saveBill failed: billId=${originalBill.id} amount=$amount uiType=$currentUiType err=${error.javaClass.name}: ${error.message}", error)
                 withContext(Dispatchers.Main) {
                     Toast.makeText(this@BillDetailActivity, getString(R.string.save_failed), Toast.LENGTH_SHORT).show()
                 }
@@ -995,18 +1052,35 @@ class BillDetailActivity : AppCompatActivity() {
         }
     }
 
+    /** 金额统一出口：经 [AmountFormatHelper.formatMoney]（支出 `-¥` / 收入 `+¥` 前缀语义不变）。 */
     private fun formatAmountDisplay(amount: Double, uiType: Int): String {
         val symbol = CurrencyManager.getSymbol(bill?.currency ?: "CNY")
-        val prefix = when (uiType) {
-            Bill.TYPE_EXPENSE -> "-$symbol"
-            Bill.TYPE_INCOME -> "+$symbol"
-            else -> symbol
+        return when (uiType) {
+            Bill.TYPE_INCOME -> AmountFormatHelper.formatMoney(amount, symbol, includePlus = true)
+            Bill.TYPE_EXPENSE -> AmountFormatHelper.formatMoney(-kotlin.math.abs(amount), symbol)
+            else -> AmountFormatHelper.formatMoney(amount, symbol)
         }
-        return prefix + AmountFormatHelper.formatAmount(amount)
     }
 
     private fun formatEditableAmount(amount: Double): String {
         return String.format(Locale.getDefault(), "%.2f", amount)
+    }
+
+    /**
+     * 详情页展示用净额：有退款的支出显示（编辑中毛额 - 已退），其余直接显示编辑值。
+     * 可编辑/保存语义仍是毛额（见 bindBill），与 replaceBill 一致。
+     */
+    private fun displayAmount(): Double {
+        val edited = currentAmountText.toDoubleOrNull() ?: 0.0
+        val currentBill = bill
+        return if (currentBill != null && currentBill.type == Bill.TYPE_EXPENSE &&
+            currentBill.subType != Bill.SUBTYPE_REFUND
+        ) {
+            val refunded = refundedAmountInBillCurrency(currentBill)
+            if (refunded > 0.0) (edited - refunded).coerceAtLeast(0.0) else edited
+        } else {
+            edited
+        }
     }
 
     private fun resolveAmountColor(uiType: Int): Int {

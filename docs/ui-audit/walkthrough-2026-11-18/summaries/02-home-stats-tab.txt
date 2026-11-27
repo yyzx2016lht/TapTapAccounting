@@ -1,0 +1,35 @@
+﻿=== dump summary: 02-home-stats-tab (density 450, dp = px/2.8125) ===
+ImageView                        36x36  dp @  84,236  click=true  id=btn_book_switch                text='' desc='切换账本'  <-- SMALL-TAP(<48dp)
+ImageView                        34x34  dp @ 342,237  click=true  id=btn_prev_date                  text='' desc='上个月'  <-- SMALL-TAP(<48dp)
+LinearLayout                     94x40  dp @ 540,236  click=true  id=layout_date_selector           text='' desc=''  <-- SMALL-TAP(<48dp)
+TextView                         52x18  dp @ 514,236  click=false id=tv_date_selector               text='2026-11' desc=''
+ImageView                        34x34  dp @ 737,237  click=true  id=btn_next_date                  text='' desc='下个月'  <-- SMALL-TAP(<48dp)
+ScrollView                      384x669 dp @ 540,1256 click=false scroll id=nsv_stats                      text='' desc=''
+TextView                        332x20  dp @ 540,541  click=false id=tv_balance                     text='预算概览' desc=''
+TextView                         24x15  dp @ 228,658  click=false id=tv_total_expense_label         text='预算' desc=''
+TextView                         73x20  dp @ 228,719  click=false id=tv_total_expense               text='¥1,500.00' desc=''
+TextView                         36x15  dp @ 539,658  click=false id=tv_total_income_label          text='已支出' desc=''
+TextView                         69x20  dp @ 539,719  click=false id=tv_total_income                text='¥1,057.02' desc=''
+TextView                         24x15  dp @ 851,658  click=false id=tv_daily_avg_label             text='剩余' desc=''
+TextView                         62x20  dp @ 851,719  click=false id=tv_daily_avg                   text='¥442.98' desc=''
+TextView                        332x15  dp @ 540,814  click=false id=                               text='统计管理' desc=''
+LinearLayout                    327x72  dp @ 533,960  click=true  id=row_budget_entry               text='' desc=''
+TextView                        287x17  dp @ 510,917  click=false id=tv_budget_entry_title          text='本月总预算' desc=''
+TextView                        146x17  dp @ 313,988  click=false id=tv_budget_status               text='剩 ¥442.98 · 每天 ¥34.08' desc=''
+TextView                        332x20  dp @ 540,1298 click=false id=tv_category_report_title       text='支出分类' desc=''
+TextView                        277x15  dp @ 540,2062 click=false id=                               text='点击扇区或分类查看明细，占比小于 2% 不显示标签' desc=''
+LinearLayout                    332x20  dp @ 540,2170 click=true  id=                               text='' desc=''  <-- SMALL-TAP(<48dp)
+TextView                         26x7   dp @ 222,2186 click=false id=tv_category_name               text='吃的' desc=''
+TextView                         47x10  dp @ 879,2184 click=false id=tv_category_amount             text='¥978.12' desc=''
+LinearLayout                    360x35  dp @ 540,364  click=true  id=layout_mode_switcher           text='' desc=''  <-- SMALL-TAP(<48dp)
+TextView                        180x33  dp @ 287,362  click=true  id=btn_mode_month                 text='月视图' desc=''  <-- SMALL-TAP(<48dp)
+TextView                        180x33  dp @ 793,362  click=true  id=btn_mode_year                  text='年视图' desc=''  <-- SMALL-TAP(<48dp)
+FrameLayout                      96x20  dp @ 135,2224 click=true  id=nav_home                       text='' desc='账单'  <-- SMALL-TAP(<48dp)
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_small_label_view text='账单' desc=''
+FrameLayout                      96x20  dp @ 405,2224 click=false id=nav_stats                      text='' desc='统计'
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_large_label_view text='统计' desc=''
+FrameLayout                      96x20  dp @ 675,2224 click=true  id=nav_assets                     text='' desc='资产'  <-- SMALL-TAP(<48dp)
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_small_label_view text='资产' desc=''
+FrameLayout                      96x20  dp @ 945,2224 click=true  id=nav_profile                    text='' desc='设置'  <-- SMALL-TAP(<48dp)
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_small_label_view text='设置' desc=''
+

@@ -90,9 +90,14 @@ object BillDisplayFormatter {
         return "退款 · $baseName"
     }
 
+    /**
+     * 金额统一出口：经 [AmountFormatHelper.formatMoney]，负号一律在币种符号前（如 `-¥11.00`）。
+     *
+     * 多币种小数位/四舍五入仍由上游的币种服务决定（见 [CurrencyUtils]），这里只做统一展示。
+     */
     fun formatMoney(amount: Double, currency: String): String {
         val symbol = CurrencyManager.getSymbol(currency)
-        return AmountFormatHelper.formatCurrency(symbol, amount)
+        return AmountFormatHelper.formatMoney(amount, symbol)
     }
 
     fun formatRateValue(rate: Double): String {

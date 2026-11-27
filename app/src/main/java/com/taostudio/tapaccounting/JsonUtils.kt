@@ -6,14 +6,25 @@ import java.io.InputStreamReader
 import java.io.Reader
 
 object JsonUtils {
+    @Volatile
+    private var cachedBuiltIn: List<BuiltInCategory>? = null
+
     fun getBuiltInCategories(context: Context): List<BuiltInCategory> {
+        cachedBuiltIn?.let { return it }
         return try {
             context.resources.openRawResource(R.raw.category).use { inputStream ->
                 InputStreamReader(inputStream).use(::parseBuiltInCategories)
-            }
+            }.also { cachedBuiltIn = it }
         } catch (e: Exception) {
             e.printStackTrace()
             emptyList()
+        }
+    }
+
+    /** 预热进程级缓存，供 [TapApplication] 启动期调用。 */
+    fun warmUp(context: Context) {
+        if (cachedBuiltIn == null) {
+            runCatching { getBuiltInCategories(context.applicationContext) }
         }
     }
 
@@ -32,7 +43,8 @@ object JsonUtils {
                 BuiltInCategory(
                     name = name,
                     icon = icon,
-                    type = item.stringValue("type").trim()
+                    type = item.stringValue("type").trim(),
+                    group = item.stringValue("group").trim()
                 )
             }
         }

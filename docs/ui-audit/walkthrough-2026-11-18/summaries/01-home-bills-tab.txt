@@ -1,0 +1,46 @@
+﻿=== dump summary: 01-home-bills-tab (density 450, dp = px/2.8125) ===
+ScrollView                      384x781 dp @ 540,1098 click=false scroll id=                               text='' desc=''
+TextView                         75x20  dp @ 173,324  click=false id=tvMonthExpenseLabel            text='本月总支出' desc=''
+TextView                        120x41  dp @ 236,420  click=false id=tvMonthExpense                 text='¥1,057.02' desc=''
+TextView                        156x19  dp @ 287,538  click=false id=tvMonthIncomeLabel             text='本月预算' desc=''
+TextView                        156x23  dp @ 287,608  click=false id=tvMonthIncome                  text='¥1,500.00' desc=''
+TextView                        156x19  dp @ 793,538  click=false id=tvMonthBalanceLabel            text='⚠ 预算剩余' desc=''
+TextView                        156x23  dp @ 793,608  click=false id=tvMonthBalance                 text='¥442.98' desc=''
+ImageView                        36x36  dp @  84,182  click=true  id=ivBookSwitcher                 text='' desc='切换账户'  <-- SMALL-TAP(<48dp)
+TextView                         80x28  dp @ 540,183  click=true  id=tvMonthSelector                text='2026-11' desc=''  <-- SMALL-TAP(<48dp)
+ImageView                        36x36  dp @ 996,182  click=true  id=ivSearchBill                   text='' desc='搜索账单'  <-- SMALL-TAP(<48dp)
+RecyclerView                    384x535 dp @ 540,1444 click=false scroll id=rvTransactions                 text='' desc=''
+TextView                         89x20  dp @ 215,799  click=false id=tvChartTitle                   text='最近7日支出' desc=''
+TextView                         74x17  dp @ 194,862  click=false id=tvChartTotal                   text='总计: 240.52' desc=''
+ImageView                        36x36  dp @ 940,828  click=true  id=ivChartSettings                text='' desc='Settings'  <-- SMALL-TAP(<48dp)
+FrameLayout                     356x38  dp @ 540,1394 click=true  id=                               text='' desc=''  <-- SMALL-TAP(<48dp)
+TextView                        271x17  dp @ 458,1396 click=false id=tv_header_date                 text='11.18 周三' desc=''
+TextView                         58x17  dp @ 920,1396 click=false id=tv_header_summary              text='支 ¥48.70' desc=''
+LinearLayout                    356x68  dp @ 540,1542 click=true  id=                               text='' desc=''
+TextView                         72x18  dp @ 339,1517 click=false id=tv_bill_category               text='吃的 - 水果' desc=''
+TextView                        218x15  dp @ 545,1572 click=false id=tv_bill_detail                 text='雪梨' desc=''
+TextView                         53x20  dp @ 927,1517 click=false id=tv_bill_amount                 text='-¥13.99' desc=''
+TextView                         48x15  dp @ 934,1574 click=false id=tv_bill_asset                  text='建设银行' desc=''
+LinearLayout                    356x68  dp @ 540,1734 click=true  id=                               text='' desc=''
+TextView                         72x18  dp @ 339,1708 click=false id=tv_bill_category               text='吃的 - 三餐' desc=''
+TextView                        219x15  dp @ 546,1764 click=false id=tv_bill_detail                 text='重庆干锅家常菜' desc=''
+TextView                         52x20  dp @ 928,1708 click=false id=tv_bill_amount                 text='-¥34.71' desc=''
+TextView                         48x15  dp @ 934,1766 click=false id=tv_bill_asset                  text='建设银行' desc=''
+FrameLayout                     356x38  dp @ 540,1922 click=true  id=                               text='' desc=''  <-- SMALL-TAP(<48dp)
+TextView                        271x17  dp @ 458,1924 click=false id=tv_header_date                 text='11.16 周一' desc=''
+TextView                         58x17  dp @ 920,1924 click=false id=tv_header_summary              text='支 ¥58.33' desc=''
+LinearLayout                    356x68  dp @ 540,2070 click=true  id=                               text='' desc=''
+TextView                         72x18  dp @ 339,2045 click=false id=tv_bill_category               text='吃的 - 水果' desc=''
+TextView                        223x15  dp @ 552,2100 click=false id=tv_bill_detail                 text='甘蔗' desc=''
+TextView                         48x20  dp @ 934,2045 click=false id=tv_bill_amount                 text='-¥5.00' desc=''
+TextView                         48x15  dp @ 934,2102 click=false id=tv_bill_asset                  text='建设银行' desc=''
+LinearLayout                    356x11  dp @ 540,2182 click=true  id=                               text='' desc=''  <-- SMALL-TAP(<48dp)
+FrameLayout                      96x20  dp @ 135,2224 click=false id=nav_home                       text='' desc='账单'
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_large_label_view text='账单' desc=''
+FrameLayout                      96x20  dp @ 405,2224 click=true  id=nav_stats                      text='' desc='统计'  <-- SMALL-TAP(<48dp)
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_small_label_view text='统计' desc=''
+FrameLayout                      96x20  dp @ 675,2224 click=true  id=nav_assets                     text='' desc='资产'  <-- SMALL-TAP(<48dp)
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_small_label_view text='资产' desc=''
+FrameLayout                      96x20  dp @ 945,2224 click=true  id=nav_profile                    text='' desc='设置'  <-- SMALL-TAP(<48dp)
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_small_label_view text='设置' desc=''
+

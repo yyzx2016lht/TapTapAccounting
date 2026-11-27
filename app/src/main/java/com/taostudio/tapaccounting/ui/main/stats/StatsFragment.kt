@@ -98,6 +98,7 @@ class StatsFragment : Fragment() {
 
     internal lateinit var rowTotalExpense: View
     internal lateinit var rowTotalIncome: View
+    internal lateinit var rowTotalDailyAvg: View
     internal lateinit var rowTransfer: View
     internal lateinit var rowRepayment: View
     internal lateinit var rowRefund: View
@@ -215,7 +216,7 @@ class StatsFragment : Fragment() {
         }
         syncHostSelectionIfNeeded("onResume")
         refreshFeatureEntryStatus()
-        if (!isHidden) SharedSyncScheduler.enqueueFullNow(requireContext())
+        if (!isHidden) SharedSyncScheduler.enqueueNow(requireContext())
         val state = viewModel.uiState.value
         updateUI(state)
         playEnterAnimationIfNeeded()
@@ -249,7 +250,7 @@ class StatsFragment : Fragment() {
             // Fragment 从隐藏变为可见（即切换到统计 Tab）
             syncHostSelectionIfNeeded("onHiddenChanged:show")
             refreshFeatureEntryStatus()
-            SharedSyncScheduler.enqueueFullNow(requireContext())
+            SharedSyncScheduler.enqueueNow(requireContext())
             startJankMonitor("onHiddenChanged:show")
         } else {
             stopJankMonitor("onHiddenChanged:hidden")
@@ -363,6 +364,7 @@ class StatsFragment : Fragment() {
 
         rowTotalExpense = root.findViewById(R.id.row_total_expense)
         rowTotalIncome = root.findViewById(R.id.row_total_income)
+        rowTotalDailyAvg = root.findViewById(R.id.row_total_daily_avg)
         rowTransfer = root.findViewById(R.id.row_total_transfer)
         rowRepayment = root.findViewById(R.id.row_total_repayment)
         rowRefund = root.findViewById(R.id.row_total_refund)
@@ -467,18 +469,55 @@ class StatsFragment : Fragment() {
         }
 
         rowTotalExpense.setOnClickListener {
-            showOverviewBillList(
-                title = "支出账单",
-                bills = viewModel.getExpenseBills().filter { matchesSelectedCategories(it) },
-                emptyMessage = "暂无支出账单"
-            )
+            val state = viewModel.uiState.value
+            val budgetMode = isStatsBudgetModeEnabled(state)
+            val range = budgetStatsYearMonthRange(state)
+            val isYearRange = range != null && range.first != range.second
+            when (resolveStatsOverviewClickAction(budgetMode, StatsOverviewSlot.FIRST, isYearRange)) {
+                StatsOverviewClickAction.OPEN_BUDGET_MANAGE,
+                StatsOverviewClickAction.OPEN_BUDGET_YEAR -> openBudgetDestination(state)
+                StatsOverviewClickAction.SHOW_EXPENSE_BILLS -> showOverviewBillList(
+                    title = "支出账单",
+                    bills = viewModel.getExpenseBills().filter { matchesSelectedCategories(it) },
+                    emptyMessage = "暂无支出账单"
+                )
+                else -> Unit
+            }
         }
         rowTotalIncome.setOnClickListener {
-            showOverviewBillList(
-                title = "收入账单",
-                bills = viewModel.getIncomeBills().filter { matchesSelectedCategories(it) },
-                emptyMessage = "暂无收入账单"
-            )
+            val state = viewModel.uiState.value
+            val budgetMode = isStatsBudgetModeEnabled(state)
+            val range = budgetStatsYearMonthRange(state)
+            val isYearRange = range != null && range.first != range.second
+            when (resolveStatsOverviewClickAction(budgetMode, StatsOverviewSlot.SECOND, isYearRange)) {
+                StatsOverviewClickAction.SHOW_EXPENSE_BILLS -> showOverviewBillList(
+                    title = if (budgetMode) budgetSpentBillsTitle(isYearRange) else "收入账单",
+                    bills = if (budgetMode) {
+                        viewModel.getExpenseBills().filter { matchesSelectedCategories(it) }
+                    } else {
+                        viewModel.getIncomeBills().filter { matchesSelectedCategories(it) }
+                    },
+                    emptyMessage = if (budgetMode) "暂无支出账单" else "暂无收入账单"
+                )
+                StatsOverviewClickAction.SHOW_INCOME_BILLS -> showOverviewBillList(
+                    title = "收入账单",
+                    bills = viewModel.getIncomeBills().filter { matchesSelectedCategories(it) },
+                    emptyMessage = "暂无收入账单"
+                )
+                else -> Unit
+            }
+        }
+        rowTotalDailyAvg.setOnClickListener {
+            val state = viewModel.uiState.value
+            val budgetMode = isStatsBudgetModeEnabled(state)
+            if (!budgetMode) return@setOnClickListener
+            val range = budgetStatsYearMonthRange(state)
+            val isYearRange = range != null && range.first != range.second
+            when (resolveStatsOverviewClickAction(budgetMode, StatsOverviewSlot.THIRD, isYearRange)) {
+                StatsOverviewClickAction.OPEN_BUDGET_MANAGE,
+                StatsOverviewClickAction.OPEN_BUDGET_YEAR -> openBudgetDestination(state)
+                else -> Unit
+            }
         }
         rowTransfer.setOnClickListener {
             showOverviewBillList(
@@ -502,22 +541,9 @@ class StatsFragment : Fragment() {
             )
         }
 
-        // P0-1: 预算管理入口
+        // P0-1: 预算管理入口（与概览第一格/第三格同口径，见 resolveBudgetDestination）
         root.findViewById<View>(R.id.row_budget_entry)?.setOnClickListener {
-            val state = viewModel.uiState.value
-            val range = budgetStatsYearMonthRange(state)
-            val bookName = budgetBookNameOf(state)
-            startActivity(
-                if (range != null && range.first != range.second) {
-                    BudgetYearActivity.intent(requireContext(), range.second.take(4).toInt(), bookName)
-                } else {
-                    BudgetManageActivity.intent(
-                        requireContext(),
-                        yearMonth = range?.first,
-                        bookName = bookName
-                    )
-                }
-            )
+            openBudgetDestination(viewModel.uiState.value)
         }
 
         // P0-4: 周期账单入口
@@ -580,6 +606,9 @@ class StatsFragment : Fragment() {
         }
 
         val budgetMode = renderStatsOverview(state, symbol)
+        // 非预算模式第三格历史上不可点：关闭点击避免误触与 ripple，保持原行为。
+        rowTotalDailyAvg.isClickable = budgetMode
+        rowTotalDailyAvg.isFocusable = budgetMode
         tvTotalTransfer.text = "$symbol${AmountFormatHelper.formatAmount(state.totalTransfer)}"
         tvTotalRepayment.text = "$symbol${AmountFormatHelper.formatAmount(state.totalRepayment)}"
         tvTotalRefund.text = "$symbol${AmountFormatHelper.formatAmount(state.totalRefund)}"
@@ -665,6 +694,23 @@ class StatsFragment : Fragment() {
             requireContext(),
             state.viewScope?.legacyBookName ?: BookAccountManager.getSelectedBook(requireContext())
         )
+    }
+
+    internal fun openBudgetDestination(state: StatsUiState) {
+        if (!isAdded) return
+        val bookName = budgetBookNameOf(state)
+        when (val dest = resolveBudgetDestination(budgetStatsYearMonthRange(state), bookName)) {
+            is BudgetDestination.Year -> startActivity(
+                BudgetYearActivity.intent(requireContext(), dest.year, dest.bookName)
+            )
+            is BudgetDestination.Manage -> startActivity(
+                BudgetManageActivity.intent(
+                    requireContext(),
+                    yearMonth = dest.yearMonth,
+                    bookName = dest.bookName
+                )
+            )
+        }
     }
 
     private fun syncBookFromGlobalIfNeeded() {

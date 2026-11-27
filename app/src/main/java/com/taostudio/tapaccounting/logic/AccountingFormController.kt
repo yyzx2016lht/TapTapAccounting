@@ -184,7 +184,7 @@ class AccountingFormController(
         fee = etFee.text?.toString().orEmpty(),
         time = if (uiTimeMillis > 0L) uiTimeFullFormat.format(Date(uiTimeMillis)) else tvTime.text?.toString().orEmpty(),
         bookName = tvBook.text?.toString().orEmpty(),
-        currencyCode = spCurrency.selectedItem as? String ?: "CNY",
+        currencyCode = safeSelectedCurrency(),
         isRefundMode = isRefundMode,
         refundSourceBill = selectedRefundSourceBill,
         refundSourceLabel = tvRefundSourceBill?.text?.toString(),
@@ -461,6 +461,8 @@ class AccountingFormController(
             runCatching { rootView.viewTreeObserver.removeOnGlobalFocusChangeListener(listener) }
         }
         globalFocusListener = null
+        runCatching { remarkBarDialog?.dismiss() }
+        remarkBarDialog = null
         directResultBar?.visibility = View.GONE
         directResultInfo = null
         pendingAfterDirectResult = null
@@ -565,11 +567,35 @@ class AccountingFormController(
     internal val btnTimeToday: TextView? = rootView.findViewById(R.id.btn_time_today)
     internal val btnTimeYesterday: TextView? = rootView.findViewById(R.id.btn_time_yesterday)
     internal val formBodyView: View? = rootView.findViewById(R.id.layout_form_body)
+    internal val scrollFormFields: androidx.core.widget.NestedScrollView? = rootView.findViewById(R.id.scroll_form_fields)
+    internal var remarkBarDialog: android.app.Dialog? = null
+    fun isRemarkInputBarShowing(): Boolean = remarkBarDialog?.isShowing == true
+
+    /** 将当前聚焦的输入框（如手续费）滚动到内部滚动区可见范围。 */
+    fun scrollFocusedInputIntoView() {
+        val scroll = scrollFormFields ?: return
+        val focused = if (etFee.hasFocus()) etFee else return
+        scroll.post {
+            val content = scroll.getChildAt(0) as? ViewGroup ?: return@post
+            val rect = Rect()
+            focused.getDrawingRect(rect)
+            rect.bottom += dp(12)
+            content.offsetDescendantRectToMyCoords(focused, rect)
+            scroll.requestChildRectangleOnScreen(content, rect, false)
+        }
+    }
     internal var isEditBillMode: Boolean = false
     internal var amountKeypadView: View? = null
     internal var amountKeypad: AmountKeypad? = null
     internal var isAmountKeypadVisible: Boolean = false
     internal var keypadTransitionAnimator: ValueAnimator? = null
+    /** 小键盘收起时刻（elapsedRealtime）：收起后短窗口内忽略 AI 入口点击，防「确定」连点误触。 */
+    internal var keypadClosedAtUptimeMs: Long = 0L
+    internal fun markKeypadClosedForAiGuard(nowUptimeMs: Long) {
+        keypadClosedAtUptimeMs = nowUptimeMs
+    }
+    internal fun shouldSuppressAiEntry(nowUptimeMs: Long): Boolean =
+        TransferConstraintGuard.shouldSuppressAiEntry(keypadClosedAtUptimeMs, nowUptimeMs)
     internal var globalFocusListener: ViewTreeObserver.OnGlobalFocusChangeListener? = null
 
     // 退款来源账单相关（收入模式下可选退款来源）

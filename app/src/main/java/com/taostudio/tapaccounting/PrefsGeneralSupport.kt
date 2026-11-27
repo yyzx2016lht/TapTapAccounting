@@ -446,4 +446,12 @@ object PrefsGeneralSupport {
         prefs(ctx).getBoolean(KEY_BACKUP_INITIALIZED, false)
     fun markBackupInitialized(ctx: Context) =
         prefs(ctx).edit().putBoolean(KEY_BACKUP_INITIALIZED, true).apply()
+
+    // --- 分类库版本（Wave 1：v2，仅标记与首次刷新，不覆盖用户 DB） ---
+    private const val KEY_CATEGORY_SCHEMA_VERSION = "category_schema_version_v1"
+    const val CATEGORY_SCHEMA_VERSION = 2
+    fun getCategorySchemaVersion(ctx: Context): Int =
+        prefs(ctx).getInt(KEY_CATEGORY_SCHEMA_VERSION, 0)
+    fun setCategorySchemaVersion(ctx: Context, version: Int) =
+        prefs(ctx).edit().putInt(KEY_CATEGORY_SCHEMA_VERSION, version).apply()
 }

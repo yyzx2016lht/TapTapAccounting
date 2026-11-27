@@ -113,4 +113,7 @@ object DataExportManager {
 
     fun deserializePendingSyncOperations(json: String): List<PendingSyncOperationBackup> =
         gson.fromJson(json, object : TypeToken<List<PendingSyncOperationBackup>>() {}.type) ?: emptyList()
+
+    fun deserializeSyncedRemoteFiles(json: String): List<SyncedRemoteFileBackup> =
+        gson.fromJson(json, object : TypeToken<List<SyncedRemoteFileBackup>>() {}.type) ?: emptyList()
 }

@@ -83,6 +83,39 @@ class AssetMappingInboxTest {
             return 1
         }
 
+        override suspend fun resolvePendingToAssetName(oldName: String, newName: String, updatedAt: Long): Int {
+            var count = 0
+            items.entries.toList().forEach { (id, cur) ->
+                if (cur.status == CaptureStatus.PENDING && cur.toAssetName == oldName) {
+                    items[id] = cur.copy(toAssetName = newName, updatedAt = updatedAt)
+                    count++
+                }
+            }
+            return count
+        }
+
+        override suspend fun renameAssetName(oldName: String, newName: String, updatedAt: Long): Int {
+            var count = 0
+            items.entries.toList().forEach { (id, cur) ->
+                if (cur.assetName == oldName) {
+                    items[id] = cur.copy(assetName = newName, updatedAt = updatedAt)
+                    count++
+                }
+            }
+            return count
+        }
+
+        override suspend fun renameToAssetName(oldName: String, newName: String, updatedAt: Long): Int {
+            var count = 0
+            items.entries.toList().forEach { (id, cur) ->
+                if (cur.toAssetName == oldName) {
+                    items[id] = cur.copy(toAssetName = newName, updatedAt = updatedAt)
+                    count++
+                }
+            }
+            return count
+        }
+
         override suspend fun updateRefundSourceBillId(
             id: String,
             billId: Long?,

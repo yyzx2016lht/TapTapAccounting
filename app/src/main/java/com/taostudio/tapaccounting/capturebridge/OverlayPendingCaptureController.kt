@@ -20,6 +20,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.UUID
 
 /**
@@ -76,6 +79,8 @@ class OverlayPendingCaptureController(
     internal var isBatchDrawerOpen: Boolean = false
     internal var isBusy: Boolean = false
     internal val noteSyncJobs = mutableMapOf<String, Job>()
+    /** 正在请求 AI 分类的 captureId，防止反复开关备注栏重复调用。 */
+    internal val classifyingCaptureIds = mutableSetOf<String>()
     internal val batchRowViews = mutableMapOf<String, View>()
     internal val batchCategoryChips = mutableMapOf<String, TextView>()
     internal var batchCommitButton: TextView? = null
@@ -183,6 +188,7 @@ class OverlayPendingCaptureController(
         formController.onSaveClickIntercept = null
         formController.onCategoryClickIntercept = null
         noteSyncJobs.values.forEach { it.cancel() }
+        classifyingCaptureIds.clear()
         scope.cancel()
     }
 
@@ -459,19 +465,26 @@ class OverlayPendingCaptureController(
     ): Int = batchBar.classifyPendingItems(items, showToast)
 
     private fun onSingleRemarkChanged(note: String) {
-        if (mode != OverlayPendingMode.PENDING || isBatchDrawerOpen) return
-        val item = currentItem() ?: return
-        // 悬浮窗被外部 prefill 复用时，表单已不属于当前待记，不能把备注写回旧 capture。
-        if (formController.currentCaptureId() != item.id) return
-        if (isSplitMode) {
-            editSheet.updateSplitSaveGuard()
+        if (isBatchDrawerOpen) return
+        if (mode == OverlayPendingMode.PENDING) {
+            val item = currentItem() ?: return
+            // 悬浮窗被外部 prefill 复用时，表单已不属于当前待记，不能把备注写回旧 capture。
+            if (formController.currentCaptureId() != item.id) return
+            if (isSplitMode) {
+                editSheet.updateSplitSaveGuard()
+            }
+            scheduleSingleNoteSync(item, note)
+            return
         }
-        scheduleSingleNoteSync(item, note)
+        // 气泡态「悬浮窗修改」不会拉取待记列表，但表单仍绑定具体的 captureId。
+        val cid = formController.currentCaptureId()?.takeIf { it.isNotBlank() } ?: return
+        if (cid in splitItemIds) return
+        scheduleExplicitNoteSync(cid, note)
     }
 
     /** 关闭输入法即触发一次自动分类，不用按回车。 */
     private fun onRemarkImeClosed() {
-        if (mode != OverlayPendingMode.PENDING || isBatchDrawerOpen || isBusy) return
+        if (isBatchDrawerOpen || isBusy) return
         autoClassifySinglePending()
     }
 
@@ -552,6 +565,29 @@ class OverlayPendingCaptureController(
         }
     }
 
+    /** 气泡态「悬浮窗修改」：表单绑定 captureId 时的备注防抖同步。 */
+    private fun scheduleExplicitNoteSync(cid: String, note: String) {
+        noteSyncJobs[cid]?.cancel()
+        noteSyncJobs[cid] = scope.launch {
+            delay(280L)
+            val cleanNote = note.trim()
+            val previousCategory = formController.currentCategoryName()
+            val res = CapturePluginClient.updateCaptureDraft(ctx, cid, note = cleanNote)
+            if (!res.ok) return@launch
+            val resolvedCategory = res.categoryName?.takeIf { it.isNotBlank() } ?: return@launch
+            if (formController.currentCaptureId() != cid) return@launch
+            if (etRemark?.text?.toString()?.trim().orEmpty() != cleanNote) return@launch
+            // 用户在这 280ms 内手动改过分类，就不用规则结果覆盖。
+            if (formController.currentCategoryName() == previousCategory) {
+                formController.applyCategoryName(
+                    resolvedCategory,
+                    res.categorySource,
+                    res.categoryRuleId,
+                )
+            }
+        }
+    }
+
     private fun installImeHideWatcher() {
         rootFloatingView.viewTreeObserver.addOnGlobalLayoutListener {
             val rect = Rect()
@@ -566,28 +602,137 @@ class OverlayPendingCaptureController(
     }
 
     private fun autoClassifySinglePending() {
-        if (mode != OverlayPendingMode.PENDING || isBatchDrawerOpen || isBusy) return
-        val item = currentItem() ?: return
-        if (item.id in splitItemIds) return
+        if (isBatchDrawerOpen || isBusy) return
+        val isPending = mode == OverlayPendingMode.PENDING
+        val item = if (isPending) currentItem() else null
+        // ① 悬浮窗打开待记；② 气泡态转悬浮窗修改（表单绑定 captureId）。
+        val cid = (if (isPending) item?.id else formController.currentCaptureId())
+            ?.takeIf { it.isNotBlank() } ?: return
+        if (cid in splitItemIds) return
+        if (cid in classifyingCaptureIds) return
+        // 表单已被其它账单接管，不处理旧的 cid。
+        formController.currentCaptureId()?.let { bound ->
+            if (bound != cid) return
+        }
         // 用输入框里的最新备注，而不是等 debounce 落库后的旧 note。
         val note = etRemark?.text?.toString()?.trim().orEmpty()
-        if (note.isBlank() || !item.categoryName.isNullOrBlank()) return
-        if (isTransferItem(item)) return
-        item.note = note
+        if (note.isBlank()) return
+        if (isPending) {
+            val current = item ?: return
+            if (!current.categoryName.isNullOrBlank()) return
+            if (isTransferItem(current)) return
+            current.note = note
+        } else {
+            if (formController.currentCategoryName().isNotBlank()) return
+            // 转账 / 还款不参与分类（spinner: 0 支出 1 收入 2 转账 3 还款）。
+            if (formController.spType.selectedItemPosition >= 2) return
+        }
+        // 取消还在 debounce 中的同步，避免它把旧结果写回来。
+        noteSyncJobs[cid]?.cancel()
+        noteSyncJobs.remove(cid)
+        classifyingCaptureIds.add(cid)
         scope.launch {
-            val updatedCount = classifyPendingItems(listOf(item), showToast = false)
-            if (updatedCount <= 0) return@launch
-            val updated = pendingItems.firstOrNull { it.id == item.id } ?: return@launch
-            if (mode == OverlayPendingMode.PENDING && !isBatchDrawerOpen &&
-                currentItem()?.id == updated.id
-            ) {
-                formController.applyCategoryName(
-                    updated.categoryName,
-                    updated.categorySource,
-                    updated.categoryRuleId,
-                )
+            try {
+                // 先让本地规则匹配，命中就直接回填，不再浪费 AI 调用。
+                val local = CapturePluginClient.updateCaptureDraft(ctx, cid, note = note)
+                val localCategory = local.categoryName?.takeIf { it.isNotBlank() }
+                if (localCategory != null) {
+                    applyResolvedCategory(cid, note, localCategory, local.categorySource, local.categoryRuleId)
+                    return@launch
+                }
+                if (isPending) {
+                    val current = pendingItems.firstOrNull { it.id == cid } ?: return@launch
+                    val updatedCount = classifyPendingItems(listOf(current), showToast = false)
+                    if (updatedCount <= 0) return@launch
+                    val updated = pendingItems.firstOrNull { it.id == cid } ?: return@launch
+                    applyResolvedCategory(
+                        cid,
+                        note,
+                        updated.categoryName,
+                        updated.categorySource,
+                        updated.categoryRuleId,
+                    )
+                } else {
+                    classifyExplicitCapture(cid, note)
+                }
+            } finally {
+                classifyingCaptureIds.remove(cid)
             }
         }
+    }
+
+    /**
+     * 显式 captureId（气泡态转悬浮窗修改）走轻量 AI 分类：
+     * 只把 captureId/note/billType 交给 [CaptureImportService.classifyNotes]。
+     */
+    private suspend fun classifyExplicitCapture(cid: String, note: String): Boolean {
+        if (Prefs.getAiKey(ctx).isBlank()) return false
+        val billType = if (formController.spType.selectedItemPosition == 1) {
+            LocalBillType.TYPE_INCOME
+        } else {
+            LocalBillType.TYPE_EXPENSE
+        }
+        val input = JSONArray().put(
+            JSONObject().apply {
+                put("captureId", cid)
+                putOpt("note", note)
+                putOpt("billType", billType)
+            },
+        )
+        val res = withContext(Dispatchers.IO) {
+            CaptureImportService.classifyNotes(ctx, input)
+        }
+        if (!res.optBoolean("ok", false)) return false
+        val drafts = res.optJSONArray("drafts") ?: return false
+        val draft = drafts.optJSONObject(0) ?: return false
+        val category = draft.optString("categoryName", "").trim().takeIf { it.isNotEmpty() }
+            ?: return false
+        if (formController.currentCaptureId() != cid ||
+            etRemark?.text?.toString()?.trim().orEmpty() != note ||
+            formController.currentCategoryName().isNotBlank()
+        ) {
+            return false
+        }
+        CapturePluginClient.updateCaptureDraft(
+            context = ctx,
+            captureId = cid,
+            note = note,
+            categoryName = category,
+            categorySource = "AI",
+        )
+        formController.applyCategoryName(category, "AI", null)
+        return true
+    }
+
+    /** 把本地规则 / AI 得到的分类回填到待记条目和当前表单（备注未再变化才覆盖）。 */
+    private fun applyResolvedCategory(
+        cid: String,
+        note: String,
+        categoryName: String?,
+        categorySource: String?,
+        categoryRuleId: Long?,
+    ) {
+        val category = categoryName?.takeIf { it.isNotBlank() } ?: return
+        if (mode == OverlayPendingMode.PENDING) {
+            val current = pendingItems.firstOrNull { it.id == cid } ?: return
+            val previousCategory = current.categoryName.orEmpty()
+            current.note = note
+            current.categoryName = category
+            current.categorySource = categorySource
+            current.categoryRuleId = categoryRuleId
+            if (isBatchDrawerOpen) return
+            if (formController.currentCaptureId() != cid) return
+            if (etRemark?.text?.toString()?.trim().orEmpty() != note) return
+            val formCategory = formController.currentCategoryName()
+            if (formCategory.isNotBlank() && formCategory != previousCategory) return
+            formController.applyCategoryName(category, categorySource, categoryRuleId)
+            return
+        }
+        if (isBatchDrawerOpen) return
+        if (formController.currentCaptureId() != cid) return
+        if (etRemark?.text?.toString()?.trim().orEmpty() != note) return
+        if (formController.currentCategoryName().isNotBlank()) return
+        formController.applyCategoryName(category, categorySource, categoryRuleId)
     }
 
     /** 当前悬浮窗是否处于待记模式（有待记数据时自动进入）。 */

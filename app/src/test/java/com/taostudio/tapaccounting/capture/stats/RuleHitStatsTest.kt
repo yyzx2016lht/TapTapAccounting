@@ -103,6 +103,34 @@ class RuleHitStatsTest {
     }
 
     @Test
+    fun `capsule label shows clean keyword without source prefix or hit suffix`() {
+        val userRule = rule(1, "  星巴克  ", source = AccountingRule.Source.USER)
+        val aiRule = rule(2, "瑞幸", source = AccountingRule.Source.AI)
+        val seedRule = rule(3, "滴滴", source = AccountingRule.Source.SEED)
+
+        assertEquals("星巴克", RuleHitStats.capsuleLabel(userRule))
+        assertEquals("瑞幸", RuleHitStats.capsuleLabel(aiRule))
+        assertEquals("滴滴", RuleHitStats.capsuleLabel(seedRule))
+        assertFalse(RuleHitStats.capsuleLabel(userRule).contains("手动"))
+        assertFalse(RuleHitStats.capsuleLabel(aiRule).contains("AI"))
+        assertFalse(RuleHitStats.capsuleLabel(seedRule).contains("预置"))
+        assertFalse(RuleHitStats.capsuleLabel(userRule).contains("从未命中"))
+    }
+
+    @Test
+    fun `hit summary formats dialog stats cleanly`() {
+        assertEquals("统计加载中…", RuleHitStats.hitSummary(hit = null, loading = true, locale = Locale.US))
+        assertEquals("从未命中", RuleHitStats.hitSummary(hit = null, loading = false, locale = Locale.US))
+        assertEquals("命中 4 次", RuleHitStats.hitSummary(hit = RuleHitInfo(4, 0L), loading = false, locale = Locale.US))
+        val withTime = RuleHitStats.hitSummary(
+            hit = RuleHitInfo(2, 1_800_000_000_000L),
+            loading = false,
+            locale = Locale.US,
+        )
+        assertTrue(withTime.startsWith("命中 2 次 · 最近 "))
+    }
+
+    @Test
     fun `hit suffix never blank for loading never and hit`() {
         assertEquals(" · …", RuleHitStats.hitSuffix(hit = null, loading = true, locale = Locale.US))
         assertEquals(" · 从未命中", RuleHitStats.hitSuffix(hit = null, loading = false, locale = Locale.US))

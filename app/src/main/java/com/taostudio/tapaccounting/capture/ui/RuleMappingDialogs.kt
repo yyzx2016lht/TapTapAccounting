@@ -1,7 +1,7 @@
 package com.taostudio.tapaccounting.capture.ui
 
 import android.app.Activity
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.text.InputType
@@ -25,6 +25,8 @@ import com.taostudio.tapaccounting.capture.data.CapturePrefs
 import com.taostudio.tapaccounting.capture.notify.CaptureBubbleManager
 import com.taostudio.tapaccounting.capture.parse.CaptureRuleMatcher
 import com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine
+import com.taostudio.tapaccounting.capture.stats.RuleHitInfo
+import com.taostudio.tapaccounting.capture.stats.RuleHitStats
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.AccountingRule
 import kotlinx.coroutines.Dispatchers
@@ -125,7 +127,7 @@ internal fun RuleMappingViews.showEditAssetMappingDialog(
     }
     layout.addView(cbRegex)
 
-    AlertDialog.Builder(activity)
+    val addAssetDialog = dialogBuilder()
         .setTitle(
             when {
                 existing != null -> "编辑资产映射"
@@ -163,12 +165,15 @@ internal fun RuleMappingViews.showEditAssetMappingDialog(
             }
         }
         .setNegativeButton("取消", null)
-        .show()
+        .create()
+    OverlayDialogs.showPageCenterDialog(addAssetDialog, activity)
 }
 
 internal fun RuleMappingViews.showEditCategoryRuleDialog(
     existing: AccountingRule?,
     categoryPaths: List<String>,
+    hitInfo: RuleHitInfo? = null,
+    statsLoading: Boolean = false,
     onMutated: ((List<AccountingRule>) -> Unit)? = null,
 ) {
     val isNew = existing == null || existing.id == 0L
@@ -312,6 +317,12 @@ internal fun RuleMappingViews.showEditCategoryRuleDialog(
             setTextColor(CaptureUi.textMuted(activity))
             setPadding(0, dp(8), 0, 0)
         })
+        layout.addView(TextView(activity).apply {
+            text = "命中统计：${RuleHitStats.hitSummary(hitInfo, statsLoading)}"
+            textSize = 11.5f
+            setTextColor(CaptureUi.textMuted(activity))
+            setPadding(0, dp(2), 0, 0)
+        })
         if (existing.source == AccountingRule.Source.SEED || existing.source == AccountingRule.Source.IMPORT) {
             layout.addView(TextView(activity).apply {
                 text = "提示：系统预置规则不可删除；微调后保存将自动升级为你的手动规则。"
@@ -327,7 +338,7 @@ internal fun RuleMappingViews.showEditCategoryRuleDialog(
         isNew -> "新增分类规则"
         else -> "编辑分类规则"
     }
-    val builder = AlertDialog.Builder(activity)
+    val builder = dialogBuilder()
         .setTitle(dialogTitle)
         .setView(layout)
         .setPositiveButton("保存", null)
@@ -336,7 +347,7 @@ internal fun RuleMappingViews.showEditCategoryRuleDialog(
     if (existing != null && existing.id != 0L) {
         builder.setNeutralButton("删除规则") { _, _ ->
             if (existing.source == AccountingRule.Source.SEED || existing.source == AccountingRule.Source.IMPORT) {
-                AlertDialog.Builder(activity)
+                dialogBuilder()
                     .setTitle("预置规则不可删除")
                     .setMessage("这是系统预置的基础分类规则，不能彻底删除。你可以直接在卡片上点击停用该规则。")
                     .setPositiveButton("我知道了", null)
@@ -354,9 +365,12 @@ internal fun RuleMappingViews.showEditCategoryRuleDialog(
                             if (onMutated != null) onMutated(latestRules) else onDataChanged()
                         }
                     }
-                    .show()
+                    .create()
+                    .let { seedDialog ->
+                        OverlayDialogs.showPageCenterDialog(seedDialog, activity)
+                    }
             } else {
-                val deleteDialog = AlertDialog.Builder(activity)
+                val deleteDialog = dialogBuilder()
                     .setTitle("确认删除")
                     .setMessage("确定要删除「${existing.keyword}」规则吗？")
                     .setPositiveButton("删除") { _, _ ->
@@ -373,16 +387,13 @@ internal fun RuleMappingViews.showEditCategoryRuleDialog(
                     }
                     .setNegativeButton("取消", null)
                     .create()
-                deleteDialog.show()
-                deleteDialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(
-                    androidx.core.content.ContextCompat.getColor(activity, com.taostudio.tapaccounting.R.color.danger_color)
-                )
+                OverlayDialogs.showPageCenterDialog(deleteDialog, activity, isDanger = true)
             }
         }
     }
 
     val dialog = builder.create()
-    dialog.show()
+    OverlayDialogs.showPageCenterDialog(dialog, activity)
     val positiveBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
     var isSavingRule = false
     positiveBtn?.setOnClickListener {
@@ -637,7 +648,7 @@ internal fun RuleMappingViews.openCustomSimulateDialog(
     channelRow.addView(btnAlipay, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
     container.addView(channelRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(6) })
 
-    AlertDialog.Builder(activity)
+    val simulateDialog = dialogBuilder()
         .setTitle("自定义模拟待记")
         .setView(container)
         .setPositiveButton("生成待记") { _, _ ->
@@ -652,7 +663,8 @@ internal fun RuleMappingViews.openCustomSimulateDialog(
             }
         }
         .setNegativeButton("取消", null)
-        .show()
+        .create()
+    OverlayDialogs.showPageCenterDialog(simulateDialog, activity)
 }
 
 internal fun RuleMappingViews.simulateCustomCapture(

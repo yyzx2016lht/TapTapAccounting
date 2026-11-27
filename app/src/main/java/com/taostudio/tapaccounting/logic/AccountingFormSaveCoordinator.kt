@@ -120,7 +120,7 @@ internal fun AccountingFormController.showExchangeDialog() {
         val targetCurrency = asset2?.currency?.takeIf { it.isNotEmpty() } ?: "CNY"
         
         withContext(Dispatchers.Main) {
-            val currentSpinnerCurrency = spCurrency.selectedItem as? String ?: "CNY"
+            val currentSpinnerCurrency = safeSelectedCurrency()
             if (currentSpinnerCurrency != sourceCurrency) {
                 setCurrency(sourceCurrency)
             }
@@ -160,7 +160,7 @@ internal fun AccountingFormController.showExchangeDialog() {
  */
 internal fun AccountingFormController.showCurrencyExchangeDialog(onConfirmed: () -> Unit) {
     val money = parseAmountInput() ?: 0.0
-    val selectedCurrency = spCurrency.selectedItem as? String ?: "CNY"
+    val selectedCurrency = safeSelectedCurrency()
     scope.launch(Dispatchers.IO) {
         val db = AppDatabase.getDatabase(ctx)
         val accountName1 = tvAccount.text.toString()
@@ -523,7 +523,7 @@ internal fun AccountingFormController.performSaveWithLock() {
             val targetCurrency = asset2?.currency?.takeIf { it.isNotEmpty() } ?: "CNY"
             
         withContext(Dispatchers.Main) {
-            val currentSpinnerCurrency = spCurrency.selectedItem as? String ?: "CNY"
+            val currentSpinnerCurrency = safeSelectedCurrency()
             if (currentSpinnerCurrency != sourceCurrency) {
                 setCurrency(sourceCurrency)
             }
@@ -545,7 +545,7 @@ internal fun AccountingFormController.performSaveWithLock() {
 
     // 开启多币种且为支出/收入，且选择币种与账户币种不同时，先弹汇率确认
     if (isAssetFeatureEnabled && (type == 0 || type == 1) && Prefs.isShowMultiCurrency(ctx) && !hasConfirmedCurrencyRate) {
-        val selectedCurrency = spCurrency.selectedItem as? String ?: "CNY"
+        val selectedCurrency = safeSelectedCurrency()
         val accountName1 = tvAccount.text.toString()
         scope.launch(Dispatchers.IO) {
             val asset1 = AppDatabase.getDatabase(ctx).assetDao().getAssetByName(accountName1)
@@ -651,7 +651,7 @@ internal fun AccountingFormController.performSaveWithLock() {
             return@launch
         }
 
-        val selectedCurrency = spCurrency.selectedItem as? String ?: "CNY"
+        val selectedCurrency = safeSelectedCurrency()
         val effectiveCurrency = if (type == Bill.TYPE_TRANSFER) {
             asset1?.currency?.takeIf { it.isNotEmpty() } ?: selectedCurrency
         } else {
@@ -817,6 +817,13 @@ internal fun AccountingFormController.performSaveWithLock() {
                 )
                 didReplaceExisting = true
             } catch (e: IllegalArgumentException) {
+                android.util.Log.e("SAVE_DEBUG", "replaceBill IAE: editingBillId=$editingBillId oldId=${oldBill?.id} newAmount=${rBill.amount} newType=${rBill.type} msg=${e.message}", e)
+                withContext(Dispatchers.Main) {
+                    Utils.toast(ctx, ctx.getString(R.string.toast_save_failed))
+                }
+                return@launch
+            } catch (e: Exception) {
+                android.util.Log.e("SAVE_DEBUG", "replaceBill unexpected: editingBillId=$editingBillId oldId=${oldBill?.id} newAmount=${rBill.amount} newType=${rBill.type} err=${e.javaClass.name}: ${e.message}", e)
                 withContext(Dispatchers.Main) {
                     Utils.toast(ctx, ctx.getString(R.string.toast_save_failed))
                 }
@@ -1098,6 +1105,7 @@ internal fun AccountingFormController.performSaveWithLock() {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
+            android.util.Log.e("SAVE_DEBUG", "performSave outer failed: editingBillId=$editingBillId type detectors err=${e.javaClass.name}: ${e.message}", e)
             withContext(Dispatchers.Main + NonCancellable) {
                 Utils.toast(
                     ctx,

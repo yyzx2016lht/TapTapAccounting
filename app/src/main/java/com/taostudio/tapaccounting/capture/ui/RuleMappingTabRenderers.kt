@@ -1,11 +1,16 @@
 package com.taostudio.tapaccounting.capture.ui
 
 import android.app.Activity
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.text.Editable
+import android.text.Spannable
+import android.text.SpannableStringBuilder
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -26,6 +31,7 @@ import com.taostudio.tapaccounting.capture.stats.RuleHitInfo
 import com.taostudio.tapaccounting.capture.stats.RuleHitStats
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.AccountingRule
+import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -555,6 +561,7 @@ internal fun RuleMappingViews.buildAssetRuleRow(
 internal fun RuleMappingViews.renderCategoryRuleTab(
     rules: List<AccountingRule>,
     accountingContext: AccountingContext?,
+    showInlineAddButton: Boolean = true,
 ): View {
     val scroll = ScrollView(activity).apply {
         layoutParams = LinearLayout.LayoutParams(
@@ -564,7 +571,7 @@ internal fun RuleMappingViews.renderCategoryRuleTab(
     }
     val container = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(14), dp(14), dp(14), dp(28))
+        setPadding(dp(14), dp(12), dp(14), dp(28))
     }
     scroll.addView(container)
 
@@ -578,7 +585,7 @@ internal fun RuleMappingViews.renderCategoryRuleTab(
             .keys
     var conflictKeywords = computeConflictKeywords(activeRules)
 
-    // 命中统计（只读）：null = 加载中；加载完后按 ruleId 取数，取不到按“从未命中”。
+    // 命中统计（只读）：null = 加载中；长按编辑弹窗内展示命中详情。
     var hitStats: Map<Long, RuleHitInfo>? = null
 
     // 来源筛选："ALL"、"USER"、"SEED"、"AI"
@@ -587,52 +594,84 @@ internal fun RuleMappingViews.renderCategoryRuleTab(
     lateinit var applyLocalCategoryRulesUpdate: (List<AccountingRule>) -> Unit
 
     val titleTv = TextView(activity).apply {
-        text = "本地分类规则（${activeRules.size} 条）"
-        textSize = 16f
+        text = "本地分类规则 · ${activeRules.size} 条"
+        textSize = 15f
         setTypeface(typeface, Typeface.BOLD)
         setTextColor(CaptureUi.textPrimary(activity))
-        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
     }
 
-    val infoCard = CaptureUi.card(activity).apply {
+    val diagViews = mutableListOf<View>()
+    val diagToggle = TextView(activity).apply {
+        text = "测试工具 ▾"
+        textSize = 12f
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(CaptureUi.textSecondary(activity))
+        setPadding(dp(10), dp(5), dp(10), dp(5))
+        background = CaptureUi.rippleBg(
+            fillColor = CaptureUi.bgSegment(activity),
+            radiusPx = dp(999),
+        )
+        setOnClickListener {
+            val show = diagViews.firstOrNull()?.visibility != View.VISIBLE
+            diagViews.forEach { it.visibility = if (show) View.VISIBLE else View.GONE }
+            text = if (show) "测试工具 ▴" else "测试工具 ▾"
+        }
+    }
+
+    val infoCard = CaptureUi.card(activity, paddingH = 14, paddingV = 12, radiusDp = 16).apply {
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { bottomMargin = dp(12) }
+        ).apply { bottomMargin = dp(10) }
 
-        val titleRow = LinearLayout(activity).apply {
+        val topRow = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        titleRow.addView(titleTv)
-        addView(titleRow)
-
-        addView(TextView(activity).apply {
-            text = "按目标分类聚合展示。短按关键词胶囊就地启用/停用（停用后变暗置灰）；长按关键词胶囊可编辑关键词与分类。"
+        val textCol = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+        }
+        textCol.addView(titleTv)
+        textCol.addView(TextView(activity).apply {
+            text = "轻点停用，长按编辑"
             textSize = 12f
             setTextColor(CaptureUi.textSecondary(activity))
-            setLineSpacing(0f, 1.2f)
-            setPadding(0, dp(4), 0, dp(12))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(0, dp(2), 0, 0)
         })
+        topRow.addView(textCol)
+        topRow.addView(diagToggle)
 
-        val actionRow = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        if (showInlineAddButton) {
+            topRow.addView(
+                CaptureUi.button(
+                    activity = activity,
+                    text = "+ 新增",
+                    textColor = CaptureUi.onBrand(activity),
+                    bgColor = CaptureUi.brand(activity),
+                    radiusDp = 999,
+                    paddingH = 12,
+                    paddingV = 6,
+                    textSizeSp = 12.5f,
+                ) {
+                    showEditCategoryRuleDialog(null, categoryPaths) { updated ->
+                        applyLocalCategoryRulesUpdate(updated)
+                    }
+                }.apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { marginStart = dp(6) }
+                },
+            )
         }
-        actionRow.addView(
-            CaptureUi.button(
-                activity = activity,
-                text = "+ 新增分类规则",
-                textColor = CaptureUi.onBrand(activity),
-                bgColor = CaptureUi.brand(activity),
-            ) {
-                showEditCategoryRuleDialog(null, categoryPaths) { updated ->
-                    applyLocalCategoryRulesUpdate(updated)
-                }
-            },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-        )
-        addView(actionRow)
+        addView(topRow)
     }
     container.addView(infoCard)
 
@@ -694,28 +733,15 @@ internal fun RuleMappingViews.renderCategoryRuleTab(
                         if (matches.size > 8) append("… 还有 ${matches.size - 8} 条")
                     }
                 }
-                val dialog = AlertDialog.Builder(activity)
+                val dialog = dialogBuilder()
                     .setTitle("规则测试")
                     .setMessage(msg)
                     .setPositiveButton("知道了", null)
                     .create()
-                dialog.show()
+                OverlayDialogs.showPageCenterDialog(dialog, activity)
             },
         )
     }
-    val diagViews = mutableListOf<View>()
-    val diagToggle = TextView(activity).apply {
-        text = "测试工具  ▾"
-        textSize = 13f
-        setTextColor(CaptureUi.textSecondary(activity))
-        setPadding(dp(4), dp(6), dp(4), dp(10))
-        setOnClickListener {
-            val show = diagViews.firstOrNull()?.visibility != View.VISIBLE
-            diagViews.forEach { it.visibility = if (show) View.VISIBLE else View.GONE }
-            text = if (show) "测试工具  ▴" else "测试工具  ▾"
-        }
-    }
-    container.addView(diagToggle)
     testCard.visibility = View.GONE
     diagViews.add(testCard)
     container.addView(testCard)
@@ -731,28 +757,34 @@ internal fun RuleMappingViews.renderCategoryRuleTab(
             .sortedByDescending { it.learnedAt }
             .take(5)
         if (recentRules.isEmpty()) return
-        val recentCard = CaptureUi.card(activity, paddingH = 14, paddingV = 12, radiusDp = 14).apply {
+        val recentCard = CaptureUi.card(activity, paddingH = 14, paddingV = 10, radiusDp = 16).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = dp(12) }
-            addView(TextView(activity).apply {
+            ).apply { bottomMargin = dp(10) }
+            val recentHeader = LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, 0, 0, dp(4))
+            }
+            recentHeader.addView(TextView(activity).apply {
                 text = "最近学习"
-                textSize = 15f
+                textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(CaptureUi.textPrimary(activity))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             })
-            addView(TextView(activity).apply {
-                text = "AI 刚学到的规则；点「撤销」删除。"
-                textSize = 12f
-                setTextColor(CaptureUi.textSecondary(activity))
-                setPadding(0, dp(2), 0, dp(8))
+            recentHeader.addView(TextView(activity).apply {
+                text = "AI 刚学到的规则"
+                textSize = 11.5f
+                setTextColor(CaptureUi.textMuted(activity))
             })
+            addView(recentHeader)
             recentRules.forEach { rule ->
                 val row = LinearLayout(activity).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    setPadding(0, dp(4), 0, dp(4))
+                    setPadding(0, dp(2), 0, dp(2))
                 }
                 row.addView(TextView(activity).apply {
                     val leaf = rule.targetCategory?.substringAfterLast(" - ")
@@ -760,27 +792,38 @@ internal fun RuleMappingViews.renderCategoryRuleTab(
                         ?: rule.targetCategory?.trim().orEmpty()
                     text = "${rule.keyword} → ${leaf.ifBlank { "未分类" }}"
                     textSize = 12.5f
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                     setTextColor(CaptureUi.textSecondary(activity))
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = dp(8)
+                    }
                 })
                 row.addView(
-                    CaptureUi.chip(
-                        activity = activity,
-                        text = "撤销",
-                        textColor = CaptureUi.textSecondary(activity),
-                        bgColor = CaptureUi.bgSubtle(activity),
-                        strokeColor = CaptureUi.border(activity),
-                    ) {
-                        scope.launch {
-                            val latestRules = withContext(Dispatchers.IO) {
-                                val dao = CaptureApp.from(activity).database.accountingRuleDao()
-                                runCatching {
-                                    dao.deleteById(rule.id)
-                                    AccountingRuleEngine.invalidateCache()
+                    TextView(activity).apply {
+                        text = "撤销"
+                        textSize = 11.5f
+                        setTypeface(typeface, Typeface.BOLD)
+                        setTextColor(CaptureUi.textSecondary(activity))
+                        setPadding(dp(10), dp(3), dp(10), dp(3))
+                        background = CaptureUi.rippleBg(
+                            fillColor = CaptureUi.bgSubtle(activity),
+                            radiusPx = dp(999),
+                            strokeWidthPx = dp(1),
+                            strokeColor = CaptureUi.border(activity),
+                        )
+                        setOnClickListener {
+                            scope.launch {
+                                val latestRules = withContext(Dispatchers.IO) {
+                                    val dao = CaptureApp.from(activity).database.accountingRuleDao()
+                                    runCatching {
+                                        dao.deleteById(rule.id)
+                                        AccountingRuleEngine.invalidateCache()
+                                    }
+                                    dao.listAll()
                                 }
-                                dao.listAll()
+                                applyLocalCategoryRulesUpdate(latestRules)
                             }
-                            applyLocalCategoryRulesUpdate(latestRules)
                         }
                     },
                 )
@@ -919,7 +962,7 @@ internal fun RuleMappingViews.renderCategoryRuleTab(
             setTextColor(CaptureUi.textPrimary(activity))
         })
         addView(TextView(activity).apply {
-            text = "只读统计：风险与冲突按现有规则列表算；命中数按已记账账单的规则来源聚合（30 天内算最近）。每条规则胶囊上也有命中次数/最近命中。"
+            text = "只读统计：风险与冲突按现有规则列表算；命中数按已记账账单的规则来源聚合（30 天内算最近）。长按规则胶囊可查看单条命中统计。"
             textSize = 12f
             setTextColor(CaptureUi.textSecondary(activity))
             setLineSpacing(0f, 1.2f)
@@ -962,9 +1005,11 @@ internal fun RuleMappingViews.renderCategoryRuleTab(
     // 来源分段筛选胶囊栏
     val segmentRow = LinearLayout(activity).apply {
         orientation = LinearLayout.HORIZONTAL
+        background = CaptureUi.roundedBg(CaptureUi.bgSegment(activity), dp(999))
+        setPadding(dp(3), dp(3), dp(3), dp(3))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
+            dp(38),
         ).apply { bottomMargin = dp(10) }
     }
 
@@ -1129,26 +1174,26 @@ internal fun RuleMappingViews.renderCategoryRuleTab(
             val selected = opt.id == currentSourceFilter
             tv.text = "${opt.title} ${opt.countProvider()}"
             if (selected) {
-                tv.setTextColor(CaptureUi.brand(activity))
+                tv.setTextColor(CaptureUi.textPrimary(activity))
                 tv.setTypeface(null, Typeface.BOLD)
-                tv.background = CaptureUi.roundedBg(CaptureUi.bgSurface(activity), dp(8), dp(1), CaptureUi.brandBorder(activity))
+                tv.background = CaptureUi.roundedBg(CaptureUi.bgSurface(activity), dp(999), dp(1), CaptureUi.border(activity))
             } else {
-                tv.setTextColor(CaptureUi.textMuted(activity))
+                tv.setTextColor(CaptureUi.textSecondary(activity))
                 tv.setTypeface(null, Typeface.NORMAL)
-                tv.background = CaptureUi.roundedBg(CaptureUi.bgPage(activity), dp(8))
+                tv.background = null
             }
         }
     }
 
     filterOptions.forEach { opt ->
         val tv = TextView(activity).apply {
-            textSize = 11.5f
+            textSize = 12f
             gravity = Gravity.CENTER
-            setPadding(dp(9), dp(5), dp(9), dp(5))
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setPadding(dp(4), 0, dp(4), 0)
             isClickable = true
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(4)
-            }
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
             setOnClickListener {
                 if (currentSourceFilter != opt.id) {
                     currentSourceFilter = opt.id
@@ -1167,7 +1212,7 @@ internal fun RuleMappingViews.renderCategoryRuleTab(
         activeRules.clear()
         activeRules.addAll(updatedRules)
         conflictKeywords = computeConflictKeywords(activeRules)
-        titleTv.text = "本地分类规则（${activeRules.size} 条）"
+        titleTv.text = "本地分类规则 · ${activeRules.size} 条"
         renderRecentCard()
         renderShortHealthCard()
         updateFullHealth()
@@ -1213,7 +1258,7 @@ internal fun RuleMappingViews.buildRuleCapsule(
         textSize = 12.5f
         setTypeface(typeface, Typeface.BOLD)
         gravity = Gravity.CENTER
-        setPadding(dp(11), dp(6), dp(11), dp(6))
+        setPadding(dp(12), dp(6), dp(12), dp(6))
         isClickable = true
         isFocusable = true
         layoutParams = ViewGroup.LayoutParams(
@@ -1223,52 +1268,48 @@ internal fun RuleMappingViews.buildRuleCapsule(
     }
 
     fun updateVisual(rule: AccountingRule) {
-        val sourceLabel = when (rule.source) {
-            AccountingRule.Source.AI -> "AI · "
-            AccountingRule.Source.USER -> "手动 · "
-            AccountingRule.Source.SEED, AccountingRule.Source.IMPORT -> "预置 · "
-            else -> ""
+        val label = RuleHitStats.capsuleLabel(rule)
+        tv.text = if (rule.source == AccountingRule.Source.AI) {
+            // AI 规则只加克制的来源标记，颜色与手动/预置规则保持一致，
+            // 避免用户误以为“只有绿色胶囊才生效”。
+            val suffix = " · AI"
+            SpannableStringBuilder(label).apply {
+                val start = length
+                append(suffix)
+                setSpan(
+                    ForegroundColorSpan(CaptureUi.aiTeal(activity)),
+                    start,
+                    length,
+                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+                setSpan(
+                    RelativeSizeSpan(0.85f),
+                    start,
+                    length,
+                    Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+            }
+        } else {
+            label
         }
-        tv.text = "$sourceLabel${rule.keyword}" +
-            RuleHitStats.hitSuffix(hitInfo, statsLoading)
 
         if (rule.enabled) {
             tv.alpha = 1.0f
-            when (rule.source) {
-                AccountingRule.Source.AI -> {
-                    tv.setTextColor(CaptureUi.aiTeal(activity))
-                    tv.background = CaptureUi.rippleBg(
-                        fillColor = CaptureUi.aiTealSoft(activity),
-                        radiusPx = dp(8),
-                        strokeWidthPx = dp(1),
-                        strokeColor = CaptureUi.aiTealBorder(activity),
-                    )
-                }
-                AccountingRule.Source.USER -> {
-                    tv.setTextColor(CaptureUi.brand(activity))
-                    tv.background = CaptureUi.rippleBg(
-                        fillColor = CaptureUi.brandSoft(activity),
-                        radiusPx = dp(8),
-                        strokeWidthPx = dp(1),
-                        strokeColor = CaptureUi.brandBorder(activity),
-                    )
-                }
-                else -> {
-                    tv.setTextColor(CaptureUi.textPrimary(activity))
-                    tv.background = CaptureUi.rippleBg(
-                        fillColor = CaptureUi.bgSubtle(activity),
-                        radiusPx = dp(8),
-                        strokeWidthPx = dp(1),
-                        strokeColor = CaptureUi.border(activity),
-                    )
-                }
-            }
+            tv.paintFlags = tv.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+            tv.setTextColor(CaptureUi.textPrimary(activity))
+            tv.background = CaptureUi.rippleBg(
+                fillColor = CaptureUi.brandSoft(activity),
+                radiusPx = dp(999),
+                strokeWidthPx = dp(1),
+                strokeColor = CaptureUi.brandBorder(activity),
+            )
         } else {
             tv.alpha = 0.45f
+            tv.paintFlags = tv.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
             tv.setTextColor(CaptureUi.textMuted(activity))
             tv.background = CaptureUi.rippleBg(
                 fillColor = CaptureUi.bgPage(activity),
-                radiusPx = dp(8),
+                radiusPx = dp(999),
                 strokeWidthPx = dp(1),
                 strokeColor = CaptureUi.border(activity),
             )
@@ -1304,7 +1345,12 @@ internal fun RuleMappingViews.buildRuleCapsule(
 
     // 长按关键词胶囊：唤起规则编辑对话框
     tv.setOnLongClickListener {
-        showEditCategoryRuleDialog(currentRule, categoryPaths) { updated ->
+        showEditCategoryRuleDialog(
+            existing = currentRule,
+            categoryPaths = categoryPaths,
+            hitInfo = hitInfo,
+            statsLoading = statsLoading,
+        ) { updated ->
             onMutated?.invoke(updated)
         }
         true

@@ -38,6 +38,7 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
         transferIncomeDedupEnabled: Boolean = true,
         transferIncomeDedupWindowMillis: Long = DuplicateDetector.DEFAULT_WINDOW_MILLIS,
         ruleName: String? = null,
+        rechargeAssetNames: Set<String> = emptySet(),
     ): InsertOutcome {
         val now = System.currentTimeMillis()
 
@@ -94,7 +95,7 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
                 CaptureStatus.RECORDED,
             )
             val candidates = dao.findPotentialDuplicates(amount, startTime, endTime, duplicateParentStatuses)
-            val duplicateParent = DuplicateDetector.findDuplicate(entity, candidates)
+            val duplicateParent = DuplicateDetector.findDuplicate(entity, candidates, rechargeAssetNames)
             if (duplicateParent != null) {
                 // 1. 保存当前 capture 为 DUPLICATE 子记录，指向父单 groupId
                 val child = entity.copy(
@@ -297,6 +298,40 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
             toAssetName?.trim()?.takeIf { it.isNotEmpty() },
             System.currentTimeMillis(),
         ) > 0
+
+    /**
+     * 用户第一次给转账选转入资产时，记住「原始转入键 → 资产」的映射，
+     * 并把同键的其它待记转账一起补上。下次充值直接解析，资产改名只需改映射。
+     */
+    suspend fun rememberToAssetMapping(
+        context: Context,
+        rawToAssetName: String?,
+        chosenAssetName: String,
+    ): Int {
+        val raw = rawToAssetName?.trim().orEmpty()
+        val chosen = chosenAssetName.trim()
+        if (raw.isEmpty() || chosen.isEmpty() || raw == chosen) return 0
+
+        val db = com.taostudio.tapaccounting.data.local.AppDatabase.getDatabase(context)
+        val assets = runCatching { db.assetDao().getAllAssetsList() }.getOrDefault(emptyList())
+        // 已经是真实资产名，不再写映射，避免把「公交卡」映射成「交通卡」。
+        if (assets.any { it.name.trim() == raw }) return 0
+
+        val existing = db.assetMappingDao().findByPattern(raw)
+        // 同名的用户正则规则不能覆盖，避免把用户的匹配逻辑改坏。
+        if (existing?.isRegex == true) return 0
+        db.assetMappingDao().upsert(
+            AssetMappingRule(
+                id = existing?.id ?: 0L,
+                pattern = raw,
+                targetAssetName = chosen,
+                isRegex = false,
+                sort = existing?.sort ?: 0,
+                enabled = true,
+            )
+        )
+        return dao.resolvePendingToAssetName(raw, chosen, System.currentTimeMillis())
+    }
 
     suspend fun updateRefundSourceBillId(id: String, billId: Long?): Boolean =
         dao.updateRefundSourceBillId(
@@ -611,6 +646,8 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
                 }
             }
         }
+        // 转账的“转入资产”用的是原始键（如 OPPO/一加钱包），同一条映射也要补到待记转账上。
+        count += dao.resolvePendingToAssetName(rule.pattern, rule.targetAssetName, now)
         return count
     }
 

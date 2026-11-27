@@ -29,6 +29,7 @@
 ## 代码审阅
 
 - [`shared-book-review-2026-08-29.md`](reviews/shared-book-review-2026-08-29.md)：共享账本 1–5 人实现、兼容策略、已修问题、剩余风险与坚果云验收清单
+- [`shared-ledger-duplication-2026-11-25.md`](reviews/shared-ledger-duplication-2026-11-25.md)：共享账本重复事故的完整诊断、数据修复方案与设计改进
 
 ## 历史归档
 

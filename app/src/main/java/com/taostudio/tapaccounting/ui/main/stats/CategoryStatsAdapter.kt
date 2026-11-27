@@ -14,21 +14,24 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.taostudio.tapaccounting.AmountFormatHelper
-import com.taostudio.tapaccounting.CategoryIcons
 import com.taostudio.tapaccounting.CategoryIconHelper
 import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.logic.CategoryIconPalette
+import com.taostudio.tapaccounting.logic.CategoryIconUrlCache
 import java.util.Locale
 import kotlin.math.abs
 
@@ -46,32 +49,52 @@ class CategoryStatsAdapter(
     private var colorMap: Map<String, Int> = emptyMap()
     private var pinnedCategory: String? = null
     private var listRenderSeq = 0L
-    private val iconUrlCache = mutableMapOf<String, String>()
+    // 在途图标去重：结果直接进 CategoryIconUrlCache（全仓共享，随 revision 失效），
+    // 这里不再自建一份内存缓存，避免「换图标后统计页还显示旧图」。
     private val loadingIconKeys = mutableSetOf<String>()
-    // 缓存对应的分类版本号；分类换图标/被删除后版本号会变，届时整表清空重查。
-    private var iconCacheRevision = -1
-    private val adapterScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var adapterScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var attachedRecyclerView: RecyclerView? = null
+    /**
+     * 当前展示行（含置顶搬移后的顺序 + 每行解析好的主题色）。
+     * DiffUtil 的比对与 onBind 的数据源都走这里，保证移动后颜色不串位。
+     *
+     * P0 回归：构造器传入非空 items 时必须同步初始化，否则 SubCategoryBottomSheet
+     * 首帧 getItemCount()=0（列表空白），且后续 pin/findPosition 与 displayRows 错位。
+     */
+    private var displayRows: List<StatRow> = emptyList()
+
+    init {
+        // 构造即落定首帧行，避免“有数据却空白/越界”。
+        displayRows = buildRowsForState(items, colorMap, chartColors, pinnedCategory, isExpense, currencySymbol)
+    }
     private val displayPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == Prefs.KEY_CATEGORY_ICON_COLOR_MODE) {
             attachedRecyclerView?.post {
                 if (attachedRecyclerView != null) {
-                    notifyDataSetChanged()
+                    // 配色模式变了：主题色/图标染色都要重绑，走 Diff（内容变化自动全量重绑）。
+                    refreshDisplayRows(displayRows)
                 }
             }
         }
     }
 
     fun setColors(colors: List<Int>) {
+        if (chartColors == colors) return
+        val oldRows = displayRows
         chartColors = colors
+        refreshDisplayRows(oldRows)
     }
 
     fun setColorMap(map: Map<String, Int>) {
+        if (colorMap == map) return
+        val oldRows = displayRows
         colorMap = map
+        refreshDisplayRows(oldRows)
     }
 
     fun submitList(newItems: List<CategoryStat>, isExpense: Boolean, currencySymbol: String) {
         val start = SystemClock.elapsedRealtime()
+        val oldRows = displayRows
         items = newItems
         this.isExpense = isExpense
         this.currencySymbol = currencySymbol
@@ -79,8 +102,8 @@ class CategoryStatsAdapter(
         if (pinnedCategory != null && newItems.none { it.categoryName == pinnedCategory }) {
             pinnedCategory = null
         }
+        refreshDisplayRows(oldRows)
         preloadIconsAsync(newItems, listRenderSeq, isExpense)
-        notifyDataSetChanged()
         Log.d(
             TAG,
             "submitList size=${newItems.size}, mode=${if (isExpense) "expense" else "income"}, costMs=${SystemClock.elapsedRealtime() - start}"
@@ -88,18 +111,39 @@ class CategoryStatsAdapter(
     }
 
     fun findPositionByCategory(categoryName: String): Int =
-        displayItems().indexOfFirst { it.categoryName == categoryName }
+        displayRows.indexOfFirst { it.stat.categoryName == categoryName }
 
     fun pinCategory(categoryName: String) {
         if (items.none { it.categoryName == categoryName }) return
+        val oldRows = displayRows
         pinnedCategory = categoryName
-        notifyDataSetChanged()
+        refreshDisplayRows(oldRows)
     }
 
     fun clearPinCategory() {
         if (pinnedCategory == null) return
+        val oldRows = displayRows
         pinnedCategory = null
-        notifyDataSetChanged()
+        refreshDisplayRows(oldRows)
+    }
+
+    /** DiffUtil 精准刷新：身份=分类名，内容=统计值+主题色+金额口径，移动走 move 动画。 */
+    private fun refreshDisplayRows(oldRows: List<StatRow>) {
+        val newRows = currentDisplayRows()
+        displayRows = newRows
+        DiffUtil.calculateDiff(StatDiffCallback(oldRows, newRows)).dispatchUpdatesTo(this)
+    }
+
+    private class StatDiffCallback(
+        private val oldRows: List<StatRow>,
+        private val newRows: List<StatRow>
+    ) : DiffUtil.Callback() {
+        override fun getOldListSize(): Int = oldRows.size
+        override fun getNewListSize(): Int = newRows.size
+        override fun areItemsTheSame(oldPos: Int, newPos: Int): Boolean =
+            oldRows[oldPos].stat.categoryName == newRows[newPos].stat.categoryName
+        override fun areContentsTheSame(oldPos: Int, newPos: Int): Boolean =
+            oldRows[oldPos] == newRows[newPos]
     }
 
     private fun displayItems(): List<CategoryStat> {
@@ -111,6 +155,31 @@ class CategoryStatsAdapter(
         mutable.add(0, selected)
         return mutable
     }
+
+    private fun buildRowsForState(
+        source: List<CategoryStat>,
+        colors: Map<String, Int>,
+        palette: List<Int>,
+        pinned: String?,
+        isExpense: Boolean,
+        currencySymbol: String
+    ): List<StatRow> {
+        // 排序口径与可单测的 orderedCategoryItems 保持一致（置顶搬移）。
+        val ordered = orderedCategoryItems(source, pinned)
+        return ordered.mapIndexed { index, stat ->
+            StatRow(stat, resolveCategoryThemeColor(colors, palette, stat.categoryName, index, Color.GRAY), isExpense, currencySymbol)
+        }
+    }
+
+    /** Diff 行：统计值 + 落定后的主题色（`chartColors[position % size]` 会随移动变，必须进内容比对）+ 金额口径（Tab/币种切换必须重绑）。 */
+    private data class StatRow(val stat: CategoryStat, val themeColor: Int, val isExpense: Boolean, val currencySymbol: String)
+
+    private fun resolveThemeColor(categoryName: String, position: Int): Int =
+        colorMap[categoryName]
+            ?: if (chartColors.isNotEmpty()) chartColors[position % chartColors.size] else Color.GRAY
+
+    private fun currentDisplayRows(): List<StatRow> =
+        buildRowsForState(items, colorMap, chartColors, pinnedCategory, isExpense, currencySymbol)
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
         val ivIcon: ImageView = view.findViewById(R.id.iv_category_icon)
@@ -131,7 +200,10 @@ class CategoryStatsAdapter(
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val bindStart = SystemClock.elapsedRealtime()
-        val stat = displayItems()[position]
+        // 数据与布局竞态时 position 可能越界（快速切换 Tab/筛选时 Diff 下发中途绑定），直接跳过。
+        if (position !in displayRows.indices) return
+        val row = displayRows[position]
+        val stat = row.stat
 
         holder.itemView.visibility = View.VISIBLE
         holder.itemView.layoutParams = RecyclerView.LayoutParams(
@@ -145,8 +217,7 @@ class CategoryStatsAdapter(
         holder.tvAmount.text = "$currencySymbol${AmountFormatHelper.formatAmount(stat.amount)}"
 
         val ctx = holder.itemView.context
-        val themeColor = colorMap[stat.categoryName]
-            ?: if (chartColors.isNotEmpty()) chartColors[position % chartColors.size] else Color.GRAY
+        val themeColor = row.themeColor
         holder.pbPercent.progressTintList = ColorStateList.valueOf(themeColor)
 
         val billType = if (isExpense) Bill.TYPE_EXPENSE else Bill.TYPE_INCOME
@@ -208,7 +279,7 @@ class CategoryStatsAdapter(
         }
     }
 
-    override fun getItemCount() = displayItems().size
+    override fun getItemCount() = displayRows.size
 
     private fun bindCategoryIcon(
         imageView: ImageView,
@@ -221,14 +292,8 @@ class CategoryStatsAdapter(
         imageView.imageTintList = null
         imageView.setImageDrawable(null)
 
-        // 分类换过图标/被删除后，缓存里按名字存的旧图标要整表作废，重新解析
-        if (iconCacheRevision != CategoryIcons.revision) {
-            iconCacheRevision = CategoryIcons.revision
-            iconUrlCache.clear()
-            loadingIconKeys.clear()
-        }
-
-        val cachedIconUrl = iconUrlCache[iconKey]
+        // 图标走全仓共享缓存（CategoryIconUrlCache，自带 revision 失效），这里不再自建缓存。
+        val cachedIconUrl = CategoryIconUrlCache.get(iconKey)
         if (cachedIconUrl != null) {
             if (cachedIconUrl.isNotEmpty()) {
                 Glide.with(context)
@@ -241,16 +306,19 @@ class CategoryStatsAdapter(
 
         if (!loadingIconKeys.add(iconKey)) return
         adapterScope.launch {
+            val appContext = context.applicationContext
             val iconUrl = withContext(Dispatchers.IO) {
-                CategoryIconHelper.findCategoryIcon(context.applicationContext, categoryName, type)
+                CategoryIconHelper.findCategoryIcon(appContext, categoryName, type)
             }
             loadingIconKeys.remove(iconKey)
-            iconUrlCache[iconKey] = iconUrl
+            CategoryIconUrlCache.put(iconKey, iconUrl)
             if (imageView.tag == iconKey && iconUrl.isNotEmpty()) {
-                Glide.with(context)
-                    .load(iconUrl)
-                    .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
-                    .into(imageView)
+                runCatching {
+                    Glide.with(imageView)
+                        .load(iconUrl)
+                        .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
+                        .into(imageView)
+                }
                 // 图标加载是异步的，颜色可能被加载流程清掉，这里按当前配色模式补回来。
                 val resolvedColors = CategoryIconPalette.resolve(
                     context,
@@ -275,27 +343,22 @@ class CategoryStatsAdapter(
         val type = if (isExpense) 0 else 1
         val names = newItems.map { it.categoryName }.distinct()
         if (names.isEmpty()) return
-        // 分类版本号变了：先清缓存再预热，否则下面的 containsKey 会把旧图标当成已缓存跳过
-        if (iconCacheRevision != CategoryIcons.revision) {
-            iconCacheRevision = CategoryIcons.revision
-            iconUrlCache.clear()
-            loadingIconKeys.clear()
-        }
         adapterScope.launch(Dispatchers.IO) {
             val context = lastBoundContext ?: return@launch
             val updates = mutableMapOf<String, String>()
             names.forEach { name ->
                 val key = iconCacheKey(name, type)
-                if (iconUrlCache.containsKey(key)) return@forEach
+                if (CategoryIconUrlCache.get(key) != null) return@forEach
                 val url = CategoryIconHelper.findCategoryIcon(context, name, type)
                 updates[key] = url
             }
             if (updates.isEmpty()) return@launch
-            CoroutineScope(Dispatchers.Main).launch {
+            updates.forEach { (key, url) -> CategoryIconUrlCache.put(key, url) }
+            adapterScope.launch(Dispatchers.Main) {
                 if (seq != listRenderSeq) return@launch
-                iconUrlCache.putAll(updates)
-                notifyItemRangeChanged(0, itemCount, "icon")
-                Log.d(TAG, "icon preload done: updated=${updates.size}, totalCache=${iconUrlCache.size}")
+                if (itemCount <= 0) return@launch
+                runCatching { notifyItemRangeChanged(0, itemCount, "icon") }
+                Log.d(TAG, "icon preload done: updated=${updates.size}")
             }
         }
     }
@@ -310,6 +373,10 @@ class CategoryStatsAdapter(
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
         super.onAttachedToRecyclerView(recyclerView)
         attachedRecyclerView = recyclerView
+        // onDetached 里 cancel 后 SupervisorJob 不可复用，重建作用域避免后续 preload 静默失效。
+        if (!adapterScope.isActive) {
+            adapterScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        }
         recyclerView.context.applicationContext
             .getSharedPreferences("flip_prefs", Context.MODE_PRIVATE)
             .registerOnSharedPreferenceChangeListener(displayPrefsListener)
@@ -324,6 +391,7 @@ class CategoryStatsAdapter(
         }
         super.onDetachedFromRecyclerView(recyclerView)
         adapterScope.cancel()
+        adapterScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     }
 
     private fun iconCacheKey(name: String, type: Int): String = "$type|$name"

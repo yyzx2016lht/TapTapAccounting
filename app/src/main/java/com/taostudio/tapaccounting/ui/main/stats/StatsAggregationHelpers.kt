@@ -108,6 +108,93 @@ internal fun memberBudgetYearMonth(state: StatsUiState): String? {
     }
 }
 
+/**
+ * 预算入口小卡标题的区间归属：年视图（全年 01~12）不再沿用「本月」文案。
+ * 纯函数，供 [StatsFragment.updateFeatureEntryStatus] 与单测共用。
+ */
+internal enum class BudgetEntryPeriod {
+    MONTHLY,
+    YEARLY,
+    RANGE
+}
+
+/**
+ * 统计概览三格点击路由（预算错位回归核心）。
+ *
+ * 背景：预算模式把三格文案换成「预算 / 已支出(同期支出) / 剩余」，
+ * 但点击仍沿用「支出 / 收入」旧槽位，导致点预算看支出、点已支出看收入。
+ * 所有分支收敛到这里，Fragment 只做 startActivity / showBottomSheet。
+ */
+internal enum class StatsOverviewSlot {
+    FIRST,
+    SECOND,
+    THIRD
+}
+
+internal enum class StatsOverviewClickAction {
+    SHOW_EXPENSE_BILLS,
+    SHOW_INCOME_BILLS,
+    OPEN_BUDGET_MANAGE,
+    OPEN_BUDGET_YEAR,
+    NONE
+}
+
+internal fun resolveStatsOverviewClickAction(
+    budgetMode: Boolean,
+    slot: StatsOverviewSlot,
+    isYearRange: Boolean
+): StatsOverviewClickAction = if (!budgetMode) {
+    when (slot) {
+        StatsOverviewSlot.FIRST -> StatsOverviewClickAction.SHOW_EXPENSE_BILLS
+        StatsOverviewSlot.SECOND -> StatsOverviewClickAction.SHOW_INCOME_BILLS
+        StatsOverviewSlot.THIRD -> StatsOverviewClickAction.NONE
+    }
+} else {
+    when (slot) {
+        StatsOverviewSlot.FIRST -> if (isYearRange) {
+            StatsOverviewClickAction.OPEN_BUDGET_YEAR
+        } else {
+            StatsOverviewClickAction.OPEN_BUDGET_MANAGE
+        }
+        StatsOverviewSlot.SECOND -> StatsOverviewClickAction.SHOW_EXPENSE_BILLS
+        StatsOverviewSlot.THIRD -> if (isYearRange) {
+            StatsOverviewClickAction.OPEN_BUDGET_YEAR
+        } else {
+            StatsOverviewClickAction.OPEN_BUDGET_MANAGE
+        }
+    }
+}
+
+/** 预算模式第二格标题：年视图「同期支出账单」，月视图「已支出账单」。 */
+internal fun budgetSpentBillsTitle(isYearRange: Boolean): String =
+    if (isYearRange) "同期支出账单" else "已支出账单"
+
+/** 预算落地页：单月进月预算管理，多月进年度预算（取结束年份）。 */
+internal sealed interface BudgetDestination {
+    data class Manage(val yearMonth: String?, val bookName: String) : BudgetDestination
+    data class Year(val year: Int, val bookName: String) : BudgetDestination
+}
+
+internal fun resolveBudgetDestination(
+    range: Pair<String, String>?,
+    bookName: String
+): BudgetDestination {
+    if (range != null && range.first != range.second) {
+        val year = range.second.take(4).toIntOrNull()
+            ?: range.first.take(4).toIntOrNull()
+            ?: 0
+        return BudgetDestination.Year(year, bookName)
+    }
+    return BudgetDestination.Manage(range?.first, bookName)
+}
+
+internal fun budgetEntryPeriodOf(periodRange: Pair<String, String>?): BudgetEntryPeriod = when {
+    periodRange == null -> BudgetEntryPeriod.MONTHLY
+    periodRange.first.endsWith("-01") &&
+        periodRange.second == periodRange.first.take(4) + "-12" -> BudgetEntryPeriod.YEARLY
+    else -> BudgetEntryPeriod.RANGE
+}
+
 internal fun buildScreenRenderKey(state: StatsUiState, selectedCategories: Set<String>): Long {
     var acc = 1469598103934665603L
     acc = (acc xor state.year.toLong()).times(1099511628211L)
@@ -321,8 +408,8 @@ private fun setDayEnd(cal: Calendar) {
     cal.set(Calendar.MILLISECOND, 999)
 }
 
-/** 分类匹配纯函数：`selected` 为空视为不过滤。 */
-internal fun matchesSelectedCategories(bill: Bill, selected: Set<String>): Boolean {
+/** 分类匹配纯函数：`selected` 为空视为不过滤（避免与 StatsFragment 扩展函数同名遮蔽导致递归）。 */
+internal fun matchesCategorySelection(bill: Bill, selected: Set<String>): Boolean {
     if (selected.isEmpty()) return true
     val normalized = BillDisplayFormatter.stripRefundPrefix(bill.categoryName).trim()
     if (normalized.isBlank()) return false
@@ -338,7 +425,73 @@ internal fun matchesSelectedCategories(bill: Bill, selected: Set<String>): Boole
 internal fun StatsFragment.matchesSelectedCategories(
     bill: Bill,
     selected: Set<String> = selectedCategories
-): Boolean = matchesSelectedCategories(bill, selected)
+): Boolean = matchesCategorySelection(bill, selected)
+
+/** 概览账单种类：与 StatsViewModel.getXxxBills 口径逐字节一致，供单测回归。 */
+internal enum class OverviewBillKind { EXPENSE, INCOME, TRANSFER, REPAYMENT, REFUND }
+
+internal fun filterOverviewBills(bills: List<Bill>, kind: OverviewBillKind): List<Bill> {
+    val filtered = when (kind) {
+        OverviewBillKind.EXPENSE ->
+            bills.filter { !it.excludeFromStats && it.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && it.type == Bill.TYPE_EXPENSE && it.subType != Bill.SUBTYPE_REFUND }
+        OverviewBillKind.INCOME ->
+            bills.filter { !it.excludeFromStats && it.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && it.type == Bill.TYPE_INCOME && it.subType != Bill.SUBTYPE_REFUND }
+        OverviewBillKind.TRANSFER ->
+            bills.filter { !it.excludeFromStats && it.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && it.type == Bill.TYPE_TRANSFER && it.subType != Bill.SUBTYPE_REPAYMENT && it.subType != Bill.SUBTYPE_REFUND }
+        OverviewBillKind.REPAYMENT ->
+            bills.filter { !it.excludeFromStats && it.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && it.type == Bill.TYPE_TRANSFER && it.subType == Bill.SUBTYPE_REPAYMENT }
+        OverviewBillKind.REFUND ->
+            bills.filter { !it.excludeFromStats && it.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && it.subType == Bill.SUBTYPE_REFUND }
+    }
+    return filtered.sortedWith(compareByDescending<Bill> { it.time }.thenByDescending { it.id })
+}
+
+/** 账单弹窗排序：与 BillListBottomSheet.applySort 同口径。 */
+internal fun sortBillsForSheet(bills: List<Bill>, newestFirst: Boolean): List<Bill> =
+    if (newestFirst) {
+        bills.sortedWith(compareByDescending<Bill> { it.time }.thenByDescending { it.id })
+    } else {
+        bills.sortedWith(compareBy<Bill> { it.time }.thenBy { it.id })
+    }
+
+/** 账单弹窗目标高度：chrome + 列表，封顶 0.9 屏。与 BillListBottomSheet.computeTargetSheetHeight 同口径。 */
+internal fun computeBillSheetTargetHeight(
+    chromeHeight: Int,
+    listHeight: Int,
+    screenHeightPx: Int,
+    maxRatio: Float = 0.9f
+): Int {
+    if (screenHeightPx <= 0) return (chromeHeight + listHeight).coerceAtLeast(1)
+    val target = chromeHeight.coerceAtLeast(0) + listHeight.coerceAtLeast(0)
+    return target.coerceAtMost((screenHeightPx * maxRatio).toInt()).coerceAtLeast(1)
+}
+
+/** 分类行排序（含置顶搬移）：与 CategoryStatsAdapter.displayItems 同口径，可单测。 */
+internal fun orderedCategoryItems(
+    items: List<CategoryStat>,
+    pinnedCategory: String?
+): List<CategoryStat> {
+    val pinned = pinnedCategory ?: return items
+    val index = items.indexOfFirst { it.categoryName == pinned }
+    if (index <= 0) return items
+    return buildList {
+        add(items[index])
+        items.forEachIndexed { i, stat -> if (i != index) add(stat) }
+    }
+}
+
+/**
+ * 主题色落定：colorMap 优先，否则按位置取 palette，palette 为空时回退 [fallbackColor]。
+ * Adapter 侧传入 Color.GRAY，单测侧传入任意哨兵值即可验证“空 palette 不崩”。
+ */
+internal fun resolveCategoryThemeColor(
+    colorMap: Map<String, Int>,
+    palette: List<Int>,
+    categoryName: String,
+    position: Int,
+    fallbackColor: Int
+): Int = colorMap[categoryName]
+    ?: if (palette.isNotEmpty()) palette[position % palette.size] else fallbackColor
 
 internal fun applyCategoryFilter(
     state: StatsUiState,
@@ -346,7 +499,7 @@ internal fun applyCategoryFilter(
 ): StatsUiState {
     if (selectedCategories.isEmpty()) return state
     val filteredBills = state.bills.filter { bill ->
-        matchesSelectedCategories(bill, selectedCategories)
+        matchesCategorySelection(bill, selectedCategories)
     }
     var totalExpense = 0.0
     var totalIncome = 0.0

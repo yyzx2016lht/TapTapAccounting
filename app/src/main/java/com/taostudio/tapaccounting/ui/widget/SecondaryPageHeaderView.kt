@@ -2,12 +2,14 @@ package com.taostudio.tapaccounting.ui.widget
 
 import android.content.Context
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.Window
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ImageView
+import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.core.content.res.use
@@ -20,22 +22,30 @@ class SecondaryPageHeaderView @JvmOverloads constructor(
     defStyleAttr: Int = 0
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
+    private val headerBar: RelativeLayout
+    private val btnBack: View
+    private val titleContainer: LinearLayout
     private val tvTitle: TextView
     private val tvSubtitle: TextView
     private val btnActionSecondary: ImageView
     private val btnAction: ImageView
     private val btnActionText: TextView
+    private val layoutHeaderActions: LinearLayout
     private val layoutViewModeSwitch: LinearLayout
     private val btnViewModeMonth: TextView
     private val btnViewModeYear: TextView
 
     init {
         LayoutInflater.from(context).inflate(R.layout.view_secondary_page_header, this, true)
+        headerBar = findViewById(R.id.layout_header_bar)
+        btnBack = findViewById(R.id.btn_back)
+        titleContainer = findViewById(R.id.layout_header_title_container)
         tvTitle = findViewById(R.id.tv_header_title)
         tvSubtitle = findViewById(R.id.tv_header_subtitle)
         btnActionSecondary = findViewById(R.id.btn_header_action_secondary)
         btnAction = findViewById(R.id.btn_header_action)
         btnActionText = findViewById(R.id.btn_header_action_text)
+        layoutHeaderActions = findViewById(R.id.layout_header_actions)
         layoutViewModeSwitch = findViewById(R.id.layout_view_mode_switch)
         btnViewModeMonth = findViewById(R.id.btn_view_mode_month)
         btnViewModeYear = findViewById(R.id.btn_view_mode_year)
@@ -131,5 +141,54 @@ class SecondaryPageHeaderView @JvmOverloads constructor(
         EdgeToEdgeInsets.applyDefaultSurfaceStatusBar(window, context)
         EdgeToEdgeInsets.applyTopStatusPadding(this)
     }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        val totalWidth = headerBar.measuredWidth
+        if (totalWidth <= 0) return
+        val lp = titleContainer.layoutParams as? RelativeLayout.LayoutParams ?: return
+
+        val gap = dp(8)
+        val leftOccupied = headerBar.paddingStart +
+            if (btnBack.visibility == View.GONE) 0 else btnBack.measuredWidth + gap
+        val actionsVisible = layoutHeaderActions.visibility != View.GONE &&
+            hasVisibleActionChild() &&
+            layoutHeaderActions.measuredWidth > 0
+        val rightOccupied = headerBar.paddingEnd +
+            if (!actionsVisible) 0 else layoutHeaderActions.measuredWidth + gap
+
+        val symmetricFromBarEdge = maxOf(leftOccupied, rightOccupied)
+        val targetMarginStart = (symmetricFromBarEdge - headerBar.paddingStart).coerceAtLeast(0)
+        val targetMarginEnd = (symmetricFromBarEdge - headerBar.paddingEnd).coerceAtLeast(0)
+        val isRtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val targetLeft = if (isRtl) targetMarginEnd else targetMarginStart
+        val targetRight = if (isRtl) targetMarginStart else targetMarginEnd
+
+        if (lp.marginStart != targetMarginStart ||
+            lp.marginEnd != targetMarginEnd ||
+            lp.leftMargin != targetLeft ||
+            lp.rightMargin != targetRight
+        ) {
+            lp.marginStart = targetMarginStart
+            lp.marginEnd = targetMarginEnd
+            lp.leftMargin = targetLeft
+            lp.rightMargin = targetRight
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+
+    private fun hasVisibleActionChild(): Boolean {
+        for (i in 0 until layoutHeaderActions.childCount) {
+            if (layoutHeaderActions.getChildAt(i).visibility != View.GONE) return true
+        }
+        return false
+    }
+
+    private fun dp(value: Int): Int =
+        TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            resources.displayMetrics
+        ).toInt()
 }
 

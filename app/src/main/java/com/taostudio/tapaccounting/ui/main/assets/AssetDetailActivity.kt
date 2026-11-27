@@ -24,6 +24,7 @@ import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.data.repository.AssetRepository
 import com.taostudio.tapaccounting.logic.AssetBillBalanceHistory
 import com.taostudio.tapaccounting.ui.common.BillUndoController
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.common.UiMotion.FabScrollBehavior
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -209,6 +210,8 @@ class AssetDetailActivity : AppCompatActivity() {
         })
 
         fabAddBill = findViewById(R.id.fab_add_bill)
+        EdgeToEdgeInsets.applyBottomNavInsets(rvTransactions)
+        EdgeToEdgeInsets.applyBottomNavMargin(fabAddBill)
         fabAddBill.setOnClickListener {
             showAddBillForAsset()
         }

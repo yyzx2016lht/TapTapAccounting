@@ -16,7 +16,6 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.bumptech.glide.load.engine.DiskCacheStrategy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -25,7 +24,6 @@ import com.taostudio.tapaccounting.data.local.entity.Category
 import com.taostudio.tapaccounting.data.repository.CategoryRepository
 import com.taostudio.tapaccounting.ui.common.StatusBarStyle
 import com.taostudio.tapaccounting.ui.widget.SecondaryPageHeaderView
-import java.io.File
 
 class CategorySortActivity : AppCompatActivity() {
     companion object {
@@ -78,7 +76,7 @@ class CategorySortActivity : AppCompatActivity() {
         override fun onBindViewHolder(holder: SortCardVH, position: Int) {
             val item = items[position]
             holder.title.text = item.name
-            loadSafeCategoryIcon(CategoryIcons.fallback(item.iconId, item.name), holder.icon)
+            loadSafeCategoryIcon(CategoryIcons.resolveDisplayIcon(this@CategorySortActivity, item.iconId, item.name), holder.icon)
 
             if (isParentMode()) {
                 val childCount = childCountByParentId[item.id] ?: 0
@@ -233,23 +231,9 @@ class CategorySortActivity : AppCompatActivity() {
     }
 
     private fun loadSafeCategoryIcon(icon: String, imageView: ImageView) {
-        if (icon.isBlank()) {
-            imageView.setImageDrawable(null)
-            return
-        }
-        val file = File(icon)
-        if (file.exists()) {
-            Glide.with(this)
-                .load(file)
-                .diskCacheStrategy(DiskCacheStrategy.NONE)
-                .skipMemoryCache(true)
-                .into(imageView)
-        } else {
-            Glide.with(this)
-                .load(icon)
-                .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
-                .into(imageView)
-        }
+        // 口径统一见 CategoryIconGlide：分类图标（含本地裁剪图）允许内存缓存，
+        // 仅聊天原图/票据文件保留 NONE + 不进内存（那些调用点不走这里）。
+        CategoryIconGlide.loadCategoryIcon(Glide.with(this), icon, imageView)
     }
 
     private class SortCardVH(view: View) : RecyclerView.ViewHolder(view) {

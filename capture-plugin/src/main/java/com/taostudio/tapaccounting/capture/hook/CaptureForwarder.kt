@@ -59,6 +59,14 @@ internal object CaptureForwarder {
         contextOverride: Context? = null,
         /** 事件本身的时间（通知 when / 短信 timestamp）；缺省用投递时刻。 */
         paidAt: Long? = null,
+        /** 已识别的本地类型（0 支出 / 1 收入 / 2 转账）；null = 交给主应用规则。 */
+        billType: Int? = null,
+        /** 本地子类型（0 普通 / 1 还款 / 2 退款）；null = 交给主应用规则。 */
+        subType: Int? = null,
+        /** 转账/还款的转入资产键，由主应用的资产映射解析成用户自己的资产名。 */
+        toAssetName: String? = null,
+        /** 来源渠道展示名（如 "OPPO/一加钱包[充值]"）。 */
+        channel: String? = null,
     ) {
         val raw = rawJson.trim()
         if (raw.isEmpty()) return
@@ -105,6 +113,10 @@ internal object CaptureForwarder {
                 dataType = dataType,
                 now = now,
                 paidAt = paidAt,
+                billType = billType,
+                subType = subType,
+                toAssetName = toAssetName,
+                channel = channel,
             )
 
             val context = contextOverride ?: appContext()
@@ -194,6 +206,10 @@ internal object CaptureForwarder {
         dataType: String,
         now: Long,
         paidAt: Long? = null,
+        billType: Int? = null,
+        subType: Int? = null,
+        toAssetName: String? = null,
+        channel: String? = null,
     ): String {
         val json = JSONObject()
             .put("captureId", captureId)
@@ -217,6 +233,10 @@ internal object CaptureForwarder {
             json.put("sourceTxnId", it.take(200))
         }
         amountCents?.takeIf { it >= 0L }?.let { json.put("amountCents", it) }
+        billType?.let { json.put("billType", it) }
+        subType?.let { json.put("subType", it) }
+        toAssetName?.trim()?.takeIf { it.isNotEmpty() }?.let { json.put("toAssetName", it.take(100)) }
+        channel?.trim()?.takeIf { it.isNotEmpty() }?.let { json.put("channel", it.take(100)) }
 
         return json.toString()
     }

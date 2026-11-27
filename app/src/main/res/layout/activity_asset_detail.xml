@@ -220,7 +220,7 @@
         android:paddingStart="16dp"
         android:paddingEnd="16dp"
         android:paddingTop="8dp"
-        android:paddingBottom="112dp"
+        android:paddingBottom="@dimen/floating_nav_bottom_clearance"
         app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -228,8 +228,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_margin="24dp"
-        android:layout_marginBottom="80dp"
+        android:layout_margin="@dimen/asset_fab_margin_end"
+        android:layout_marginBottom="@dimen/asset_fab_margin_bottom"
         android:src="@drawable/ic_add_plus"
         app:backgroundTint="@color/brand_primary"
         app:tint="@android:color/white"

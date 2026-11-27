@@ -20,6 +20,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
+import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -603,7 +604,7 @@ internal fun AccountingFormController.showAmountKeypad() {
     updateKeypadConfirmButton()
 
     keypadTransitionAnimator?.cancel()
-    val targetHeight = formBody.height.takeIf { it > 0 } ?: dp(280)
+    val targetHeight = formBody.height.coerceAtLeast(dp(280))
     keypad.layoutParams = keypad.layoutParams.apply { height = targetHeight }
 
     if (!formBody.isLaidOut) {
@@ -680,6 +681,8 @@ internal fun AccountingFormController.handleBackPressedImpl(): Boolean {
 
 internal fun AccountingFormController.closeAmountKeypad() {
     isAmountKeypadVisible = false
+    // 小键盘收起瞬间打点：下方露出的 AI 入口在短窗口内忽略点击，防「确定」连点误触。
+    markKeypadClosedForAiGuard(SystemClock.elapsedRealtime())
     amountKeypad?.close()
     etMoney.isCursorVisible = false
     etMoney.clearFocus()

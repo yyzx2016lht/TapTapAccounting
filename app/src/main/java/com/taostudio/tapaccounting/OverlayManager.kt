@@ -337,7 +337,11 @@ class OverlayManager(private val ctx: Context) {
                 WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
                 WindowManager.LayoutParams.FLAG_DIM_BEHIND
             dimAmount = 0.28f
-            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            // 备注由独立贴键盘输入栏承载，悬浮窗本身不随软键盘顶升或拉伸。
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = fitInsetsTypes and android.view.WindowInsets.Type.ime().inv()
+            }
             format = PixelFormat.TRANSLUCENT
             gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             y = overlayFinalY()
@@ -382,7 +386,74 @@ class OverlayManager(private val ctx: Context) {
             }
         }
         installOverlayDragDismiss(view)
+        installOverlayImeAdjuster(view)
         return true
+    }
+
+    private fun statusBarHeight(): Int {
+        val res = ctx.resources
+        val id = res.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) res.getDimensionPixelSize(id) else (24 * res.displayMetrics.density).toInt()
+    }
+
+    private fun installOverlayImeAdjuster(view: View) {
+        val metrics = ctx.resources.displayMetrics
+        val imeThresholdPx = (120 * metrics.density).toInt()
+        val imeBottomGapPx = (8 * metrics.density).toInt()
+        val topSafetyMarginPx = (8 * metrics.density).toInt()
+        var wasImeVisible = false
+
+        fun applyImeLayout(imeVisible: Boolean, statusTopInset: Int) {
+            val params = overlayParams ?: return
+            if (!view.isAttachedToWindow || isRemovingOverlay) return
+            if (imeVisible && formController?.etFee?.hasFocus() != true) return
+
+            val targetY: Int
+            val targetHeight: Int
+            if (imeVisible) {
+                val rect = android.graphics.Rect()
+                view.getWindowVisibleDisplayFrame(rect)
+                val topBound = maxOf(rect.top, statusTopInset, statusBarHeight())
+                val availableHeight = (rect.bottom - topBound - imeBottomGapPx - topSafetyMarginPx)
+                    .coerceAtLeast((200 * metrics.density).toInt())
+                targetY = imeBottomGapPx
+                targetHeight = when {
+                    params.height == WindowManager.LayoutParams.WRAP_CONTENT &&
+                        view.height > availableHeight -> availableHeight
+                    params.height != WindowManager.LayoutParams.WRAP_CONTENT -> availableHeight
+                    else -> WindowManager.LayoutParams.WRAP_CONTENT
+                }
+            } else {
+                targetY = overlayFinalY()
+                targetHeight = WindowManager.LayoutParams.WRAP_CONTENT
+            }
+
+            val changed = params.y != targetY || params.height != targetHeight
+            if (changed) {
+                params.y = targetY
+                params.height = targetHeight
+                runCatching { windowManager?.updateViewLayout(view, params) }
+            }
+            if (imeVisible && (!wasImeVisible || changed)) {
+                formController?.scrollFocusedInputIntoView()
+            }
+            wasImeVisible = imeVisible
+        }
+
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
+            val imeVisible = insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())
+            val statusTop = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top
+            applyImeLayout(imeVisible, statusTop)
+            insets
+        }
+
+        view.viewTreeObserver.addOnGlobalLayoutListener {
+            val rect = android.graphics.Rect()
+            view.getWindowVisibleDisplayFrame(rect)
+            val screenHeight = metrics.heightPixels
+            val imeVisible = screenHeight > 0 && (screenHeight - rect.bottom) > imeThresholdPx
+            applyImeLayout(imeVisible, statusBarHeight())
+        }
     }
 
     /** WindowManager 浮层没有 BottomSheetBehavior：把手必须绑定真实下拉手势。 */

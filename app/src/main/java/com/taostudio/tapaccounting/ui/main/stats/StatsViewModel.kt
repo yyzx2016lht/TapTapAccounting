@@ -402,31 +402,31 @@ class StatsViewModel(private val billDao: BillDao, private val localMemberIdForB
 
     fun getExpenseBills(): List<Bill> {
         return _uiState.value.bills
-            .filter { !it.excludeFromStats && it.type == Bill.TYPE_EXPENSE && it.subType != Bill.SUBTYPE_REFUND }
+            .filter { !it.excludeFromStats && it.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && it.type == Bill.TYPE_EXPENSE && it.subType != Bill.SUBTYPE_REFUND }
             .sortedByDescending { it.time }
     }
 
     fun getIncomeBills(): List<Bill> {
         return _uiState.value.bills
-            .filter { !it.excludeFromStats && it.type == Bill.TYPE_INCOME && it.subType != Bill.SUBTYPE_REFUND }
+            .filter { !it.excludeFromStats && it.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && it.type == Bill.TYPE_INCOME && it.subType != Bill.SUBTYPE_REFUND }
             .sortedByDescending { it.time }
     }
 
     fun getTransferBills(): List<Bill> {
         return _uiState.value.bills
-            .filter { it.type == Bill.TYPE_TRANSFER && it.subType != Bill.SUBTYPE_REPAYMENT }
+            .filter { !it.excludeFromStats && it.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && it.type == Bill.TYPE_TRANSFER && it.subType != Bill.SUBTYPE_REPAYMENT && it.subType != Bill.SUBTYPE_REFUND }
             .sortedByDescending { it.time }
     }
 
     fun getRepaymentBills(): List<Bill> {
         return _uiState.value.bills
-            .filter { it.type == Bill.TYPE_TRANSFER && it.subType == Bill.SUBTYPE_REPAYMENT }
+            .filter { !it.excludeFromStats && it.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && it.type == Bill.TYPE_TRANSFER && it.subType == Bill.SUBTYPE_REPAYMENT }
             .sortedByDescending { it.time }
     }
 
     fun getRefundBills(): List<Bill> {
         return _uiState.value.bills
-            .filter { it.subType == Bill.SUBTYPE_REFUND }
+            .filter { !it.excludeFromStats && it.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && it.subType == Bill.SUBTYPE_REFUND }
             .sortedByDescending { it.time }
     }
 

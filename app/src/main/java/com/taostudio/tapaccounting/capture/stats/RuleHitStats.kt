@@ -135,8 +135,23 @@ object RuleHitStats {
         return SimpleDateFormat("MM-dd HH:mm", locale).format(Date(lastHitAt))
     }
 
+    /** 规则胶囊上仅展示纯净关键词本身（不再拼接来源前缀或命中统计后缀）。 */
+    fun capsuleLabel(rule: AccountingRule): String = rule.keyword.trim().ifEmpty { rule.keyword }
+
+    /** 编辑弹窗内展示的命中统计文案。 */
+    fun hitSummary(
+        hit: RuleHitInfo?,
+        loading: Boolean,
+        locale: Locale = Locale.getDefault(),
+    ): String {
+        if (loading) return "统计加载中…"
+        if (hit == null || hit.hitCount <= 0) return "从未命中"
+        val time = formatLastHit(hit.lastHitAt, locale)
+        return if (time.isEmpty()) "命中 ${hit.hitCount} 次" else "命中 ${hit.hitCount} 次 · 最近 $time"
+    }
+
     /**
-     * 每条规则的命中后缀（纯函数，胶囊文本与单测共用，保证永不空白）：
+     * 每条规则的命中后缀（纯函数，保留用于统计明细与单测）：
      * - 统计还在加载中：` · …`；
      * - 从未命中：` · 从未命中`；
      * - 有命中：` · N次 · 最近 MM-dd HH:mm`（时间为 0 时省略最后一段）。

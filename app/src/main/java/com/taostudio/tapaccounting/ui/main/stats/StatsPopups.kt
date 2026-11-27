@@ -150,47 +150,57 @@ class SubCategoryBottomSheet(
         val pieChart = root.findViewById<PieChart>(R.id.pie_chart_sub)
 
         rvSub = root.findViewById(R.id.rv_sub_categories)
-        rvSub.layoutManager = LinearLayoutManager(context)
-        categoryAdapter = CategoryStatsAdapter(colors, categoryStats, isExpense, currencySymbol) {
-            onSubCategoryClick(it)
+        rvSub.layoutManager = LinearLayoutManager(requireNotNull(context) { "SubCategoryBottomSheet context null" })
+        // 构造即带首帧行（CategoryStatsAdapter init 已落定 displayRows），不再空白。
+        val safeColors = colors.ifEmpty { listOf(android.graphics.Color.GRAY) }
+        categoryAdapter = CategoryStatsAdapter(safeColors, categoryStats, isExpense, currencySymbol) {
+            if (isAdded) onSubCategoryClick(it)
         }
         rvSub.adapter = categoryAdapter
 
-        setupPieChart(pieChart)
-        updatePieChart(pieChart, sortedCategoryNames)
+        runCatching { setupPieChart(pieChart) }
+        runCatching { updatePieChart(pieChart, sortedCategoryNames) }
         return root
     }
 
     override fun onStart() {
         super.onStart()
+        if (!::rootView.isInitialized) return
         val dialog = dialog as? BottomSheetDialog ?: return
-        prepareStatsSheetWindow(dialog, rootView)
+        runCatching { prepareStatsSheetWindow(dialog, rootView) }
         val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return
-        val maxHeight = (resources.displayMetrics.heightPixels * 0.88f).toInt()
-        BottomSheetBehavior.from(sheet).apply {
-            skipCollapsed = true
-            isFitToContents = true
-            isHideable = true
-            isDraggable = true
-            state = BottomSheetBehavior.STATE_EXPANDED
+        val maxHeight = runCatching { (resources.displayMetrics.heightPixels * 0.88f).toInt() }
+            .getOrDefault(ViewGroup.LayoutParams.WRAP_CONTENT)
+        runCatching {
+            BottomSheetBehavior.from(sheet).apply {
+                skipCollapsed = true
+                isFitToContents = true
+                isHideable = true
+                isDraggable = true
+                state = BottomSheetBehavior.STATE_EXPANDED
+            }
         }
         sheet.post {
-            val contentHeight = (sheet as? ViewGroup)?.getChildAt(0)?.measuredHeight
-                ?: sheet.measuredHeight
-            val desiredHeight = minOf(contentHeight, maxHeight).coerceAtLeast(1)
-            sheet.layoutParams = sheet.layoutParams.apply {
-                height = desiredHeight
+            if (!isAdded) return@post
+            runCatching {
+                val contentHeight = (sheet as? ViewGroup)?.getChildAt(0)?.measuredHeight
+                    ?: sheet.measuredHeight
+                val desiredHeight = minOf(contentHeight, maxHeight).coerceAtLeast(1)
+                sheet.layoutParams = sheet.layoutParams.apply {
+                    height = desiredHeight
+                }
+                sheet.requestLayout()
             }
-            sheet.requestLayout()
         }
     }
 
     private fun setupPieChart(pieChart: PieChart) {
+        val ctx = context ?: return
         pieChart.description.isEnabled = false
         pieChart.legend.isEnabled = false
         pieChart.isDrawHoleEnabled = true
-        pieChart.setHoleColor(ContextCompat.getColor(requireContext(), R.color.surface_card))
-        pieChart.setTransparentCircleColor(ContextCompat.getColor(requireContext(), R.color.surface_card))
+        pieChart.setHoleColor(ContextCompat.getColor(ctx, R.color.surface_card))
+        pieChart.setTransparentCircleColor(ContextCompat.getColor(ctx, R.color.surface_card))
         pieChart.setTransparentCircleAlpha(0)
         pieChart.holeRadius = 56f
         pieChart.rotationAngle = 270f
@@ -200,7 +210,7 @@ class SubCategoryBottomSheet(
         pieChart.setEntryLabelColor(Color.TRANSPARENT)
         pieChart.setExtraOffsets(28f, 14f, 28f, 14f)
         pieChart.setNoDataText("暂无图表数据")
-        pieChart.setNoDataTextColor(ContextCompat.getColor(requireContext(), R.color.text_tertiary))
+        pieChart.setNoDataTextColor(ContextCompat.getColor(ctx, R.color.text_tertiary))
         pieChart.useSmallSliceLabelRenderer()
         pieChart.setOnChartValueSelectedListener(object : OnChartValueSelectedListener {
             override fun onValueSelected(e: Entry?, h: Highlight?) {
@@ -218,11 +228,13 @@ class SubCategoryBottomSheet(
     }
 
     private fun updatePieChart(pieChart: PieChart, sortedCategoryNames: List<String>) {
+        // 空 palette 兜底：避免 colors[index % 0] ArithmeticException / colors[0] 越界。
+        val safeColors = colors.ifEmpty { listOf(Color.GRAY) }
         // 同步颜色到列表，使图表和列表颜色一致
         val colorByName = sortedCategoryNames.mapIndexed { index, name ->
-            name to colors[index % colors.size]
+            name to safeColors[index % safeColors.size]
         }.toMap()
-        categoryAdapter.setColorMap(colorByName)
+        runCatching { categoryAdapter.setColorMap(colorByName) }
 
         val chartNames = sortedCategoryNames.filter { (subStats[it] ?: 0.0) > 0.0 }
         if (chartNames.isEmpty() || totalAmount <= 0.0) {
@@ -241,7 +253,7 @@ class SubCategoryBottomSheet(
         val dataSet = SmallSliceLabelPieDataSet(entries, totalAmount)
         val labeledCount = entries.count { dataSet.shouldShowLabel(it) }
 
-        val sliceColors = chartNames.map { colorByName[it] ?: colors[0] }
+        val sliceColors = chartNames.map { colorByName[it] ?: safeColors[0] }
         dataSet.colors = sliceColors
         dataSet.xValuePosition = PieDataSet.ValuePosition.OUTSIDE_SLICE
         dataSet.yValuePosition = PieDataSet.ValuePosition.OUTSIDE_SLICE
@@ -274,8 +286,8 @@ class SubCategoryBottomSheet(
         pieChart.centerText = "$currencySymbol${AmountFormatHelper.formatAmount(totalAmount)}\n$centerSubtitle"
         pieChart.rotationAngle = computeBalancedPieRotation(entries.map { it.value }, totalAmount)
         pieChart.setCenterTextSize(12f)
-        pieChart.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.text_primary))
-        pieChart.animateY(260)
+        context?.let { pieChart.setCenterTextColor(ContextCompat.getColor(it, R.color.text_primary)) }
+        if (isAdded) runCatching { pieChart.animateY(260) }
         pieChart.invalidate()
     }
 }
@@ -312,7 +324,7 @@ class BillListBottomSheet(
         btnSortTime = root.findViewById(R.id.btn_sheet_sort_time)
         rvBills = root.findViewById(R.id.rv_sheet_bills)
 
-        rvBills.layoutManager = LinearLayoutManager(context)
+        rvBills.layoutManager = LinearLayoutManager(root.context)
         adapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
                 val itemView = LayoutInflater.from(parent.context)
@@ -321,15 +333,20 @@ class BillListBottomSheet(
             }
 
             override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                // 快速切换排序/刷新时 Diff/notify 间隙可能越界，直接跳过等待下一帧。
+                if (position !in displayBills.indices) return
                 val bill = displayBills[position]
-                bindBillItem(holder.itemView, bill)
+                runCatching { bindBillItem(holder.itemView, bill) }
                 holder.itemView.setOnClickListener {
                     if (!isAdded || parentFragmentManager.isStateSaved) return@setOnClickListener
-                    if (Prefs.isIndependentDetailEnabled(requireActivity()) && bill.id > 0L) {
-                        com.taostudio.tapaccounting.ui.activity.BillDetailActivity.start(requireActivity(), bill.id)
-                    } else {
-                        BillDetailBottomSheet(bill)
-                            .show(parentFragmentManager, "bill_detail_${bill.id}_${System.currentTimeMillis()}")
+                    val hostActivity = activity ?: return@setOnClickListener
+                    runCatching {
+                        if (Prefs.isIndependentDetailEnabled(hostActivity) && bill.id > 0L) {
+                            com.taostudio.tapaccounting.ui.activity.BillDetailActivity.start(hostActivity, bill.id)
+                        } else {
+                            BillDetailBottomSheet(bill)
+                                .show(parentFragmentManager, "bill_detail_${bill.id}_${System.currentTimeMillis()}")
+                        }
                     }
                 }
             }
@@ -353,28 +370,34 @@ class BillListBottomSheet(
             hasResumedOnce = true
             return
         }
+        if (!isAdded) return
         val appContext = context?.applicationContext ?: return
         viewLifecycleOwner.lifecycleScope.launch {
-            val ids = bills.map { it.id }.filter { it > 0L }
-            bills = withContext(Dispatchers.IO) {
-                if (ids.isEmpty()) emptyList()
-                else AppDatabase.getDatabase(appContext).billDao().getBillsByIds(ids)
+            runCatching {
+                val ids = bills.map { it.id }.filter { it > 0L }
+                bills = withContext(Dispatchers.IO) {
+                    if (ids.isEmpty()) emptyList()
+                    else AppDatabase.getDatabase(appContext).billDao().getBillsByIds(ids)
+                }
+                if (isAdded) applySort()
             }
-            applySort()
         }
     }
 
     override fun onStart() {
         super.onStart()
+        if (!::rootView.isInitialized || !::rvBills.isInitialized) return
         val bsDialog = dialog as? BottomSheetDialog ?: return
-        prepareStatsSheetWindow(bsDialog, rootView)
+        runCatching { prepareStatsSheetWindow(bsDialog, rootView) }
         val bottomSheet =
             bsDialog.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
                 ?: return
-        val behavior = BottomSheetBehavior.from(bottomSheet)
+        val behavior = runCatching { BottomSheetBehavior.from(bottomSheet) }.getOrNull() ?: return
 
-        bottomSheet.layoutParams = bottomSheet.layoutParams.apply {
-            height = ViewGroup.LayoutParams.MATCH_PARENT
+        runCatching {
+            bottomSheet.layoutParams = bottomSheet.layoutParams.apply {
+                height = ViewGroup.LayoutParams.MATCH_PARENT
+            }
         }
 
         behavior.isFitToContents = false
@@ -384,30 +407,28 @@ class BillListBottomSheet(
 
         rootView.post {
             if (!isAdded) return@post
-            
-            // 让 rootView 撑满整个 BottomSheet 容器，这样 RecyclerView 凭借 weight=1 会自动填满屏幕，
-            // 上滑时就能直接看到已经渲染好的内容，而不需要等待状态变为 EXPANDED 才去修改高度。
-            rootView.layoutParams = rootView.layoutParams.apply {
-                height = ViewGroup.LayoutParams.MATCH_PARENT
+            runCatching {
+                // 让 rootView 撑满整个 BottomSheet 容器，这样 RecyclerView 凭借 weight=1 会自动填满屏幕，
+                // 上滑时就能直接看到已经渲染好的内容，而不需要等待状态变为 EXPANDED 才去修改高度。
+                rootView.layoutParams = rootView.layoutParams.apply {
+                    height = ViewGroup.LayoutParams.MATCH_PARENT
+                }
+
+                val targetSheetHeight = computeTargetSheetHeight()
+                behavior.peekHeight = targetSheetHeight
+                behavior.expandedOffset = 0
+                sheetCallback?.let(behavior::removeBottomSheetCallback)
+                behavior.state = BottomSheetBehavior.STATE_COLLAPSED
             }
-            
-            val targetSheetHeight = computeTargetSheetHeight()
-            behavior.peekHeight = targetSheetHeight
-            behavior.expandedOffset = 0
-            sheetCallback?.let(behavior::removeBottomSheetCallback)
-            behavior.state = BottomSheetBehavior.STATE_COLLAPSED
         }
     }
 
     private fun applySort() {
-        displayBills = if (newestFirst) {
-            bills.sortedWith(compareByDescending<Bill> { it.time }.thenByDescending { it.id })
-        } else {
-            bills.sortedWith(compareBy<Bill> { it.time }.thenBy { it.id })
-        }
+        if (!::tvSheetTitle.isInitialized || !::btnSortTime.isInitialized || !::adapter.isInitialized) return
+        displayBills = sortBillsForSheet(bills, newestFirst)
         tvSheetTitle.text = "$title (${displayBills.size}条)"
         btnSortTime.text = if (newestFirst) "时间 ↓" else "时间 ↑"
-        adapter.notifyDataSetChanged()
+        runCatching { adapter.notifyDataSetChanged() }
     }
 
     private fun computeSheetChromeHeight(): Int {
@@ -416,13 +437,12 @@ class BillListBottomSheet(
     }
 
     private fun computeTargetSheetHeight(): Int {
+        if (!::rvBills.isInitialized) return 1
         val chromeHeight = computeSheetChromeHeight()
         val listHeight = computeListHeight(DEFAULT_VISIBLE_BILL_COUNT) // 刚好显示 5 条
-        val targetHeight = chromeHeight + listHeight
-
-        val screenHeight = resources.displayMetrics.heightPixels
-
-        return targetHeight.coerceAtMost((screenHeight * 0.9f).toInt())
+        val screenHeight = runCatching { resources.displayMetrics.heightPixels }.getOrDefault(0)
+        // 与可单测的 computeBillSheetTargetHeight 同口径（封顶 0.9 屏）。
+        return computeBillSheetTargetHeight(chromeHeight, listHeight, screenHeight)
     }
 
     private fun computeListHeight(itemCount: Int): Int {
@@ -439,37 +459,44 @@ class BillListBottomSheet(
     }
 
     private fun measureBillItemHeight(position: Int): Int {
-        val widthSpec = View.MeasureSpec.makeMeasureSpec(
-            rvBills.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels,
-            View.MeasureSpec.EXACTLY
-        )
-        val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-        val holder = adapter.createViewHolder(rvBills, 0)
-        if (displayBills.isNotEmpty() && position in displayBills.indices) {
-            adapter.bindViewHolder(holder, position)
+        if (!::rvBills.isInitialized || !::adapter.isInitialized) {
+            return (72 * (rvBills.takeIf { ::rvBills.isInitialized }?.resources?.displayMetrics?.density ?: 3f)).toInt()
         }
-        holder.itemView.measure(widthSpec, heightSpec)
-        return holder.itemView.measuredHeight
-            .takeIf { it > 0 }
-            ?: (72 * resources.displayMetrics.density).toInt()
+        return runCatching {
+            val widthSpec = View.MeasureSpec.makeMeasureSpec(
+                rvBills.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels,
+                View.MeasureSpec.EXACTLY
+            )
+            val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            val holder = adapter.createViewHolder(rvBills, 0)
+            if (position in displayBills.indices) {
+                adapter.bindViewHolder(holder, position)
+            }
+            holder.itemView.measure(widthSpec, heightSpec)
+            holder.itemView.measuredHeight
+                .takeIf { it > 0 }
+                ?: (72 * resources.displayMetrics.density).toInt()
+        }.getOrDefault((72 * resources.displayMetrics.density).toInt())
     }
 
     private fun bindBillItem(itemView: View, bill: Bill) {
-        val tvCategory = itemView.findViewById<TextView>(R.id.tv_bill_category)
-        val tvAmount = itemView.findViewById<TextView>(R.id.tv_bill_amount)
-        val tvDetail = itemView.findViewById<TextView>(R.id.tv_bill_detail)
-        val tvTime = itemView.findViewById<TextView>(R.id.tv_bill_time)
-        val ivIcon = itemView.findViewById<ImageView>(R.id.iv_bill_category_icon)
-        val iconContainer = itemView.findViewById<View>(R.id.layout_icon_container)
+        val tvCategory = itemView.findViewById<TextView>(R.id.tv_bill_category) ?: return
+        val tvAmount = itemView.findViewById<TextView>(R.id.tv_bill_amount) ?: return
+        val tvDetail = itemView.findViewById<TextView>(R.id.tv_bill_detail) ?: return
+        val tvTime = itemView.findViewById<TextView>(R.id.tv_bill_time) ?: return
+        val ivIcon = itemView.findViewById<ImageView>(R.id.iv_bill_category_icon) ?: return
+        val iconContainer = itemView.findViewById<View>(R.id.layout_icon_container) ?: return
 
         val isTransfer = bill.type == Bill.TYPE_TRANSFER
         val isRepayment = isTransfer && bill.subType == Bill.SUBTYPE_REPAYMENT
         val isRefund = bill.subType == Bill.SUBTYPE_REFUND
-        val showCategoryIcon = Prefs.isShowBillCategoryIcon(requireContext())
-        val showFullCategory = Prefs.isShowBillFullCategory(requireContext())
-        val remarkPriority = Prefs.isBillRemarkPriority(requireContext())
+        // 用行 View 的 context（绝不用 requireContext），detach 时也不抛 IllegalStateException。
+        val prefsContext = itemView.context
+        val showCategoryIcon = runCatching { Prefs.isShowBillCategoryIcon(prefsContext) }.getOrDefault(true)
+        val showFullCategory = runCatching { Prefs.isShowBillFullCategory(prefsContext) }.getOrDefault(true)
+        val remarkPriority = runCatching { Prefs.isBillRemarkPriority(prefsContext) }.getOrDefault(false)
         val baseCategoryName = stripRefundPrefix(bill.categoryName)
-        val symbol = CurrencyManager.getSymbol(bill.currency)
+        val symbol = runCatching { CurrencyManager.getSymbol(bill.currency) }.getOrDefault("¥")
 
         val ctx = itemView.context
         itemView.setBackgroundResource(R.drawable.bg_bill_group_single)
@@ -581,11 +608,21 @@ class BillListBottomSheet(
             }
             ivIcon.setImageResource(R.mipmap.ic_launcher)
             ivIcon.setColorFilter(iconTint)
-            CoroutineScope(Dispatchers.IO).launch {
-                val iconUrl = CategoryIconHelper.findCategoryIcon(requireContext(), iconLookupName, iconLookupType)
-                withContext(Dispatchers.Main) {
-                    if (iconUrl.isNotEmpty()) {
-                        Glide.with(this@BillListBottomSheet)
+            // 跟随 Fragment 视图生命周期：退出即取消，不再裸 CoroutineScope 泄漏；
+            // 用 applicationContext 查库避免持有 Activity，Glide 绑定 ivIcon 且双重校验 tag/isAdded。
+            val iconTag = "$iconLookupType|$iconLookupName"
+            ivIcon.tag = iconTag
+            val viewScope = runCatching { viewLifecycleOwner.lifecycleScope }.getOrNull() ?: return
+            viewScope.launch {
+                val appContext = ivIcon.context.applicationContext
+                val iconUrl = withContext(Dispatchers.IO) {
+                    runCatching { CategoryIconHelper.findCategoryIcon(appContext, iconLookupName, iconLookupType) }
+                        .getOrDefault("")
+                }
+                if (!isAdded) return@launch
+                if (iconUrl.isNotEmpty() && ivIcon.tag == iconTag) {
+                    runCatching {
+                        Glide.with(ivIcon)
                             .load(iconUrl)
                             .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL)
                             .into(ivIcon)
@@ -618,11 +655,12 @@ class BillDetailBottomSheet(
     ): View {
         val root = inflater.inflate(R.layout.layout_bill_detail_bottom_sheet, container, false)
         rootView = root
+        val ctx = context ?: return root
         val request = BillDetailSheetRequest(bill = bill, readOnly = true)
-        val loader = BillDetailDataLoader(requireContext())
-        val scope = viewLifecycleOwner.lifecycleScope
+        val loader = BillDetailDataLoader(ctx)
+        val scope = runCatching { viewLifecycleOwner.lifecycleScope }.getOrNull() ?: return root
         val actions = object : BillDetailSheetActions(
-            context = requireContext(),
+            context = ctx,
             scope = scope
         ) {
             override fun onEdit(bill: Bill) {
@@ -630,25 +668,29 @@ class BillDetailBottomSheet(
                 val intent = Intent(hostActivity, EditBillActivity::class.java).apply {
                     putExtra("BILL_ID", bill.id)
                 }
-                hostActivity.startActivity(intent)
+                runCatching { hostActivity.startActivity(intent) }
                 dismissAllowingStateLoss()
             }
         }
         actions.attach(dismiss = { dismissAllowingStateLoss() }, recyclerView = null)
 
-        BillDetailSheetBinder.bind(requireContext(), root, loader.initialState(request), actions, scope)
+        runCatching { BillDetailSheetBinder.bind(ctx, root, loader.initialState(request), actions, scope) }
         applyStatsDetailEnhancements(root)
         scope.launch {
-            val model = loader.load(request)
-            BillDetailSheetBinder.bind(requireContext(), root, model, actions, scope)
-            applyStatsDetailEnhancements(root)
+            runCatching {
+                val model = loader.load(request)
+                if (!isAdded) return@launch
+                BillDetailSheetBinder.bind(ctx, root, model, actions, scope)
+                applyStatsDetailEnhancements(root)
+            }
         }
         return root
     }
 
     override fun onStart() {
         super.onStart()
-        prepareStatsSheetWindow(dialog, rootView)
+        if (!::rootView.isInitialized) return
+        runCatching { prepareStatsSheetWindow(dialog, rootView) }
     }
 
     private fun applyStatsDetailEnhancements(root: View) {

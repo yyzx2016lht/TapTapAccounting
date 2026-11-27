@@ -1,7 +1,6 @@
 package com.taostudio.tapaccounting
 
 import com.taostudio.tapaccounting.data.local.entity.Bill
-import java.util.Locale
 import kotlin.math.abs
 
 object ChatBillUiHelper {
@@ -62,8 +61,9 @@ object ChatBillUiHelper {
         }
     }
 
+    /** 金额统一出口：经 [AmountFormatHelper.formatMoney]（默认 `¥`，负号在符号前）。 */
     private fun formatMoney(value: Double): String =
-        String.format(Locale.getDefault(), "¥%.2f", value)
+        AmountFormatHelper.formatMoney(value)
 
     fun billsForDisplay(item: ChatDisplayItem, expanded: Boolean): List<Bill> {
         if (item.bills.size <= COLLAPSED_BILL_VISIBLE_COUNT || expanded) {

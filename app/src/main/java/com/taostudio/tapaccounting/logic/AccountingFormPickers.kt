@@ -28,6 +28,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
@@ -220,6 +221,258 @@ internal fun AccountingFormController.showExpandRemarkDialog() {
     }
 }
 
+/**
+ * 贴键盘专属备注输入栏（方案 A）：
+ * 点击主卡片备注槽时，主卡片保持完全静止，输入栏通过 WindowInsetsAnimationCompat
+ * 逐帧跟随软键盘平滑升降，无双重压暗、无两段跳动，实时回写 `etRemark`。
+ */
+internal fun AccountingFormController.showRemarkInputBar() {
+    if (remarkBarDialog?.isShowing == true) return
+    if (ctx is Activity && !isActivityAlive()) return
+
+    val barView = LayoutInflater.from(ctx).inflate(R.layout.dialog_remark_input_bar, null)
+    barView.elevation = dp(10).toFloat()
+    barView.alpha = 0f
+    barView.translationY = dp(48).toFloat()
+    barView.isClickable = true
+
+    val container = android.widget.FrameLayout(ctx).apply {
+        layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+        addView(
+            barView,
+            android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM,
+            ),
+        )
+    }
+
+    val etInput = barView.findViewById<EditText>(R.id.et_remark_bar_input)
+    val btnClear = barView.findViewById<ImageView>(R.id.btn_remark_bar_clear)
+    val btnDone = barView.findViewById<TextView>(R.id.btn_remark_bar_done)
+    val btnSaveBar = barView.findViewById<TextView>(R.id.btn_remark_bar_save)
+
+    val initial = etRemark.text?.toString().orEmpty()
+    etInput.setText(initial)
+    etInput.setSelection(initial.length)
+    btnClear.visibility = if (initial.isEmpty()) View.GONE else View.VISIBLE
+
+    fun syncSaveBtnState() {
+        val enabled = btnSave.isEnabled
+        btnSaveBar.isEnabled = enabled
+        btnSaveBar.alpha = if (enabled) 1.0f else 0.45f
+    }
+    syncSaveBtnState()
+
+    val dialog = android.app.Dialog(ctx, android.R.style.Theme_Translucent_NoTitleBar)
+    dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+    dialog.setContentView(container)
+    dialog.setCanceledOnTouchOutside(true)
+    remarkBarDialog = dialog
+
+    var hasShownIme = false
+    var isImeAnimating = false
+    var isDismissing = false
+    var lastImeBottom = 0
+    var fallbackDismissPosted = false
+    var savedFromBar = false
+
+    fun finishDismiss() {
+        if (dialog.isShowing) {
+            runCatching { dialog.dismiss() }
+        }
+    }
+
+    fun hideImeAndDismiss(immediate: Boolean = false) {
+        if (isDismissing) return
+        isDismissing = true
+        val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(etInput.windowToken, 0)
+        if (immediate || !hasShownIme) {
+            finishDismiss()
+        } else if (!fallbackDismissPosted) {
+            fallbackDismissPosted = true
+            container.postDelayed({ finishDismiss() }, 280L)
+        }
+    }
+
+    container.setOnClickListener { hideImeAndDismiss() }
+
+    etInput.addTextChangedListener(object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+        override fun afterTextChanged(s: Editable?) {
+            val text = s?.toString().orEmpty()
+            btnClear.visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
+            if (etRemark.text?.toString().orEmpty() != text) {
+                etRemark.setText(text)
+                etRemark.setSelection(text.length.coerceAtMost(etRemark.text?.length ?: 0))
+                updateRemarkExpandIndicator()
+            }
+            syncSaveBtnState()
+        }
+    })
+
+    etInput.setOnEditorActionListener { _, actionId, _ ->
+        if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE ||
+            actionId == android.view.inputmethod.EditorInfo.IME_ACTION_NEXT ||
+            actionId == android.view.inputmethod.EditorInfo.IME_ACTION_UNSPECIFIED
+        ) {
+            hideImeAndDismiss()
+            true
+        } else {
+            false
+        }
+    }
+
+    btnClear.setOnClickListener {
+        etInput.setText("")
+        etInput.requestFocus()
+    }
+    btnDone.setOnClickListener { hideImeAndDismiss() }
+    btnSaveBar.setOnClickListener {
+        savedFromBar = true
+        hideImeAndDismiss(immediate = true)
+        btnSave.performClick()
+    }
+
+    dialog.setOnCancelListener {
+        hideImeAndDismiss(immediate = true)
+    }
+
+    dialog.window?.let { win ->
+        win.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        win.decorView.setPadding(0, 0, 0, 0)
+        win.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        win.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        win.statusBarColor = Color.TRANSPARENT
+        win.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            win.attributes.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        if (ctx !is Activity) {
+            @Suppress("DEPRECATION")
+            win.setType(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                } else {
+                    WindowManager.LayoutParams.TYPE_PHONE
+                }
+            )
+        }
+        val lp = win.attributes
+        lp.width = WindowManager.LayoutParams.MATCH_PARENT
+        lp.height = WindowManager.LayoutParams.MATCH_PARENT
+        lp.gravity = Gravity.BOTTOM
+        lp.y = 0
+        lp.dimAmount = 0f
+        lp.windowAnimations = 0
+        win.attributes = lp
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(win, false)
+        win.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+        )
+
+        androidx.core.view.ViewCompat.setWindowInsetsAnimationCallback(
+            container,
+            object : androidx.core.view.WindowInsetsAnimationCompat.Callback(DISPATCH_MODE_STOP) {
+                override fun onPrepare(animation: androidx.core.view.WindowInsetsAnimationCompat) {
+                    if ((animation.typeMask and androidx.core.view.WindowInsetsCompat.Type.ime()) != 0) {
+                        isImeAnimating = true
+                    }
+                }
+
+                override fun onProgress(
+                    insets: androidx.core.view.WindowInsetsCompat,
+                    runningAnimations: MutableList<androidx.core.view.WindowInsetsAnimationCompat>
+                ): androidx.core.view.WindowInsetsCompat {
+                    val imeAnim = runningAnimations.firstOrNull {
+                        (it.typeMask and androidx.core.view.WindowInsetsCompat.Type.ime()) != 0
+                    } ?: return insets
+                    val imeBottom = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom
+                    barView.translationY = -imeBottom.toFloat()
+                    val fraction = imeAnim.interpolatedFraction.coerceIn(0f, 1f)
+                    val closing = isDismissing || (hasShownIme && imeBottom < lastImeBottom)
+                    barView.alpha = if (closing) {
+                        (1f - fraction * 1.25f).coerceIn(0f, 1f)
+                    } else {
+                        (fraction * 1.4f).coerceIn(0f, 1f)
+                    }
+                    lastImeBottom = imeBottom
+                    return insets
+                }
+
+                override fun onEnd(animation: androidx.core.view.WindowInsetsAnimationCompat) {
+                    if ((animation.typeMask and androidx.core.view.WindowInsetsCompat.Type.ime()) == 0) return
+                    isImeAnimating = false
+                    val rootInsets = androidx.core.view.ViewCompat.getRootWindowInsets(container)
+                    val imeBottom = rootInsets?.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime())?.bottom ?: 0
+                    lastImeBottom = imeBottom
+                    if (imeBottom > 0 && !isDismissing) {
+                        hasShownIme = true
+                        barView.translationY = -imeBottom.toFloat()
+                        barView.alpha = 1f
+                    } else if (hasShownIme || isDismissing) {
+                        finishDismiss()
+                    }
+                }
+            }
+        )
+
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(container) { _, insets ->
+            if (!isImeAnimating) {
+                val imeBottom = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom
+                val navBottom = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom
+                lastImeBottom = imeBottom
+                if (imeBottom > 0 && !isDismissing) {
+                    hasShownIme = true
+                    barView.translationY = -imeBottom.toFloat()
+                    if (barView.alpha < 1f) {
+                        barView.animate().alpha(1f).setDuration(120L).start()
+                    }
+                } else if (imeBottom == 0 && (hasShownIme || isDismissing)) {
+                    finishDismiss()
+                } else if (!hasShownIme && !isDismissing) {
+                    // 键盘尚未弹起前保持隐身并停在底部导航栏上方，避免闪现再跳动。
+                    barView.translationY = -navBottom.toFloat()
+                }
+            }
+            insets
+        }
+    }
+
+    dialog.setOnDismissListener {
+        if (remarkBarDialog === dialog) {
+            remarkBarDialog = null
+        }
+        // 独立全屏输入栏关闭时主悬浮窗不会再收到 IME 收起事件，
+        // 这里补发一次，保证待记/悬浮窗修改场景仍能触发 AI 分类。
+        if (!savedFromBar) {
+            onImeClosed?.invoke()
+        }
+    }
+
+    dialog.show()
+    etInput.post {
+        etInput.requestFocus()
+        etInput.setSelection(etInput.text?.length ?: 0)
+        val imm = ctx.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.showSoftInput(etInput, InputMethodManager.SHOW_IMPLICIT)
+    }
+    // 兜底：若系统使用悬浮键盘/外接键盘导致 imeBottom 始终为 0，220ms 后平滑显示在底部。
+    container.postDelayed({
+        if (dialog.isShowing && !isDismissing && !hasShownIme && barView.alpha < 1f) {
+            barView.animate().alpha(1f).translationY(0f).setDuration(150L).start()
+        }
+    }, 220L)
+}
+
 internal fun AccountingFormController.installImeCloseWatcher() {
     var wasVisible = false
     rootView.viewTreeObserver.addOnGlobalLayoutListener {
@@ -243,6 +496,7 @@ internal fun AccountingFormController.installRemarkFocusKeypadCollapse() {
     val listener = ViewTreeObserver.OnGlobalFocusChangeListener { _, newFocus ->
         if (newFocus === etRemark || newFocus === etFee) {
             hideAmountKeypad()
+            scrollFocusedInputIntoView()
         }
     }
     globalFocusListener = listener

@@ -706,8 +706,7 @@ internal class BackupUiDialogs(
                 val isMerge: Boolean,
                 val options: RestoreOptions,
                 val requested: RestoreOptions,
-                val decision: SharedRestoreDecision,
-                val reconnectsOnThisDevice: Boolean
+                val decision: SharedRestoreDecision
             )
 
             fun currentPlan(): RestorePlan {
@@ -746,11 +745,6 @@ internal class BackupUiDialogs(
                 } else {
                     SharedRecoveryReadiness.NOT_PRESENT
                 }
-                val backupUuids = backupLedgerUuids(dataMap)
-                val reconnectsOnThisDevice = backupReadiness == SharedRecoveryReadiness.READY &&
-                    deviceSharedLedgerUuids.isNotEmpty() &&
-                    backupUuids.isNotEmpty() &&
-                    backupUuids.all { it in deviceSharedLedgerUuids }
                 return RestorePlan(
                     isMerge = isMerge,
                     options = options,
@@ -758,10 +752,8 @@ internal class BackupUiDialogs(
                     decision = decideSharedRestore(
                         writesSharedEntities = writesSharedEntities,
                         backupReadiness = backupReadiness,
-                        deviceHasActiveLedger = deviceSharedLedgerUuids.isNotEmpty(),
-                        backupLedgersAlreadyOnDevice = reconnectsOnThisDevice
-                    ),
-                    reconnectsOnThisDevice = reconnectsOnThisDevice
+                        deviceHasActiveLedger = deviceSharedLedgerUuids.isNotEmpty()
+                    )
                 )
             }
 
@@ -773,19 +765,12 @@ internal class BackupUiDialogs(
                     SharedRestoreDecision.ASK_SHARED_MODE -> {
                         sharedGroup.visibility = View.VISIBLE
                         sharedRadios.visibility = View.VISIBLE
-                        if (plan.reconnectsOnThisDevice) {
-                            sharedMessage.setText(R.string.shared_restore_message_same_device)
-                            rbSharedReconnect.setText(R.string.shared_restore_reconnect_same_device)
-                            rbSharedLocal.visibility = View.GONE
+                        sharedMessage.setText(R.string.shared_restore_message)
+                        rbSharedReconnect.setText(R.string.shared_restore_reconnect)
+                        rbSharedLocal.visibility = View.VISIBLE
+                        if (!sharedChoiceReady) {
                             sharedRadios.check(R.id.rb_shared_reconnect)
-                        } else {
-                            sharedMessage.setText(R.string.shared_restore_message)
-                            rbSharedReconnect.setText(R.string.shared_restore_reconnect)
-                            rbSharedLocal.visibility = View.VISIBLE
-                            if (!sharedChoiceReady) {
-                                sharedRadios.check(R.id.rb_shared_reconnect)
-                                sharedChoiceReady = true
-                            }
+                            sharedChoiceReady = true
                         }
                     }
                     SharedRestoreDecision.ASK_INCOMPLETE_IDENTITY -> {
@@ -793,10 +778,10 @@ internal class BackupUiDialogs(
                         sharedRadios.visibility = View.GONE
                         sharedMessage.setText(R.string.shared_restore_incomplete_message)
                     }
-                    SharedRestoreDecision.BLOCKED_BY_ACTIVE_LEDGER -> {
+                    SharedRestoreDecision.SKIP_ACTIVE_SHARED -> {
                         sharedGroup.visibility = View.VISIBLE
                         sharedRadios.visibility = View.GONE
-                        sharedMessage.setText(R.string.shared_restore_blocked_message)
+                        sharedMessage.setText(R.string.shared_restore_skip_active_message)
                     }
                 }
             }
@@ -945,26 +930,17 @@ internal class BackupUiDialogs(
                             execute(plan.options, SharedRestoreMode.LOCAL_COPY, reconnectsOnThisDevice = false)
                         }
                         SharedRestoreDecision.ASK_SHARED_MODE -> {
-                            val reconnect = plan.reconnectsOnThisDevice ||
-                                sharedRadios.checkedRadioButtonId != R.id.rb_shared_local
+                            val reconnect = sharedRadios.checkedRadioButtonId != R.id.rb_shared_local
                             dialog.dismiss()
                             execute(
                                 plan.options,
                                 if (reconnect) SharedRestoreMode.RECONNECT else SharedRestoreMode.LOCAL_COPY,
-                                reconnectsOnThisDevice = plan.reconnectsOnThisDevice && reconnect
+                                reconnectsOnThisDevice = false
                             )
                         }
-                        SharedRestoreDecision.BLOCKED_BY_ACTIVE_LEDGER -> {
-                            val localOnly = plan.requested.localModulesOnly()
-                            if (!localOnly.hasAnySelection()) {
-                                Utils.toast(
-                                    activity,
-                                    activity.getString(R.string.shared_restore_blocked_nothing_local)
-                                )
-                                return@setOnClickListener
-                            }
+                        SharedRestoreDecision.SKIP_ACTIVE_SHARED -> {
                             dialog.dismiss()
-                            execute(localOnly, SharedRestoreMode.LOCAL_COPY, reconnectsOnThisDevice = false)
+                            execute(plan.options, SharedRestoreMode.SKIP_ACTIVE_SHARED, reconnectsOnThisDevice = false)
                         }
                     }
                 }

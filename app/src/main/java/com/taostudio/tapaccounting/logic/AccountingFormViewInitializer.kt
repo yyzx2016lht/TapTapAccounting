@@ -20,6 +20,7 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.os.Build
+import android.os.SystemClock
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
@@ -178,6 +179,8 @@ internal fun AccountingFormController.setupListeners() {
         }
     }
     layoutAiTextEntry.setOnClickListener {
+        // 小键盘刚收起（确定连点落在 AI 入口位置）时吞掉本次点击，停顿后恢复正常。
+        if (shouldSuppressAiEntry(SystemClock.elapsedRealtime())) return@setOnClickListener
         hideAmountKeypad()
         aiAssistant.showInputPanel(hideStreamText = true) { fillDataToUi(it) }
     }
@@ -195,11 +198,19 @@ internal fun AccountingFormController.setupListeners() {
         performSaveWithLock()
     }
 
-    // 备注输入框：回车键收起输入法，不换行；聚焦备注/手续费时自动收起自定义数字键盘，避免与系统输入法冲突
-    etRemark.dismissKeyboardOnEnter()
+    // 备注槽作为触发器：点击弹出贴键盘专属备注输入栏，主记账卡片保持静止不动
+    etRemark.isFocusable = false
+    etRemark.isFocusableInTouchMode = false
+    etRemark.isCursorVisible = false
+    etRemark.isClickable = true
+    val openRemarkBar = View.OnClickListener {
+        hideAmountKeypad()
+        showRemarkInputBar()
+    }
+    etRemark.setOnClickListener(openRemarkBar)
+    (etRemark.parent as? View)?.setOnClickListener(openRemarkBar)
     installImeCloseWatcher()
     installRemarkFocusKeypadCollapse()
-    etRemark.setOnClickListener { hideAmountKeypad() }
     etFee.setOnClickListener { hideAmountKeypad() }
     etRemark.addTextChangedListener(object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -227,17 +238,7 @@ internal fun AccountingFormController.setupVisibility() {
     spCurrency.isEnabled = isMultiCurrency
     spCurrency.isClickable = isMultiCurrency
     if (!isMultiCurrency) {
-        val cnyAdapter = object : ArrayAdapter<String>(ctx, android.R.layout.simple_spinner_item, listOf("CNY")) {
-            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val v = super.getView(position, convertView, parent) as TextView
-                v.text = "CNY"
-                v.textSize = 13f
-                v.setTextColor(ctx.getColor(R.color.text_secondary))
-                v.gravity = Gravity.CENTER
-                return v
-            }
-        }
-        spCurrency.adapter = cnyAdapter
+        spCurrency.adapter = singleCurrencyAdapter("CNY")
     } else {
         setupCurrencySpinner()
     }
@@ -358,7 +359,7 @@ internal fun AccountingFormController.updateCurrencySpinnerMode(isTransferMode: 
         // 非转账模式：监听用户手动切换币种，重置跨币种汇率确认状态
         spCurrency.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                updateCurrencyPrefix(spCurrency.selectedItem as? String)
+                updateCurrencyPrefix(safeSelectedCurrency())
                 if (!isProgrammaticCurrencyChange) {
                     // 用户主动切换了币种，重置汇率确认状态，下次保存时重新弹汇率窗口
                     hasConfirmedCurrencyRate = false
@@ -395,9 +396,52 @@ internal fun AccountingFormController.setCurrencyImpl(currencyCode: String) {
     val index = enabledCodes.indexOf(normalized)
     if (index >= 0) {
         isProgrammaticCurrencyChange = true
-        spCurrency.setSelection(index)
-        isProgrammaticCurrencyChange = false
+        try {
+            if (!Prefs.isShowMultiCurrency(ctx)) {
+                // 单币种展示模式：下拉隐藏且适配器只有 1 项，直接换成目标币种。
+                // 否则 setSelection(index>=1) 会留下非法选中位，
+                // 下次读 selectedItem 即抛 IndexOutOfBounds（编辑外币账单保存失败的根因）。
+                spCurrency.adapter = singleCurrencyAdapter(normalized)
+                spCurrency.setSelection(0)
+            } else if (index < (spCurrency.adapter?.count ?: 0)) {
+                spCurrency.setSelection(index)
+            }
+        } finally {
+            isProgrammaticCurrencyChange = false
+        }
         updateCurrencyPrefix(normalized)
+    }
+}
+
+/**
+ * Spinner 在单币种模式下只有 1 项，历史选中位可能越界；
+ * 直接读 selectedItem 会抛 IndexOutOfBounds（且保存链路跑在 IO 线程，适配器可能正在主线程替换）。
+ * 所有读取记账币种的地方必须走这里。
+ */
+internal fun AccountingFormController.safeSelectedCurrency(default: String = "CNY"): String {
+    return try {
+        val adapter = spCurrency.adapter ?: return default
+        val pos = spCurrency.selectedItemPosition
+        if (pos in 0 until adapter.count) {
+            (adapter.getItem(pos) as? String) ?: default
+        } else {
+            default
+        }
+    } catch (_: Exception) {
+        default
+    }
+}
+
+internal fun AccountingFormController.singleCurrencyAdapter(code: String): ArrayAdapter<String> {
+    return object : ArrayAdapter<String>(ctx, android.R.layout.simple_spinner_item, listOf(code)) {
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val v = super.getView(position, convertView, parent) as TextView
+            v.text = code
+            v.textSize = 13f
+            v.setTextColor(ctx.getColor(R.color.text_secondary))
+            v.gravity = Gravity.CENTER
+            return v
+        }
     }
 }
 

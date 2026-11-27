@@ -1191,8 +1191,9 @@ class CaptureHistoryActivity : Activity() {
         else -> "未知"
     }
 
+    /** 分转元统一出口：经 [AmountFormatHelper.formatCents]，与旧 `"¥%.2f"` 同口径。 */
     private fun formatAmount(cents: Long): String =
-        String.format(Locale.CHINA, "¥%.2f", cents / 100.0)
+        com.taostudio.tapaccounting.AmountFormatHelper.formatCents(cents)
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density + 0.5f).toInt()

@@ -2,15 +2,13 @@ package com.taostudio.tapaccounting.ui.common
 
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.Rect
 import android.view.KeyEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.EditText
 import android.widget.ImageView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.widget.NestedScrollView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import org.json.JSONObject
@@ -32,18 +30,6 @@ object AddBillEntrySheetLauncher {
     ) {
         val bottomSheet = BottomSheetDialog(activity)
         val view = activity.layoutInflater.inflate(R.layout.layout_floating_window, null)
-        // 备注框聚焦时靠 NestedScrollView 自动把「备注 + 保存并记账」滚到键盘上方，
-        // 避免 B-04 的软键盘遮挡。
-        val scrollHost = NestedScrollView(activity).apply {
-            isFillViewport = false
-            addView(
-                view,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ),
-            )
-        }
 
         val aiAssistant = AiAssistant(activity)
 
@@ -95,21 +81,18 @@ object AddBillEntrySheetLauncher {
             aiAssistant.showInputPanel(hideStreamText = true, onResult = handleAiResult)
         }
 
-        // 备注聚焦：等键盘动画开始后把「备注 + 底部保存栏」滚进可见区。
-        view.findViewById<EditText?>(R.id.et_remark)?.setOnFocusChangeListener { remark, hasFocus ->
-            if (!hasFocus) return@setOnFocusChangeListener
-            scrollHost.postDelayed({
-                // 多留 64dp 给「保存并记账」按钮，避免被键盘顶住。
-                val extra = (remark.resources.displayMetrics.density * 64f).toInt()
-                remark.requestRectangleOnScreen(
-                    Rect(0, 0, remark.width, remark.height + extra),
-                    true,
-                )
-            }, 220L)
+        view.findViewById<View?>(R.id.scroll_form_fields)?.let { scrollFields ->
+            ViewCompat.setOnApplyWindowInsetsListener(scrollFields) { _, insets ->
+                if (insets.isVisible(WindowInsetsCompat.Type.ime()) && formController.etFee.hasFocus()) {
+                    formController.scrollFocusedInputIntoView()
+                }
+                insets
+            }
         }
 
         bottomSheet.setOnShowListener {
-            bottomSheet.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            // 备注输入由独立贴键盘输入栏承载，主卡片不随软键盘顶升，避免顶进状态栏与重影。
+            bottomSheet.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
             bottomSheet.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
                 sheet.setBackgroundColor(Color.TRANSPARENT)
                 BottomSheetBehavior.from(sheet).apply {
@@ -136,8 +119,7 @@ object AddBillEntrySheetLauncher {
             aiAssistant.shutdown()
             onDismiss?.invoke()
         }
-        EdgeToEdgeInsets.applyBottomNavInsets(view)
-        bottomSheet.setContentView(scrollHost)
+        bottomSheet.setContentView(view)
         bottomSheet.show()
     }
 }

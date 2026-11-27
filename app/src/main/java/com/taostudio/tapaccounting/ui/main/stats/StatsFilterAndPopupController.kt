@@ -18,8 +18,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.taostudio.tapaccounting.BookAccountManager
 import com.taostudio.tapaccounting.R
@@ -28,7 +26,6 @@ import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.logic.BillStatsContribution
 import com.taostudio.tapaccounting.logic.CurrencyManager
 import com.taostudio.tapaccounting.logic.StatsAmountResolver
-import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import com.taostudio.tapaccounting.ui.dialog.ElegantDatePickerSheet
 import com.taostudio.tapaccounting.ui.dialog.LedgerViewScopeDialog
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
@@ -181,7 +178,8 @@ internal fun StatsFragment.showBookFilterDialog() {
 }
 
 internal fun StatsFragment.showCustomFilterSheet() {
-    val dialog = BottomSheetDialog(requireContext())
+    if (!isAdded || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+    val hostContext = requireContext()
     val view = layoutInflater.inflate(R.layout.layout_stats_filter_sheet, null)
 
     val chipToday = view.findViewById<MaterialButton>(R.id.chip_filter_today)
@@ -392,9 +390,11 @@ internal fun StatsFragment.showCustomFilterSheet() {
         currencyExpandIcon.animate().rotation(180f).setDuration(140L).start()
     }
 
+    var dialogRef: android.app.Dialog? = null
+
     btnClose.setOnClickListener {
         currencyPopup?.dismiss()
-        dialog.dismiss()
+        runCatching { dialogRef?.dismiss() }
     }
 
     btnReset.setOnClickListener {
@@ -454,34 +454,20 @@ internal fun StatsFragment.showCustomFilterSheet() {
         viewModel.setCurrencyFilter(selectedCurrency)
         updateUI(viewModel.uiState.value)
         currencyPopup?.dismiss()
-        dialog.dismiss()
+        runCatching { dialogRef?.dismiss() }
     }
 
-    dialog.setContentView(view)
-    dialog.setOnShowListener {
-        EdgeToEdgeInsets.prepareBottomSheetDialog(dialog.window, view)
-        val bottomSheetId = resources.getIdentifier(
-            "design_bottom_sheet",
-            "id",
-            "com.google.android.material"
-        )
-        if (bottomSheetId == 0) return@setOnShowListener
-        val bottomSheet = dialog.findViewById<View>(bottomSheetId) ?: return@setOnShowListener
-        bottomSheet.setBackgroundColor(Color.TRANSPARENT)
-        val maxHeight = (resources.displayMetrics.heightPixels * 0.78f).toInt()
-        BottomSheetBehavior.from(bottomSheet).apply {
-            isFitToContents = true
-            skipCollapsed = true
-            this.maxHeight = maxHeight
-            this.state = BottomSheetBehavior.STATE_EXPANDED
-        }
-    }
+    // 左右弹窗统一走共享全宽贴底外壳（StatsBottomSheetHost）：透明无边距窗口 + 底部 0.80 高度 +
+    // 仅底部操作栏一次 navInsets + 顶部把手下拉关闭。旧的 BottomSheetDialog + getIdentifier 包名写法
+    // 永远返回 0 导致提前返回（从未执行到透明背景/Behavior），且根布局与底部栏双重 padding 把圆角顶起。
     if (!isAdded || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
-    try {
-        dialog.show()
-    } catch (_: BadTokenException) {
-    } catch (_: IllegalStateException) {
-    }
+    dialogRef = com.taostudio.tapaccounting.ui.dialog.StatsBottomSheetHost.show(
+        context = hostContext,
+        contentView = view,
+        dragHeader = view.findViewById(R.id.layout_filter_drag_header),
+        bottomActions = view.findViewById(R.id.layout_filter_bottom_actions),
+        heightRatio = com.taostudio.tapaccounting.ui.dialog.StatsBottomSheetHost.SHEET_HEIGHT_RATIO
+    )
 }
 
 internal fun StatsFragment.showDatePicker(onDateSelected: (Long) -> Unit) {
@@ -613,19 +599,31 @@ internal fun StatsFragment.showCurrencyAnchorPopup(
 }
 
 internal fun StatsFragment.showOverviewBillList(title: String, bills: List<Bill>, emptyMessage: String) {
+    if (!isAdded) return
     if (bills.isEmpty()) {
-        Toast.makeText(requireContext(), emptyMessage, Toast.LENGTH_SHORT).show()
+        runCatching { Toast.makeText(requireContext(), emptyMessage, Toast.LENGTH_SHORT).show() }
         return
     }
-    BillListBottomSheet(title, bills).show(childFragmentManager, "overview_bills")
+    // 状态已保存时 show() 必抛 IllegalStateException，直接吞掉避免总支出/总收入点击闪退。
+    if (childFragmentManager.isStateSaved) return
+    runCatching {
+        BillListBottomSheet(title, bills).show(childFragmentManager, "overview_bills")
+    }
 }
 
 internal fun StatsFragment.showSubCategoryDetails(
     categoryName: String,
     isExpense: Boolean = isCategoryExpense
 ) {
-    val categoryBills = viewModel.getBillsForCategory(categoryName, isExpense)
-        .filter { matchesSelectedCategories(it) }
+    if (!isAdded) return
+    val categoryBills = runCatching {
+        viewModel.getBillsForCategory(categoryName, isExpense)
+            .filter { matchesSelectedCategories(it) }
+    }.getOrDefault(emptyList())
+    fun showBillsSafe(tag: String, list: List<Bill>) {
+        if (!isAdded || childFragmentManager.isStateSaved) return
+        runCatching { BillListBottomSheet(tag, list).show(childFragmentManager, "bills") }
+    }
     val hasSubCategories = categoryBills.any { bill ->
         val normalized = bill.categoryName.removePrefix("退款：").removePrefix("退款·").trim()
         val parts = normalized.split(Regex("\\s*>\\s*|/::/| - |::|·"))
@@ -633,9 +631,9 @@ internal fun StatsFragment.showSubCategoryDetails(
     }
     if (!hasSubCategories) {
         if (categoryBills.isEmpty()) {
-            Toast.makeText(requireContext(), "暂无该分类账单", Toast.LENGTH_SHORT).show()
+            runCatching { Toast.makeText(requireContext(), "暂无该分类账单", Toast.LENGTH_SHORT).show() }
         } else {
-            BillListBottomSheet(categoryName, categoryBills).show(childFragmentManager, "bills")
+            showBillsSafe(categoryName, categoryBills)
         }
         return
     }
@@ -652,9 +650,9 @@ internal fun StatsFragment.showSubCategoryDetails(
     val filteredSubStats = subStats.filterValues { it > 0 }
     if (filteredSubStats.isEmpty()) {
         if (categoryBills.isEmpty()) {
-            Toast.makeText(requireContext(), "暂无该分类账单", Toast.LENGTH_SHORT).show()
+            runCatching { Toast.makeText(requireContext(), "暂无该分类账单", Toast.LENGTH_SHORT).show() }
         } else {
-            BillListBottomSheet(categoryName, categoryBills).show(childFragmentManager, "bills")
+            showBillsSafe(categoryName, categoryBills)
         }
         return
     }
@@ -669,13 +667,14 @@ internal fun StatsFragment.showSubCategoryDetails(
         currencySymbol = selectedCurrency
             ?.let { CurrencyManager.getSymbol(it) } ?: "¥"
     ) { subCategory ->
+        if (!isAdded) return@SubCategoryBottomSheet
         val bills = categoryBills.filter { extractSecondLevelCategory(it.categoryName) == subCategory }
         if (bills.isEmpty()) {
-            Toast.makeText(requireContext(), "\u6682\u65E0\u8BE5\u5206\u7C7B\u8D26\u5355", Toast.LENGTH_SHORT).show()
+            runCatching { Toast.makeText(requireContext(), "\u6682\u65E0\u8BE5\u5206\u7C7B\u8D26\u5355", Toast.LENGTH_SHORT).show() }
         } else {
-            val billSheet = BillListBottomSheet(subCategory, bills)
-            billSheet.show(childFragmentManager, "bills")
+            showBillsSafe(subCategory, bills)
         }
     }
-    sheet.show(childFragmentManager, "sub_categories")
+    if (!isAdded || childFragmentManager.isStateSaved) return
+    runCatching { sheet.show(childFragmentManager, "sub_categories") }
 }

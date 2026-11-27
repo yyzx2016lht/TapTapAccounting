@@ -381,6 +381,15 @@
 
     <!-- 备份页面 -->
     <string name="export_backup">导出备份</string>
+    <string name="backup_now">立即备份</string>
+    <string name="backup_encrypted_badge">已加密</string>
+    <string name="backup_unencrypted_badge">首次设密</string>
+    <string name="backup_default_dir_title">默认备份目录</string>
+    <string name="backup_preset_lite_one_line">含账单、资产与配置（不含聊天媒体，体积更小）</string>
+    <string name="backup_preset_full_one_line">含全部数据、配置与聊天媒体资源，适合换机</string>
+    <string name="backup_preset_custom_one_line">自由勾选下方需要包含的数据与配置模块</string>
+    <string name="backup_dir_permission_short">需要存储访问权限（点此授权或浏览）</string>
+    <string name="backup_fix_asset_binding_desc">补全 CSV 导入账单缺失的账户关联</string>
     <string name="backup_group_hint">模块已按使用场景分组，便于按需选择。</string>
     <string name="backup_preset">备份预设</string>
     <string name="backup_lite">轻量</string>
@@ -439,6 +448,7 @@
     <string name="shared_restore_blocked_message">本机还有正在同步的共享账本。账单和预算带有共享身份，直接覆盖或合并会变成无法回流的本地副本，所以本次不会恢复它们。\n\n可以只恢复分类、资产、规则等本地数据；如果确实要恢复账单和预算，请先在账本列表里退出共享账本。</string>
     <string name="shared_restore_local_only">只恢复本地数据</string>
     <string name="shared_restore_blocked_nothing_local">本次勾选的模块都涉及共享数据，请先退出共享账本再恢复</string>
+    <string name="shared_restore_skip_active_message">本机当前有正在同步的共享账本。本次恢复会自动跳过共享账本及其账单、预算，保持它们原封不动；仅恢复非共享本地账本及其他本地数据。\n\n如需恢复或重连共享账本本身，请先在账本列表里退出共享账本。</string>
     <string name="auto">自动</string>
     <string name="forced">强制</string>
     <string name="no_encryption">不加密</string>
@@ -1126,7 +1136,7 @@
 
     <!-- 汇率 -->
     <string name="exchange_rate_settings">汇率设置</string>
-    <string name="exchange_rate_desc">以人民币为基准，查看已启用币种的最新汇率</string>
+    <string name="rate_base_cny">基准 · CNY</string>
     <string name="refresh_rate">刷新汇率</string>
     <string name="enabled_currencies">已启用币种</string>
     <string name="currency_primary_badge">主币种</string>
@@ -1228,7 +1238,7 @@
     <string name="settings_display_legacy">显示设置（旧版整组）</string>
     <string name="settings_advanced_legacy">高级设置（旧版整组）</string>
     <string name="trash_empty">回收站为空</string>
-    <string name="trash_hint">已删除账单不计入统计；分组为删除日，条下为原账单日</string>
+    <string name="trash_hint">已删除账单不计入统计，按删除日期分组展示</string>
     <string name="trash_deleted_on_fmt">删除于 %1$s</string>
     <string name="trash_bill_date_fmt">账单 %1$s</string>
     <string name="trash_deleted_mark">已删除</string>
@@ -2026,6 +2036,8 @@
     <string name="delete_bill_title">永久删除</string>
     <string name="delete_bill_confirm">确定要永久删除此账单吗？此操作不可恢复。</string>
     <string name="delete_bills_confirm_fmt">确定要永久删除选中的 %1$d 条账单吗？此操作不可恢复。</string>
+    <string name="refund_delete_title">删除退款单</string>
+    <string name="refund_delete_confirm_message">删除退款单后，原账单将恢复被抵扣的金额。删除后可在回收站恢复，是否继续？</string>
     <string name="restored_single">已恢复账单</string>
     <string name="restored_count_fmt">已恢复 %1$d 条账单</string>
     <string name="deleted_single">已永久删除账单</string>

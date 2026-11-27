@@ -88,3 +88,37 @@
 - 不把 `archive/` 当活代码修改。
 - 不虚构命令输出、截图或测试结果。
 - 指派 OpenCode 执行任务时，**只使用 Windows 侧 OpenCode**，禁止调用 WSL 里的 OpenCode。
+
+## 8. 调用 Windows 侧 OpenCode
+
+任何 agent 需要指派任务给 OpenCode 模型时，统一在 PowerShell 中调用 Windows 侧 CLI：
+
+- 可执行路径：`C:\Users\tao\AppData\Roaming\npm\opencode.ps1`（可直接执行 `opencode`）
+- 严禁调用 WSL 里的 OpenCode。
+
+### 常用命令
+
+```powershell
+# 查看当前可用模型列表（以实时输出为准）
+opencode models
+
+# 非交互执行单次任务（自动批准非禁止权限）
+opencode run --auto -m <provider/model> "<任务说明>"
+
+# 附带文件或续接上次会话
+opencode run --auto -m <provider/model> -f <path> "<任务说明>"
+opencode run --auto -c "<继续指令>"
+```
+
+常用参数：`--auto`（自动批准权限）、`-m provider/model[#variant]`（指定模型）、`-s <session_id>` / `-c`（续接会话）、`--format json`（JSON 输出）、`-w [name]`（新建 git worktree 执行）。
+
+### 常用模型 ID（示例，完整列表见 `opencode models`）
+
+- Muse 1.3：`opencode-go/muse-spark-1.3-contributor`
+- Muse 1.2：`opencode-go/muse-spark-1.2-contributor`
+- DeepSeek：`opencode-go/deepseek-v4-pro`、`opencode-go/deepseek-v4.1-flash`
+- Kimi：`opencode-go/kimi-k3.1-pro`、`opencode-go/kimi-k2.7-code`
+- GLM：`opencode-go/glm-5.3`、`opencode-go/glm-5.3-flash`
+- Qwen：`opencode-go/qwen4-max`、`opencode-go/qwen3.8-max`
+- GPT / Grok / Gemini / Claude：`opencode-go/gpt-6-luna`、`opencode-go/grok-4.7`、`opencode-go/gemini-4-argon`、`opencode-go/claude-haiku-5-5`
+- MiMo：`xiaomi/mimo-v2.6-pro`、`xiaomi/mimo-v2.6-pro-ultraspeed`、`opencode-go/mimo-v2.6-pro`

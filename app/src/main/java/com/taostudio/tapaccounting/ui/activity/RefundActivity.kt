@@ -289,9 +289,10 @@ class RefundActivity : AppCompatActivity() {
             .into(ivRefundCategoryIcon)
     }
 
+    /** 金额统一出口：经 [AmountFormatHelper.formatMoney]，负号一律在币种符号前（如 `-¥11.00`）。 */
     private fun formatMoney(amount: Double): String {
         val symbol = CurrencyManager.getSymbol(originalBill?.currency ?: "CNY")
-        return "$symbol${AmountFormatHelper.formatAmount(amount)}"
+        return AmountFormatHelper.formatMoney(amount, symbol)
     }
 
     private fun buildInitial(text: String): String {

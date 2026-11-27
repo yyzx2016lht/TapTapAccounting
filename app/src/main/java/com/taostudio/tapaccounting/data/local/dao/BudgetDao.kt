@@ -107,4 +107,7 @@ interface BudgetDao {
 
     @Query("DELETE FROM budgets")
     suspend fun deleteAll()
+
+    @Query("DELETE FROM budgets WHERE isShared = 0 AND bookId NOT IN (:excludedBookIds)")
+    suspend fun deleteNonSharedExcludingBookIds(excludedBookIds: List<Long>)
 }

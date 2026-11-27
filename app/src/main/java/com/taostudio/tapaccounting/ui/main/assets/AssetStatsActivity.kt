@@ -24,6 +24,7 @@ import com.taostudio.tapaccounting.data.local.entity.Asset
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.logic.BillDisplayFormatter
 import com.taostudio.tapaccounting.ui.main.stats.CategoryStatsAdapter
+import com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -206,6 +207,7 @@ class AssetStatsActivity : AppCompatActivity() {
         btnMsDelete = findViewById(R.id.btn_ms_delete)
         btnMsExcludeStats = findViewById(R.id.btn_ms_exclude_stats)
         nsvContent = findViewById(R.id.nsv_content)
+        EdgeToEdgeInsets.applyBottomNavInsets(nsvContent)
         appBarStats = findViewById(R.id.appbar_stats)
 
         dateStripAdapter = DateStripAdapter { item ->
@@ -467,12 +469,12 @@ class AssetStatsActivity : AppCompatActivity() {
                 }
             }
             val typeMatched = when (forcedBillType) {
-                FilterBillType.EXPENSE -> bill.type == Bill.TYPE_EXPENSE && bill.subType != Bill.SUBTYPE_REFUND
-                FilterBillType.INCOME -> bill.type == Bill.TYPE_INCOME
-                FilterBillType.TRANSFER -> bill.type == Bill.TYPE_TRANSFER && bill.subType != Bill.SUBTYPE_REPAYMENT
-                FilterBillType.REPAYMENT -> bill.type == Bill.TYPE_TRANSFER && bill.subType == Bill.SUBTYPE_REPAYMENT
-                FilterBillType.REFUND -> bill.subType == Bill.SUBTYPE_REFUND
-                FilterBillType.ANY -> true
+                FilterBillType.EXPENSE -> !bill.excludeFromStats && bill.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && bill.type == Bill.TYPE_EXPENSE && bill.subType != Bill.SUBTYPE_REFUND
+                FilterBillType.INCOME -> !bill.excludeFromStats && bill.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && bill.type == Bill.TYPE_INCOME && bill.subType != Bill.SUBTYPE_REFUND
+                FilterBillType.TRANSFER -> !bill.excludeFromStats && bill.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && bill.type == Bill.TYPE_TRANSFER && bill.subType != Bill.SUBTYPE_REPAYMENT && bill.subType != Bill.SUBTYPE_REFUND
+                FilterBillType.REPAYMENT -> !bill.excludeFromStats && bill.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && bill.type == Bill.TYPE_TRANSFER && bill.subType == Bill.SUBTYPE_REPAYMENT
+                FilterBillType.REFUND -> !bill.excludeFromStats && bill.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED && bill.subType == Bill.SUBTYPE_REFUND
+                FilterBillType.ANY -> !bill.excludeFromStats && bill.subType != Bill.SUBTYPE_BALANCE_ADJUSTMENT_EXCLUDED
             }
             timeMatched && typeMatched
         }

@@ -1,0 +1,36 @@
+﻿=== dump summary: 04b-profile-scrolled (density 450, dp = px/2.8125) ===
+TextView                         73x22  dp @ 540,182  click=false id=tv_profile_title               text='设置中心' desc=''
+ScrollView                      384x688 dp @ 540,1230 click=false scroll id=                               text='' desc=''
+LinearLayout                    352x56  dp @ 540,341  click=true  id=layout_storage_cleanup_entry   text='' desc=''
+TextView                         60x18  dp @ 332,311  click=false id=                               text='存储清理' desc=''
+TextView                        157x15  dp @ 469,364  click=false id=                               text='按分类查看占用，勾选后清理' desc=''
+LinearLayout                    352x60  dp @ 540,506  click=true  id=layout_widget_settings_entry   text='' desc=''
+TextView                         75x18  dp @ 353,481  click=false id=                               text='桌面小组件' desc=''
+TextView                        193x15  dp @ 520,534  click=false id=                               text='在桌面显示总支出、预算和预算剩余' desc=''
+TextView                         68x17  dp @ 178,682  click=false id=                               text='手势与交互' desc=''
+LinearLayout                    352x72  dp @ 540,834  click=true  id=layout_show_book_entry_container text='' desc=''
+TextView                         90x18  dp @ 374,787  click=false id=                               text='显示账本入口' desc=''
+TextView                        206x32  dp @ 537,864  click=false id=                               text='在翻转记账面板中显示传统表单账本入口' desc=''
+LinearLayout                    352x68  dp @ 540,1032 click=true  id=                               text='' desc=''
+TextView                        134x18  dp @ 437,1008 click=false id=                               text='记账时启用资产功能' desc=''
+TextView                        169x15  dp @ 486,1062 click=false id=                               text='关闭后仍可记账，建议保持开启' desc=''
+LinearLayout                    352x68  dp @ 540,1224 click=true  id=                               text='' desc=''
+TextView                        119x18  dp @ 416,1200 click=false id=                               text='显示首页趋势卡片' desc=''
+TextView                        157x15  dp @ 469,1254 click=false id=                               text='在首页展示近期开销变化趋势' desc=''
+TextView                         68x17  dp @ 178,1412 click=false id=                               text='高级与调试' desc=''
+LinearLayout                    352x72  dp @ 540,1564 click=true  id=                               text='' desc=''
+TextView                        105x18  dp @ 395,1517 click=false id=                               text='启用多币种功能' desc=''
+TextView                        206x32  dp @ 537,1594 click=false id=                               text='显示多币种与汇率入口，记账时可选币种' desc=''
+LinearLayout                    352x100 dp @ 540,1808 click=true  id=                               text='' desc=''
+TextView                         60x18  dp @ 332,1721 click=false id=                               text='运行日志' desc=''
+TextView                        206x32  dp @ 537,1798 click=false id=                               text='默认只记关键事件；完整调试细节请在日志查看器内开启' desc=''
+Button                          105x28  dp @ 395,1882 click=true  id=btn_share_logs                 text='查看日志内容 →' desc=''  <-- SMALL-TAP(<48dp)
+FrameLayout                      96x20  dp @ 135,2224 click=true  id=nav_home                       text='' desc='账单'  <-- SMALL-TAP(<48dp)
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_small_label_view text='账单' desc=''
+FrameLayout                      96x20  dp @ 405,2224 click=true  id=nav_stats                      text='' desc='统计'  <-- SMALL-TAP(<48dp)
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_small_label_view text='统计' desc=''
+FrameLayout                      96x20  dp @ 675,2224 click=true  id=nav_assets                     text='' desc='资产'  <-- SMALL-TAP(<48dp)
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_small_label_view text='资产' desc=''
+FrameLayout                      96x20  dp @ 945,2224 click=false id=nav_profile                    text='' desc='设置'
+TextView                          0x0   dp @   0,0    click=false id=navigation_bar_item_large_label_view text='设置' desc=''
+

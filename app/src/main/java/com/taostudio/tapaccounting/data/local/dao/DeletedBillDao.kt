@@ -39,6 +39,9 @@ interface DeletedBillDao {
     @Query("DELETE FROM deleted_bills")
     suspend fun deleteAll()
 
+    @Query("DELETE FROM deleted_bills WHERE bookName NOT IN (:excludedBookNames)")
+    suspend fun deleteExcludingBooks(excludedBookNames: List<String>)
+
     @Query("SELECT COUNT(*) FROM deleted_bills")
     suspend fun getCount(): Int
 

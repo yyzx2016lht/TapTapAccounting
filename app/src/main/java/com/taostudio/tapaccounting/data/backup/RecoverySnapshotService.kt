@@ -209,7 +209,8 @@ class RecoverySnapshotService(
                 BackupModuleId.SHARED_LEDGERS,
                 BackupModuleId.SHARED_MEMBERS,
                 BackupModuleId.SYNC_QUEUE,
-                BackupModuleId.SYNC_OPERATIONS
+                BackupModuleId.SYNC_OPERATIONS,
+                BackupModuleId.SYNC_REMOTE_FILES
             )
         }
         if (BackupModuleId.INVESTMENT_LOTS in result) result += BackupModuleId.ASSETS

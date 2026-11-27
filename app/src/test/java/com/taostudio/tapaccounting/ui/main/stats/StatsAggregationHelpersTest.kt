@@ -156,22 +156,22 @@ class StatsAggregationHelpersTest {
 
     @Test
     fun `matchesSelectedCategories passes everything when selection is empty`() {
-        assertTrue(matchesSelectedCategories(expense(10.0, "餐饮 > 午餐"), emptySet()))
-        assertTrue(matchesSelectedCategories(expense(10.0, ""), emptySet()))
+        assertTrue(matchesCategorySelection(expense(10.0, "餐饮 > 午餐"), emptySet()))
+        assertTrue(matchesCategorySelection(expense(10.0, ""), emptySet()))
     }
 
     @Test
     fun `matchesSelectedCategories matches top and nested segments`() {
         val bill = expense(10.0, "餐饮 > 午餐")
-        assertTrue(matchesSelectedCategories(bill, setOf("餐饮")))
-        assertTrue(matchesSelectedCategories(bill, setOf("午餐")))
-        assertFalse(matchesSelectedCategories(bill, setOf("交通")))
+        assertTrue(matchesCategorySelection(bill, setOf("餐饮")))
+        assertTrue(matchesCategorySelection(bill, setOf("午餐")))
+        assertFalse(matchesCategorySelection(bill, setOf("交通")))
     }
 
     @Test
     fun `matchesSelectedCategories strips refund prefix and rejects blank categories`() {
-        assertTrue(matchesSelectedCategories(expense(10.0, "退款：餐饮 > 午餐"), setOf("餐饮")))
-        assertFalse(matchesSelectedCategories(expense(10.0, "   "), setOf("餐饮")))
+        assertTrue(matchesCategorySelection(expense(10.0, "退款：餐饮 > 午餐"), setOf("餐饮")))
+        assertFalse(matchesCategorySelection(expense(10.0, "   "), setOf("餐饮")))
     }
 
     // ---- applyCategoryFilter ----
@@ -238,6 +238,113 @@ class StatsAggregationHelpersTest {
 
         assertEquals(30.0, filtered.totalExpense, 0.001)
         assertEquals(2, filtered.bills.size)
+    }
+
+    // ---- pie center vs top totals (COMFORT-16) ----
+
+    @Test
+    fun `pie center total always equals top expense total including tiny categories`() {
+        val state = sampleState().copy(
+            bills = listOf(
+                expense(1195.68, "吃的"),
+                expense(200.00, "喝的"),
+                expense(12.70, "水果"),
+                expense(11.81, "日用品")
+            )
+        )
+
+        val filtered = applyCategoryFilter(state, setOf("吃的", "喝的", "水果", "日用品"))
+
+        val centerTotal = filtered.categoryStatsExpense.sumOf { it.amount }
+        assertEquals(filtered.totalExpense, centerTotal, 0.001)
+        assertEquals(1420.19, filtered.totalExpense, 0.001)
+        assertEquals(4, filtered.categoryStatsExpense.size)
+    }
+
+    // ---- budget entry title period (COMFORT-19) ----
+
+    @Test
+    fun `budget entry title distinguishes yearly range from month`() {
+        assertEquals(BudgetEntryPeriod.MONTHLY, budgetEntryPeriodOf(null))
+        assertEquals(BudgetEntryPeriod.YEARLY, budgetEntryPeriodOf("2025-01" to "2025-12"))
+        assertEquals(BudgetEntryPeriod.RANGE, budgetEntryPeriodOf("2025-01" to "2025-06"))
+        assertEquals(BudgetEntryPeriod.RANGE, budgetEntryPeriodOf("2025-03" to "2025-03"))
+    }
+
+    // ---- stats overview click routing (budget-mode slot fix) ----
+
+    @Test
+    fun `normal mode keeps legacy expense income slots`() {
+        assertEquals(
+            StatsOverviewClickAction.SHOW_EXPENSE_BILLS,
+            resolveStatsOverviewClickAction(false, StatsOverviewSlot.FIRST, false)
+        )
+        assertEquals(
+            StatsOverviewClickAction.SHOW_INCOME_BILLS,
+            resolveStatsOverviewClickAction(false, StatsOverviewSlot.SECOND, false)
+        )
+        assertEquals(
+            StatsOverviewClickAction.NONE,
+            resolveStatsOverviewClickAction(false, StatsOverviewSlot.THIRD, false)
+        )
+        // 年视图非预算模式同样不受影响
+        assertEquals(
+            StatsOverviewClickAction.SHOW_EXPENSE_BILLS,
+            resolveStatsOverviewClickAction(false, StatsOverviewSlot.FIRST, true)
+        )
+        assertEquals(
+            StatsOverviewClickAction.SHOW_INCOME_BILLS,
+            resolveStatsOverviewClickAction(false, StatsOverviewSlot.SECOND, true)
+        )
+    }
+
+    @Test
+    fun `budget mode routes budget to budget pages and spent to expense bills`() {
+        // 月视图：第一格/第三格进月预算管理
+        assertEquals(
+            StatsOverviewClickAction.OPEN_BUDGET_MANAGE,
+            resolveStatsOverviewClickAction(true, StatsOverviewSlot.FIRST, false)
+        )
+        assertEquals(
+            StatsOverviewClickAction.OPEN_BUDGET_MANAGE,
+            resolveStatsOverviewClickAction(true, StatsOverviewSlot.THIRD, false)
+        )
+        // 年视图：第一格/第三格进年度预算
+        assertEquals(
+            StatsOverviewClickAction.OPEN_BUDGET_YEAR,
+            resolveStatsOverviewClickAction(true, StatsOverviewSlot.FIRST, true)
+        )
+        assertEquals(
+            StatsOverviewClickAction.OPEN_BUDGET_YEAR,
+            resolveStatsOverviewClickAction(true, StatsOverviewSlot.THIRD, true)
+        )
+        // 第二格（已支出/同期支出）始终看支出账单
+        assertEquals(
+            StatsOverviewClickAction.SHOW_EXPENSE_BILLS,
+            resolveStatsOverviewClickAction(true, StatsOverviewSlot.SECOND, false)
+        )
+        assertEquals(
+            StatsOverviewClickAction.SHOW_EXPENSE_BILLS,
+            resolveStatsOverviewClickAction(true, StatsOverviewSlot.SECOND, true)
+        )
+    }
+
+    @Test
+    fun `budget spent title distinguishes month and year`() {
+        assertEquals("已支出账单", budgetSpentBillsTitle(false))
+        assertEquals("同期支出账单", budgetSpentBillsTitle(true))
+    }
+
+    @Test
+    fun `budget destination follows single month vs range`() {
+        val manage = resolveBudgetDestination("2025-03" to "2025-03", "日常")
+        assertEquals(BudgetDestination.Manage("2025-03", "日常"), manage)
+        val year = resolveBudgetDestination("2025-01" to "2025-12", "日常")
+        assertEquals(BudgetDestination.Year(2025, "日常"), year)
+        val range = resolveBudgetDestination("2025-01" to "2025-06", "日常")
+        assertEquals(BudgetDestination.Year(2025, "日常"), range)
+        val nullRange = resolveBudgetDestination(null, "日常")
+        assertEquals(BudgetDestination.Manage(null, "日常"), nullRange)
     }
 
     // ---- quick chips ----

@@ -169,4 +169,28 @@ object TransferConstraintGuard {
         if (fromCurrency.equals(toCurrency, ignoreCase = true)) return amount
         return convertAmount(amount, getRate(fromCurrency), getRate(toCurrency))
     }
+
+    /**
+     * 小键盘收起后短窗口内屏蔽 AI 入口（纯函数，便于单测）：
+     * 「确定」键与下方露出的 AI 助手按钮位置重合，连点「确定」时第二次触摸会落在
+     * 刚露出的 AI 入口上；收起瞬间起 [windowMs] 内忽略 AI 入口点击，停顿后恢复正常。
+     */
+    const val AI_ENTRY_GUARD_WINDOW_MS = 350L
+
+    fun shouldSuppressAiEntry(
+        keypadClosedAtMs: Long,
+        clickAtMs: Long,
+        windowMs: Long = AI_ENTRY_GUARD_WINDOW_MS,
+    ): Boolean {
+        if (keypadClosedAtMs <= 0L) return false
+        val delta = clickAtMs - keypadClosedAtMs
+        return delta in 0 until windowMs
+    }
+
+    /**
+     * 删除退款单是否需要二次确认（纯函数，便于单测）：
+     * 退款单删除会恢复原账单被抵扣的金额，必须先弹窗告知，确认后才执行删除。
+     */
+    fun requiresRefundDeleteConfirm(subType: Int): Boolean =
+        subType == Bill.SUBTYPE_REFUND
 }

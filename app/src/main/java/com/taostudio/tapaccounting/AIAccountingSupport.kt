@@ -148,23 +148,16 @@ internal fun normalizeAccountingResult(
                 incomeCats = incomeCats
             )
             bill.remove("category_id")
-            bill.put("category_name", categoryFromId ?: resolveOtherCategory(candidates).orEmpty())
+            // 非法 id / 跨类型前缀 / 越界下标一律收口，绝不透出原文。
+            bill.put("category_name", categoryFromId ?: sanitizeAiCategoryName("", candidates))
             return
         }
 
         // 兼容旧模型响应和历史调用方；新提示词以 category_id 为准。
+        // 空白、乱码、不在白名单里的幻觉分类一律收口到合法分类或兜底「其他」。
         val rawCategory = bill.optString("category_name", "")
-        val normalizedCategory = rawCategory
-            .replace(" > ", " - ")
-            .replace("/::/", " - ")
-            .replace(" / ", " - ")
-            .trim()
-        val matched = findBestMatch(normalizedCategory, candidates)
-        if (matched != null) {
-            bill.put("category_name", matched)
-        } else if (normalizedCategory.isNotEmpty()) {
-            bill.put("category_name", resolveOtherCategory(candidates).orEmpty())
-        }
+        bill.put("category_name", sanitizeAiCategoryName(rawCategory, candidates))
+        return
     }
 
     if (root.has("bills")) {
@@ -401,6 +394,29 @@ internal fun findBestMatch(input: String, candidates: List<String>): String? {
 
 internal fun resolveOtherCategory(candidates: List<String>): String? =
     candidates.find { it.contains("其他") || it.contains("其它") }
+
+/**
+ * AI 返回分类的统一收口（防幻觉最后一道闸）。
+ *
+ * 不变量：返回值恒为 `candidates` 中的已有分类；`candidates` 为空时才返回 `""`。
+ * - 先做分隔符归一并精确/叶子/压缩匹配（[findBestMatch]，同名不同父的多命中判不了）；
+ * - 匹配失败（编造的新分类、跨收支类型、空白、乱码）→ 兜底「其他/其它」；
+ * - 用户连「其他」都删了 → 取候选第一个（仍是合法现有分类，绝不凭空编造）；
+ * - 没有任何候选 → `""`（下游按缺分类打标，不会写出幻觉名）。
+ *
+ * 提示词里的用户现有分类列表保持完整（不做任何瘦身），脏输出在这里收口。
+ */
+internal fun sanitizeAiCategoryName(raw: String, candidates: List<String>): String {
+    if (candidates.isEmpty()) return ""
+    val normalizedCategory = raw
+        .replace(" > ", " - ")
+        .replace("/::/", " - ")
+        .replace(" / ", " - ")
+        .trim()
+    findBestMatch(normalizedCategory, candidates)?.let { return it }
+    resolveOtherCategory(candidates)?.let { return it }
+    return candidates.first()
+}
 
 internal fun normalizeBillType(rawType: Int): Int = when (rawType) {
     0, 1, 2 -> rawType

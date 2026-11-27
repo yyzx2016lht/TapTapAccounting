@@ -3,9 +3,6 @@ package com.taostudio.tapaccounting.ui.dialog
 import android.annotation.SuppressLint
 import android.app.Dialog
 import android.content.Context
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -17,7 +14,6 @@ import android.view.WindowManager.BadTokenException
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.view.WindowCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
@@ -41,97 +37,24 @@ object LedgerViewScopeDialog {
         current: ResolvedLedgerViewScope,
         onConfirm: (LedgerViewScope) -> Unit
     ) {
-        val dialog = Dialog(context)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        // 与筛选弹窗共用 StatsBottomSheetHost 全宽贴底外壳：透明无边距窗口 + 底部 0.80 高度 +
+        // 仅底部操作栏一次 navInsets + 顶部把手下拉关闭，保证左右两张弹窗形状 100% 一致。
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_ledger_view_scope, null, false)
+        var dialogRef: Dialog? = null
         ScopeController(context, view, current) { scope ->
             onConfirm(scope)
-            dialog.dismiss()
-        }.bind(onClose = { dialog.dismiss() })
-        attachDragToDismiss(view.findViewById(R.id.layout_scope_drag_header), view) { dialog.dismiss() }
-        dialog.setContentView(
-            view,
-            android.widget.FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
+            runCatching { dialogRef?.dismiss() }
+        }.bind(onClose = { runCatching { dialogRef?.dismiss() } })
+        val dialog = StatsBottomSheetHost.show(
+            context = context,
+            contentView = view,
+            dragHeader = view.findViewById(R.id.layout_scope_drag_header),
+            bottomActions = view.findViewById<View>(R.id.layout_scope_actions),
+            heightRatio = StatsBottomSheetHost.SHEET_HEIGHT_RATIO
         )
-        dialog.window?.let { window ->
-            com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.prepareBottomSheetWindow(window, view)
-            window.setGravity(Gravity.BOTTOM)
-            window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, windowHeight(context))
-        }
-        view.findViewById<View>(R.id.layout_scope_actions)?.let {
-            com.taostudio.tapaccounting.ui.common.EdgeToEdgeInsets.applyBottomNavInsets(it)
-        }
-        try {
-            dialog.show()
-        } catch (_: BadTokenException) {
-        } catch (_: IllegalStateException) {
-        }
-    }
-
-    private fun windowHeight(context: Context): Int {
-        val metrics = context.resources.displayMetrics
-        val status = systemBar(context, "status_bar_height")
-        val nav = systemBar(context, "navigation_bar_height")
-        val available = (metrics.heightPixels - status - nav).coerceAtLeast((metrics.heightPixels * 0.72f).toInt())
-        return (available * 0.72f).toInt()
-    }
-
-    private fun systemBar(context: Context, name: String): Int {
-        val id = context.resources.getIdentifier(name, "dimen", "android")
-        return if (id > 0) context.resources.getDimensionPixelSize(id) else 0
-    }
-
-    /** 普通 Dialog 没有 BottomSheet 的拖拽行为，这里只让顶部把手区域可下拉关闭，列表滚动不受影响。 */
-    @SuppressLint("ClickableViewAccessibility")
-    private fun attachDragToDismiss(handle: View, sheet: View, onDismiss: () -> Unit) {
-        val touchSlop = ViewConfiguration.get(sheet.context).scaledTouchSlop
-        val flingVelocity = 1000f * sheet.resources.displayMetrics.density
-        var downRawY = 0f
-        var dragging = false
-        var tracker: VelocityTracker? = null
-
-        handle.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    sheet.animate().cancel()
-                    downRawY = event.rawY
-                    dragging = false
-                    tracker?.recycle()
-                    tracker = VelocityTracker.obtain().also { it.addMovement(event) }
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    tracker?.addMovement(event)
-                    val dy = event.rawY - downRawY
-                    if (!dragging && dy > touchSlop) dragging = true
-                    if (dragging) sheet.translationY = dy.coerceAtLeast(0f)
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    tracker?.addMovement(event)
-                    tracker?.computeCurrentVelocity(1000)
-                    val velocityY = tracker?.yVelocity ?: 0f
-                    tracker?.recycle()
-                    tracker = null
-                    val shouldDismiss = event.actionMasked == MotionEvent.ACTION_UP && dragging &&
-                        (sheet.translationY > sheet.height * 0.25f || velocityY > flingVelocity)
-                    if (shouldDismiss) {
-                        sheet.animate()
-                            .translationY(sheet.height.toFloat())
-                            .setDuration(180L)
-                            .withEndAction(onDismiss)
-                            .start()
-                    } else {
-                        sheet.animate().translationY(0f).setDuration(180L).start()
-                    }
-                    dragging = false
-                    true
-                }
-                else -> false
-            }
+        dialogRef = dialog
+        if (dialog == null) {
+            // show() 内部已吞掉 BadToken/IllegalState 并返回 null，这里无需再抛。
         }
     }
 }
@@ -302,7 +225,7 @@ private class ScopeController(
         view.findViewById<View>(R.id.btn_scope_reset).setOnClickListener {
             collapsedExpanded = false
             multiSelect = true
-            select(emptySet(), LedgerMemberScope.EVERYONE)
+            select(activeBooks.mapTo(linkedSetOf()) { it.id }, LedgerMemberScope.EVERYONE)
         }
         view.findViewById<View>(R.id.btn_scope_confirm).setOnClickListener {
             confirm(effectiveSelectedIds())

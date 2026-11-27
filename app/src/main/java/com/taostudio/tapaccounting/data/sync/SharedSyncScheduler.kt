@@ -34,6 +34,8 @@ object SharedSyncScheduler {
     private const val SAFETY_NET_WORK = "shared-ledger-sync-safety-net"
     private const val FULL_REFRESH_WORK = "shared-ledger-sync-full-refresh"
     private const val FULL_REFRESH_DEBOUNCE_MS = 15_000L
+    private const val PRIMARY_UPLOAD_DELAY_SECONDS = 45L
+    private const val SAFETY_NET_DELAY_SECONDS = 60L
     private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
     private var lastFullRefreshEnqueuedAt = 0L
 
@@ -42,7 +44,7 @@ object SharedSyncScheduler {
         workManager.enqueueUniqueWork(
             PRIMARY_WORK,
             ExistingWorkPolicy.KEEP,
-            request(initialDelaySeconds = 3)
+            request(initialDelaySeconds = PRIMARY_UPLOAD_DELAY_SECONDS)
         )
         // KEEP can ignore a request arriving while the primary worker is finishing.
         // A replaceable delayed tail coalesces bursts and guarantees one pass after
@@ -50,7 +52,7 @@ object SharedSyncScheduler {
         workManager.enqueueUniqueWork(
             SAFETY_NET_WORK,
             ExistingWorkPolicy.REPLACE,
-            request(initialDelaySeconds = 12)
+            request(initialDelaySeconds = SAFETY_NET_DELAY_SECONDS)
         )
     }
 

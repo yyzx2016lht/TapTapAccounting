@@ -152,7 +152,13 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
             .getLong(cooldownKey(config.baseUrl, config.username), 0L)
         if (cooldownUntil <= now) return
         val seconds = ((cooldownUntil - now + 999L) / 1_000L).coerceAtLeast(1L)
-        error("坚果云正在冷却，请 $seconds 秒后再试")
+        val message = if (seconds >= 60L) {
+            val minutes = (seconds + 59L) / 60L
+            "坚果云正在冷却，请 $minutes 分钟后再试"
+        } else {
+            "坚果云正在冷却，请 $seconds 秒后再试"
+        }
+        error(message)
     }
 
     private fun recordCooldown(error: WebDavHttpException, baseUrl: String, username: String) {
@@ -335,7 +341,22 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
         db.withTransaction {
             val old = db.syncOperationDao().getWinner(ledgerId, op.entityType, op.entityId)
             val tombstoned = op.type != "delete" && db.syncOperationDao().hasDelete(ledgerId, op.entityType, op.entityId)
-            val wins = !tombstoned && wins(old, op)
+            val (existingRevision, existingDeviceId) = if (old == null) {
+                when (op.entityType) {
+                    "bill" -> {
+                        val current = db.billDao().getBySharedId(op.entityId)
+                        (current?.sharedRevision ?: 0L) to current?.sharedDeviceId
+                    }
+                    "budget" -> {
+                        val currentBudget = db.budgetDao().getBySharedId(op.entityId)
+                        (currentBudget?.revision ?: 0L) to currentBudget?.sharedDeviceId
+                    }
+                    else -> 0L to null
+                }
+            } else {
+                0L to null
+            }
+            val wins = !tombstoned && wins(old, op, existingRevision, existingDeviceId)
             if (wins) when (op.entityType) {
                 "bill" -> applyBill(bookName, op, ownedByLocalMember = op.memberId == localMemberId)
                 "budget" -> applyBudget(bookId, bookName, op)
@@ -425,8 +446,18 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
         private const val SYNC_PREFS = "shared_sync"
         private const val INTER_LEDGER_DELAY_MS = 750L
 
-        internal fun wins(old: SyncOperation?, incoming: Operation): Boolean = when {
-            old == null -> true
+        internal fun wins(
+            old: SyncOperation?,
+            incoming: Operation,
+            existingRevision: Long = 0L,
+            existingDeviceId: String? = null
+        ): Boolean = when {
+            old == null -> if (existingRevision > 0L) {
+                incoming.revision > existingRevision ||
+                    (incoming.revision == existingRevision && incoming.deviceId > existingDeviceId.orEmpty())
+            } else {
+                true
+            }
             old.action == "delete" -> incoming.type == "delete" && isLaterThan(old, incoming)
             // 删除也要比 revision：过期删除不能覆盖更新的编辑
             incoming.type == "delete" -> isLaterThan(old, incoming)

@@ -5,6 +5,7 @@ import android.app.Notification
 import android.content.Context
 import android.service.notification.StatusBarNotification
 import com.taostudio.tapaccounting.capture.contract.CaptureSource
+import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.relay.RelayServer
 import de.robv.android.xposed.XC_MethodHook
 import de.robv.android.xposed.XposedBridge
@@ -32,6 +33,13 @@ internal object SystemNotificationHooker {
 
     /** 本机 OPPO/一加钱包的实际包名。 */
     private const val WALLET_PACKAGE = "com.finshell.wallet"
+
+    /**
+     * 钱包充值通知没有卡名，只给一个稳定的“转入资产键”。
+     * 主应用通过「资产映射」把它解析成用户自己的卡资产（如 公交卡），
+     * 资产改名只需改映射，不需要改代码。
+     */
+    private const val WALLET_RECHARGE_ASSET_KEY = "OPPO/一加钱包"
 
     /** AutoAccounting DefaultData.APP_FILTER 的完整白名单。 */
     private val WHITELIST: Set<String> = setOf(
@@ -194,14 +202,24 @@ internal object SystemNotificationHooker {
             }
         }
 
-        // 2. OPPO/一加钱包：只认“消费成功 / 本次消费：3.00 元”，
-        //    “刷卡成功 / 当前余额：30.40 元”没有本次金额，直接跳过，避免生成 needsAmount 的假待记。
+        // 2. OPPO/一加钱包：
+        //    - “消费成功 / 本次消费：3.00 元” → 支出（由主应用规则识别）；
+        //    - “充值成功 / 本次充值：50.00 元” → 转账（转入卡资产，付款账户由同金额支出补齐）；
+        //    - “刷卡成功 / 当前余额：30.40 元”没有本次金额，直接跳过，避免生成 needsAmount 的假待记。
         var walletAmountCents: Long? = null
+        var walletRecharge = false
         if (normalizedPkg == WALLET_PACKAGE) {
             walletAmountCents = DataFilter.parseWalletConsumeCents("$title $text")
             if (walletAmountCents == null) {
-                log("wallet notice skipped (no consume amount) title=${title.take(40)} text=${text.take(80)}")
-                return
+                walletAmountCents = DataFilter.parseWalletRechargeCents("$title $text")
+                if (walletAmountCents == null) {
+                    log(
+                        "wallet notice skipped (no consume/recharge amount) " +
+                            "title=${title.take(40)} text=${text.take(80)}",
+                    )
+                    return
+                }
+                walletRecharge = true
             }
         }
 
@@ -228,18 +246,21 @@ internal object SystemNotificationHooker {
             .put("text", text)
             .put("t", System.currentTimeMillis())
         walletAmountCents?.let { raw.put("amountCents", it) }
+        if (walletRecharge) raw.put("walletKind", "recharge")
         val rawJson = raw.toString()
 
-        // 钱包通知本身不带卡名；先统一记成“钱包交通卡”，主应用里可再用资产映射改成“岭南通·羊城通”。
+        // 钱包通知本身不带卡名；消费统一记成“钱包交通卡”，主应用里可再用资产映射改成“岭南通·羊城通”。
+        // 充值只带稳定的转入资产键，由主应用的资产映射解析成用户自己的卡资产（改名只改映射）。
         val merchant = when {
+            normalizedPkg == WALLET_PACKAGE && walletRecharge -> null
             normalizedPkg == WALLET_PACKAGE -> "钱包交通卡"
             else -> title.takeIf { it.isNotBlank() }
         }
-        val paymentMethod = if (normalizedPkg == WALLET_PACKAGE) "OPPO钱包" else null
+        val paymentMethod = if (normalizedPkg == WALLET_PACKAGE && !walletRecharge) "OPPO钱包" else null
 
         log(
             "notification pkg=$normalizedPkg title=${title.take(60)} text=${text.take(100)} " +
-                "amount=${walletAmountCents ?: "-"}",
+                "amount=${walletAmountCents ?: "-"} walletRecharge=$walletRecharge",
         )
         val eventTime = notification.`when`.takeIf { it > 0L } ?: postTime
         CaptureForwarder.forward(
@@ -249,6 +270,10 @@ internal object SystemNotificationHooker {
             paymentMethodRaw = paymentMethod,
             amountCents = walletAmountCents,
             dataType = "NOTICE",
+            billType = if (walletRecharge) LocalBillType.TYPE_TRANSFER else null,
+            subType = if (walletRecharge) LocalBillType.SUBTYPE_NORMAL else null,
+            toAssetName = if (walletRecharge) WALLET_RECHARGE_ASSET_KEY else null,
+            channel = if (walletRecharge) "OPPO/一加钱包[充值]" else null,
             contextOverride = systemContext() ?: AndroidAppHelper.currentApplication(),
             paidAt = eventTime,
         )

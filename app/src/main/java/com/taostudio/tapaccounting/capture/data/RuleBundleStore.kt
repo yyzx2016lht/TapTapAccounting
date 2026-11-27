@@ -11,9 +11,9 @@ import java.io.IOException
  * 主应用侧 `filesDir/rule_bundle.json` 的读写入口。
  *
  * 与插件版的区别：
- * - **不再从 APK assets 兜底**。AutoAccounting 规则包属于第三方 GPL 内容，不放进主 APK；
- *   首次由 [com.taostudio.tapaccounting.capture.rule.CaptureRuleBundleBootstrap] 从插件导出，
- *   或由用户/调试命令导入。
+ * - 主 APK 内置 `assets/autoaccounting_rules.json` 作为兜底（268 条 DATA/NOTICE）；
+ *   首次仍优先由 [com.taostudio.tapaccounting.capture.rule.CaptureRuleBundleBootstrap]
+ *   从插件导出最新规则，插件不可用时使用内置资产。
  * - 文件不存在/损坏时返回空 bundle，规则引擎视为“没有可执行规则”，只走本地备注/资产规则。
  * - 所有写入先写临时文件、fsync 后 rename；写入成功后调用 [AutoAccountingRuleEngine.invalidate]。
  */

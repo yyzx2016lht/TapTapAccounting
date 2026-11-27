@@ -92,6 +92,16 @@ object AmountFormatHelper {
     }
 
     /**
+     * 分转元：票据/待记列表里金额以分为单位存放，统一经这里转回元再走 [formatMoney]。
+     * 与直接写 `"¥" + "%.2f"` 等价（正数），负数同样保证负号在币种符号前。
+     */
+    fun formatCents(
+        cents: Long,
+        symbol: String = "¥",
+        useGrouping: Boolean = isGroupingEnabledByDefault()
+    ): String = formatMoney(cents / 100.0, symbol, useGrouping = useGrouping)
+
+    /**
      * 比率（年化利率、收益率等）的紧凑显示，最多保留 4 位有效小数。
      *
      * 与 [formatCompact] 分开是因为比率的有效精度远高于金额：

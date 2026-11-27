@@ -254,15 +254,18 @@ object Prefs {
     fun setScreenAccountingUseImageFlow(ctx: Context, enabled: Boolean) =
         PrefsAiSupport.setScreenAccountingUseImageFlow(ctx, enabled)
     // --- Bill cache management ---
-    fun addBill(ctx: Context, bill: Bill) = PrefsDataSupport.addBill(ctx, bill)
+    // FROZEN: Prefs 账单 JSON（KEY_BILLS）是只读历史迁移兼容源，主链路全部走 Room。
+    // 写入入口已在 PrefsDataSupport 冻结为 no-op，这里保留签名仅防外部调用编译失败。
+    @Deprecated("Frozen read-only migration source. All live bills are in Room; this is a no-op.")
+    fun addBill(ctx: Context, bill: Bill) = Unit
 
-    fun deleteBill(ctx: Context, bill: Bill) {
-        deleteBills(ctx, setOf(bill))
-    }
+    @Deprecated("Frozen read-only migration source. All live bills are in Room; this is a no-op.")
+    fun deleteBill(ctx: Context, bill: Bill) = Unit
 
-    fun deleteBills(ctx: Context, billsToDelete: Set<Bill>) =
-        PrefsDataSupport.deleteBills(ctx, billsToDelete)
+    @Deprecated("Frozen read-only migration source. All live bills are in Room; this is a no-op.")
+    fun deleteBills(ctx: Context, billsToDelete: Set<Bill>) = Unit
 
+    /** 只读：仅供 MigrationManager 一次性迁移使用，运行期业务代码禁止调用。 */
     fun getBills(ctx: Context): List<Bill> = PrefsDataSupport.getBills(ctx)
 
     // --- White list ---
@@ -635,5 +638,19 @@ object Prefs {
         PrefsGeneralSupport.isBackupInitialized(ctx)
     fun markBackupInitialized(ctx: Context) =
         PrefsGeneralSupport.markBackupInitialized(ctx)
+
+    // --- 分类库版本（Wave 1：v2，仅标记与首次刷新） ---
+    fun getCategorySchemaVersion(ctx: Context): Int =
+        PrefsGeneralSupport.getCategorySchemaVersion(ctx)
+    fun setCategorySchemaVersion(ctx: Context, version: Int) =
+        PrefsGeneralSupport.setCategorySchemaVersion(ctx, version)
+    fun ensureCategorySchemaVersion(ctx: Context): Boolean {
+        val cur = getCategorySchemaVersion(ctx)
+        return if (cur < PrefsGeneralSupport.CATEGORY_SCHEMA_VERSION) {
+            setCategorySchemaVersion(ctx, PrefsGeneralSupport.CATEGORY_SCHEMA_VERSION)
+            CategoryIcons.bumpRevision()
+            true
+        } else false
+    }
 
 }

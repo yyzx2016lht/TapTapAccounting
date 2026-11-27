@@ -63,4 +63,15 @@ class DataFilterTest {
         assertNull(DataFilter.parseWalletConsumeCents("本次充值：20.00 元，当前余额：30.40 元"))
         assertNull(DataFilter.parseWalletConsumeCents(null))
     }
+
+    @Test
+    fun parseWalletRechargeCents_readsRechargeNotices() {
+        assertEquals(5000L, DataFilter.parseWalletRechargeCents("本次充值：50.00 元，当前余额：60.40 元"))
+        assertEquals(2000L, DataFilter.parseWalletRechargeCents("本次充值 20 元"))
+        assertEquals(1234L, DataFilter.parseWalletRechargeCents("本次充值金额：12.34 元"))
+        assertNull(DataFilter.parseWalletRechargeCents("本次消费：3.00 元"))
+        assertNull(DataFilter.parseWalletRechargeCents("刷卡成功 当前余额：30.40 元"))
+        assertNull(DataFilter.parseWalletRechargeCents(""))
+        assertNull(DataFilter.parseWalletRechargeCents(null))
+    }
 }

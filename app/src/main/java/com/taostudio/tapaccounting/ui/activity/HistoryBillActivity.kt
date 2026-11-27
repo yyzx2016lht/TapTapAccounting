@@ -741,8 +741,10 @@ class HistoryBillActivity : AppCompatActivity() {
                 tvAmount.setTextColor(amountColorOf(bill))
                 tvAmount.paintFlags = tvAmount.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
 
-                tvDeleted.visibility = View.GONE
+                tvDeleted.text = itemView.context.getString(R.string.trash_deleted_mark)
+                tvDeleted.visibility = View.VISIBLE
                 tvAsset.visibility = View.GONE
+                itemView.alpha = 0.78f
 
                 val iconColor = when {
                     isRefund -> Color.parseColor("#9E9E9E")

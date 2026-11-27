@@ -464,9 +464,10 @@ class PendingListActivity : Activity() {
 
     internal fun sourceLabel(source: String): String = CaptureSources.displayName(source)
 
+    /** 分转元统一出口：经 [AmountFormatHelper.formatCents]，与旧 `"¥%.2f"` 同口径。 */
     internal fun formatAmount(cents: Long?): String {
         if (cents == null) return "¥0.00"
-        return "¥" + String.format(Locale.CHINA, "%.2f", cents / 100.0)
+        return com.taostudio.tapaccounting.AmountFormatHelper.formatCents(cents)
     }
 
     /** 转入/还款不需要消费分类；退款由原账单继承分类，也不在这里补分类。 */

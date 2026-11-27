@@ -625,6 +625,9 @@ interface BillDao {
     @Query("DELETE FROM bills")
     suspend fun deleteAll()
 
+    @Query("DELETE FROM bills WHERE isShared = 0 AND bookName NOT IN (:excludedBookNames)")
+    suspend fun deleteNonSharedExcludingBooks(excludedBookNames: List<String>)
+
     /**
      * 去重查询：判断是否存在相同账单（时间+金额+类型+账户名）
      * 用于合并恢复时跳过重复账单
@@ -691,6 +694,40 @@ interface BillDao {
      * - 共享账单仅保留自己创建的（memberId 在 shared_ledger.localMemberId 中），避免选到退不了的账单；
      * - ORDER BY 对历史秒级时间戳统一 ×1000 后再排序，与展示层的归一化保持一致，避免翻页乱序。
      */
+    /**
+     * 退款来源候选分页查询（纯文本版）：只按分类名/备注模糊匹配。
+     *
+     * `PRINTF('%.2f', amount)` / `CAST(amount AS TEXT)` 会对全表逐行做格式化，
+     * 纯文本关键词（如「餐饮」「星巴克」）走它毫无意义；只有当关键词含数字/小数点
+     * 时才走 [getRefundCandidateBillsPageWithAmount]（路由见
+     * [com.taostudio.tapaccounting.logic.BillSearchQueryRouter]）。
+     * 两条查询除金额谓词外完全一致，分页语义不变。
+     */
+    @Query("""
+        SELECT * FROM bills
+        WHERE type = :expenseType
+          AND subType != :refundSubtype
+          AND amount > 0.0
+          AND (CASE WHEN time BETWEEN 1 AND 9999999999 THEN time * 1000 ELSE time END) >= :afterTime
+          AND (isShared = 0 OR memberId IS NULL OR memberId = '' OR memberId IN (SELECT localMemberId FROM shared_ledger))
+          AND (:keyword = '' OR categoryName LIKE '%' || :keyword || '%' ESCAPE '\'
+               OR remark LIKE '%' || :keyword || '%' ESCAPE '\')
+        ORDER BY (CASE WHEN time BETWEEN 1 AND 9999999999 THEN time * 1000 ELSE time END) DESC, id DESC
+        LIMIT :limit OFFSET :offset
+    """)
+    suspend fun getRefundCandidateBillsPage(
+        keyword: String,
+        afterTime: Long,
+        limit: Int,
+        offset: Int,
+        expenseType: Int = Bill.TYPE_EXPENSE,
+        refundSubtype: Int = Bill.SUBTYPE_REFUND
+    ): List<Bill>
+
+    /**
+     * 退款来源候选分页查询（含金额版）：关键词含数字/小数点时使用，额外匹配
+     * `PRINTF('%.2f', amount)` 与 `CAST(amount AS TEXT)`。
+     */
     @Query("""
         SELECT * FROM bills
         WHERE type = :expenseType
@@ -705,7 +742,7 @@ interface BillDao {
         ORDER BY (CASE WHEN time BETWEEN 1 AND 9999999999 THEN time * 1000 ELSE time END) DESC, id DESC
         LIMIT :limit OFFSET :offset
     """)
-    suspend fun getRefundCandidateBillsPage(
+    suspend fun getRefundCandidateBillsPageWithAmount(
         keyword: String,
         afterTime: Long,
         limit: Int,

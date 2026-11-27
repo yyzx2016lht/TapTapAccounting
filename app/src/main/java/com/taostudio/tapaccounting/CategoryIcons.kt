@@ -106,4 +106,35 @@ object CategoryIcons {
         }
         return parts.last().trim()
     }
+
+    /**
+     * 显示层统一安全回退（只读显示，不写 DB、不改分类文本）。
+     *
+     * 先走 [fallback]，若结果仍是旧设备残留的远程 URL（`http(s)://`）且
+     * [BundledIcons.bundledAssetPath] 查不到内置映射（即该远程图标已在新库移除），
+     * 立即回退为首字图标，避免缺图留白；「其他/其它」回退四格图标。
+     */
+    fun resolveDisplayIcon(
+        ctx: android.content.Context,
+        icon: String?,
+        name: String,
+        parentIcon: String = ""
+    ): String {
+        val first = fallback(icon, name, parentIcon)
+        if (first.isBlank()) return first
+        if (first.startsWith("http://") || first.startsWith("https://")) {
+            val bundled = try {
+                BundledIcons.bundledAssetPath(ctx, first)
+            } catch (_: Exception) {
+                null
+            }
+            if (bundled == null) {
+                val leaf = leafNameOf(name)
+                if (leaf in OTHER_NAMES) return OTHER_ICON
+                TextIconRenderer.urlFor(leaf)?.let { return it }
+                return OTHER_ICON
+            }
+        }
+        return first
+    }
 }

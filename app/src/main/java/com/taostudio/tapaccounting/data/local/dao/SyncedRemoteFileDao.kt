@@ -13,4 +13,10 @@ interface SyncedRemoteFileDao {
 
     @Query("SELECT remotePath FROM sync_remote_file WHERE ledgerId=:ledgerId")
     suspend fun getProcessedPaths(ledgerId: Long): List<String>
+
+    @Query("SELECT * FROM sync_remote_file ORDER BY ledgerId, processedAt")
+    suspend fun getAll(): List<SyncedRemoteFile>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnoreAll(values: List<SyncedRemoteFile>)
 }

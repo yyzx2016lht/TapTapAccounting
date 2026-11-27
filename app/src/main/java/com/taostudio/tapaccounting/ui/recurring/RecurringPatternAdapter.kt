@@ -11,10 +11,13 @@ import androidx.core.graphics.ColorUtils
 import androidx.recyclerview.widget.RecyclerView
 import com.taostudio.tapaccounting.AmountFormatHelper
 import com.taostudio.tapaccounting.R
+import com.taostudio.tapaccounting.data.local.entity.Bill
+import com.taostudio.tapaccounting.data.local.entity.RecurringFrequency
 import com.taostudio.tapaccounting.data.local.entity.RecurringPattern
 import com.taostudio.tapaccounting.data.local.entity.RecurringStatus
 import com.taostudio.tapaccounting.logic.BillDisplayFormatter
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -65,11 +68,8 @@ class RecurringPatternAdapter(
     inner class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val tvMerchant: TextView = itemView.findViewById(R.id.tv_merchant_key)
         private val tvAmount: TextView = itemView.findViewById(R.id.tv_amount_approx)
-        private val tvFrequency: TextView = itemView.findViewById(R.id.tv_frequency)
-        private val tvLastSeen: TextView = itemView.findViewById(R.id.tv_last_seen)
         private val tvStatus: TextView = itemView.findViewById(R.id.tv_recurring_status)
-        private val tvNextExpected: TextView = itemView.findViewById(R.id.tv_next_expected)
-        private val tvMeta: TextView = itemView.findViewById(R.id.tv_recurring_meta)
+        private val tvSubtitle: TextView = itemView.findViewById(R.id.tv_recurring_subtitle)
         private val ivSelected: ImageView = itemView.findViewById(R.id.iv_recurring_selected)
         private val layoutActions: View = itemView.findViewById(R.id.layout_actions)
         private val btnConfirm: TextView = itemView.findViewById(R.id.btn_confirm)
@@ -82,35 +82,39 @@ class RecurringPatternAdapter(
                 R.string.recurring_amount_approx,
                 AmountFormatHelper.formatAmount(pattern.amountApprox)
             )
-            tvFrequency.text = when (pattern.frequency) {
-                com.taostudio.tapaccounting.data.local.entity.RecurringFrequency.WEEKLY ->
-                    context.getString(R.string.recurring_frequency_weekly)
-                com.taostudio.tapaccounting.data.local.entity.RecurringFrequency.MONTHLY ->
-                    context.getString(R.string.recurring_frequency_monthly)
-                com.taostudio.tapaccounting.data.local.entity.RecurringFrequency.YEARLY ->
-                    context.getString(R.string.recurring_frequency_yearly)
+            tvAmount.setTextColor(
+                ContextCompat.getColor(
+                    context,
+                    when (pattern.billType) {
+                        Bill.TYPE_INCOME -> R.color.income_color
+                        Bill.TYPE_TRANSFER -> R.color.text_primary
+                        else -> R.color.expense_color
+                    }
+                )
+            )
+
+            val frequencyText = when (pattern.frequency) {
+                RecurringFrequency.WEEKLY -> context.getString(R.string.recurring_frequency_weekly)
+                RecurringFrequency.MONTHLY -> context.getString(R.string.recurring_frequency_monthly)
+                RecurringFrequency.YEARLY -> context.getString(R.string.recurring_frequency_yearly)
             }
-            tvLastSeen.text = context.getString(R.string.recurring_last_seen_fmt, df.format(Date(pattern.lastSeenAt)))
-            tvNextExpected.text = pattern.nextExpectedAt?.let {
-                context.getString(R.string.recurring_next_expected, fullDf.format(Date(it)))
-            } ?: context.getString(R.string.recurring_next_unknown)
+            val dateText = pattern.nextExpectedAt?.let { expectedAt ->
+                "下次 ${formatShortDate(expectedAt)}"
+            } ?: "上次 ${formatShortDate(pattern.lastSeenAt)}"
 
             val categoryOrType = pattern.categoryName
                 ?.let { BillDisplayFormatter.normalizeCategoryDisplayName(it) }
                 ?.ifBlank { null }
                 ?: typeLabel(pattern)
-            val accountOrBook = if (pattern.toAccountName.isNotBlank()) {
+            val metaText = if (pattern.toAccountName.isNotBlank()) {
                 val from = pattern.accountName?.trim().orEmpty()
                 if (from.isNotEmpty()) "$from -> ${pattern.toAccountName}" else pattern.toAccountName
             } else {
-                pattern.accountName?.trim()?.ifEmpty { null }
-                    ?: pattern.bookName.trim().ifEmpty { null }
-            }
-            tvMeta.text = if (accountOrBook.isNullOrBlank()) {
                 categoryOrType
-            } else {
-                context.getString(R.string.recurring_meta_fmt, categoryOrType, accountOrBook)
             }
+            tvSubtitle.text = listOf(frequencyText, dateText, metaText)
+                .filter { it.isNotBlank() }
+                .joinToString(" · ")
 
             val now = System.currentTimeMillis()
             val dueSoonAt = now + 3L * 24L * 3600_000L
@@ -195,6 +199,16 @@ class RecurringPatternAdapter(
             if (selectedIds.isEmpty()) selectionMode = false
             onSelectionChanged(selectedIds.size)
             notifyDataSetChanged()
+        }
+
+        private fun formatShortDate(timeMillis: Long): String {
+            val nowCal = Calendar.getInstance()
+            val targetCal = Calendar.getInstance().apply { timeInMillis = timeMillis }
+            return if (nowCal.get(Calendar.YEAR) == targetCal.get(Calendar.YEAR)) {
+                df.format(Date(timeMillis))
+            } else {
+                fullDf.format(Date(timeMillis))
+            }
         }
 
         private fun typeLabel(pattern: RecurringPattern): String {

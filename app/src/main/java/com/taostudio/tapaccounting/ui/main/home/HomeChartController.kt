@@ -351,11 +351,14 @@ internal class HomeChartController(
         barChart.xAxis.textSize = 11f
         barChart.setExtraOffsets(0f, 14f, 0f, 4f)
 
-        val maxValue = maxOf(
-            expenseMap.values.maxOrNull() ?: 0f,
-            incomeMap.values.maxOrNull() ?: 0f
-        )
-        barChart.axisLeft.axisMaximum = if (maxValue > 0f) maxValue * 1.24f else 1f
+        // 只按当前可见类型和展示日期算 Y 轴上限：支出模式不再被同窗收入拉高，
+        // 小金额柱子才能占满卡片高度。
+        val visibleMax = when (currentType) {
+            0 -> dates.maxOfOrNull { expenseMap[it] ?: 0f } ?: 0f
+            1 -> dates.maxOfOrNull { incomeMap[it] ?: 0f } ?: 0f
+            else -> dates.maxOfOrNull { maxOf(expenseMap[it] ?: 0f, incomeMap[it] ?: 0f) } ?: 0f
+        }
+        barChart.axisLeft.axisMaximum = if (visibleMax > 0f) visibleMax * 1.24f else 1f
 
         val dataSets = mutableListOf<BarDataSet>()
         val formatterK = object : ValueFormatter() {

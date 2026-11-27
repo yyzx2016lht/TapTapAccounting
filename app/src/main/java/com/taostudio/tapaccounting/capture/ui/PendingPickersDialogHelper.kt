@@ -286,6 +286,9 @@ internal fun PendingListActivity.showToAssetPicker(
             val correction = resolveTransferCorrection(item, chosenAsset)
             withContext(Dispatchers.IO) {
                 val repository = CaptureApp.from(self).repository
+                if (chosenAsset.isNotBlank()) {
+                    repository.rememberToAssetMapping(self, item.toAssetName, chosenAsset)
+                }
                 repository.updateToAssetName(item.id, chosenAsset)
                 if (correction != null) {
                     repository.updateBillTypeAndSubType(item.id, correction.first, correction.second)

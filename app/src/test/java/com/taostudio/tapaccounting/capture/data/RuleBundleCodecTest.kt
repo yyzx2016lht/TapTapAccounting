@@ -3,6 +3,7 @@ package com.taostudio.tapaccounting.capture.data
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -36,6 +37,22 @@ class RuleBundleCodecTest {
             put("date", 1L)
             put("source", "builtin")
         }.toString()
+
+    @Test
+    fun `bundled asset decodes to 268 executable system rules`() {
+        val file = File("src/main/assets/autoaccounting_rules.json")
+        assertTrue("missing bundled rule asset: ${file.absolutePath}", file.isFile)
+        val bundle = RuleBundleCodec.decode(file.readText(Charsets.UTF_8))
+        assertEquals(268, bundle.rules.size)
+        assertEquals(268, bundle.systemCount)
+        assertEquals(0, bundle.userCount)
+        assertTrue(bundle.common.isNotBlank())
+        assertTrue(
+            bundle.rules.all {
+                it.type == RuleBundleCodec.TYPE_DATA || it.type == RuleBundleCodec.TYPE_NOTICE
+            },
+        )
+    }
 
     @Test
     fun `asset rules become builtin system rules`() {

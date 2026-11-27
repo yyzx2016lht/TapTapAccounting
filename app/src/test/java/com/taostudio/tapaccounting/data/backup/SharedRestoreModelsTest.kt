@@ -6,8 +6,10 @@ import com.google.gson.JsonParser
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.data.local.entity.Book
 import com.taostudio.tapaccounting.data.local.entity.Budget
+import com.taostudio.tapaccounting.data.local.entity.DeletedBill
 import com.taostudio.tapaccounting.data.local.entity.SharedLedger
 import com.taostudio.tapaccounting.data.local.entity.SharedMember
+import com.taostudio.tapaccounting.data.local.entity.SyncedRemoteFile
 import com.taostudio.tapaccounting.data.local.entity.SyncOperation
 import com.taostudio.tapaccounting.data.local.entity.SyncQueue
 import com.taostudio.tapaccounting.data.sync.SharedOperationCodec
@@ -162,12 +164,26 @@ class SharedRestoreModelsTest {
     @Test
     fun reconnect_rewritesDeviceAndResetsQueueRuntimeState() {
         val fixture = fixture()
+        val remoteFile = SyncedRemoteFile(
+            ledgerId = fixture.ledger.id,
+            remotePath = "/shared-ledger/$LEDGER_ID/operations/2026-08/$OLD_DEVICE_ID/op.json.gz",
+            processedAt = 200L
+        )
         val data = buildSharedRestoreData(
             books = listOf(fixture.book),
             ledgers = listOf(fixture.ledger),
             members = listOf(fixture.member),
             queue = listOf(fixture.queue),
-            pendingOperations = listOf(fixture.storedOperation)
+            pendingOperations = listOf(fixture.storedOperation),
+            syncedRemoteFiles = listOf(
+                remoteFile,
+                SyncedRemoteFile(ledgerId = 999L, remotePath = "/orphan.json.gz", processedAt = 1L),
+                SyncedRemoteFile(ledgerId = fixture.ledger.id, remotePath = "   ", processedAt = 2L)
+            )
+        )
+        assertEquals(
+            listOf(SyncedRemoteFileBackup(LEDGER_ID, remoteFile.remotePath, 200L)),
+            data.syncedRemoteFiles
         )
         validateSharedReconnect(data, NEW_DEVICE_ID, setOf("共同账本"))
 
@@ -189,6 +205,39 @@ class SharedRestoreModelsTest {
     }
 
     @Test
+    fun reconnect_rejectsInvalidSyncedRemoteFiles() {
+        val unknownLedger = SharedRestoreData(
+            ledgers = listOf(portableLedger()),
+            members = listOf(portableMember()),
+            syncedRemoteFiles = listOf(
+                SyncedRemoteFileBackup(
+                    ledgerUuid = "99999999-9999-4999-8999-999999999999",
+                    remotePath = "/shared-ledger/other/op.json.gz",
+                    processedAt = 10L
+                )
+            )
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            validateSharedReconnect(unknownLedger, NEW_DEVICE_ID, emptySet())
+        }
+
+        val blankPath = SharedRestoreData(
+            ledgers = listOf(portableLedger()),
+            members = listOf(portableMember()),
+            syncedRemoteFiles = listOf(
+                SyncedRemoteFileBackup(
+                    ledgerUuid = LEDGER_ID,
+                    remotePath = "  ",
+                    processedAt = 10L
+                )
+            )
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            validateSharedReconnect(blankPath, NEW_DEVICE_ID, emptySet())
+        }
+    }
+
+    @Test
     fun reconnect_rejectsIncompleteOutbox() {
         val fixture = fixture()
         val data = SharedRestoreData(
@@ -206,35 +255,32 @@ class SharedRestoreModelsTest {
     }
 
     @Test
-    fun guard_onlyBlocksRestoresThatWriteSharedEntities() {
-        assertThrows(IllegalArgumentException::class.java) {
-            requireSharedRestoreGuard(
-                hasActiveSharedLedgers = true,
-                writesSharedEntities = true
-            )
-        }
+    fun guard_onlyAllowsSkipActiveSharedWhenActiveLedgerAndSharedEntitiesWrite() {
         requireSharedRestoreGuard(hasActiveSharedLedgers = true, writesSharedEntities = false)
         requireSharedRestoreGuard(hasActiveSharedLedgers = false, writesSharedEntities = true)
         requireSharedRestoreGuard(
+            hasActiveSharedLedgers = false,
+            writesSharedEntities = true,
+            sharedRestoreMode = SharedRestoreMode.RECONNECT
+        )
+        requireSharedRestoreGuard(
             hasActiveSharedLedgers = true,
             writesSharedEntities = true,
-            sharedRestoreMode = SharedRestoreMode.RECONNECT,
-            reconnectsExistingLedgers = true
+            sharedRestoreMode = SharedRestoreMode.SKIP_ACTIVE_SHARED
         )
+
         assertThrows(IllegalArgumentException::class.java) {
             requireSharedRestoreGuard(
                 hasActiveSharedLedgers = true,
                 writesSharedEntities = true,
-                sharedRestoreMode = SharedRestoreMode.RECONNECT,
-                reconnectsExistingLedgers = false
+                sharedRestoreMode = SharedRestoreMode.LOCAL_COPY
             )
         }
         assertThrows(IllegalArgumentException::class.java) {
             requireSharedRestoreGuard(
                 hasActiveSharedLedgers = true,
                 writesSharedEntities = true,
-                sharedRestoreMode = SharedRestoreMode.LOCAL_COPY,
-                reconnectsExistingLedgers = true
+                sharedRestoreMode = SharedRestoreMode.RECONNECT
             )
         }
     }
@@ -262,47 +308,46 @@ class SharedRestoreModelsTest {
     }
 
     @Test
-    fun decision_blocksSharedWritesWhileLedgerIsStillConnected() {
-        assertEquals(
-            SharedRestoreDecision.BLOCKED_BY_ACTIVE_LEDGER,
-            decideSharedRestore(
-                writesSharedEntities = true,
-                backupReadiness = SharedRecoveryReadiness.READY,
-                deviceHasActiveLedger = true,
-                backupLedgersAlreadyOnDevice = false
-            )
-        )
-        assertEquals(
-            SharedRestoreDecision.BLOCKED_BY_ACTIVE_LEDGER,
-            decideSharedRestore(
-                writesSharedEntities = true,
-                backupReadiness = SharedRecoveryReadiness.NOT_PRESENT,
-                deviceHasActiveLedger = true,
-                backupLedgersAlreadyOnDevice = false
-            )
-        )
-        assertEquals(
-            SharedRestoreDecision.BLOCKED_BY_ACTIVE_LEDGER,
-            decideSharedRestore(
-                writesSharedEntities = true,
-                backupReadiness = SharedRecoveryReadiness.INCOMPLETE,
-                deviceHasActiveLedger = true,
-                backupLedgersAlreadyOnDevice = true
-            )
-        )
+    fun decision_skipsActiveSharedWheneverLedgerIsConnected() {
+        for (readiness in SharedRecoveryReadiness.entries) {
+            for (alreadyOnDevice in listOf(false, true)) {
+                assertEquals(
+                    SharedRestoreDecision.SKIP_ACTIVE_SHARED,
+                    decideSharedRestore(
+                        writesSharedEntities = true,
+                        backupReadiness = readiness,
+                        deviceHasActiveLedger = true,
+                        backupLedgersAlreadyOnDevice = alreadyOnDevice
+                    )
+                )
+            }
+        }
     }
 
     @Test
-    fun decision_allowsReconnectWhenEveryBackupLedgerIsStillOnThisDevice() {
-        assertEquals(
-            SharedRestoreDecision.ASK_SHARED_MODE,
-            decideSharedRestore(
-                writesSharedEntities = true,
-                backupReadiness = SharedRecoveryReadiness.READY,
-                deviceHasActiveLedger = true,
-                backupLedgersAlreadyOnDevice = true
-            )
-        )
+    fun skipHelpers_identifySharedEntitiesAndSkippedBooks() {
+        val skippedBooks = setOf("共同账本")
+
+        val sharedFlagBill = Bill(type = Bill.TYPE_EXPENSE, amount = 10.0, time = 1L, bookName = "日常账本", isShared = true)
+        val skippedBookBill = Bill(type = Bill.TYPE_EXPENSE, amount = 10.0, time = 1L, bookName = "共同账本", isShared = false)
+        val localBill = Bill(type = Bill.TYPE_EXPENSE, amount = 10.0, time = 1L, bookName = "日常账本", isShared = false)
+        assertTrue(shouldSkipBillOnActiveSharedRestore(sharedFlagBill, skippedBooks))
+        assertTrue(shouldSkipBillOnActiveSharedRestore(skippedBookBill, skippedBooks))
+        assertFalse(shouldSkipBillOnActiveSharedRestore(localBill, skippedBooks))
+
+        val sharedFlagBudget = Budget(bookName = "日常账本", categoryId = null, categoryName = null, yearMonth = "2026-08", amount = 100.0, createdAt = 1L, updatedAt = 1L, isShared = true)
+        val skippedBookBudget = Budget(bookName = "共同账本", categoryId = null, categoryName = null, yearMonth = "2026-08", amount = 100.0, createdAt = 1L, updatedAt = 1L, isShared = false)
+        val allBookBudget = Budget(bookName = "全部账本", categoryId = null, categoryName = null, yearMonth = "2026-08", amount = 100.0, createdAt = 1L, updatedAt = 1L, isShared = false)
+        val localBudget = Budget(bookName = "日常账本", categoryId = null, categoryName = null, yearMonth = "2026-08", amount = 100.0, createdAt = 1L, updatedAt = 1L, isShared = false)
+        assertTrue(shouldSkipBudgetOnActiveSharedRestore(sharedFlagBudget, skippedBooks))
+        assertTrue(shouldSkipBudgetOnActiveSharedRestore(skippedBookBudget, skippedBooks))
+        assertFalse(shouldSkipBudgetOnActiveSharedRestore(allBookBudget, skippedBooks))
+        assertFalse(shouldSkipBudgetOnActiveSharedRestore(localBudget, skippedBooks))
+
+        val skippedDeleted = DeletedBill(originalBillId = 1L, type = Bill.TYPE_EXPENSE, amount = 10.0, time = 1L, bookName = "共同账本")
+        val localDeleted = DeletedBill(originalBillId = 2L, type = Bill.TYPE_EXPENSE, amount = 10.0, time = 1L, bookName = "日常账本")
+        assertTrue(shouldSkipDeletedBillOnActiveSharedRestore(skippedDeleted, skippedBooks))
+        assertFalse(shouldSkipDeletedBillOnActiveSharedRestore(localDeleted, skippedBooks))
     }
 
     @Test

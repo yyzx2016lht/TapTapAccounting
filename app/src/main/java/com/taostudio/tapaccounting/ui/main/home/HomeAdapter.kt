@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
@@ -51,7 +52,8 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     // 图标查询放在 IO 线程，避免主线程阻塞。
     private val adapterScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    // 列表分组构建放 Default 线程，提交用 notifyDataSetChanged（与资产详情同款），不走 DiffUtil。
+    // 列表分组构建放 Default 线程，提交走 DiffUtil 精准刷新（身份/内容/分组边/选中态全比对），
+    // 不再整表 notifyDataSetChanged。itemAnimator 为空 + payload 局部更新，多选/模式切换不闪。
     private val buildScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var submitJob: Job? = null
     private var submitGeneration: Long = 0L
@@ -136,7 +138,9 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         ) {
             attachedRecyclerView?.post {
                 if (attachedRecyclerView != null) {
-                    notifyDataSetChanged()
+                    // 显示偏好变了：行内容（图标显隐/配色/备注优先级）全变，无结构变化，
+                    // 用无 payload 的 range 重绑（ViewHolder 复用，不闪）。
+                    notifyItemRangeChanged(0, itemCount)
                 }
             }
         }
@@ -171,14 +175,19 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private fun isRefundBill(bill: Bill): Boolean = bill.subType == Bill.SUBTYPE_REFUND
 
     /** 共享账本里别人创建的账单不可编辑/删除，也不可多选。 */
-    fun isOwnedByLocal(bill: Bill): Boolean {
+    fun isOwnedByLocal(bill: Bill): Boolean = isOwnedByLocal(bill, memberContexts)
+
+    private fun isOwnedByLocal(bill: Bill, members: Map<String, SharedBookMemberContext>): Boolean {
         if (!bill.isShared) return true
-        val ctx = memberContexts[BookAccountManager.normalizeBookName(bill.bookName)] ?: return true
+        val ctx = members[BookAccountManager.normalizeBookName(bill.bookName)] ?: return true
         return bill.memberId != null && bill.memberId == ctx.localMemberId
     }
 
     private fun isSelectable(bill: Bill, isDeprecated: Boolean): Boolean =
         !isDeprecated && isOwnedByLocal(bill)
+
+    private fun isSelectable(bill: Bill, isDeprecated: Boolean, members: Map<String, SharedBookMemberContext>): Boolean =
+        !isDeprecated && isOwnedByLocal(bill, members)
 
     private fun refundAmountOfExpenseBill(bill: Bill): Double {
         return BillDisplayFormatter.refundAmountOfExpenseBill(bill)
@@ -231,6 +240,124 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         }
     }
 
+    /**
+     * Diff 行：`ListItem` + 绑定时实际用到的全部外部状态。
+     * 内容比对包含：账单/分组头数据、选中与半选态、分组背景边（邻居变化时必须重绑）、
+     * 显示签名（图标模式/备注优先级/关键词/成员显隐/图标 revision）。
+     */
+    private data class HomeRow(
+        val item: ListItem,
+        val selected: Boolean,
+        val partiallySelected: Boolean,
+        val groupStart: Boolean,
+        val groupEnd: Boolean,
+        val headerAbove: Boolean,
+        val displaySig: String
+    )
+
+    private data class HomeFlags(val signature: String)
+
+    private fun currentFlags(displaySettingsKey: String): HomeFlags {
+        val sig = listOf(
+            isMultiSelectMode,
+            displaySettingsKey,
+            highlightKeyword,
+            CategoryIcons.revision,
+            showMemberLabels,
+            showBookNamesWithMembers,
+            memberContexts.hashCode()
+        ).joinToString("|")
+        return HomeFlags(sig)
+    }
+
+    private fun buildRows(
+        source: List<ListItem>,
+        flags: HomeFlags,
+        selected: Set<Bill>,
+        members: Map<String, SharedBookMemberContext>? = null
+    ): List<HomeRow> {
+        val selectedIds = selected.mapTo(hashSetOf()) { it.id }
+        val membersSnapshot = members ?: memberContexts
+        return source.mapIndexed { index, item ->
+            // 与 ItemViewHolder.bind 里的背景判定一字对齐，邻居增删时边行自动重绑。
+            val hasHeaderAbove = source.getOrNull(index - 1) is ListItem.Header
+            val groupStart = index == 0 || hasHeaderAbove
+            val groupEnd = index == source.lastIndex || source.getOrNull(index + 1) is ListItem.Header
+            when (item) {
+                is ListItem.Item -> HomeRow(
+                    item = item,
+                    selected = item.displayBill.bill.id in selectedIds,
+                    partiallySelected = false,
+                    groupStart = groupStart,
+                    groupEnd = groupEnd,
+                    headerAbove = hasHeaderAbove,
+                    displaySig = flags.signature
+                )
+                is ListItem.Header -> {
+                    val (allSelected, partially) = headerSelectionState(index, source, selected, membersSnapshot)
+                    HomeRow(
+                        item = item,
+                        selected = allSelected,
+                        partiallySelected = partially,
+                        groupStart = groupStart,
+                        groupEnd = groupEnd,
+                        headerAbove = hasHeaderAbove,
+                        displaySig = flags.signature
+                    )
+                }
+                else -> HomeRow(
+                    item = item,
+                    selected = false,
+                    partiallySelected = false,
+                    groupStart = groupStart,
+                    groupEnd = groupEnd,
+                    headerAbove = hasHeaderAbove,
+                    displaySig = flags.signature
+                )
+            }
+        }
+    }
+
+    private class HomeDiffCallback(
+        private val oldRows: List<HomeRow>,
+        private val newRows: List<HomeRow>
+    ) : DiffUtil.Callback() {
+        override fun getOldListSize(): Int = oldRows.size
+        override fun getNewListSize(): Int = newRows.size
+
+        override fun areItemsTheSame(oldPos: Int, newPos: Int): Boolean {
+            val old = oldRows[oldPos].item
+            val new = newRows[newPos].item
+            return when {
+                old is ListItem.Chart && new is ListItem.Chart -> true
+                old is ListItem.Empty && new is ListItem.Empty -> true
+                old is ListItem.Header && new is ListItem.Header -> old.rawDateKey == new.rawDateKey
+                old is ListItem.Item && new is ListItem.Item ->
+                    old.displayBill.bill.id == new.displayBill.bill.id &&
+                        old.displayBill.isDeprecated == new.displayBill.isDeprecated
+                else -> false
+            }
+        }
+
+        override fun areContentsTheSame(oldPos: Int, newPos: Int): Boolean =
+            oldRows[oldPos] == newRows[newPos]
+
+        override fun getChangePayload(oldPos: Int, newPos: Int): Any? {
+            val old = oldRows[oldPos]
+            val new = newRows[newPos]
+            if (old.item != new.item || old.displaySig != new.displaySig) return null
+            if (old.selected != new.selected || old.partiallySelected != new.partiallySelected) {
+                return if (new.item is ListItem.Header) PAYLOAD_HEADER_SELECTION_CHANGE
+                else PAYLOAD_SELECTION_CHANGE
+            }
+            // 分组边变化（邻居增删）必须全量重绑这一行，取不到 payload。
+            if (old.groupStart != new.groupStart || old.groupEnd != new.groupEnd ||
+                old.headerAbove != new.headerAbove
+            ) return null
+            return null
+        }
+    }
+
     fun submitList(newBills: List<Bill>, deprecatedBills: List<Bill> = emptyList()) {
         val activeIds = newBills.map { it.id }.toSet()
         val combinedBills = buildList {
@@ -266,7 +393,12 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         // 固定当前提交的图表开关，避免异步阶段读取到后续变化。
         val includeChart = showChart
         val includeEmptyState = showEmptyState
-        val oldSize = items.size
+        // Diff 基线在主线程快照：当前列表 + 当前选中 + 当前显示签名 + 成员上下文。
+        // 选中与成员必须在主线程一次性拷贝，后台只用不可变快照，避免与点击/多选并发读写。
+        val selectedSnapshot = selectedBills.toSet()
+        val membersSnapshot = memberContexts
+        val oldRows = buildRows(items, currentFlags(displaySettingsKey), selectedSnapshot, membersSnapshot)
+        val submitFlags = currentFlags(displaySettingsKey)
 
         submitJob = buildScope.launch {
             val newItems = buildHomeListItems(
@@ -274,9 +406,17 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 includeChart = includeChart,
                 includeEmptyState = includeEmptyState
             )
+            // 选中剪枝先算好再进 Diff：被删账单的选中态变化随结构变更一起下发，按 id 判等避免对象刷新掉勾。
+            val combinedIds = combinedBills.asSequence()
+                .filter { !it.isDeprecated }
+                .mapTo(hashSetOf()) { it.bill.id }
+            val prunedSelected = selectedSnapshot.filter { it.id in combinedIds }.toSet()
+            val newRows = buildRows(newItems, submitFlags, prunedSelected, membersSnapshot)
+            // 大列表的比对放后台算，主线程只做 dispatch，避免掉帧。
+            val diffResult = DiffUtil.calculateDiff(HomeDiffCallback(oldRows, newRows))
 
-            // 与资产详情 TransactionAdapter.submitList 同款：整表 notifyDataSetChanged，
-            // 不走 DiffUtil insert/remove，从根上避开 CoordinatorLayout 下的 attach 闪退。
+            // Diff 精准下发：插入/删除/移动走动画，内容变化走重绑；
+            // itemAnimator 为空 + BillRowAnimator 的 FLIP 只依赖布局监听，两者都兼容。
             withContext(Dispatchers.Main) {
                 if (generation != submitGeneration) {
                     Log.d("HomePerf", "submitList: drop stale generation=$generation latest=$submitGeneration")
@@ -293,16 +433,13 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 items.clear()
                 items.addAll(newItems)
 
-                val copy = selectedBills.toList()
                 selectedBills.clear()
-                selectedBills.addAll(copy.filter { selected ->
-                    rawBills.any { !it.isDeprecated && it.bill == selected }
-                })
+                selectedBills.addAll(prunedSelected)
 
-                notifyDataSetChanged()
+                diffResult.dispatchUpdatesTo(this@HomeAdapter)
                 Log.d(
                     "HomePerf",
-                    "notifyDataSetChanged: oldSize=$oldSize newSize=${newItems.size}  [${System.currentTimeMillis() - t0}ms on main]"
+                    "dispatchUpdates: oldSize=${oldRows.size} newSize=${newItems.size}  [${System.currentTimeMillis() - t0}ms on main]"
                 )
                 onListDispatched?.invoke()
             }
@@ -431,22 +568,34 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     fun getSelectedBills(): List<Bill> = selectedBills.toList()
 
-    private fun selectableBillsForHeader(headerPosition: Int): List<Bill> {
-        return items.asSequence()
+    private fun selectableBillsForHeader(
+        headerPosition: Int,
+        source: List<ListItem> = items,
+        selected: Set<Bill> = selectedBills,
+        members: Map<String, SharedBookMemberContext>? = null
+    ): List<Bill> {
+        val membersSnapshot = members ?: memberContexts
+        return source.asSequence()
             .drop(headerPosition + 1)
             .takeWhile { it !is ListItem.Header }
             .mapNotNull { item ->
                 val displayBill = (item as? ListItem.Item)?.displayBill ?: return@mapNotNull null
                 if (displayBill.isDeprecated) null
-                else displayBill.bill.takeIf { isOwnedByLocal(it) }
+                else displayBill.bill.takeIf { isOwnedByLocal(it, membersSnapshot) }
             }
             .toList()
     }
 
-    private fun headerSelectionState(headerPosition: Int): Pair<Boolean, Boolean> {
-        val bills = selectableBillsForHeader(headerPosition)
+    private fun headerSelectionState(
+        headerPosition: Int,
+        source: List<ListItem> = items,
+        selected: Set<Bill> = selectedBills,
+        members: Map<String, SharedBookMemberContext>? = null
+    ): Pair<Boolean, Boolean> {
+        val bills = selectableBillsForHeader(headerPosition, source, selected, members)
         if (bills.isEmpty()) return false to false
-        val selectedCount = bills.count { selectedBills.contains(it) }
+        val selectedIds = selected.mapTo(hashSetOf()) { it.id }
+        val selectedCount = bills.count { it.id in selectedIds }
         return (selectedCount == bills.size) to (selectedCount in 1 until bills.size)
     }
 
@@ -459,9 +608,11 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         val bills = selectableBillsForHeader(headerPosition)
         if (bills.isEmpty()) return
         if (checked) {
-            selectedBills.addAll(bills)
+            val existingIds = selectedBills.mapTo(hashSetOf()) { it.id }
+            bills.filter { it.id !in existingIds }.forEach { selectedBills.add(it) }
         } else {
-            selectedBills.removeAll(bills.toSet())
+            val removeIds = bills.mapTo(hashSetOf()) { it.id }
+            selectedBills.removeAll { it.id in removeIds }
         }
         isMultiSelectMode = true
         onSelectionChanged?.invoke(selectedBills.size)
@@ -513,9 +664,10 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             val item = items[position]
             if (holder is ItemViewHolder && item is ListItem.Item) {
                 val bill = item.displayBill.bill
+                val isSelected = selectedBills.any { it.id == bill.id }
                 when {
-                    payloads.contains(PAYLOAD_MODE_CHANGE) -> holder.updateMode(selectedBills.contains(bill), animate = true)
-                    payloads.contains(PAYLOAD_SELECTION_CHANGE) -> holder.updateSelection(selectedBills.contains(bill))
+                    payloads.contains(PAYLOAD_MODE_CHANGE) -> holder.updateMode(isSelected, animate = true)
+                    payloads.contains(PAYLOAD_SELECTION_CHANGE) -> holder.updateSelection(isSelected)
                 }
             } else if (holder is HeaderViewHolder && item is ListItem.Header) {
                 when {
@@ -716,8 +868,9 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 if (boundDeprecated) return@setOnClickListener
                 if (isMultiSelectMode) {
                     if (!boundSelectable) return@setOnClickListener
-                    if (selectedBills.contains(bill)) {
-                        selectedBills.remove(bill)
+                    val existing = selectedBills.firstOrNull { it.id == bill.id }
+                    if (existing != null) {
+                        selectedBills.remove(existing)
                     } else {
                         selectedBills.add(bill)
                     }
@@ -1070,7 +1223,7 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
                 }
             }
 
-            updateMode(!isDeprecated && selectedBills.contains(bill), animate = false)
+            updateMode(!isDeprecated && selectedBills.any { it.id == bill.id }, animate = false)
         }
     }
 }

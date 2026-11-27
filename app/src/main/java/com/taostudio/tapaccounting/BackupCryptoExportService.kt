@@ -732,6 +732,9 @@ internal fun parseSharedRestoreData(dataMap: Map<String, String>): SharedRestore
             ?: emptyList(),
         pendingOperations = dataMap[BackupModuleId.SYNC_OPERATIONS]
             ?.let(DataExportManager::deserializePendingSyncOperations)
+            ?: emptyList(),
+        syncedRemoteFiles = dataMap[BackupModuleId.SYNC_REMOTE_FILES]
+            ?.let(DataExportManager::deserializeSyncedRemoteFiles)
             ?: emptyList()
     )
 }

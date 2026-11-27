@@ -88,7 +88,8 @@ internal fun AccountingFormController.showDirectResultBar(info: AccountingFormCo
     if (bar == null) {
         bar = buildDirectResultBar()
         directResultBar = bar
-        val parent = amountKeypadView?.parent as? LinearLayout
+        val parent = rootView.findViewById<LinearLayout>(R.id.layout_sticky_footer)
+            ?: amountKeypadView?.parent as? LinearLayout
             ?: rootView.findViewById<LinearLayout>(R.id.layout_form_content)
         if (parent != null) {
             val keypadIndex = if (amountKeypadView != null) parent.indexOfChild(amountKeypadView) else parent.childCount

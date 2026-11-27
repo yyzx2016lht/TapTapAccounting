@@ -63,8 +63,7 @@ class TapApplication : Application() {
         BackupInitHelper.initializeIfNeeded(this)
 
         // 待记收件箱：通知渠道 + 规则包引导。
-        // 主 APK 不内置 GPL 规则包，首次从已安装插件导出到 filesDir/rule_bundle.json；
-        // 插件没装/导出失败时规则引擎只跑本地备注/资产规则。
+        // 优先从已安装插件导出到 filesDir/rule_bundle.json；插件不可用时用 APK 内置规则资产兜底。
         CaptureNotifier.ensureChannel(this)
         // 待记状态任何变化都重算通知栏（敲击悬浮窗、批量入账、拆单、图片记账等路径以前会漏刷）。
         CaptureNotificationSync.start(this)
@@ -104,6 +103,8 @@ class TapApplication : Application() {
 
         // 后台预热分类图标缓存，确保断网时也能显示
         CoroutineScope(Dispatchers.IO).launch {
+            Prefs.ensureCategorySchemaVersion(this@TapApplication)
+            JsonUtils.warmUp(this@TapApplication)
             BundledIcons.warmUp(this@TapApplication)
             CategoryIconPreloader.preloadAll(this@TapApplication)
         }

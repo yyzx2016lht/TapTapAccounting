@@ -13,48 +13,28 @@ object PrefsDataSupport {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    /**
+     * 历史迁移兼容源（只读）。
+     *
+     * `KEY_BILLS`（`bills_list`）是 SharedPreferences 时代的账单 JSON：主链路早已
+     * 全部走 Room，[MigrationManager] 只在首次升级时读一次做一次性迁移。
+     * 运行期禁止再向这里双写：每次写入都是 O(n) 的全量 `JSONArray` 序列化，
+     * 账单上千后就是主线程卡顿来源。写入入口 [addBill]/[deleteBills] 已冻结为 no-op。
+     */
+    @Deprecated("Legacy read-only migration source. Never write here at runtime; all live bills are in Room.")
     fun addBill(ctx: Context, bill: Bill) {
-        val list = getBills(ctx).toMutableList()
-        val existingIndex = if (bill.recordTime.isNotEmpty()) {
-            list.indexOfFirst { it.recordTime == bill.recordTime }
-        } else -1
-
-        if (existingIndex >= 0) {
-            list[existingIndex] = bill
-        } else {
-            list.add(bill)
-        }
-        prefs(ctx).edit().putString(KEY_BILLS, serializeBills(list).toString()).apply()
+        // FROZEN: no-op. 历史遗留签名仅保留兼容，调用方早已全部迁移到 Room。
     }
 
+    @Deprecated("Legacy read-only migration source. Never write here at runtime; all live bills are in Room.")
     fun deleteBills(ctx: Context, billsToDelete: Set<Bill>) {
-        val list = getBills(ctx).toMutableList()
-        val toDeleteRecordTimes = billsToDelete
-            .mapNotNull { if (it.recordTime.isNotEmpty()) it.recordTime else null }
-            .toSet()
-
-        val iterator = list.iterator()
-        while (iterator.hasNext()) {
-            val item = iterator.next()
-            if (item.recordTime.isNotEmpty() && toDeleteRecordTimes.contains(item.recordTime)) {
-                iterator.remove()
-                continue
-            }
-            val matchedInToDelete = billsToDelete.any { bill ->
-                bill.recordTime.isEmpty() &&
-                    item.time == bill.time &&
-                    item.amount == bill.amount &&
-                    item.categoryName == bill.categoryName &&
-                    item.assetName == bill.assetName
-            }
-            if (matchedInToDelete) {
-                iterator.remove()
-            }
-        }
-
-        prefs(ctx).edit().putString(KEY_BILLS, serializeBills(list).toString()).apply()
+        // FROZEN: no-op. 历史遗留签名仅保留兼容，调用方早已全部迁移到 Room。
     }
 
+    /**
+     * 只读：供 [com.taostudio.tapaccounting.data.local.MigrationManager] 一次性迁移使用。
+     * 运行期业务代码禁止调用（Room 是唯一真实来源）。
+     */
     fun getBills(ctx: Context): List<Bill> {
         val str = prefs(ctx).getString(KEY_BILLS, null) ?: return emptyList()
         val list = mutableListOf<Bill>()
@@ -222,23 +202,6 @@ object PrefsDataSupport {
             if (recursiveDelete(node.subs, targetName)) return true
         }
         return false
-    }
-
-    private fun serializeBills(list: List<Bill>): JSONArray {
-        val json = JSONArray()
-        list.forEach {
-            val obj = JSONObject()
-            obj.put("amount", it.amount)
-            obj.put("type", it.type)
-            obj.put("assetName", it.assetName)
-            obj.put("categoryName", it.categoryName)
-            obj.put("time", it.time)
-            if (it.remarks.isNotEmpty()) obj.put("remarks", it.remarks)
-            if (it.iconUrl.isNotEmpty()) obj.put("iconUrl", it.iconUrl)
-            if (it.recordTime.isNotEmpty()) obj.put("recordTime", it.recordTime)
-            json.put(obj)
-        }
-        return json
     }
 }
 

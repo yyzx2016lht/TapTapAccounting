@@ -17,6 +17,7 @@ object BackupModuleId {
     const val SHARED_MEMBERS = "shared_members"
     const val SYNC_QUEUE = "sync_queue"
     const val SYNC_OPERATIONS = "sync_operations"
+    const val SYNC_REMOTE_FILES = "sync_remote_files"
     const val SHARED_SECRETS = "shared_recovery_secrets"
 
     val coreFinancial = linkedSetOf(
@@ -32,7 +33,8 @@ object BackupModuleId {
         SHARED_LEDGERS,
         SHARED_MEMBERS,
         SYNC_QUEUE,
-        SYNC_OPERATIONS
+        SYNC_OPERATIONS,
+        SYNC_REMOTE_FILES
     )
 }
 

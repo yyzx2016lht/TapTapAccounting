@@ -301,11 +301,10 @@ internal fun StatsFragment.updateFeatureEntryStatus(state: StatsUiState) {
     if (key == lastFeatureEntryStatusKey) return
     lastFeatureEntryStatusKey = key
     tvBudgetEntryTitle.setText(
-        when {
-            periodRange == null -> R.string.budget_monthly_total
-            periodRange.first.endsWith("-01") &&
-                periodRange.second == periodRange.first.take(4) + "-12" -> R.string.budget_yearly_title
-            else -> R.string.budget_period_title
+        when (budgetEntryPeriodOf(periodRange)) {
+            BudgetEntryPeriod.YEARLY -> R.string.budget_yearly_title
+            BudgetEntryPeriod.RANGE -> R.string.budget_period_title
+            BudgetEntryPeriod.MONTHLY -> R.string.budget_monthly_total
         }
     )
     featureEntryStatusJob?.cancel()
@@ -496,8 +495,9 @@ internal fun StatsFragment.setupPieChart() {
 
 internal fun StatsFragment.updateCategoryChart(rawState: StatsUiState) {
     val state = applyCategoryFilter(rawState)
-    val palette = chartColors
-    categoryAdapter.setColors(palette)
+    // 空 palette 兜底：避免 palette[i % 0] / palette[0] 崩溃（ArithmeticException / IndexOutOfBounds）。
+    val palette = chartColors.ifEmpty { listOf(android.graphics.Color.GRAY) }
+    runCatching { categoryAdapter.setColors(palette) }
     val targetStats = if (isCategoryExpense) state.categoryStatsExpense else state.categoryStatsIncome
     val total = targetStats.sumOf { it.amount }
 
@@ -541,16 +541,16 @@ internal fun StatsFragment.updateCategoryChart(rawState: StatsUiState) {
 
         pieChart.data = PieData(pieDataSet)
         val centerTitle = if (isCategoryExpense) "支出占比" else "收入占比"
-        val symbol = state.selectedCurrency?.let { CurrencyManager.getSymbol(it) } ?: "¥"
+        val symbol = state.selectedCurrency?.let { runCatching { CurrencyManager.getSymbol(it) }.getOrDefault("¥") } ?: "¥"
         pieChart.centerText = "$centerTitle\n$symbol${AmountFormatHelper.formatAmount(total)}"
         pieChart.rotationAngle = computeBalancedPieRotation(pieEntries.map { it.value }, total)
         pieChart.setCenterTextSize(12f)
-        pieChart.setCenterTextColor(ContextCompat.getColor(requireContext(), R.color.text_primary))
+        context?.let { pieChart.setCenterTextColor(ContextCompat.getColor(it, R.color.text_primary)) }
         pieChart.setDrawEntryLabels(false)
-        pieChart.animateY(260)
+        if (isAdded) runCatching { pieChart.animateY(260) }
 
         // 把颜色映射同步给列表 Adapter，使图标背景色/进度条颜色与饼图一致
-        categoryAdapter.setColorMap(colorByName)
+        runCatching { categoryAdapter.setColorMap(colorByName) }
     } else {
         pieChart.clear()
     }

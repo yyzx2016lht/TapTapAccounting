@@ -123,7 +123,7 @@ class BackupActivity : AppCompatActivity() {
                 saveBackupAsLauncher.launch(intent)
             }
         }
-        findViewById<MaterialButton>(R.id.btn_do_restore).setOnClickListener {
+        findViewById<View>(R.id.btn_do_restore).setOnClickListener {
             dialogs.showPrivateBackupBrowser()
         }
 
@@ -144,7 +144,7 @@ class BackupActivity : AppCompatActivity() {
             }
             openCsvLauncher.launch(intent)
         }
-        findViewById<MaterialButton>(R.id.btn_repair_csv_assets).setOnClickListener {
+        findViewById<View>(R.id.btn_repair_csv_assets).setOnClickListener {
             csv.repairMissingCsvAssetBindings()
         }
         binder.setupCleanupButtons()
@@ -296,7 +296,7 @@ class BackupActivity : AppCompatActivity() {
                 findViewById<MaterialButton>(R.id.btn_do_backup).performClick()
             }
             SECTION_RESTORE -> {
-                findViewById<MaterialButton>(R.id.btn_do_restore).performClick()
+                findViewById<View>(R.id.btn_do_restore).performClick()
             }
             SECTION_SAVE_AS -> {
                 findViewById<MaterialButton>(R.id.btn_backup_save_as).performClick()

@@ -18,10 +18,10 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.switchmaterial.SwitchMaterial
-import com.google.android.material.tabs.TabLayout
 import com.taostudio.tapaccounting.BookAccountManager
 import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
+import com.taostudio.tapaccounting.applySegmentedPillStyle
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.data.local.entity.RecurringFrequency
@@ -54,15 +54,17 @@ class RecurringBillsActivity : AppCompatActivity() {
     private lateinit var layoutEmpty: View
     private lateinit var tvEmpty: TextView
     private lateinit var tvEmptyHint: TextView
-    private lateinit var tvSummary: TextView
     private lateinit var tvPendingNotice: TextView
     private lateinit var layoutBulkActions: View
     private lateinit var tvBulkSelected: TextView
     private lateinit var btnBulkConfirm: View
     private lateinit var btnBulkDismiss: View
-    private lateinit var tabLayout: TabLayout
+    private lateinit var tabMine: TextView
+    private lateinit var tabPending: TextView
+    private lateinit var tabDismissed: TextView
     private lateinit var switchAutoDetect: SwitchMaterial
     private lateinit var tvAutoDetectTolerance: TextView
+    private var selectedTabIndex: Int = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,13 +85,14 @@ class RecurringBillsActivity : AppCompatActivity() {
         layoutEmpty = findViewById(R.id.layout_recurring_empty)
         tvEmpty = findViewById(R.id.tv_recurring_empty)
         tvEmptyHint = findViewById(R.id.tv_recurring_empty_hint)
-        tvSummary = findViewById(R.id.tv_recurring_summary)
         tvPendingNotice = findViewById(R.id.tv_pending_notice)
         layoutBulkActions = findViewById(R.id.layout_recurring_bulk_actions)
         tvBulkSelected = findViewById(R.id.tv_recurring_bulk_selected)
         btnBulkConfirm = findViewById(R.id.btn_recurring_bulk_confirm)
         btnBulkDismiss = findViewById(R.id.btn_recurring_bulk_dismiss)
-        tabLayout = findViewById(R.id.tab_recurring)
+        tabMine = findViewById(R.id.tab_recurring_mine)
+        tabPending = findViewById(R.id.tab_recurring_pending)
+        tabDismissed = findViewById(R.id.tab_recurring_dismissed)
         switchAutoDetect = findViewById(R.id.switch_recurring_auto_detect)
         tvAutoDetectTolerance = findViewById(R.id.tv_recurring_auto_detect_tolerance)
 
@@ -118,23 +121,20 @@ class RecurringBillsActivity : AppCompatActivity() {
             maybeShowAutoDetectGuide()
         }
         tvPendingNotice.setOnClickListener {
-            if (tabLayout.selectedTabPosition != 1) {
+            if (selectedTabIndex != 1) {
                 selectStatusTab(RecurringStatus.SUGGESTED)
             }
         }
 
-        tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
-            override fun onTabSelected(tab: TabLayout.Tab?) {
-                adapter.clearSelection()
-                when (tab?.position) {
-                    0 -> loadBills(RecurringStatus.CONFIRMED)
-                    1 -> loadBills(RecurringStatus.SUGGESTED)
-                    2 -> loadBills(RecurringStatus.DISMISSED)
-                }
-            }
-            override fun onTabUnselected(tab: TabLayout.Tab?) {}
-            override fun onTabReselected(tab: TabLayout.Tab?) {}
-        })
+        tabMine.setOnClickListener {
+            if (selectedTabIndex != 0) selectStatusTab(RecurringStatus.CONFIRMED)
+        }
+        tabPending.setOnClickListener {
+            if (selectedTabIndex != 1) selectStatusTab(RecurringStatus.SUGGESTED)
+        }
+        tabDismissed.setOnClickListener {
+            if (selectedTabIndex != 2) selectStatusTab(RecurringStatus.DISMISSED)
+        }
 
         selectStatusTab(
             if (intent.getBooleanExtra(EXTRA_OPEN_SUGGESTED, false)) RecurringStatus.SUGGESTED
@@ -152,7 +152,7 @@ class RecurringBillsActivity : AppCompatActivity() {
     }
 
     private fun bindBulkSelection(count: Int) {
-        val currentStatus = when (tabLayout.selectedTabPosition) {
+        val currentStatus = when (selectedTabIndex) {
             1 -> RecurringStatus.SUGGESTED
             2 -> RecurringStatus.DISMISSED
             else -> RecurringStatus.CONFIRMED
@@ -208,9 +208,15 @@ class RecurringBillsActivity : AppCompatActivity() {
     private fun bindAutoDetectSettings() {
         switchAutoDetect.isChecked = Prefs.isRecurringAutoDetectEnabled(this)
         updateAutoDetectToleranceText()
+        findViewById<View>(R.id.row_recurring_auto_detect_toggle)?.setOnClickListener {
+            switchAutoDetect.performClick()
+        }
         switchAutoDetect.setOnCheckedChangeListener { _, isChecked ->
             Prefs.setRecurringAutoDetectEnabled(this, isChecked)
             if (isChecked) scanRecurringPatterns(showToast = true)
+        }
+        findViewById<View>(R.id.row_recurring_auto_detect_tolerance)?.setOnClickListener {
+            showAutoDetectToleranceDialog()
         }
         tvAutoDetectTolerance.setOnClickListener { showAutoDetectToleranceDialog() }
     }
@@ -293,15 +299,15 @@ class RecurringBillsActivity : AppCompatActivity() {
                     Toast.LENGTH_SHORT
                 ).show()
             }
-            updatePendingNotice(
-                when (tabLayout.selectedTabPosition) {
-                    1 -> RecurringStatus.SUGGESTED
-                    2 -> RecurringStatus.DISMISSED
-                    else -> RecurringStatus.CONFIRMED
-                }
-            )
-            if (tabLayout.selectedTabPosition == 1) loadBills(RecurringStatus.SUGGESTED)
+            updateTabCountsAndNotice(currentStatus())
+            if (selectedTabIndex == 1) loadBills(RecurringStatus.SUGGESTED)
         }
+    }
+
+    private fun currentStatus(): RecurringStatus = when (selectedTabIndex) {
+        1 -> RecurringStatus.SUGGESTED
+        2 -> RecurringStatus.DISMISSED
+        else -> RecurringStatus.CONFIRMED
     }
 
     private fun selectStatusTab(status: RecurringStatus) {
@@ -310,11 +316,14 @@ class RecurringBillsActivity : AppCompatActivity() {
             RecurringStatus.SUGGESTED -> 1
             RecurringStatus.DISMISSED -> 2
         }
-        if (tabLayout.selectedTabPosition == index) {
-            loadBills(status)
-        } else {
-            tabLayout.getTabAt(index)?.select()
+        if (selectedTabIndex != index) {
+            selectedTabIndex = index
+            adapter.clearSelection()
         }
+        applySegmentedPillStyle(tabMine, selectedTabIndex == 0)
+        applySegmentedPillStyle(tabPending, selectedTabIndex == 1)
+        applySegmentedPillStyle(tabDismissed, selectedTabIndex == 2)
+        loadBills(status)
     }
 
     private fun showPatternDialog(existing: RecurringPattern?) {
@@ -625,12 +634,7 @@ class RecurringBillsActivity : AppCompatActivity() {
                 )
             }
             Toast.makeText(this@RecurringBillsActivity, toast, Toast.LENGTH_SHORT).show()
-            val currentTab = tabLayout.selectedTabPosition
-            when (currentTab) {
-                0 -> loadBills(RecurringStatus.CONFIRMED)
-                1 -> loadBills(RecurringStatus.SUGGESTED)
-                2 -> loadBills(RecurringStatus.DISMISSED)
-            }
+            reloadCurrentTab()
         }
     }
 
@@ -689,21 +693,20 @@ class RecurringBillsActivity : AppCompatActivity() {
     }
 
     private fun reloadCurrentTab() {
-        when (tabLayout.selectedTabPosition) {
-            0 -> loadBills(RecurringStatus.CONFIRMED)
-            1 -> loadBills(RecurringStatus.SUGGESTED)
-            2 -> loadBills(RecurringStatus.DISMISSED)
-        }
+        loadBills(currentStatus())
     }
 
     private fun loadBills(status: RecurringStatus) {
         lifecycleScope.launch {
-            val bills = withContext(Dispatchers.IO) {
-                db.recurringPatternDao().getByStatus(status)
+            val (bills, mineCount, pendingCount, dismissedCount) = withContext(Dispatchers.IO) {
+                val list = db.recurringPatternDao().getByStatus(status)
+                val mine = if (status == RecurringStatus.CONFIRMED) list.size else db.recurringPatternDao().getByStatus(RecurringStatus.CONFIRMED).size
+                val pending = if (status == RecurringStatus.SUGGESTED) list.size else db.recurringPatternDao().getByStatus(RecurringStatus.SUGGESTED).size
+                val dismissed = if (status == RecurringStatus.DISMISSED) list.size else db.recurringPatternDao().getByStatus(RecurringStatus.DISMISSED).size
+                Quad(list, mine, pending, dismissed)
             }
-            updatePendingNotice(status)
+            bindSegmentTabLabelsAndNotice(status, mineCount, pendingCount, dismissedCount)
             if (bills.isEmpty()) {
-                tvSummary.visibility = View.GONE
                 layoutEmpty.visibility = View.VISIBLE
                 tvEmpty.text = when (status) {
                     RecurringStatus.SUGGESTED -> getString(R.string.recurring_empty_pending)
@@ -719,50 +722,50 @@ class RecurringBillsActivity : AppCompatActivity() {
             } else {
                 layoutEmpty.visibility = View.GONE
                 rvBills.visibility = View.VISIBLE
-                bindSummary(status, bills)
                 adapter.submitList(bills)
             }
         }
     }
 
-    private fun bindSummary(status: RecurringStatus, bills: List<RecurringPattern>) {
-        val now = System.currentTimeMillis()
-        val dueSoonAt = now + 3L * 24L * 3600_000L
-        val dueSoonCount = bills.count { next ->
-            val expectedAt = next.nextExpectedAt ?: return@count false
-            expectedAt in now..dueSoonAt
+    private fun updateTabCountsAndNotice(currentStatus: RecurringStatus) {
+        lifecycleScope.launch {
+            val (_, mineCount, pendingCount, dismissedCount) = withContext(Dispatchers.IO) {
+                Quad(
+                    emptyList<RecurringPattern>(),
+                    db.recurringPatternDao().getByStatus(RecurringStatus.CONFIRMED).size,
+                    db.recurringPatternDao().getByStatus(RecurringStatus.SUGGESTED).size,
+                    db.recurringPatternDao().getByStatus(RecurringStatus.DISMISSED).size
+                )
+            }
+            bindSegmentTabLabelsAndNotice(currentStatus, mineCount, pendingCount, dismissedCount)
         }
-        val overdueCount = bills.count { (it.nextExpectedAt ?: Long.MAX_VALUE) < now }
-        val label = when (status) {
-            RecurringStatus.SUGGESTED -> getString(R.string.recurring_tab_pending)
-            RecurringStatus.CONFIRMED -> getString(R.string.recurring_tab_mine)
-            RecurringStatus.DISMISSED -> getString(R.string.recurring_tab_dismissed)
-        }
-        tvSummary.visibility = View.VISIBLE
-        tvSummary.text = getString(
-            R.string.recurring_summary_fmt,
-            label,
-            bills.size,
-            dueSoonCount,
-            overdueCount
-        )
     }
 
-    private fun updatePendingNotice(currentStatus: RecurringStatus) {
-        lifecycleScope.launch {
-            val pendingCount = withContext(Dispatchers.IO) {
-                db.recurringPatternDao().getByStatus(RecurringStatus.SUGGESTED).size
-            }
-            if (pendingCount > 0) {
-                tvPendingNotice.visibility = View.VISIBLE
-                tvPendingNotice.text = if (currentStatus == RecurringStatus.SUGGESTED) {
-                    getString(R.string.recurring_pending_current_notice_fmt, pendingCount)
-                } else {
-                    getString(R.string.recurring_pending_notice_fmt, pendingCount)
-                }
-            } else {
-                tvPendingNotice.visibility = View.GONE
-            }
+    private fun bindSegmentTabLabelsAndNotice(
+        currentStatus: RecurringStatus,
+        mineCount: Int,
+        pendingCount: Int,
+        dismissedCount: Int
+    ) {
+        tabMine.text = "${getString(R.string.recurring_tab_mine)} ($mineCount)"
+        tabPending.text = if (pendingCount > 0) {
+            "${getString(R.string.recurring_tab_pending)} ($pendingCount)"
+        } else {
+            getString(R.string.recurring_tab_pending)
+        }
+        tabDismissed.text = if (dismissedCount > 0) {
+            "${getString(R.string.recurring_tab_dismissed)} ($dismissedCount)"
+        } else {
+            getString(R.string.recurring_tab_dismissed)
+        }
+
+        if (pendingCount > 0 && currentStatus != RecurringStatus.SUGGESTED) {
+            tvPendingNotice.visibility = View.VISIBLE
+            tvPendingNotice.text = getString(R.string.recurring_pending_notice_fmt, pendingCount)
+        } else {
+            tvPendingNotice.visibility = View.GONE
         }
     }
+
+    private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 }

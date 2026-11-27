@@ -42,6 +42,7 @@ import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.logic.BillDeleteUndo
 import com.taostudio.tapaccounting.logic.BillDisplayFormatter
 import com.taostudio.tapaccounting.logic.BillMoveTargetResolver
+import com.taostudio.tapaccounting.logic.BillSearchQueryRouter
 import com.taostudio.tapaccounting.logic.BillStatsContribution
 import com.taostudio.tapaccounting.ui.common.BillRowAnimator
 import com.taostudio.tapaccounting.ui.common.BillUndoController
@@ -1213,6 +1214,10 @@ class BillSearchActivity : AppCompatActivity() {
             value.isNotBlank() && value.lowercase(Locale.getDefault()).contains(keyword)
         }
         if (textMatched) return true
+
+        // 纯文本关键词跳过金额格式化匹配：5 次 String.format × 全表行数 × 每次按键，
+        // 快打字时是可观的 GC 压力（路由规则见 BillSearchQueryRouter）。
+        if (BillSearchQueryRouter.shouldSkipAmountMatch(keyword, normalizedKeyword)) return false
 
         val numericCandidates = listOf(
             String.format(Locale.US, "%.2f", bill.amount),

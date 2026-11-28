@@ -276,7 +276,7 @@ class BudgetManageActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        SharedSyncScheduler.enqueueNow(this)
+        SharedSyncScheduler.enqueueIfHasSharedLedgers(applicationContext)
     }
 
     private fun shiftMonth(delta: Int) {

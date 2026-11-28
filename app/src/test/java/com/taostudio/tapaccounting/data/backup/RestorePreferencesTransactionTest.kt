@@ -67,4 +67,27 @@ class RestorePreferencesTransactionTest {
             RestorePreferencesTransaction.preferenceFileNames
         )
     }
+
+    @Test
+    fun `rollback stays available while the room transaction has not committed`() {
+        val boundary = RestoreRollbackBoundary()
+
+        assertEquals(RestoreRollbackBoundary.Stage.ACTIVE, boundary.stage)
+        // Room END TRANSACTION failed: rollback must still be effective.
+        boundary.markRolledBack()
+        assertEquals(RestoreRollbackBoundary.Stage.ROLLED_BACK, boundary.stage)
+    }
+
+    @Test
+    fun `preference commit freezes rollback so a later room failure cannot revert prefs`() {
+        val boundary = RestoreRollbackBoundary()
+
+        assertEquals(true, boundary.commit())
+        assertEquals(RestoreRollbackBoundary.Stage.COMMITTED, boundary.stage)
+
+        // Simulates the old bug: a failed rollback attempt after commit must be a no-op.
+        boundary.markRolledBack()
+        assertEquals(RestoreRollbackBoundary.Stage.COMMITTED, boundary.stage)
+        assertEquals(false, boundary.commit())
+    }
 }

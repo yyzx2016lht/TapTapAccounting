@@ -14,6 +14,7 @@ class VoicePlaybackController(
     private var pausedVoicePositionMs: Int = 0
     private var mediaPlayer: MediaPlayer? = null
     private var currentAudioFocusGranted = false
+    private var isPreparing = false
 
     val currentPlayingPath: String?
         get() = currentPlayingPathInternal
@@ -26,6 +27,12 @@ class VoicePlaybackController(
         if (currentPlayingPathInternal == path) {
             val player = mediaPlayer
             if (player != null) {
+                // 异步准备尚未完成：再次点击视为取消，避免对 Preparing 状态调用 start()。
+                if (isPreparing) {
+                    stop()
+                    onStateChanged()
+                    return true
+                }
                 if (player.isPlaying) {
                     pausedVoicePath = path
                     pausedVoicePositionMs = runCatching { player.currentPosition }.getOrDefault(0)
@@ -62,25 +69,43 @@ class VoicePlaybackController(
                 ) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
         }
 
+        val player = MediaPlayer()
+        mediaPlayer = player
+        isPreparing = true
+        currentPlayingPathInternal = path
+        pausedVoicePath = null
+        pausedVoicePositionMs = 0
+
         return runCatching {
-            mediaPlayer = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
-                setDataSource(path)
-                setOnCompletionListener {
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            player.setDataSource(path)
+            player.setOnCompletionListener {
+                if (mediaPlayer === player) {
                     stop()
                     onStateChanged()
                 }
-                prepare()
-                start()
             }
-            currentPlayingPathInternal = path
-            pausedVoicePath = null
-            pausedVoicePositionMs = 0
+            player.setOnErrorListener { mp, _, _ ->
+                if (mediaPlayer === mp) {
+                    stop()
+                    onStateChanged()
+                }
+                true
+            }
+            player.setOnPreparedListener { mp ->
+                if (mediaPlayer === mp) {
+                    isPreparing = false
+                    runCatching { mp.start() }
+                    onStateChanged()
+                }
+            }
+            // prepare() 会在主线程同步解码/打开文件，点击语音气泡时掉帧；改异步准备。
+            player.prepareAsync()
             onStateChanged()
             true
         }.getOrElse {
@@ -91,9 +116,11 @@ class VoicePlaybackController(
     }
 
     fun stop() {
-        runCatching { mediaPlayer?.stop() }
-        runCatching { mediaPlayer?.release() }
+        val player = mediaPlayer
         mediaPlayer = null
+        isPreparing = false
+        runCatching { player?.stop() }
+        runCatching { player?.release() }
 
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         if (currentAudioFocusGranted) {
@@ -112,4 +139,3 @@ class VoicePlaybackController(
         pausedVoicePositionMs = 0
     }
 }
-

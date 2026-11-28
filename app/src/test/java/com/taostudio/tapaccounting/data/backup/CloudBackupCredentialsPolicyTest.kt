@@ -38,4 +38,20 @@ class CloudBackupCredentialsPolicyTest {
         assertEquals(SecretEnvelope.IV_BYTES, unpacked.first.size)
         assertEquals(16, unpacked.second.size)
     }
+
+    @Test
+    fun `blank save removes stored password only when it is readable or absent`() {
+        assertEquals(
+            CloudBackupCredentials.BlankPasswordSaveAction.REMOVE_ALL,
+            CloudBackupCredentials.blankPasswordSaveAction(hasUnreadableEncryptedPassword = false)
+        )
+    }
+
+    @Test
+    fun `blank save preserves undecryptable ciphertext instead of wiping it`() {
+        assertEquals(
+            CloudBackupCredentials.BlankPasswordSaveAction.PRESERVE_ENCRYPTED,
+            CloudBackupCredentials.blankPasswordSaveAction(hasUnreadableEncryptedPassword = true)
+        )
+    }
 }

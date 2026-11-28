@@ -234,11 +234,14 @@ internal class BackupCryptoExportService(private val host: BackupActivity) {
                                 newDeviceId = newDeviceId,
                                 mediaTransaction = mediaTransaction
                             )
-                            // P1-16: prefs 提交放进 Room 事务 beforeCommit，与库写入同成败
-                            preferenceTx.commit()
                         }
                     )
                     roomCommitted = true
+                    // 偏好快照必须在 Room 真正提交之后才冻结；放进 beforeCommit 会导致
+                    // END TRANSACTION 失败时 rollback() 变成空操作，DB 与偏好分裂。
+                    runCatching { preferenceTx.commit() }.onFailure {
+                        Log.w("BackupActivity", "恢复偏好事务快照清理失败", it)
+                    }
                     mediaTransaction?.let { media ->
                         runCatching(media::commit).onFailure {
                             Log.w("BackupActivity", "恢复已提交，但媒体事务临时文件清理失败", it)
@@ -361,11 +364,12 @@ internal class BackupCryptoExportService(private val host: BackupActivity) {
                                 newDeviceId = newDeviceId,
                                 mediaTransaction = mediaTransaction
                             )
-                            // P1-16: prefs 提交放进 Room 事务 beforeCommit，与库写入同成败
-                            preferenceTx.commit()
                         }
                     )
                     roomCommitted = true
+                    runCatching { preferenceTx.commit() }.onFailure {
+                        Log.w("BackupActivity", "合并恢复偏好事务快照清理失败", it)
+                    }
                     mediaTransaction?.let { media ->
                         runCatching(media::commit).onFailure {
                             Log.w("BackupActivity", "合并恢复已提交，但媒体事务临时文件清理失败", it)

@@ -349,6 +349,7 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
         }
         SharedCredentials.clear(context, ledger.uuid)
         SharedV2StateStore.clearLedger(context, ledger.uuid)
+        cancelPendingSyncIfNoSharedLedgers()
     }
 
     /** 退出共享但只保留自己记的账：删除其他成员账单后回到普通本地账本。 */
@@ -369,6 +370,7 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
         }
         SharedCredentials.clear(context, ledger.uuid)
         SharedV2StateStore.clearLedger(context, ledger.uuid)
+        cancelPendingSyncIfNoSharedLedgers()
     }
 
     suspend fun exitDeletingLocalCopy(ledgerId: Long) {
@@ -384,6 +386,7 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
         }
         SharedCredentials.clear(context, ledger.uuid)
         SharedV2StateStore.clearLedger(context, ledger.uuid)
+        cancelPendingSyncIfNoSharedLedgers()
     }
 
     suspend fun dissolve(ledgerId: Long) {
@@ -559,8 +562,14 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
         SharedSyncScheduler.enqueueFullNow(context)
     }
 
-    private fun encodeInvite(ledger: SharedLedger, member: ManifestMember, pin: String? = null): String {
-        val password = SharedCredentials.load(context, ledger.uuid) ?: error("缺少 WebDAV 应用密码")
+    /** 最后一个共享账本退出后取消残留的主任务与 15 秒安全网任务，停止空转。 */
+    private suspend fun cancelPendingSyncIfNoSharedLedgers() {
+        if (db.sharedLedgerDao().getAll().isEmpty()) {
+            runCatching { SharedSyncScheduler.cancelPending(context) }
+        }
+    }
+
+    private fun encodeInvite(ledger: SharedLedger, member: ManifestMember, pin: String? = null): String {        val password = SharedCredentials.load(context, ledger.uuid) ?: error("缺少 WebDAV 应用密码")
         val ledgerKey = SharedCredentials.loadLedgerKey(context, ledger.uuid)
         return InviteCodec.encodeBundle(
             InviteCodec.SharedInviteBundle(

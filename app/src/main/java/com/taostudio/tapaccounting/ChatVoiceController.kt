@@ -47,6 +47,7 @@ class ChatVoiceController(
     private var pausedVoicePositionMs: Int = 0
     private var mediaPlayer: MediaPlayer? = null
     private var currentAudioFocusGranted: Boolean = false
+    private var isPreparing: Boolean = false
 
     companion object {
         private const val VOICE_PAYLOAD_V2_PREFIX = "__voice_v2__:"
@@ -126,6 +127,12 @@ class ChatVoiceController(
         if (currentPlayingPath == path) {
             val player = mediaPlayer
             if (player != null) {
+                // 异步准备中再次点击 = 取消，避免对 Preparing 状态调用 start()。
+                if (isPreparing) {
+                    stopVoicePlayback()
+                    adapterProvider().notifyDataSetChanged()
+                    return
+                }
                 if (player.isPlaying) {
                     pausedVoicePath = path
                     pausedVoicePositionMs = runCatching { player.currentPosition }.getOrDefault(0)
@@ -151,31 +158,50 @@ class ChatVoiceController(
         currentAudioFocusGranted =
             audioManager?.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) ==
             AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        mediaPlayer = MediaPlayer().apply {
-            setAudioAttributes(
+        val player = MediaPlayer()
+        mediaPlayer = player
+        isPreparing = true
+        currentPlayingPath = path
+        pausedVoicePath = null
+        pausedVoicePositionMs = 0
+        try {
+            player.setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build()
             )
-            setDataSource(path)
-            setOnCompletionListener {
-                stopVoicePlayback()
+            player.setDataSource(path)
+            player.setOnCompletionListener {
+                if (mediaPlayer === player) stopVoicePlayback()
                 adapterProvider().notifyDataSetChanged()
             }
-            prepare()
-            start()
+            player.setOnErrorListener { mp, _, _ ->
+                if (mediaPlayer === mp) stopVoicePlayback()
+                adapterProvider().notifyDataSetChanged()
+                true
+            }
+            player.setOnPreparedListener { mp ->
+                if (mediaPlayer === mp) {
+                    isPreparing = false
+                    runCatching { mp.start() }
+                    adapterProvider().notifyDataSetChanged()
+                }
+            }
+            // prepare() 同步解码会让点击气泡时掉帧，改为异步准备。
+            player.prepareAsync()
+        } catch (_: Exception) {
+            stopVoicePlayback()
         }
-        currentPlayingPath = path
-        pausedVoicePath = null
-        pausedVoicePositionMs = 0
         adapterProvider().notifyDataSetChanged()
     }
 
     fun stopVoicePlayback() {
-        runCatching { mediaPlayer?.stop() }
-        runCatching { mediaPlayer?.release() }
+        val player = mediaPlayer
         mediaPlayer = null
+        isPreparing = false
+        runCatching { player?.stop() }
+        runCatching { player?.release() }
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         if (currentAudioFocusGranted) {
             runCatching { audioManager?.abandonAudioFocus(null) }

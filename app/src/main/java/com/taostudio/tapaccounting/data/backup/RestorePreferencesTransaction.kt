@@ -20,9 +20,14 @@ class RestorePreferencesTransaction(context: Context) {
         ROLLED_BACK
     }
 
-    @Volatile
-    var state: State = State.ACTIVE
-        private set
+    private val boundary = RestoreRollbackBoundary()
+
+    val state: State
+        get() = when (boundary.stage) {
+            RestoreRollbackBoundary.Stage.ACTIVE -> State.ACTIVE
+            RestoreRollbackBoundary.Stage.COMMITTED -> State.COMMITTED
+            RestoreRollbackBoundary.Stage.ROLLED_BACK -> State.ROLLED_BACK
+        }
 
     private var targets: List<PreferenceTarget> = captureTargets(
         context.applicationContext ?: context
@@ -31,9 +36,8 @@ class RestorePreferencesTransaction(context: Context) {
     /** Marks the restored preference values as final and releases the rollback snapshots. */
     @Synchronized
     fun commit() {
-        if (state != State.ACTIVE) return
+        if (!boundary.commit()) return
         targets = emptyList()
-        state = State.COMMITTED
     }
 
     /**
@@ -46,7 +50,6 @@ class RestorePreferencesTransaction(context: Context) {
     @Synchronized
     fun rollback() {
         if (state != State.ACTIVE) return
-
         val failures = mutableListOf<RollbackFailure>()
         targets.forEach { target ->
             try {
@@ -67,7 +70,7 @@ class RestorePreferencesTransaction(context: Context) {
         }
 
         targets = emptyList()
-        state = State.ROLLED_BACK
+        boundary.markRolledBack()
     }
 
     private fun restore(
@@ -123,6 +126,35 @@ class RestorePreferencesTransaction(context: Context) {
                     snapshot = PreferenceFileSnapshot.capture(preferences.all)
                 )
             }
+    }
+}
+
+/**
+ * Android-independent rollback gate.
+ *
+ * The restore bug this guards against: calling `commit()` inside Room's `beforeCommit`
+ * freezes the preference transaction before Room's `END TRANSACTION` succeeds, so a later
+ * failure can no longer roll preferences back. Only [markRolledBack] after a successful
+ * restore closes the gate in the other direction; a failed rollback keeps it active for retry.
+ */
+internal class RestoreRollbackBoundary {
+    enum class Stage { ACTIVE, COMMITTED, ROLLED_BACK }
+
+    @Volatile
+    var stage: Stage = Stage.ACTIVE
+        private set
+
+    /** @return true only for the first call while the boundary is still active. */
+    @Synchronized
+    fun commit(): Boolean {
+        if (stage != Stage.ACTIVE) return false
+        stage = Stage.COMMITTED
+        return true
+    }
+
+    @Synchronized
+    fun markRolledBack() {
+        if (stage == Stage.ACTIVE) stage = Stage.ROLLED_BACK
     }
 }
 

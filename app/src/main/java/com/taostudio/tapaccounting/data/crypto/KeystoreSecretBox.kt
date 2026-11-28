@@ -17,6 +17,16 @@ object KeystoreSecretBox {
     private const val TRANSFORMATION = "AES/GCM/NoPadding"
     private const val TAG_BITS = 128
 
+    sealed class DecryptResult {
+        data class Success(val plaintext: String) : DecryptResult()
+
+        /** No ciphertext was ever stored (or it is literally empty). */
+        object Empty : DecryptResult()
+
+        /** Ciphertext exists but could not be read (key invalidated, corrupted envelope, ...). */
+        data class Failed(val cause: Throwable?) : DecryptResult()
+    }
+
     fun encrypt(alias: String, plaintext: String): String {
         if (plaintext.isEmpty()) return ""
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -25,14 +35,28 @@ object KeystoreSecretBox {
         return SecretEnvelope.pack(cipher.iv, encrypted)
     }
 
-    fun decrypt(alias: String, packed: String): String? {
-        if (packed.isEmpty()) return ""
-        val (iv, ciphertext) = SecretEnvelope.unpack(packed) ?: return null
+    fun decrypt(alias: String, packed: String): String? =
+        when (val result = decryptDetailed(alias, packed)) {
+            is DecryptResult.Success -> result.plaintext
+            DecryptResult.Empty -> ""
+            is DecryptResult.Failed -> null
+        }
+
+    /**
+     * Distinguishes “never stored” from “stored but the Keystore key is gone/invalid”.
+     *
+     * Callers must not treat [Failed] as an empty password: overwriting it would destroy the
+     * only copy of the ciphertext.
+     */
+    fun decryptDetailed(alias: String, packed: String?): DecryptResult {
+        if (packed.isNullOrEmpty()) return DecryptResult.Empty
+        val (iv, ciphertext) = SecretEnvelope.unpack(packed)
+            ?: return DecryptResult.Failed(null)
         return runCatching {
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key(alias), GCMParameterSpec(TAG_BITS, iv))
-            String(cipher.doFinal(ciphertext), Charsets.UTF_8)
-        }.getOrNull()
+            DecryptResult.Success(String(cipher.doFinal(ciphertext), Charsets.UTF_8))
+        }.getOrElse { DecryptResult.Failed(it) }
     }
 
     fun encryptBytes(alias: String, plain: ByteArray): String {

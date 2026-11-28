@@ -122,4 +122,15 @@ class SharedSyncPolicyTest {
             )
         )
     }
+
+    @Test
+    fun `no shared ledger schedules no background sync`() {
+        assertFalse(SharedSyncPolicy.shouldScheduleSync(sharedLedgerCount = 0))
+    }
+
+    @Test
+    fun `any shared ledger keeps background sync enabled`() {
+        assertTrue(SharedSyncPolicy.shouldScheduleSync(sharedLedgerCount = 1))
+        assertTrue(SharedSyncPolicy.shouldScheduleSync(sharedLedgerCount = 3))
+    }
 }

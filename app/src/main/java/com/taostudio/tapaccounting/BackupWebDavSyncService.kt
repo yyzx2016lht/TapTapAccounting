@@ -275,7 +275,15 @@ internal class BackupWebDavSyncService(
         val config = CloudBackupCredentials.loadConfig(appContext)
         activity.findViewById<EditText>(R.id.et_webdav_url).setText(config.url)
         activity.findViewById<EditText>(R.id.et_webdav_user).setText(config.user)
-        activity.findViewById<EditText>(R.id.et_webdav_pass).setText(config.password ?: "")
+        val passField = activity.findViewById<EditText>(R.id.et_webdav_pass)
+        passField.setText(config.password ?: "")
+        passField.setHint(
+            if (CloudBackupCredentials.hasUnreadableEncryptedPassword(appContext)) {
+                R.string.hint_webdav_password_unreadable
+            } else {
+                R.string.hint_webdav_password
+            }
+        )
         activity.findViewById<EditText>(R.id.et_webdav_dir).setText(config.dir)
         activity.findViewById<EditText>(R.id.et_device_name).setText(config.deviceName)
     }
@@ -297,7 +305,16 @@ internal class BackupWebDavSyncService(
                 null
             }
             pass.isBlank() -> {
-                Utils.toast(activity, activity.getString(R.string.input_webdav_password))
+                Utils.toast(
+                    activity,
+                    activity.getString(
+                        if (CloudBackupCredentials.hasUnreadableEncryptedPassword(appContext)) {
+                            R.string.webdav_password_unreadable
+                        } else {
+                            R.string.input_webdav_password
+                        }
+                    )
+                )
                 null
             }
             else -> CloudBackupConfig(

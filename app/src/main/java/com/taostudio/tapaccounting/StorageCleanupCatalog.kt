@@ -117,7 +117,7 @@ object StorageCleanupCatalog {
         val n = name.lowercase(Locale.getDefault())
         return n.startsWith("temp_") ||
             n == "voice_input.wav" ||
-            n == "chat_voice_input.wav" ||
+            n.startsWith("chat_voice_input") ||
             n.startsWith("sense_voice") ||
             n.endsWith(".bak")
     }

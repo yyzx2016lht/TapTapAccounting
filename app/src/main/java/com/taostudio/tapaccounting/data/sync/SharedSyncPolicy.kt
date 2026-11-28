@@ -41,4 +41,10 @@ object SharedSyncPolicy {
 
     fun shouldRetryWorker(failedLedgerCount: Int, pendingUploadCount: Int): Boolean =
         failedLedgerCount > 0 || pendingUploadCount > 0
+
+    /**
+     * 没有共享账本时不应产生任何同步调度：否则每次页面 resume 都会留下
+     * 主任务 + 15 秒安全网两条空跑 Worker，纯耗电。
+     */
+    fun shouldScheduleSync(sharedLedgerCount: Int): Boolean = sharedLedgerCount > 0
 }

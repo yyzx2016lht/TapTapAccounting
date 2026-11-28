@@ -3,25 +3,34 @@ package com.taostudio.tapaccounting.data.sync
 import android.content.Context
 import androidx.work.*
 import com.taostudio.tapaccounting.data.local.AppDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 class SharedSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result = try {
-        val db = AppDatabase.getDatabase(applicationContext)
-        val engine = SharedSyncEngine(applicationContext, db)
-        val requestedFullSync = inputData.getBoolean(KEY_FORCE_FULL, false)
-        var retryFailedPull = false
-        repeat(2) {
-            val run = engine.syncAll(forceFull = requestedFullSync || retryFailedPull)
-            val pendingUploadCount = db.syncQueueDao().countAll()
-            if (!SharedSyncPolicy.shouldRetryWorker(run.failedLedgerCount, pendingUploadCount)) {
+    override suspend fun doWork(): Result {
+        return try {
+            val db = AppDatabase.getDatabase(applicationContext)
+            // 早退：没有共享账本时不留任何同步工作，避免每次调度空跑一整轮。
+            if (!SharedSyncPolicy.shouldScheduleSync(db.sharedLedgerDao().getAll().size)) {
                 return Result.success()
             }
-            retryFailedPull = run.failedLedgerCount > 0
+            val engine = SharedSyncEngine(applicationContext, db)
+            val requestedFullSync = inputData.getBoolean(KEY_FORCE_FULL, false)
+            var retryFailedPull = false
+            repeat(2) {
+                val run = engine.syncAll(forceFull = requestedFullSync || retryFailedPull)
+                val pendingUploadCount = db.syncQueueDao().countAll()
+                if (!SharedSyncPolicy.shouldRetryWorker(run.failedLedgerCount, pendingUploadCount)) {
+                    return Result.success()
+                }
+                retryFailedPull = run.failedLedgerCount > 0
+            }
+            Result.retry()
+        } catch (_: Exception) {
+            Result.retry()
         }
-        Result.retry()
-    } catch (_: Exception) {
-        Result.retry()
     }
 
     companion object {
@@ -54,6 +63,24 @@ object SharedSyncScheduler {
             ExistingWorkPolicy.REPLACE,
             request(initialDelaySeconds = SAFETY_NET_DELAY_SECONDS)
         )
+    }
+
+    /**
+     * 页面级入口专用：只有确实存在共享账本时才入队。
+     *
+     * 无共享账本时 OpenCode/P1 实测会在一次会话里被反复调度 12 次空 Worker，
+     * 每次还额外挂一条 15 秒安全网任务，纯属后台耗电。
+     */
+    fun enqueueIfHasSharedLedgers(context: Context) {
+        val appContext = context.applicationContext ?: context
+        CoroutineScope(Dispatchers.IO).launch {
+            val ledgerCount = runCatching {
+                AppDatabase.getDatabase(appContext).sharedLedgerDao().getAll().size
+            }.getOrDefault(0)
+            if (SharedSyncPolicy.shouldScheduleSync(ledgerCount)) {
+                enqueueNow(appContext)
+            }
+        }
     }
 
     /** Coalesced user-visible refresh; the global gate still serializes it with uploads. */

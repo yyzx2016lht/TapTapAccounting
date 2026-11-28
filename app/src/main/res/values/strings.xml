@@ -497,6 +497,7 @@
     <string name="hint_webdav_url">WebDAV 地址</string>
     <string name="hint_webdav_account">WebDAV 账号</string>
     <string name="hint_webdav_password">WebDAV 应用密码</string>
+    <string name="hint_webdav_password_unreadable">系统密钥已变更，请重新输入应用密码</string>
     <string name="hint_webdav_subdir">云端子目录（如 TapTapAccounting）</string>
     <string name="hint_device_name">设备名称（用于区分多设备）</string>
     <string name="save_settings">保存设置</string>
@@ -1693,6 +1694,7 @@
     <string name="input_webdav_url">请填写 WebDAV 地址</string>
     <string name="input_webdav_account">请填写 WebDAV 账号</string>
     <string name="input_webdav_password">请填写 WebDAV 应用密码</string>
+    <string name="webdav_password_unreadable">系统密钥已变更，原密码无法读取，请重新输入 WebDAV 应用密码</string>
     <string name="uploaded_fmt">已上传到云端：%1$s</string>
     <string name="upload_failed">云端上传失败，请检查网络后重试</string>
     <string name="cloud_upload_failed_fmt">云端上传失败：%1$s</string>

@@ -471,7 +471,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         sharedInviteJoinController.checkClipboard()
-        com.taostudio.tapaccounting.data.sync.SharedSyncScheduler.enqueueNow(this)
+        com.taostudio.tapaccounting.data.sync.SharedSyncScheduler.enqueueIfHasSharedLedgers(applicationContext)
         RecentTasksHelper.ensureTaskVisible(this)
         refreshBottomNavigationTabs()
         swipeContainer.post {

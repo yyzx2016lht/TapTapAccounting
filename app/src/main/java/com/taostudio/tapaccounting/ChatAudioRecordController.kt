@@ -4,6 +4,10 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import com.google.android.material.button.MaterialButton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -35,7 +39,7 @@ class ChatAudioRecordController(
     @android.annotation.SuppressLint("MissingPermission")
     fun startVoiceRecording(): Boolean {
         if (isRecording()) return true
-        val tempFile = File(context.cacheDir, "chat_voice_input.wav")
+        val tempFile = File(context.cacheDir, "chat_voice_input_${System.currentTimeMillis()}.wav")
         val record = AudioRecord(
             MediaRecorder.AudioSource.MIC,
             sampleRate,
@@ -58,7 +62,7 @@ class ChatAudioRecordController(
             onVoiceHoldRecording(true)
             startRecordingButtonPulse()
             showVoiceRecordOverlay(false)
-            setRecordingThread(Thread { writeAudioDataToFile(tempFile) })
+            setRecordingThread(Thread { writeAudioDataToFile(tempFile, record) })
             getRecordingThread()?.start()
             true
         } catch (_: Exception) {
@@ -81,24 +85,29 @@ class ChatAudioRecordController(
         stopRecordingButtonPulse()
         onVoiceHoldRecording(false)
         hideVoiceRecordOverlay()
-        try {
-            getAudioRecord()?.stop()
-        } catch (_: Exception) {
-        }
-        try {
-            getAudioRecord()?.release()
-        } catch (_: Exception) {
-        }
+        // 主线程只做状态切换；stop()/release()/join(1200) 全部移到 IO 再回调。
+        val record = getAudioRecord()
+        val thread = getRecordingThread()
+        val audioFile = getAudioFile()
         setAudioRecord(null)
-        try {
-            getRecordingThread()?.join(1200)
-        } catch (_: Exception) {
-        }
         setRecordingThread(null)
         val durationMs = (System.currentTimeMillis() - getRecordingStartAt()).coerceAtLeast(400L)
         val durationSec = kotlin.math.ceil(durationMs / 1000.0).toInt().coerceAtLeast(1)
-        val readyFile = getAudioFile()?.takeIf { it.exists() && it.length() > 44L }
-        onFileReady(readyFile, durationSec)
+
+        // 用独立 IO 作用域释放麦克风硬件，避免 Activity 销毁取消 lifecycleScope 时泄漏 AudioRecord。
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { record?.stop() }
+            runCatching { thread?.join(1200) }
+            if (thread?.isAlive == true) runCatching { thread.interrupt() }
+            runCatching { record?.release() }
+            // join 返回后写入线程已补完 WAV 头，此处再判文件有效性。
+            val readyFile = audioFile?.takeIf { it.exists() && it.length() > 44L }
+            withContext(Dispatchers.Main) {
+                if (!context.isFinishing && !context.isDestroyed) {
+                    onFileReady(readyFile, durationSec)
+                }
+            }
+        }
     }
 
     fun copyVoiceFileToStorage(tempFile: File): File {
@@ -110,14 +119,15 @@ class ChatAudioRecordController(
         return dest
     }
 
-    private fun writeAudioDataToFile(file: File) {
+    private fun writeAudioDataToFile(file: File, record: AudioRecord) {
         val data = ByteArray(audioBufferSizeProvider())
         try {
             FileOutputStream(file).use { os ->
                 os.write(ByteArray(44), 0, 44)
                 var totalAudioLen = 0L
-                while (isRecording()) {
-                    val read = getAudioRecord()?.read(data, 0, data.size) ?: AudioRecord.ERROR_INVALID_OPERATION
+                // 绑定本条录音自己的 AudioRecord，避免停录收尾期间开始新录音时读错对象。
+                while (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                    val read = record.read(data, 0, data.size)
                     when {
                         read > 0 -> {
                             os.write(data, 0, read)

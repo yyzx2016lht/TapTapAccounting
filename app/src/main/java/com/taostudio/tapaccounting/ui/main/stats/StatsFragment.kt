@@ -216,7 +216,7 @@ class StatsFragment : Fragment() {
         }
         syncHostSelectionIfNeeded("onResume")
         refreshFeatureEntryStatus()
-        if (!isHidden) SharedSyncScheduler.enqueueNow(requireContext())
+        if (!isHidden) SharedSyncScheduler.enqueueIfHasSharedLedgers(requireContext().applicationContext)
         val state = viewModel.uiState.value
         updateUI(state)
         playEnterAnimationIfNeeded()
@@ -250,7 +250,7 @@ class StatsFragment : Fragment() {
             // Fragment 从隐藏变为可见（即切换到统计 Tab）
             syncHostSelectionIfNeeded("onHiddenChanged:show")
             refreshFeatureEntryStatus()
-            SharedSyncScheduler.enqueueNow(requireContext())
+            SharedSyncScheduler.enqueueIfHasSharedLedgers(requireContext().applicationContext)
             startJankMonitor("onHiddenChanged:show")
         } else {
             stopJankMonitor("onHiddenChanged:hidden")

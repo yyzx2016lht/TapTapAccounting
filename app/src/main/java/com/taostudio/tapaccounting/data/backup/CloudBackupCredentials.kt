@@ -48,13 +48,46 @@ object CloudBackupCredentials {
     fun savePassword(context: Context, password: String) {
         val editor = prefs(context).edit()
         if (password.isEmpty()) {
-            editor.remove(KEY_PASS_ENC).remove(LEGACY_KEY_PASS).apply()
+            // 空输入不能当作“删除密码”：若旧密文只是 Keystore 解密失效，
+            // 删掉就永久丢失（用户界面上只是回显为空）。此时仅清理遗留明文。
+            when (blankPasswordSaveAction(hasUnreadableEncryptedPassword(context))) {
+                BlankPasswordSaveAction.REMOVE_ALL ->
+                    editor.remove(KEY_PASS_ENC).remove(LEGACY_KEY_PASS).apply()
+
+                BlankPasswordSaveAction.PRESERVE_ENCRYPTED ->
+                    editor.remove(LEGACY_KEY_PASS).apply()
+            }
             return
         }
         editor
             .putString(KEY_PASS_ENC, KeystoreSecretBox.encrypt(ALIAS, password))
             .remove(LEGACY_KEY_PASS)
             .apply()
+    }
+
+    internal enum class BlankPasswordSaveAction { REMOVE_ALL, PRESERVE_ENCRYPTED }
+
+    internal fun blankPasswordSaveAction(hasUnreadableEncryptedPassword: Boolean): BlankPasswordSaveAction =
+        if (hasUnreadableEncryptedPassword) {
+            BlankPasswordSaveAction.PRESERVE_ENCRYPTED
+        } else {
+            BlankPasswordSaveAction.REMOVE_ALL
+        }
+
+    /**
+     * True when ciphertext is stored but the current Keystore key cannot read it
+     * (key invalidated by lock-screen/credential change, or a corrupted envelope).
+     * Callers should ask the user to re-enter the password instead of showing “empty”.
+     */
+    fun hasUnreadableEncryptedPassword(context: Context): Boolean {
+        val encrypted = prefs(context).getString(KEY_PASS_ENC, null)
+        if (!SecretEnvelope.isEncrypted(encrypted)) return false
+        return KeystoreSecretBox.decryptDetailed(ALIAS, encrypted) is KeystoreSecretBox.DecryptResult.Failed
+    }
+
+    /** Explicit “forget password” action; the only path that removes the ciphertext on purpose. */
+    fun clearPassword(context: Context) {
+        prefs(context).edit().remove(KEY_PASS_ENC).remove(LEGACY_KEY_PASS).apply()
     }
 
     fun loadPassword(context: Context): String? {

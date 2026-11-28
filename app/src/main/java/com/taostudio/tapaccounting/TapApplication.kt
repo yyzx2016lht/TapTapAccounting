@@ -17,6 +17,7 @@ import com.taostudio.tapaccounting.ui.main.SharedYearMonthSession
 import com.taostudio.tapaccounting.data.backup.BackupInitHelper
 import com.taostudio.tapaccounting.data.backup.BackupCacheCleaner
 import com.taostudio.tapaccounting.data.sync.SharedSyncScheduler
+import com.taostudio.tapaccounting.data.sync.SharedSyncPolicy
 import com.taostudio.tapaccounting.data.sync.SharedMutationHooks
 import com.taostudio.tapaccounting.capture.notify.CaptureNotificationSync
 import com.taostudio.tapaccounting.capture.notify.CaptureNotifier
@@ -92,7 +93,9 @@ class TapApplication : Application() {
                     }
                 }
                 SharedMutationHooks.repairMovedSharedBills(database)
-                SharedSyncScheduler.enqueueNow(this@TapApplication)
+                if (SharedSyncPolicy.shouldScheduleSync(database.sharedLedgerDao().getAll().size)) {
+                    SharedSyncScheduler.enqueueNow(this@TapApplication)
+                }
                 InvestmentInterestService.settleDueInterest(database)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

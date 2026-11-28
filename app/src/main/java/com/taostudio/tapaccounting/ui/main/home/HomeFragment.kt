@@ -723,7 +723,8 @@ class HomeFragment : Fragment() {
         observeBillTableChanges()
         refreshBookAccounts(reloadTransactions = false)
         refreshSharedUi()
-        SharedSyncScheduler.enqueueNow(requireContext())
+        // 无共享账本时不调度，避免每次进入首页都留下两条空跑 Worker。
+        SharedSyncScheduler.enqueueIfHasSharedLedgers(requireContext().applicationContext)
         skipNextResume = true  // onViewCreated 已触发加载，紧随其后的 onResume 无需重复
         
         // 立刻关闭 loading 圈，显示上次缓存的静态数据，后台无声更新

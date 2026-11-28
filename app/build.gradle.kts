@@ -24,6 +24,17 @@ val captureIngestToken = System.getenv("CAPTURE_INGEST_TOKEN")
     ?: (project.findProperty("CAPTURE_INGEST_TOKEN") as? String)?.takeIf { it.isNotBlank() }
     ?: "dev-token"
 
+// 版本号唯一来源：根目录 version.properties（用 tools/bump-version.ps1 递增）。
+val versionProps = Properties().apply {
+    val f = rootProject.file("version.properties")
+    if (f.exists()) load(FileInputStream(f))
+}
+val appVersionMajor = (versionProps["VERSION_MAJOR"] as? String)?.trim()?.toIntOrNull() ?: 2
+val appVersionMinor = (versionProps["VERSION_MINOR"] as? String)?.trim()?.toIntOrNull() ?: 0
+val appVersionPatch = (versionProps["VERSION_PATCH"] as? String)?.trim()?.toIntOrNull() ?: 0
+val appVersionCode = appVersionMajor * 10000 + appVersionMinor * 100 + appVersionPatch
+val appVersionName = "$appVersionMajor.$appVersionMinor.$appVersionPatch"
+
 android {
     namespace = "com.taostudio.tapaccounting"
     compileSdk = 34
@@ -32,8 +43,8 @@ android {
         applicationId = "com.taostudio.tapaccounting"
         minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.2"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

@@ -26,6 +26,14 @@ object InviteCodec {
     /** Compact binary invite. Base64url only acts as a copy-safe transport encoding. */
     const val PREFIX = "FAJ2:"
     const val LEGACY_PREFIX = "FlipAccounting-Join:"
+    const val BUNDLE_PREFIX = "FAJ3:"
+    private const val BUNDLE_VERSION: Byte = 3
+    private const val BUNDLE_FLAG_PIN: Byte = 0x01
+    private const val BUNDLE_SALT_BYTES = 16
+    private const val BUNDLE_NONCE_BYTES = 12
+    private const val BUNDLE_PBKDF2_ITERATIONS = 100_000
+    private const val MAX_BUNDLE_BYTES = 32 * 1024
+    private val BUNDLE_DOMAIN_KEY = "FlipAccounting-FAJ3-v1".toByteArray(Charsets.UTF_8)
     private const val JIANGUOYUN_URL = "https://dav.jianguoyun.com/dav/"
     private const val FLAG_DEFAULT_JIANGUOYUN_URL = 1
     private const val MAX_ENCODED_LENGTH = 8_192
@@ -122,4 +130,244 @@ object InviteCodec {
         require(size <= available())
         return String(ByteArray(size).also(::readFully), Charsets.UTF_8)
     }
-}
+
+    // ---------- FAJ3 一键零配置邀请（含密码与账本密钥，可选 PIN） ----------
+
+    data class SharedInviteBundle(
+        val invite: SharedInvite,
+        val webdavPassword: String,
+        val ledgerKey: ByteArray? = null
+    ) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is SharedInviteBundle) return false
+            return invite == other.invite &&
+                webdavPassword == other.webdavPassword &&
+                ((ledgerKey == null && other.ledgerKey == null) ||
+                    (ledgerKey != null && other.ledgerKey != null && ledgerKey.contentEquals(other.ledgerKey)))
+        }
+
+        override fun hashCode(): Int {
+            var result = invite.hashCode()
+            result = 31 * result + webdavPassword.hashCode()
+            result = 31 * result + (ledgerKey?.let { java.util.Arrays.hashCode(it) } ?: 0)
+            return result
+        }
+    }
+
+    data class SharedInvitePreview(
+        val ledgerId: String,
+        val ledgerName: String,
+        val webdavHost: String,
+        val memberName: String,
+        val joinOrder: Int,
+        val requiresPin: Boolean
+    )
+
+    fun isBundle(text: String): Boolean = text.trim().startsWith(BUNDLE_PREFIX)
+
+    fun peekBundle(text: String): SharedInvitePreview? = runCatching {
+        val raw = text.trim().removePrefix(BUNDLE_PREFIX)
+        require(raw.isNotBlank())
+        val bytes = Base64.getUrlDecoder().decode(raw)
+        require(bytes.size <= MAX_BUNDLE_BYTES)
+        DataInputStream(ByteArrayInputStream(bytes)).use { input ->
+            val version = input.readByte()
+            require(version == BUNDLE_VERSION)
+            val flags = input.readByte()
+            val requiresPin = (flags.toInt() and BUNDLE_FLAG_PIN.toInt()) != 0
+            val ledgerId = input.readUuid()
+            val joinOrder = input.readUnsignedByte()
+            val ledgerName = input.readString()
+            val webdavHost = input.readString()
+            val memberName = input.readString()
+            val salt = ByteArray(BUNDLE_SALT_BYTES).also(input::readFully)
+            val nonce = ByteArray(BUNDLE_NONCE_BYTES).also(input::readFully)
+            require(salt.size == BUNDLE_SALT_BYTES && nonce.size == BUNDLE_NONCE_BYTES)
+            require(input.available() > 0)
+            SharedInvitePreview(ledgerId, ledgerName, webdavHost, memberName, joinOrder, requiresPin)
+        }
+    }.getOrNull()
+
+    fun encodeBundle(bundle: SharedInviteBundle, pin: String? = null, random: java.security.SecureRandom = java.security.SecureRandom()): String {
+        require(isValid(bundle.invite)) { "邀请信息无效" }
+        require(bundle.webdavPassword.isNotBlank() && bundle.webdavPassword.length <= 4096) { "应用密码无效" }
+        bundle.ledgerKey?.let { require(it.size == SharedLedgerCrypto.KEY_BYTES) { "账本密钥长度无效" } }
+        val requiresPin = !pin.isNullOrBlank()
+        if (requiresPin) require(Regex("^\\d{4,8}$").matches(pin!!.trim())) { "口令码必须是 4~8 位数字" }
+        val salt = ByteArray(BUNDLE_SALT_BYTES).also(random::nextBytes)
+        val nonce = ByteArray(BUNDLE_NONCE_BYTES).also(random::nextBytes)
+        val key = deriveBundleKey(pin?.trim(), salt, requiresPin)
+        // 明文预览头（同时作为 AAD）
+        val header = ByteArrayOutputStream().also { buffer ->
+            DataOutputStream(buffer).use { out ->
+                out.writeByte(BUNDLE_VERSION.toInt())
+                out.writeByte(if (requiresPin) BUNDLE_FLAG_PIN.toInt() else 0)
+                out.writeUuid(bundle.invite.ledgerId)
+                out.writeByte(bundle.invite.joinOrder)
+                out.writeString(bundle.invite.ledgerName)
+                out.writeString(hostOf(bundle.invite.webdavUrl))
+                out.writeString(bundle.invite.memberName)
+                out.write(salt)
+                out.write(nonce)
+            }
+        }.toByteArray()
+        val body = ByteArrayOutputStream().also { buffer ->
+            DataOutputStream(buffer).use { out ->
+                out.writeString(bundle.invite.webdavUrl)
+                out.writeString(bundle.invite.webdavUser)
+                out.writeString(bundle.invite.remotePath)
+                out.writeUuid(bundle.invite.memberId)
+                out.writeString(bundle.webdavPassword)
+                val ledgerKey = bundle.ledgerKey
+                out.writeByte(if (ledgerKey != null) 1 else 0)
+                if (ledgerKey != null) out.write(ledgerKey)
+            }
+        }.toByteArray()
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            javax.crypto.Cipher.ENCRYPT_MODE,
+            javax.crypto.spec.SecretKeySpec(key, "AES"),
+            javax.crypto.spec.GCMParameterSpec(128, nonce)
+        )
+        cipher.updateAAD(header)
+        val encrypted = cipher.doFinal(body)
+        return BUNDLE_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(header + encrypted)
+    }
+
+    fun decodeBundle(text: String, pin: String? = null): SharedInviteBundle? = runCatching {
+        val raw = text.trim().removePrefix(BUNDLE_PREFIX)
+        val bytes = Base64.getUrlDecoder().decode(raw)
+        require(bytes.size <= MAX_BUNDLE_BYTES)
+        // 先解析头部长度：按顺序读取以确定 header 长度
+        val headerEnd = measureBundleHeader(bytes) ?: return null
+        val header = bytes.copyOfRange(0, headerEnd)
+        val encrypted = bytes.copyOfRange(headerEnd, bytes.size)
+        var headerInfo: Triple<String, Int, Boolean>? = null
+        var salt = ByteArray(0)
+        var nonce = ByteArray(0)
+        DataInputStream(ByteArrayInputStream(header)).use { input ->
+            require(input.readByte() == BUNDLE_VERSION)
+            val flags = input.readByte()
+            val requiresPin = (flags.toInt() and BUNDLE_FLAG_PIN.toInt()) != 0
+            val ledgerId = input.readUuid()
+            val joinOrder = input.readUnsignedByte()
+            val ledgerName = input.readString()
+            val webdavHost = input.readString()
+            val memberName = input.readString()
+            salt = ByteArray(BUNDLE_SALT_BYTES).also(input::readFully)
+            nonce = ByteArray(BUNDLE_NONCE_BYTES).also(input::readFully)
+            require(input.available() == 0)
+            headerInfo = Triple(ledgerId, joinOrder, requiresPin)
+        }
+        val (ledgerId, joinOrder, requiresPin) = headerInfo ?: return null
+        // 密钥派生
+        val effectivePin = if (requiresPin) {
+            val p = pin?.trim()
+            if (p.isNullOrEmpty()) return null
+            if (!Regex("^\\d{4,8}$").matches(p)) return null
+            p
+        } else null
+        // 无 PIN 包：传入了 PIN 也允许（忽略），有 PIN 包：必须正确
+        val key = deriveBundleKey(effectivePin, salt, requiresPin)
+        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(
+            javax.crypto.Cipher.DECRYPT_MODE,
+            javax.crypto.spec.SecretKeySpec(key, "AES"),
+            javax.crypto.spec.GCMParameterSpec(128, nonce)
+        )
+        cipher.updateAAD(header)
+        val body = try {
+            cipher.doFinal(encrypted)
+        } catch (e: Exception) {
+            return null
+        }
+        DataInputStream(ByteArrayInputStream(body)).use { input ->
+            val webdavUrl = input.readString()
+            val webdavUser = input.readString()
+            val remotePath = input.readString()
+            val memberId = input.readUuid()
+            val webdavPassword = input.readString()
+            val hasKey = input.readUnsignedByte()
+            require(hasKey == 0 || hasKey == 1)
+            val ledgerKey = if (hasKey == 1) {
+                val k = ByteArray(SharedLedgerCrypto.KEY_BYTES).also(input::readFully)
+                k
+            } else null
+            require(input.available() == 0)
+            // 重新读 header 中的预览字段
+            DataInputStream(ByteArrayInputStream(header)).use { h ->
+                h.readByte(); h.readByte(); h.readUuid(); h.readUnsignedByte()
+                val ledgerName = h.readString()
+                h.readString()
+                val memberName = h.readString()
+                val invite = SharedInvite(
+                    ledgerId = ledgerId,
+                    ledgerName = ledgerName,
+                    webdavUrl = webdavUrl,
+                    webdavUser = webdavUser,
+                    remotePath = remotePath,
+                    memberId = memberId,
+                    memberName = memberName,
+                    joinOrder = joinOrder
+                )
+                if (!isValid(invite) || webdavPassword.isBlank()) return null
+                SharedInviteBundle(invite, webdavPassword, ledgerKey)
+            }
+        }
+    }.getOrNull()
+
+    private fun measureBundleHeader(bytes: ByteArray): Int? = runCatching {
+        DataInputStream(ByteArrayInputStream(bytes)).use { input ->
+            val startAvailable = input.available()
+            input.readByte()
+            input.readByte()
+            input.readUuid()
+            input.readUnsignedByte()
+            input.readString()
+            input.readString()
+            input.readString()
+            ByteArray(BUNDLE_SALT_BYTES).also(input::readFully)
+            ByteArray(BUNDLE_NONCE_BYTES).also(input::readFully)
+            startAvailable - input.available()
+        }
+    }.getOrNull()
+
+    private fun deriveBundleKey(pin: String?, salt: ByteArray, requiresPin: Boolean): ByteArray {
+        return if (requiresPin) {
+            pbkdf2HmacSha256(pin!!.toByteArray(Charsets.UTF_8), salt, BUNDLE_PBKDF2_ITERATIONS)
+        } else {
+            val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+            mac.init(javax.crypto.spec.SecretKeySpec(BUNDLE_DOMAIN_KEY, "HmacSHA256"))
+            mac.update(salt)
+            val out = mac.doFinal("ledger-key-v1".toByteArray(Charsets.UTF_8))
+            require(out.size == 32) { "密钥派生失败" }
+            out
+        }
+    }
+
+    private fun pbkdf2HmacSha256(password: ByteArray, salt: ByteArray, iterations: Int): ByteArray {
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(javax.crypto.spec.SecretKeySpec(password, "HmacSHA256"))
+        val block = salt.copyOf(salt.size + 4).apply { this[size - 1] = 1 }
+        var u = mac.doFinal(block)
+        val result = u.copyOf()
+        var prev = u
+        val tmp = ByteArray(mac.macLength)
+        for (round in 1 until iterations) {
+            mac.update(prev)
+            mac.doFinal(tmp, 0)
+            for (i in result.indices) result[i] = (result[i].toInt() xor tmp[i].toInt()).toByte()
+            val swap = prev
+            prev = tmp.copyOf()
+            tmp.fill(0)
+            swap.fill(0)
+        }
+        return result
+    }
+
+    private fun hostOf(url: String): String = runCatching {
+        val uri = java.net.URI(url.trim())
+        uri.host?.takeIf { it.isNotBlank() } ?: url.trim()
+    }.getOrDefault(url.trim())
+    }

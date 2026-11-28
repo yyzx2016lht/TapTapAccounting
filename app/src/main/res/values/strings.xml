@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">敲敲记账·重构</string>
+    <string name="app_name">敲敲记账</string>
 
     <!-- 无障碍服务描述 -->
     <string name="accessibility_service_description">敲敲记账助手需要无障碍权限来实现截屏记账功能和后台保活</string>
@@ -402,16 +402,20 @@
     <string name="backup_password_setup_message">设置一次后，本机手动和自动备份不再询问。换机或重装恢复时需要输入；密码遗失将无法恢复加密备份。</string>
     <string name="backup_save_as_password_title">设置本次另存为密码</string>
     <string name="backup_save_as_password_message">本次密码只用于这个另存为文件，不会替换默认备份密码。恢复该文件时需要输入。</string>
-    <string name="backup_password_input_hint">输入 8 至 12 位数字</string>
+    <string name="backup_password_input_hint">输入 8 至 32 位数字、字母或符号（不能含空格）</string>
     <string name="backup_password_confirm_hint">再次输入备份密码</string>
-    <string name="backup_password_invalid">请输入 8 至 12 位数字</string>
+    <string name="backup_password_invalid">备份密码必须是 8 至 32 位数字、字母或符号（不能含空格）</string>
     <string name="backup_password_mismatch">两次输入的备份密码不一致</string>
     <string name="backup_password_saved">已记住默认备份密钥</string>
     <string name="backup_password_configured_desc">备份已启用整包加密；凭据会安全保存。本机备份无需再次输入密码。</string>
-    <string name="backup_password_unconfigured_desc">首次备份时设置 8 至 12 位备份密码；之后本机一键备份，换机恢复时再输入。</string>
+    <string name="backup_password_unconfigured_desc">首次备份时设置 8 至 32 位数字、字母或符号作为备份密码；之后本机一键备份，换机恢复时再输入。</string>
     <string name="backup_password_restore_title">输入备份密码</string>
     <string name="backup_password_restore_message">该备份包含加密的账本与敏感配置。若本机尚无默认备份密码，验证成功后会记住其派生密钥。</string>
     <string name="backup_password_wrong">备份密码错误，请重试</string>
+    <string name="backup_password_reset_title">修改 / 重置备份密码</string>
+    <string name="backup_password_reset_message">设置新密码后，将用于后续新生成的本地和云端备份；此前生成的旧备份仍需使用当时的密码恢复。</string>
+    <string name="backup_password_manage_reset">修改 / 重置备份密码</string>
+    <string name="backup_password_manage_setup">立即设置备份密码</string>
     <string name="private_backup_browser_title">本地备份</string>
     <string name="private_backup_browser_empty">备份目录中还没有备份。可以选择一个“另存为”备份进行恢复。</string>
     <string name="private_backup_entry_fmt">%1$s\n%2$s · %3$d KB</string>
@@ -486,6 +490,8 @@
     <string name="backup_mode">备份模式</string>
     <string name="auto_cloud_sync">自动云端同步</string>
     <string name="need_webdav_first">需先配置下方 WebDAV</string>
+    <string name="auto_cloud_wifi_only_title">仅在 Wi-Fi 下自动上传</string>
+    <string name="auto_cloud_wifi_only_desc">关闭后将允许使用移动数据自动同步到云端</string>
     <string name="not_backed_up_yet">尚未自动备份</string>
     <string name="cloud_backup_settings">云端备份设置</string>
     <string name="hint_webdav_url">WebDAV 地址</string>
@@ -1689,11 +1695,24 @@
     <string name="input_webdav_password">请填写 WebDAV 应用密码</string>
     <string name="uploaded_fmt">已上传到云端：%1$s</string>
     <string name="upload_failed">云端上传失败，请检查网络后重试</string>
+    <string name="cloud_upload_failed_fmt">云端上传失败：%1$s</string>
+    <string name="cloud_test_failed_fmt">连接失败：%1$s</string>
+    <string name="cloud_list_failed_fmt">云端读取失败：%1$s</string>
+    <string name="cloud_download_failed_fmt">云端下载失败：%1$s</string>
     <string name="downloaded_fmt">已下载：%1$s</string>
     <string name="choose_cloud_backup">选择云端备份</string>
     <string name="cloud_no_backup">云端暂无可恢复的备份</string>
     <string name="cloud_legacy_root">旧版备份</string>
     <string name="download_failed">云端下载失败，请检查网络后重试</string>
+    <string name="choose_cloud_preset">快捷填入云服务预设</string>
+    <string name="cloud_preset_title">选择云服务预设</string>
+    <string name="cloud_action_download_restore">下载并恢复</string>
+    <string name="cloud_action_delete">删除此云端备份</string>
+    <string name="cloud_entry_options_title">选择操作</string>
+    <string name="cloud_delete_confirm_title">删除云端备份</string>
+    <string name="cloud_delete_confirm_message_fmt">确定删除云端备份「%1$s」吗？删除后无法恢复。</string>
+    <string name="cloud_deleted">已删除云端备份</string>
+    <string name="cloud_delete_failed_fmt">删除云端备份失败：%1$s</string>
     <string name="csv_tools_title">CSV 工具</string>
     <string name="backup_encryption_title">备份加密方式</string>
     <string name="backup_encryption_message">检测到将备份 AI 服务配置（含 API Key），请选择本次加密方式。</string>

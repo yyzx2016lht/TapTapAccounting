@@ -1,6 +1,8 @@
 package com.taostudio.tapaccounting.data.backup
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Log
 import androidx.work.*
 import com.taostudio.tapaccounting.*
@@ -29,12 +31,12 @@ class AutoBackupWorker(
         private const val KEY_LAST_AUTO_BACKUP_RESULT = "last_auto_backup_result"
         private const val KEY_LAST_LOCAL_BACKUP_SUCCESS = "last_local_backup_success_v2"
         private const val KEY_LAST_CLOUD_BACKUP_SUCCESS = "last_cloud_backup_success_v2"
-
-        private const val CLOUD_PREFS = "tap_cloud_backup_prefs"
-        private const val KEY_WEBDAV_URL = "webdav_url"
-        private const val KEY_WEBDAV_USER = "webdav_user"
-        private const val KEY_WEBDAV_DIR = "webdav_dir"
-        private const val KEY_DEVICE_NAME = "webdav_device_name"
+        private const val KEY_AUTO_BACKUP_CLOUD_WIFI_ONLY = "auto_backup_cloud_wifi_only"
+        private const val KEY_LAST_LOCAL_CONTENT_HASH = "last_local_content_hash_v1"
+        private const val KEY_LAST_CLOUD_CONTENT_HASH = "last_cloud_content_hash_v1"
+        private const val KEY_CLOUD_BACKUP_PENDING = "cloud_backup_pending_v1"
+        private const val KEY_IS_CLOUD_CATCHUP = "is_cloud_catchup"
+        internal const val UNIQUE_CLOUD_CATCHUP_NAME = "auto_backup_cloud_catchup"
 
         fun schedule(ctx: Context) {
             val sp = ctx.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE)
@@ -92,20 +94,74 @@ class AutoBackupWorker(
             ctx.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE)
                 .getString(KEY_LAST_AUTO_BACKUP_RESULT, "") ?: ""
 
+        fun isCloudWifiOnly(ctx: Context): Boolean =
+            ctx.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_AUTO_BACKUP_CLOUD_WIFI_ONLY, true)
+
         fun saveSettings(
             ctx: Context,
             enabled: Boolean,
             intervalHours: Int,
             cloudEnabled: Boolean,
-            mode: String
+            mode: String,
+            cloudWifiOnly: Boolean = isCloudWifiOnly(ctx)
         ) {
             ctx.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE).edit()
                 .putBoolean(KEY_AUTO_BACKUP_ENABLED, enabled)
                 .putInt(KEY_AUTO_BACKUP_INTERVAL_HOURS, intervalHours.coerceIn(1, 72))
                 .putBoolean(KEY_AUTO_BACKUP_CLOUD_ENABLED, cloudEnabled)
                 .putString(KEY_AUTO_BACKUP_MODE, mode)
+                .putBoolean(KEY_AUTO_BACKUP_CLOUD_WIFI_ONLY, cloudWifiOnly)
                 .apply()
+            if (!enabled || !cloudEnabled) {
+                WorkManager.getInstance(ctx).cancelUniqueWork(UNIQUE_CLOUD_CATCHUP_NAME)
+                ctx.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean(KEY_CLOUD_BACKUP_PENDING, false)
+                    .apply()
+            }
             schedule(ctx)
+        }
+
+        fun scheduleCloudCatchUp(ctx: Context, wifiOnly: Boolean) {
+            val constraints = Constraints.Builder()
+                .setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+                .setRequiresBatteryNotLow(true)
+                .build()
+            val request = OneTimeWorkRequestBuilder<AutoBackupWorker>()
+                .setConstraints(constraints)
+                .setInputData(workDataOf(KEY_IS_CLOUD_CATCHUP to true))
+                .setInitialDelay(5, TimeUnit.MINUTES)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.MINUTES)
+                .build()
+            WorkManager.getInstance(ctx).enqueueUniqueWork(
+                UNIQUE_CLOUD_CATCHUP_NAME,
+                ExistingWorkPolicy.KEEP,
+                request
+            )
+            Log.d(TAG, "Cloud catch-up scheduled, wifiOnly=$wifiOnly")
+        }
+
+        internal fun isUnmeteredWifiConnected(ctx: Context): Boolean {
+            return try {
+                val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                    ?: return false
+                val network = cm.activeNetwork ?: return false
+                val caps = cm.getNetworkCapabilities(network) ?: return false
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        internal fun hasExistingLocalBackup(ctx: Context): Boolean {
+            return try {
+                if (!BackupDefaultDirHelper.hasStoragePermission(ctx)) return false
+                val dir = BackupDefaultDirHelper.getDefaultBackupDir(ctx)
+                dir.listFiles()?.any { it.isFile && it.name.endsWith(".bak", ignoreCase = true) } == true
+            } catch (_: Exception) {
+                false
+            }
         }
 
         private fun buildLiteOptions(): BackupOptions = BackupOptions(
@@ -131,16 +187,15 @@ class AutoBackupWorker(
         )
 
         private fun readCloudConfig(ctx: Context): CloudBackupConfig? {
-            val sp = ctx.getSharedPreferences(CLOUD_PREFS, Context.MODE_PRIVATE)
-            val url = sp.getString(KEY_WEBDAV_URL, "")?.trim().orEmpty()
-            val user = sp.getString(KEY_WEBDAV_USER, "")?.trim().orEmpty()
-            val pass = CloudBackupCredentials.loadPassword(ctx).orEmpty()
-            val dir = sp.getString(KEY_WEBDAV_DIR, "TapAccount")?.trim()?.ifBlank { "TapAccount" } ?: "TapAccount"
-            val device = sp.getString(KEY_DEVICE_NAME, "")?.trim()?.ifBlank { android.os.Build.MODEL ?: "device" } ?: (android.os.Build.MODEL ?: "device")
-            if (url.isBlank() || user.isBlank() || pass.isBlank()) return null
+            val cloud = CloudBackupCredentials.loadConfig(ctx)
+            val password = cloud.password
+            if (cloud.url.isBlank() || cloud.user.isBlank() || password.isNullOrBlank()) return null
             return CloudBackupConfig(
-                baseUrl = url, username = user, password = pass,
-                remoteDir = dir, deviceName = device
+                baseUrl = cloud.url,
+                username = cloud.user,
+                password = password,
+                remoteDir = cloud.dir,
+                deviceName = cloud.deviceName
             )
         }
     }
@@ -152,6 +207,7 @@ class AutoBackupWorker(
         val sp = ctx.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE)
         val mode = sp.getString(KEY_AUTO_BACKUP_MODE, "lite") ?: "lite"
         val cloudEnabled = sp.getBoolean(KEY_AUTO_BACKUP_CLOUD_ENABLED, false)
+        val cloudWifiOnly = sp.getBoolean(KEY_AUTO_BACKUP_CLOUD_WIFI_ONLY, true)
 
         val options = if (mode == "full") buildFullOptions() else buildLiteOptions()
 
@@ -163,44 +219,113 @@ class AutoBackupWorker(
                         outputFile = snapshotFile,
                         policy = options.toContentPolicy()
                     )
+                    val contentHash =
+                        AutoBackupFingerprint.computeContentHash(created.manifest.modules, mode)
+                    val lastLocalHash = sp.getString(KEY_LAST_LOCAL_CONTENT_HASH, null)
+                    val lastCloudHash = sp.getString(KEY_LAST_CLOUD_CONTENT_HASH, null)
+                    val cloudPending = sp.getBoolean(KEY_CLOUD_BACKUP_PENDING, false)
+                    val hasLocal = hasExistingLocalBackup(ctx)
+                    val wifiConnected = isUnmeteredWifiConnected(ctx)
+                    val plan = AutoBackupFingerprint.plan(
+                        contentHash = contentHash,
+                        lastLocalHash = lastLocalHash,
+                        lastCloudHash = lastCloudHash,
+                        hasExistingLocalBackup = hasLocal,
+                        cloudEnabled = cloudEnabled,
+                        isWifiConnected = wifiConnected,
+                        cloudWifiOnly = cloudWifiOnly,
+                        cloudPending = cloudPending
+                    )
+                    val now = System.currentTimeMillis()
+
+                    if (plan.skippedUnchanged) {
+                        val result = "数据无变化，无需重复备份"
+                        sp.edit()
+                            .putLong(KEY_LAST_AUTO_BACKUP_TIME, now)
+                            .putString(KEY_LAST_AUTO_BACKUP_RESULT, result)
+                            .apply()
+                        log("Auto backup skipped: unchanged")
+                        return@withContext Result.success()
+                    }
 
                     // Both destinations publish the exact same authenticated encrypted bytes.
-                    val localOk = backupToLocal(ctx, snapshotFile, created.manifest, mode)
+                    var localOk = false
+                    var localMsg: String
+                    if (plan.shouldPublishLocal) {
+                        localOk = backupToLocal(ctx, snapshotFile, created.manifest, mode)
+                        localMsg = if (localOk) "本地备份成功" else "本地备份失败"
+                    } else {
+                        localOk = true
+                        localMsg = "本地已是最新"
+                    }
 
-                    var cloudOk = true
                     var cloudMsg = ""
-                    if (cloudEnabled) {
+                    var cloudAttemptedOk = false
+                    var cloudFailedNeedsRetry = false
+                    val isCloudCatchUp = inputData.getBoolean(KEY_IS_CLOUD_CATCHUP, false)
+                    if (!cloudEnabled) {
+                        cloudMsg = ""
+                    } else if (plan.shouldMarkCloudPending) {
+                        sp.edit().putBoolean(KEY_CLOUD_BACKUP_PENDING, true).apply()
+                        if (!isCloudCatchUp) scheduleCloudCatchUp(ctx, cloudWifiOnly)
+                        cloudMsg = "等待 Wi-Fi 自动上传云端"
+                        if (isCloudCatchUp) cloudFailedNeedsRetry = true
+                    } else if (plan.shouldUploadCloud) {
                         val config = readCloudConfig(ctx)
                         if (config != null) {
                             try {
                                 backupToCloud(config, snapshotFile, created.manifest, mode)
+                                cloudAttemptedOk = true
                                 cloudMsg = "云端同步成功"
+                                sp.edit()
+                                    .putString(KEY_LAST_CLOUD_CONTENT_HASH, contentHash)
+                                    .putBoolean(KEY_CLOUD_BACKUP_PENDING, false)
+                                    .putLong(KEY_LAST_CLOUD_BACKUP_SUCCESS, now)
+                                    .apply()
                             } catch (e: Exception) {
-                                cloudOk = false
                                 cloudMsg = "云端同步失败: ${e.message?.take(50)}"
                                 Log.w(TAG, "Cloud backup failed", e)
+                                sp.edit().putBoolean(KEY_CLOUD_BACKUP_PENDING, true).apply()
+                                if (isCloudCatchUp) {
+                                    cloudFailedNeedsRetry = true
+                                } else {
+                                    scheduleCloudCatchUp(ctx, cloudWifiOnly)
+                                }
                             }
                         } else {
-                            cloudOk = false
                             cloudMsg = "云端未配置，跳过"
+                            sp.edit().putBoolean(KEY_CLOUD_BACKUP_PENDING, true).apply()
                         }
+                    } else {
+                        cloudMsg = "云端已是最新"
                     }
 
-                    val now = System.currentTimeMillis()
                     val result = buildString {
-                        append(if (localOk) "本地备份成功" else "本地备份失败")
+                        append(localMsg)
                         if (cloudEnabled) append("；$cloudMsg")
                     }
                     val resultEditor = sp.edit()
                         .putLong(KEY_LAST_AUTO_BACKUP_TIME, now)
                         .putString(KEY_LAST_AUTO_BACKUP_RESULT, result)
-                    if (localOk) resultEditor.putLong(KEY_LAST_LOCAL_BACKUP_SUCCESS, now)
-                    if (cloudEnabled && cloudOk) resultEditor.putLong(KEY_LAST_CLOUD_BACKUP_SUCCESS, now)
+                    if (plan.shouldPublishLocal && localOk) {
+                        resultEditor.putString(KEY_LAST_LOCAL_CONTENT_HASH, contentHash)
+                        resultEditor.putLong(KEY_LAST_LOCAL_BACKUP_SUCCESS, now)
+                    }
                     resultEditor.apply()
 
                     log("Auto backup completed: $result")
-                    val atLeastOneDestinationSucceeded = localOk || (cloudEnabled && cloudOk)
-                    if (atLeastOneDestinationSucceeded) Result.success() else Result.retry()
+                    if (isCloudCatchUp && cloudFailedNeedsRetry) {
+                        Result.retry()
+                    } else {
+                        val localSucceeded = localOk
+                        val cloudSucceeded = cloudEnabled && plan.shouldUploadCloud && cloudAttemptedOk
+                        val localNotNeeded = !plan.shouldPublishLocal
+                        if (localSucceeded || localNotNeeded || cloudSucceeded) {
+                            Result.success()
+                        } else {
+                            Result.retry()
+                        }
+                    }
                 } finally {
                     snapshotFile.delete()
                 }
@@ -282,15 +407,26 @@ class AutoBackupWorker(
         manifest: BackupV2Manifest,
         mode: String
     ) {
-        val fileName = BackupArtifactNames.create(
-            deviceName = config.deviceName,
-            mode = mode,
-            createdAt = Instant.ofEpochMilli(manifest.createdAt),
-            backupId = manifest.backupId
-        )
-        WebDavClient.uploadBackup(config, fileName, snapshotFile)
-        runCatching { WebDavClient.cleanupBackupHistory(config) }
-        log("Cloud backup uploaded: $fileName")
+        WebDavCooldownStore.throwIfCoolingDown(applicationContext, config.baseUrl, config.username)
+        try {
+            val fileName = BackupArtifactNames.create(
+                deviceName = config.deviceName,
+                mode = mode,
+                createdAt = Instant.ofEpochMilli(manifest.createdAt),
+                backupId = manifest.backupId
+            )
+            WebDavClient.uploadBackup(config, fileName, snapshotFile)
+            runCatching { WebDavClient.cleanupBackupHistory(config) }
+            log("Cloud backup uploaded: $fileName")
+        } catch (e: WebDavTransportException) {
+            runCatching {
+                WebDavCooldownStore.record(
+                    applicationContext, config.baseUrl, config.username,
+                    e.statusCode, e.retryAfterMillis
+                )
+            }
+            throw e
+        }
     }
 
     private fun BackupOptions.toContentPolicy(): BackupContentPolicy {

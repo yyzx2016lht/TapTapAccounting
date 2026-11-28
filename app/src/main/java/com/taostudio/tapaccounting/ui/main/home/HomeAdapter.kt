@@ -1066,11 +1066,17 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
             tvTime.text = itemTimeFormatter.format(Date(bill.time))
 
-            // \u663E\u793A\u6210\u5458\u540D\u79F0\uFF08\u5982\u679C\u662F\u5171\u4EAB\u8D26\u5355\uFF09
+            // 显示成员名称（如果是共享账单，或退出共享后仍保留记账人归属的账单）
             if (showMemberLabels && bill.isShared && bill.memberId != null) {
                 val bookName = BookAccountManager.normalizeBookName(bill.bookName)
-                val name = memberContexts[bookName]?.memberNames?.get(bill.memberId) ?: "未知成员"
+                val name = memberContexts[bookName]?.memberNames?.get(bill.memberId)
+                    ?: bill.ownerName
+                    ?: "未知成员"
                 tvMember.text = if (showBookNamesWithMembers) "$bookName · $name" else name
+                tvMember.visibility = View.VISIBLE
+            } else if (!bill.ownerTag.isNullOrBlank() && !bill.ownerName.isNullOrBlank()) {
+                val bookName = BookAccountManager.normalizeBookName(bill.bookName)
+                tvMember.text = if (showBookNamesWithMembers) "$bookName · ${bill.ownerName}" else bill.ownerName
                 tvMember.visibility = View.VISIBLE
             } else {
                 tvMember.visibility = View.GONE

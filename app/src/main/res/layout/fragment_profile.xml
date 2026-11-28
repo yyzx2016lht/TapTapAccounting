@@ -886,40 +886,6 @@
                             <ImageView style="@style/SettingsChevron" />
                         </LinearLayout>
                     </LinearLayout>
-
-                    <!-- 同步远程配置（按密码解锁显示） -->
-                    <LinearLayout
-                        android:id="@+id/group_sync_remote_config"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:visibility="gone">
-
-                        <View style="@style/SettingsDivider" />
-
-                        <LinearLayout
-                            android:id="@+id/btn_sync_remote_config"
-                            style="@style/SettingsRow.Clickable">
-
-                            <FrameLayout style="@style/SettingsBadge">
-                                <ImageView
-                                    style="@style/SettingsBadgeIcon"
-                                    android:rotation="180"
-                                    android:src="@drawable/ic_set_sync" />
-                            </FrameLayout>
-
-                            <LinearLayout style="@style/SettingsTextBlock">
-                                <TextView
-                                    style="@style/SettingsItemTitle"
-                                    android:text="@string/sync_remote_config" />
-                                <TextView
-                                    style="@style/SettingsItemSubtitle"
-                                    android:text="@string/sync_remote_desc" />
-                            </LinearLayout>
-
-                            <ImageView style="@style/SettingsChevron" />
-                        </LinearLayout>
-                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -1078,6 +1044,15 @@
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
+
+            <TextView
+                android:id="@+id/tv_app_version"
+                style="@style/SettingsItemSubtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="24dp"
+                android:gravity="center" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

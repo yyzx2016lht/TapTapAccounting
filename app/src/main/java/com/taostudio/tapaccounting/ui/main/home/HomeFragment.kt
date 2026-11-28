@@ -759,6 +759,19 @@ class HomeFragment : Fragment() {
             )
         }
         refreshBookAccounts(reloadTransactions = true)
+        // 打开共享账本秒级看到对方新账单：3 秒防抖 + ETag 304 保护，开销极小。
+        viewLifecycleOwner.lifecycleScope.launch {
+            val isShared = withContext(Dispatchers.IO) {
+                val db = AppDatabase.getDatabase(requireContext().applicationContext)
+                val bookName = BookAccountManager.normalizeBookName(
+                    BookAccountManager.getSelectedBook(requireContext())
+                )
+                db.sharedLedgerDao().getByBookName(bookName) != null
+            }
+            if (isAdded && isShared) {
+                SharedSyncScheduler.enqueueFullNow(requireContext().applicationContext)
+            }
+        }
     }
 
     override fun onPause() {
@@ -787,8 +800,32 @@ class HomeFragment : Fragment() {
                 )
             }
             val state = result?.third?.first
-            layoutSyncError.visibility = if (state?.lastError.isNullOrBlank()) View.GONE else View.VISIBLE
-            tvSyncError.text = state?.lastError.orEmpty()
+            val pendingCount = result?.third?.second ?: 0
+            if (!isAdded) return@launch
+            if (result == null) {
+                layoutSyncError.visibility = View.GONE
+                layoutSyncError.setOnClickListener(null)
+                return@launch
+            }
+            val message = when {
+                !state?.lastError.isNullOrBlank() -> "同步失败：${state!!.lastError} · 点此重试"
+                state?.isSyncing == true -> "正在同步共享账本…"
+                pendingCount > 0 -> "有 $pendingCount 项待同步 · 点此立即同步"
+                else -> null
+            }
+            if (message == null) {
+                layoutSyncError.visibility = View.GONE
+                layoutSyncError.setOnClickListener(null)
+            } else {
+                layoutSyncError.visibility = View.VISIBLE
+                tvSyncError.text = message
+                layoutSyncError.setOnClickListener {
+                    if (!isAdded) return@setOnClickListener
+                    SharedSyncScheduler.enqueueFullNow(requireContext().applicationContext)
+                    Toast.makeText(requireContext(), "正在重试同步…", Toast.LENGTH_SHORT).show()
+                    refreshSharedUi()
+                }
+            }
         }
     }
 

@@ -19,4 +19,6 @@ interface SyncOperationDao {
     suspend fun hasDelete(ledgerId: Long, entityType: String, entityId: String): Boolean
     @Query("SELECT DISTINCT entityId FROM sync_operation WHERE ledgerId=:ledgerId AND entityType=:entityType AND action='delete'")
     suspend fun getDeletedEntityIds(ledgerId: Long, entityType: String): List<String>
+    @Query("SELECT * FROM sync_operation WHERE ledgerId=:ledgerId AND entityType=:entityType AND entityId=:entityId ORDER BY revision DESC, deviceId DESC")
+    suspend fun getHistory(ledgerId: Long, entityType: String, entityId: String): List<SyncOperation>
 }

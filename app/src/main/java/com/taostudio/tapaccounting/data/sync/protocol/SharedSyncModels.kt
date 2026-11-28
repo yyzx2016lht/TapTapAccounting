@@ -7,7 +7,9 @@ data class ManifestMember(
     val displayName: String,
     val joinOrder: Int,
     val invitedAt: Long? = null,
-    val joinedAt: Long? = null
+    val joinedAt: Long? = null,
+    val leftAt: Long? = null,
+    val profileId: String? = null
 )
 
 data class Manifest(

@@ -48,8 +48,42 @@ class BackupPasswordCryptoTest {
     }
 
     @Test
-    fun `short and non numeric PINs are rejected`() {
-        listOf("1234", "1234567", "1234567a", "1234567890123").forEach { invalid ->
+    fun `legacy 8 to 12 digit numeric passwords remain valid`() {
+        listOf("12345678", "123456789012", "00000000", "9876543210").forEach { pin ->
+            BackupPasswordCrypto.requireValidPin(pin)
+            assertEquals(BackupPasswordCrypto.KEY_BYTES, BackupPasswordCrypto.derive(pin, parameters).size)
+        }
+    }
+
+    @Test
+    fun `alphanumeric and symbol passwords derive 32 byte keys`() {
+        listOf("Abc12345", "aB3!xY9#qW2e", "Passw0rd!2024", "12345678abcdEFGH!@#\$%^&*12").forEach { password ->
+            BackupPasswordCrypto.requireValidPin(password)
+            assertEquals(BackupPasswordCrypto.KEY_BYTES, BackupPasswordCrypto.derive(password, parameters).size)
+        }
+    }
+
+    @Test
+    fun `too short and too long passwords are rejected`() {
+        listOf("1234567", "Abc123!", "a".repeat(7), "a".repeat(33), "1".repeat(33)).forEach { invalid ->
+            assertThrows(IllegalArgumentException::class.java) {
+                BackupPasswordCrypto.requireValidPin(invalid)
+            }
+        }
+    }
+
+    @Test
+    fun `passwords with whitespace are rejected`() {
+        listOf("1234 5678", "Abc 12345", "12345678 ", " 12345678", "Abc\t12345", "Abc\n12345", "ab cd 12\$!").forEach { invalid ->
+            assertThrows(IllegalArgumentException::class.java) {
+                BackupPasswordCrypto.requireValidPin(invalid)
+            }
+        }
+    }
+
+    @Test
+    fun `non ASCII passwords are rejected`() {
+        listOf("密码12345678", "pässwörd12", "abc123😀45", "１２３４５６７８").forEach { invalid ->
             assertThrows(IllegalArgumentException::class.java) {
                 BackupPasswordCrypto.requireValidPin(invalid)
             }

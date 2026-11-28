@@ -182,6 +182,20 @@
                             app:strokeWidth="1dp" />
                     </LinearLayout>
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_manage_backup_password"
+                        style="@style/Widget.MaterialComponents.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="@string/backup_password_manage_setup"
+                        android:textAllCaps="false"
+                        android:textColor="@color/brand_primary"
+                        android:textSize="@dimen/text_size_13"
+                        app:cornerRadius="@dimen/radius_pill" />
+
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="0.5dp"
@@ -725,6 +739,30 @@
                                 style="@style/AiSwitch" />
                         </LinearLayout>
 
+                        <View
+                            android:id="@+id/divider_auto_cloud_wifi"
+                            style="@style/AiSubDivider" />
+
+                        <LinearLayout
+                            android:id="@+id/row_auto_cloud_wifi_only"
+                            style="@style/AiSubRow">
+
+                            <LinearLayout style="@style/AiRowText">
+
+                                <TextView
+                                    style="@style/AiSubRowTitle"
+                                    android:text="@string/auto_cloud_wifi_only_title" />
+
+                                <TextView
+                                    style="@style/AiSubRowDesc"
+                                    android:text="@string/auto_cloud_wifi_only_desc" />
+                            </LinearLayout>
+
+                            <com.google.android.material.switchmaterial.SwitchMaterial
+                                android:id="@+id/switch_auto_cloud_wifi_only"
+                                style="@style/AiSwitch" />
+                        </LinearLayout>
+
                         <View style="@style/AiSubDivider" />
 
                         <TextView
@@ -772,6 +810,32 @@
                         android:text="@string/webdav_section_desc"
                         android:textColor="@color/text_secondary"
                         android:textSize="@dimen/text_size_12" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_choose_cloud_preset"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginBottom="8dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="@string/choose_cloud_preset"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="@dimen/text_size_13"
+                        app:backgroundTint="@color/surface_slot"
+                        app:cornerRadius="@dimen/radius_pill"
+                        app:strokeColor="@color/card_stroke"
+                        app:strokeWidth="1dp" />
+
+                    <TextView
+                        android:id="@+id/tv_cloud_preset_guide"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:textColor="@color/text_muted"
+                        android:textSize="@dimen/text_size_12"
+                        android:visibility="gone" />
 
                     <TextView
                         android:layout_width="wrap_content"

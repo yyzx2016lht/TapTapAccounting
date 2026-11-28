@@ -20,6 +20,8 @@ import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.SharedLedger
 import com.taostudio.tapaccounting.data.local.entity.SharedMember
 import com.taostudio.tapaccounting.data.local.entity.SyncState
+import com.taostudio.tapaccounting.data.backup.CloudBackupCredentials
+import com.taostudio.tapaccounting.data.backup.CloudWebDavPresets
 import com.taostudio.tapaccounting.data.sync.InviteCodec
 import com.taostudio.tapaccounting.data.sync.SharedLedgerService
 import com.taostudio.tapaccounting.data.sync.SharedSyncScheduler
@@ -45,13 +47,25 @@ internal data class SharedDetailAction(
 
 /** 共享账本弹窗里与 Android 无关的纯文本拼装。 */
 internal object HomeSharedLedgerHelpers {
+    /** 待加入席位：未加入本地以外的成员；旧数据没有 joinedAt 时用空白昵称兜底判断。 */
+    fun isPendingSeat(member: SharedMember): Boolean =
+        !member.isLocal &&
+            member.joinedAt == null &&
+            (member.displayName.isBlank() || !member.profileId.isNullOrBlank())
+
     fun sharedDetailDescription(snapshot: SharedDetailSnapshot): String {
         val role = if (snapshot.localMember.joinOrder == 1) "创建者" else "成员 ${snapshot.localMember.joinOrder}"
         val members = snapshot.members.sortedBy { it.joinOrder }.joinToString("\n") { member ->
-            val name = member.displayName.ifBlank { "等待加入" }
+            val reservedPending = isPendingSeat(member) && !member.profileId.isNullOrBlank()
+            val name = when {
+                reservedPending -> member.resolvedName()
+                member.displayName.isBlank() -> "等待加入"
+                else -> member.displayName
+            }
             val tags = buildList {
                 if (member.joinOrder == 1) add("创建者")
                 if (member.isLocal) add("我")
+                if (reservedPending) add("待认领历史席位")
             }.joinToString(" · ")
             "• $name${if (tags.isBlank()) "" else "（$tags）"}"
         }
@@ -66,7 +80,7 @@ internal object HomeSharedLedgerHelpers {
             else -> "尚未完成首次同步"
         }
         return buildString {
-            append("坚果云 WebDAV · ")
+            append("${SharedLedgerService.webdavProviderLabel(snapshot.ledger.webdavUrl)} · ")
             append(maskSharedAccount(snapshot.ledger.webdavUser))
             append("\n我的身份：$role")
             append("\n成员 ${snapshot.members.size}/${SharedLedger.ACTIVE_MEMBER_LIMIT}\n")
@@ -93,6 +107,7 @@ internal fun HomeBookDrawerController.showCreateSharedLedgerDialog(bookName: Str
 
     val etLedgerName = panel.findViewById<EditText>(R.id.et_shared_ledger_name)
     val etMember1Name = panel.findViewById<EditText>(R.id.et_member1_name)
+    val etWebdavUrl = panel.findViewById<EditText>(R.id.et_webdav_url)
     val etWebdavUser = panel.findViewById<EditText>(R.id.et_webdav_user)
     val etWebdavPassword = panel.findViewById<EditText>(R.id.et_webdav_password)
 
@@ -101,6 +116,39 @@ internal fun HomeBookDrawerController.showCreateSharedLedgerDialog(bookName: Str
     etMember1Name.setText(
         Prefs.getUserChatName(fragment.requireContext()).trim().takeUnless { it == "我" }.orEmpty()
     )
+    // 若备份页已配置 WebDAV，自动预填；否则默认中科院数据胶囊
+    runCatching {
+        val ctx = fragment.requireContext()
+        val saved = CloudBackupCredentials.loadConfig(ctx)
+        if (saved.url.isNotBlank()) etWebdavUrl.setText(saved.url)
+        else etWebdavUrl.setText(CloudWebDavPresets.byId("cstcloud")?.defaultUrl.orEmpty())
+        if (saved.user.isNotBlank()) etWebdavUser.setText(saved.user)
+        if (!saved.password.isNullOrBlank()) etWebdavPassword.setText(saved.password)
+    }.onFailure {
+        etWebdavUrl.setText(CloudWebDavPresets.byId("cstcloud")?.defaultUrl.orEmpty())
+    }
+    panel.findViewById<TextView>(R.id.btn_shared_pick_preset).setOnClickListener {
+        val ctx = fragment.requireContext()
+        val names = CloudWebDavPresets.all.map { it.displayName }.toTypedArray()
+        AlertDialog.Builder(ContextThemeWrapper(ctx, R.style.Theme_TapAccounting))
+            .setTitle("选择云服务预设")
+            .setItems(names) { _, which ->
+                etWebdavUrl.setText(CloudWebDavPresets.all[which].defaultUrl)
+            }
+            .show()
+    }
+    panel.findViewById<TextView>(R.id.btn_shared_reuse_backup_cloud).setOnClickListener {
+        val ctx = fragment.requireContext()
+        val saved = CloudBackupCredentials.loadConfig(ctx)
+        if (saved.url.isBlank() || saved.user.isBlank()) {
+            Toast.makeText(ctx, "备份页尚未配置云同步，请先在备份页填写", Toast.LENGTH_SHORT).show()
+            return@setOnClickListener
+        }
+        etWebdavUrl.setText(saved.url)
+        etWebdavUser.setText(saved.user)
+        if (!saved.password.isNullOrBlank()) etWebdavPassword.setText(saved.password)
+        Toast.makeText(ctx, "已填入备份云配置", Toast.LENGTH_SHORT).show()
+    }
     panel.findViewById<TextView>(R.id.btn_create_shared_cancel).setOnClickListener {
         dialog.dismiss()
     }
@@ -108,6 +156,7 @@ internal fun HomeBookDrawerController.showCreateSharedLedgerDialog(bookName: Str
     panel.findViewById<TextView>(R.id.btn_create_shared_confirm).setOnClickListener {
         val ledgerName = etLedgerName.text.toString().trim()
         val member1Name = etMember1Name.text.toString().trim()
+        val webdavUrl = etWebdavUrl.text.toString().trim()
         val webdavUser = etWebdavUser.text.toString().trim()
         val webdavPassword = etWebdavPassword.text.toString().trim()
 
@@ -122,7 +171,11 @@ internal fun HomeBookDrawerController.showCreateSharedLedgerDialog(bookName: Str
         }
 
         if (webdavUser.isEmpty() || webdavPassword.isEmpty()) {
-            Toast.makeText(fragment.requireContext(), "请填写坚果云账号和应用密码", Toast.LENGTH_SHORT).show()
+            Toast.makeText(fragment.requireContext(), "请填写 WebDAV 账号和应用密码", Toast.LENGTH_SHORT).show()
+            return@setOnClickListener
+        }
+        if (webdavUrl.isEmpty()) {
+            Toast.makeText(fragment.requireContext(), "请填写 WebDAV 地址", Toast.LENGTH_SHORT).show()
             return@setOnClickListener
         }
 
@@ -135,7 +188,7 @@ internal fun HomeBookDrawerController.showCreateSharedLedgerDialog(bookName: Str
                             bookName,
                             ledgerName,
                             member1Name,
-                            SharedLedgerService.JIANGUOYUN_WEBDAV_URL,
+                            webdavUrl,
                             webdavUser,
                             webdavPassword
                         )
@@ -211,18 +264,26 @@ internal fun HomeBookDrawerController.showSharedLedgerDetails(bookName: String, 
                 ))
             }
             if (isCreator) {
-                snapshot.members.filter { !it.isLocal && it.displayName.isBlank() }.forEach { member ->
-                    add(SharedDetailAction(
-                        title = "发送成员 ${member.joinOrder} 的邀请",
-                        description = "该席位正在等待成员加入",
-                        onClick = { copySharedInvite(ledgerId, member.memberId) }
-                    ))
-                    add(SharedDetailAction(
-                        title = "撤销成员 ${member.joinOrder} 的邀请",
-                        description = "释放这个尚未加入的成员席位",
-                        highRisk = true,
-                        onClick = { confirmCancelSharedInvite(bookName, ledgerId, member) }
-                    ))
+                snapshot.members.filter { HomeSharedLedgerHelpers.isPendingSeat(it) }.forEach { member ->
+                    if (!member.profileId.isNullOrBlank()) {
+                        add(SharedDetailAction(
+                            title = "发送「${member.resolvedName()}」的专属邀请",
+                            description = "该席位已保留原成员历史账单归属，对方加入后自动接管",
+                            onClick = { copySharedInvite(ledgerId, member.memberId) }
+                        ))
+                    } else {
+                        add(SharedDetailAction(
+                            title = "发送成员 ${member.joinOrder} 的邀请",
+                            description = "该席位正在等待成员加入",
+                            onClick = { copySharedInvite(ledgerId, member.memberId) }
+                        ))
+                        add(SharedDetailAction(
+                            title = "撤销成员 ${member.joinOrder} 的邀请",
+                            description = "释放这个尚未加入的成员席位",
+                            highRisk = true,
+                            onClick = { confirmCancelSharedInvite(bookName, ledgerId, member) }
+                        ))
+                    }
                 }
             }
             add(SharedDetailAction(
@@ -232,27 +293,33 @@ internal fun HomeBookDrawerController.showSharedLedgerDetails(bookName: String, 
             ))
             add(SharedDetailAction(
                 title = "立即同步",
-                description = "从坚果云拉取其他成员的数据，并上传本机待同步内容",
+                description = "从云端拉取其他成员的数据，并上传本机待同步内容",
                 onClick = {
                     SharedSyncScheduler.enqueueFullNow(fragment.requireContext().applicationContext)
                     Toast.makeText(fragment.requireContext(), "已开始同步", Toast.LENGTH_SHORT).show()
                 }
             ))
             add(SharedDetailAction(
-                title = "更新坚果云应用密码",
+                title = "更新 WebDAV 应用密码",
                 description = "密码失效或更换后，在这里验证并重新连接",
                 onClick = { showUpdateSharedPasswordDialog(bookName, ledgerId) }
             ))
+            if (isCreator) {
+                snapshot.members
+                    .filter { !it.isLocal && !HomeSharedLedgerHelpers.isPendingSeat(it) }
+                    .forEach { member ->
+                        add(SharedDetailAction(
+                            title = "移除成员 ${member.resolvedName()}",
+                            description = "将其移出共享账本，对方下次同步后停止共享",
+                            highRisk = true,
+                            onClick = { confirmRemoveSharedMember(bookName, ledgerId, member) }
+                        ))
+                    }
+            }
             add(SharedDetailAction(
-                title = "退出共享，保留本地副本",
-                description = "停止同步，当前账单和预算会变为普通本地数据",
-                onClick = { confirmExitShared(bookName, ledgerId, deleteLocal = false) }
-            ))
-            add(SharedDetailAction(
-                title = "退出共享，删除本地副本",
-                description = "停止同步，并永久删除本机中的账单和预算",
-                highRisk = true,
-                onClick = { confirmExitShared(bookName, ledgerId, deleteLocal = true) }
+                title = "退出共享账本",
+                description = "可选择保留全部账单、仅保留我记的账，或删除整个本地副本",
+                onClick = { showExitSharedOptionsDialog(bookName, ledgerId) }
             ))
             if (isCreator) {
                 add(SharedDetailAction(
@@ -403,11 +470,11 @@ internal fun HomeBookDrawerController.showUpdateSharedPasswordDialog(bookName: S
     val panel = LayoutInflater.from(fragment.requireContext())
         .inflate(R.layout.dialog_shared_join_input, null, false)
     val input = panel.findViewById<EditText>(R.id.et_shared_join_input).apply {
-        hint = "坚果云应用密码"
+        hint = "WebDAV 应用密码"
         inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
         transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
     }
-    panel.findViewById<TextView>(R.id.tv_shared_join_title).text = "重新连接坚果云"
+    panel.findViewById<TextView>(R.id.tv_shared_join_title).text = "重新连接云同步"
     panel.findViewById<TextView>(R.id.tv_shared_join_subtitle).text = "验证当前账号与共享成员身份后替换本机保存的应用密码"
     val dialog = AlertDialog.Builder(ContextThemeWrapper(fragment.requireContext(), R.style.Theme_TapAccounting))
         .setView(panel)
@@ -418,7 +485,7 @@ internal fun HomeBookDrawerController.showUpdateSharedPasswordDialog(bookName: S
         setOnClickListener {
             val password = input.text.toString()
             if (password.isBlank()) {
-                input.error = "请输入坚果云应用密码"
+                input.error = "请输入 WebDAV 应用密码"
                 return@setOnClickListener
             }
             isEnabled = false
@@ -432,7 +499,7 @@ internal fun HomeBookDrawerController.showUpdateSharedPasswordDialog(bookName: S
                 }
                 if (error == null) {
                     dialog.dismiss()
-                    Toast.makeText(fragment.requireContext(), "坚果云连接已更新，正在同步", Toast.LENGTH_LONG).show()
+                    Toast.makeText(fragment.requireContext(), "云同步连接已更新，正在同步", Toast.LENGTH_LONG).show()
                     showSharedLedgerDetails(bookName, ledgerId)
                 } else {
                     isEnabled = true
@@ -450,44 +517,121 @@ internal fun HomeBookDrawerController.showUpdateSharedPasswordDialog(bookName: S
     )
 }
 
+internal enum class SharedExitMode {
+    KEEP_ALL,
+    KEEP_LOCAL_ONLY,
+    DELETE_ALL
+}
+
+internal fun HomeBookDrawerController.showExitSharedOptionsDialog(bookName: String, ledgerId: Long) {
+    val themeCtx = ContextThemeWrapper(fragment.requireContext(), R.style.Theme_TapAccounting)
+    val panel = LayoutInflater.from(fragment.requireContext())
+        .inflate(R.layout.dialog_book_delete_options, null, false)
+    panel.findViewById<TextView>(R.id.tv_delete_book_title).text = "退出共享账本「$bookName」"
+    panel.findViewById<TextView>(R.id.tv_delete_book_desc).text =
+        "可选择保留全部账单、仅保留我记的账，或删除整个本地副本"
+    val container = panel.findViewById<LinearLayout>(R.id.layout_delete_book_options)
+    val dialog = AlertDialog.Builder(themeCtx).setView(panel).create()
+
+    val options = listOf(
+        Triple(
+            "保留全部账单",
+            "停止同步，保留所有成员账单为本地数据（记住原记账人，以后重开共享可自动认领）",
+            SharedExitMode.KEEP_ALL
+        ),
+        Triple(
+            "仅保留我记的账",
+            "停止同步，删除其他成员记的账单，只留你自己记的账",
+            SharedExitMode.KEEP_LOCAL_ONLY
+        ),
+        Triple(
+            "删除整个本地副本",
+            "停止同步，永久删除本机该账本全部账单和预算",
+            SharedExitMode.DELETE_ALL
+        )
+    )
+    options.forEach { (title, description, mode) ->
+        val item = LayoutInflater.from(fragment.requireContext())
+            .inflate(R.layout.item_book_delete_option, container, false)
+        item.findViewById<TextView>(R.id.tv_delete_option_title).text = title
+        item.findViewById<TextView>(R.id.tv_delete_option_desc).text = description
+        item.findViewById<TextView>(R.id.tv_delete_option_risk).visibility =
+            if (mode == SharedExitMode.KEEP_ALL) View.GONE else View.VISIBLE
+        item.setOnClickListener {
+            dialog.dismiss()
+            confirmExitShared(bookName, ledgerId, mode)
+        }
+        container.addView(item)
+    }
+    panel.findViewById<TextView>(R.id.btn_delete_book_cancel).setOnClickListener { dialog.dismiss() }
+    OverlayDialogs.showPageCenterDialog(
+        dialog = dialog,
+        ctx = fragment.requireContext(),
+        widthRatio = 0.88f,
+        cancelOnTouchOutside = true,
+        useSolidPanelBackground = true
+    )
+}
+
 internal fun HomeBookDrawerController.confirmExitShared(
     bookName: String,
     ledgerId: Long,
-    deleteLocal: Boolean
+    mode: SharedExitMode
 ) {
-    val action = if (deleteLocal) "退出并删除" else "退出共享"
+    val action = when (mode) {
+        SharedExitMode.KEEP_ALL -> "退出共享"
+        SharedExitMode.KEEP_LOCAL_ONLY -> "退出并只保留我的账"
+        SharedExitMode.DELETE_ALL -> "退出并删除"
+    }
+    val isDanger = mode != SharedExitMode.KEEP_ALL
     fragment.lifecycleScope.launch {
         val pending = withContext(Dispatchers.IO) {
             AppDatabase.getDatabase(fragment.requireContext().applicationContext).syncQueueDao().count(ledgerId)
         }
         val pendingNote = if (pending > 0) "尚未上传的 $pending 项内容将不再上传。" else ""
-        val message = if (deleteLocal) {
-            "${pendingNote}将停止同步并永久删除本机“$bookName”的账单和预算；对方及坚果云数据不受影响。"
-        } else {
-            "${pendingNote}将停止同步，“$bookName”当前内容会保留为普通本地账本。"
+        val message = when (mode) {
+            SharedExitMode.KEEP_ALL ->
+                "${pendingNote}将停止同步，“$bookName”当前所有成员账单会保留为本地账本数据，并记住原记账人。"
+            SharedExitMode.KEEP_LOCAL_ONLY ->
+                "${pendingNote}将停止同步并删除其他成员记的账单，只保留你自己记的账。"
+            SharedExitMode.DELETE_ALL ->
+                "${pendingNote}将停止同步并永久删除本机“$bookName”的账单和预算；对方及云端数据不受影响。"
         }
-        showDeleteFollowupConfirmDialog(action, message, action, deleteLocal) {
+        showDeleteFollowupConfirmDialog(action, message, action, isDanger) {
             fragment.lifecycleScope.launch {
-            val error = withContext(Dispatchers.IO) {
-                runCatching {
-                    val ctx = fragment.requireContext().applicationContext
-                    val db = AppDatabase.getDatabase(ctx)
-                    if (deleteLocal) {
-                        SharedLedgerService(ctx, db).exitDeletingLocalCopy(ledgerId)
-                    } else SharedLedgerService(ctx, db).exitKeepingLocalCopy(ledgerId)
-                }.exceptionOrNull()
-            }
-            if (error != null) {
-                Toast.makeText(fragment.requireContext(), error.message ?: "$action 失败", Toast.LENGTH_LONG).show()
-                return@launch
-            }
-            if (deleteLocal) {
-                val fallback = getAvailableBookNames().firstOrNull { it != BookAccountManager.ALL_BOOK && it != bookName }
-                BookAccountManager.removeBookAccount(fragment.requireContext(), bookName, fallback)
-                if (getSelectedBookName() == bookName) setSelectedBookName(fallback ?: BookAccountManager.getDefaultBook(fragment.requireContext()))
-            }
-            refreshBookAccounts(reloadTransactions = true)
-            Toast.makeText(fragment.requireContext(), if (deleteLocal) "已退出并删除本地副本" else "已退出共享，本地副本已保留", Toast.LENGTH_LONG).show()
+                val error = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val ctx = fragment.requireContext().applicationContext
+                        val db = AppDatabase.getDatabase(ctx)
+                        when (mode) {
+                            SharedExitMode.KEEP_ALL ->
+                                SharedLedgerService(ctx, db).exitKeepingLocalCopy(ledgerId)
+                            SharedExitMode.KEEP_LOCAL_ONLY ->
+                                SharedLedgerService(ctx, db).exitKeepingOnlyLocalBills(ledgerId)
+                            SharedExitMode.DELETE_ALL ->
+                                SharedLedgerService(ctx, db).exitDeletingLocalCopy(ledgerId)
+                        }
+                    }.exceptionOrNull()
+                }
+                if (error != null) {
+                    Toast.makeText(fragment.requireContext(), error.message ?: "$action 失败", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                if (mode == SharedExitMode.DELETE_ALL) {
+                    val fallback = getAvailableBookNames().firstOrNull { it != BookAccountManager.ALL_BOOK && it != bookName }
+                    BookAccountManager.removeBookAccount(fragment.requireContext(), bookName, fallback)
+                    if (getSelectedBookName() == bookName) setSelectedBookName(fallback ?: BookAccountManager.getDefaultBook(fragment.requireContext()))
+                }
+                refreshBookAccounts(reloadTransactions = true)
+                Toast.makeText(
+                    fragment.requireContext(),
+                    when (mode) {
+                        SharedExitMode.KEEP_ALL -> "已退出共享，全部账单已保留"
+                        SharedExitMode.KEEP_LOCAL_ONLY -> "已退出共享，仅保留你记的账"
+                        SharedExitMode.DELETE_ALL -> "已退出并删除本地副本"
+                    },
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }
@@ -495,7 +639,7 @@ internal fun HomeBookDrawerController.confirmExitShared(
 
 internal fun HomeBookDrawerController.confirmDissolveShared(bookName: String, ledgerId: Long) {
     showDeleteFollowupConfirmDialog(
-        "解散共享账本", "解散后旧邀请失效，所有成员下次同步时都会停止共享并保留本地副本。坚果云归档不会被直接删除。",
+        "解散共享账本", "解散后旧邀请失效，所有成员下次同步时都会停止共享并保留本地副本。云端归档不会被直接删除。",
         "确认解散", true
     ) {
         fragment.lifecycleScope.launch {
@@ -513,8 +657,53 @@ internal fun HomeBookDrawerController.confirmDissolveShared(bookName: String, le
     }
 }
 
+internal fun HomeBookDrawerController.confirmRemoveSharedMember(
+    bookName: String,
+    ledgerId: Long,
+    member: SharedMember
+) {
+    showDeleteFollowupConfirmDialog(
+        title = "移除成员 ${member.resolvedName()}",
+        message = "对方下次同步后将停止共享并保留本地副本，该席位会被释放。确认移除吗？",
+        confirmText = "移除成员",
+        isDanger = true
+    ) {
+        fragment.lifecycleScope.launch {
+            val error = withContext(Dispatchers.IO) {
+                runCatching {
+                    val ctx = fragment.requireContext().applicationContext
+                    SharedLedgerService(ctx, AppDatabase.getDatabase(ctx))
+                        .removeMember(ledgerId, member.memberId)
+                }.exceptionOrNull()
+            }
+            if (error == null) {
+                Toast.makeText(fragment.requireContext(), "已移除成员", Toast.LENGTH_SHORT).show()
+                showSharedLedgerDetails(bookName, ledgerId)
+            } else {
+                Toast.makeText(fragment.requireContext(), error.message ?: "移除成员失败", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+}
+
 internal fun HomeBookDrawerController.showCreatedInviteDialog(invite: String, copiedAlready: Boolean = false) {
-    val details = InviteCodec.decode(invite) ?: return
+    val bundlePreview = InviteCodec.peekBundle(invite)
+    val legacyDetails = if (bundlePreview == null) InviteCodec.decode(invite) else null
+    val ledgerName = bundlePreview?.ledgerName ?: legacyDetails?.ledgerName ?: return
+    val memberLabel = bundlePreview?.let {
+        if (it.memberName.isBlank()) "新成员席位 ${it.joinOrder}" else it.memberName.ifBlank { "新成员席位 ${it.joinOrder}" }
+    } ?: legacyDetails?.memberName?.ifBlank { "新成员席位 ${legacyDetails.joinOrder}" } ?: return
+    val providerLabel = runCatching {
+        val url = legacyDetails?.webdavUrl
+        if (url != null) {
+            CloudWebDavPresets.providerLabel(url)
+        } else {
+            bundlePreview?.webdavHost
+                ?.takeIf { it.isNotBlank() }
+                ?.let { CloudWebDavPresets.providerLabel(it) }
+                ?: "WebDAV 云同步"
+        }
+    }.getOrDefault("WebDAV 云同步")
     val panel = LayoutInflater.from(fragment.requireContext())
         .inflate(R.layout.dialog_shared_ledger_invite, null, false)
     val dialog = AlertDialog.Builder(fragment.requireContext())
@@ -524,13 +713,13 @@ internal fun HomeBookDrawerController.showCreatedInviteDialog(invite: String, co
     panel.findViewById<TextView>(R.id.tv_shared_invite_subtitle).text =
         if (copiedAlready) "共享账本已创建，邀请已复制到剪贴板"
         else "复制或分享给新成员；对方加入时会自行填写名称"
-    panel.findViewById<TextView>(R.id.tv_shared_invite_ledger).text = details.ledgerName
-    panel.findViewById<TextView>(R.id.tv_shared_invite_member).text =
-        details.memberName.ifBlank { "新成员席位 ${details.joinOrder}" }
+    panel.findViewById<TextView>(R.id.tv_shared_invite_ledger).text = ledgerName
+    panel.findViewById<TextView>(R.id.tv_shared_invite_member).text = memberLabel
+    panel.findViewById<TextView>(R.id.tv_shared_invite_provider).text = providerLabel
 
     panel.findViewById<TextView>(R.id.btn_shared_invite_copy).setOnClickListener {
         val clipboard = fragment.requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("FlipAccounting 共享账本邀请", invite))
+        clipboard.setPrimaryClip(ClipData.newPlainText("敲敲记账 共享账本邀请", invite))
         panel.findViewById<TextView>(R.id.tv_shared_invite_subtitle).text = "邀请已复制到剪贴板"
         Toast.makeText(fragment.requireContext(), "邀请已复制", Toast.LENGTH_SHORT).show()
     }
@@ -542,9 +731,10 @@ internal fun HomeBookDrawerController.showCreatedInviteDialog(invite: String, co
     }
     panel.findViewById<TextView>(R.id.btn_shared_invite_manage).setOnClickListener {
         fragment.lifecycleScope.launch {
+            val ledgerUuid = bundlePreview?.ledgerId ?: legacyDetails?.ledgerId ?: return@launch
             val ledger = withContext(Dispatchers.IO) {
                 AppDatabase.getDatabase(fragment.requireContext().applicationContext)
-                    .sharedLedgerDao().getByUuid(details.ledgerId)
+                    .sharedLedgerDao().getByUuid(ledgerUuid)
             }
             if (ledger == null) {
                 Toast.makeText(fragment.requireContext(), "共享账本不存在", Toast.LENGTH_SHORT).show()
@@ -554,7 +744,7 @@ internal fun HomeBookDrawerController.showCreatedInviteDialog(invite: String, co
             val bookName = withContext(Dispatchers.IO) {
                 AppDatabase.getDatabase(fragment.requireContext().applicationContext)
                     .bookDao().getById(ledger.bookId)?.name
-            } ?: details.ledgerName
+            } ?: ledgerName
             showSharedLedgerDetails(bookName, ledger.id)
         }
     }

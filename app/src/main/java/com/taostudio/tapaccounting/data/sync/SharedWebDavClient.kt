@@ -5,13 +5,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import org.xmlpull.v1.XmlPullParser
-import org.xmlpull.v1.XmlPullParserFactory
-import java.io.StringReader
+import com.taostudio.tapaccounting.data.backup.CloudWebDavPresets
 import java.io.IOException
-import java.net.URLDecoder
 import java.net.URLEncoder
-import java.net.URI
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Collections
@@ -25,8 +21,7 @@ internal class WebDavHttpException(
 
 class SharedWebDavClient {
     private val json = "application/json; charset=utf-8".toMediaType()
-    private val gzip = "application/gzip".toMediaType()
-    private val xml = "text/xml; charset=utf-8".toMediaType()
+    private val octet = "application/octet-stream".toMediaType()
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -37,6 +32,8 @@ class SharedWebDavClient {
 
     data class Config(val baseUrl: String, val username: String, val password: String)
     data class TextResource(val content: String, val etag: String?)
+    data class ConditionalBytes(val bytes: ByteArray?, val etag: String?, val notModified: Boolean)
+    data class ConditionalText(val content: String?, val etag: String?, val notModified: Boolean)
 
     fun ensureDirectory(config: Config, path: String) {
         var current = ""
@@ -53,11 +50,6 @@ class SharedWebDavClient {
         val request = Request.Builder().url(url(config, path)).put(content.toRequestBody(json)).apply {
             if (!ifMatch.isNullOrBlank()) header("If-Match", ifMatch)
         }.build()
-        execute(config, request, setOf(200, 201, 204)).close()
-    }
-
-    fun putGzip(config: Config, path: String, content: ByteArray) {
-        val request = Request.Builder().url(url(config, path)).put(content.toRequestBody(gzip)).build()
         execute(config, request, setOf(200, 201, 204)).close()
     }
 
@@ -80,6 +72,61 @@ class SharedWebDavClient {
         return response.use { it.body?.bytes() ?: error("云端文件为空") }
     }
 
+    fun getBytesIfModified(config: Config, path: String, ifNoneMatch: String?): ConditionalBytes {
+        val builder = Request.Builder().url(url(config, path)).get()
+        if (!ifNoneMatch.isNullOrBlank()) builder.header("If-None-Match", ifNoneMatch)
+        withAuth(config, builder.build()).let { client.newCall(it).execute() }.use { response ->
+            return when (response.code) {
+                304 -> ConditionalBytes(null, ifNoneMatch, notModified = true)
+                404 -> ConditionalBytes(null, null, notModified = false)
+                200 -> ConditionalBytes(
+                    response.body?.bytes() ?: error("云端文件为空"),
+                    response.header("ETag"),
+                    notModified = false
+                )
+                else -> throw WebDavHttpException(
+                    response.code,
+                    retryAfterMillis(response.header("Retry-After")),
+                    errorMessage(response.code)
+                )
+            }
+        }
+    }
+
+    fun getTextIfModified(config: Config, path: String, ifNoneMatch: String?): ConditionalText {
+        val builder = Request.Builder().url(url(config, path)).get()
+        if (!ifNoneMatch.isNullOrBlank()) builder.header("If-None-Match", ifNoneMatch)
+        withAuth(config, builder.build()).let { client.newCall(it).execute() }.use { response ->
+            return when (response.code) {
+                304 -> ConditionalText(null, ifNoneMatch, notModified = true)
+                404 -> ConditionalText(null, null, notModified = false)
+                200 -> ConditionalText(
+                    response.body?.string() ?: error("云端文件为空"),
+                    response.header("ETag"),
+                    notModified = false
+                )
+                else -> throw WebDavHttpException(
+                    response.code,
+                    retryAfterMillis(response.header("Retry-After")),
+                    errorMessage(response.code)
+                )
+            }
+        }
+    }
+
+    fun putBytes(config: Config, path: String, content: ByteArray): String? {
+        val request = Request.Builder().url(url(config, path)).put(content.toRequestBody(octet)).build()
+        execute(config, request, setOf(200, 201, 204)).use { return it.header("ETag") }
+    }
+
+    fun deleteIfExists(config: Config, path: String) {
+        execute(
+            config,
+            Request.Builder().url(url(config, path)).delete().build(),
+            setOf(200, 202, 204, 404)
+        ).close()
+    }
+
     fun exists(config: Config, path: String): Boolean {
         val request = Request.Builder().url(url(config, path)).head().build()
         return withAuth(config, request).let { client.newCall(it).execute() }.use {
@@ -89,47 +136,6 @@ class SharedWebDavClient {
                 else -> throw WebDavHttpException(it.code, retryAfterMillis(it.header("Retry-After")), errorMessage(it.code))
             }
         }
-    }
-
-    fun listOperations(config: Config, path: String): List<String> {
-        val result = mutableListOf<String>()
-        val pending = ArrayDeque<Pair<String, Int>>().apply { add(path.trimEnd('/') to 0) }
-        val visited = mutableSetOf<String>()
-        while (pending.isNotEmpty()) {
-            val (current, depth) = pending.removeFirst()
-            if (!visited.add(current) || depth > 4) continue
-            listHrefs(config, current).forEach { href ->
-                val relativeToCurrent = href.substringAfter(current.trim('/'), "").trim('/')
-                if (relativeToCurrent.isBlank()) return@forEach
-                val child = "$current/$relativeToCurrent"
-                when {
-                    child.endsWith(".json", true) || child.endsWith(".json.gz", true) -> {
-                        val relativeToRoot = child.substringAfter(path.trim('/')).trimStart('/')
-                        // P1-13: 禁止静默截断；超限时显式失败，避免丢同步操作
-                        if (result.size >= 50_000) error("Shared operations list exceeded safety cap")
-                        result += relativeToRoot
-                    }
-                    depth < 4 -> pending.add(child to depth + 1)
-                }
-            }
-        }
-        return result.distinct()
-    }
-
-    private fun listHrefs(config: Config, path: String): List<String> {
-        val request = Request.Builder().url(url(config, path)).header("Depth", "1")
-            .method("PROPFIND", "<d:propfind xmlns:d=\"DAV:\"><d:prop><d:resourcetype/></d:prop></d:propfind>".toRequestBody(xml)).build()
-        val body = execute(config, request, setOf(207)).use { it.body?.string().orEmpty() }
-        val parser = XmlPullParserFactory.newInstance().newPullParser().apply { setInput(StringReader(body)) }
-        val result = mutableListOf<String>()
-        var event = parser.eventType
-        while (event != XmlPullParser.END_DOCUMENT) {
-            if (event == XmlPullParser.START_TAG && parser.name.substringAfter(':').equals("href", true)) {
-                result += URLDecoder.decode(parser.nextText(), "UTF-8")
-            }
-            event = parser.next()
-        }
-        return result
     }
 
     private fun execute(config: Config, request: Request, ok: Set<Int>) = client.newCall(withAuth(config, request)).execute().also {
@@ -159,14 +165,9 @@ class SharedWebDavClient {
     }
 
     private fun withAuth(config: Config, request: Request) = request.newBuilder().header("Authorization", Credentials.basic(config.username, config.password, Charsets.UTF_8)).build()
+    private fun normalizeBaseUrl(raw: String): String = CloudWebDavPresets.normalizeUrl(raw)
     private fun url(config: Config, path: String): String {
-        val base = config.baseUrl.trim()
-            .let { if (it.startsWith("http://") || it.startsWith("https://")) it else "https://$it" }
-            .trimEnd('/')
-        val uri = runCatching { URI(base) }.getOrNull()
-        require(uri?.scheme.equals("https", ignoreCase = true) && !uri?.host.isNullOrBlank()) {
-            "共享账本 WebDAV 必须使用有效的 HTTPS 地址"
-        }
+        val base = normalizeBaseUrl(config.baseUrl).trimEnd('/')
         return base + "/" + segments(path).joinToString("/") {
             URLEncoder.encode(it, "UTF-8").replace("+", "%20")
         }

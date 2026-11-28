@@ -30,16 +30,18 @@ data class BackupPasswordKeyMaterial(
 object BackupPasswordCrypto {
     const val MIN_PIN_DIGITS = 8
     const val MAX_PIN_DIGITS = 12
+    const val MIN_PASSWORD_LENGTH = 8
+    const val MAX_PASSWORD_LENGTH = 32
     const val SALT_BYTES = 16
     const val KEY_BYTES = 32
     const val DEFAULT_ITERATIONS = 600_000
     const val MIN_ITERATIONS = 100_000
     const val MAX_ITERATIONS = 2_000_000
 
-    private val pinPattern = Regex("^\\d{$MIN_PIN_DIGITS,$MAX_PIN_DIGITS}$")
+    private val pinPattern = Regex("^[\\x21-\\x7E]{$MIN_PASSWORD_LENGTH,$MAX_PASSWORD_LENGTH}$")
 
     fun requireValidPin(pin: String) {
-        require(pinPattern.matches(pin)) { "备份密码必须是 8 至 12 位数字" }
+        require(pinPattern.matches(pin)) { "备份密码必须是 8 至 32 位数字、字母或符号（不能含空格）" }
     }
 
     fun create(pin: String, random: SecureRandom = SecureRandom()): BackupPasswordKeyMaterial {

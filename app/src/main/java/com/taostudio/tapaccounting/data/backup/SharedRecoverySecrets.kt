@@ -8,7 +8,8 @@ import com.taostudio.tapaccounting.data.sync.protocol.Operation
 
 data class SharedRecoverySecret(
     val ledgerUuid: String,
-    val webDavPassword: String
+    val webDavPassword: String,
+    val ledgerKeyBase64: String? = null
 )
 
 /**
@@ -25,7 +26,11 @@ object SharedRecoverySecrets {
             ledgerUuids.mapNotNull { ledgerUuid ->
                 SharedCredentials.load(context, ledgerUuid)
                     ?.takeIf { it.isNotBlank() }
-                    ?.let { SharedRecoverySecret(ledgerUuid, it) }
+                    ?.let { password ->
+                        val ledgerKeyBase64 = SharedCredentials.loadLedgerKey(context, ledgerUuid)
+                            ?.let { com.taostudio.tapaccounting.data.sync.SharedLedgerCrypto.encodeKeyBase64(it) }
+                        SharedRecoverySecret(ledgerUuid, password, ledgerKeyBase64)
+                    }
             }
         )
 
@@ -48,6 +53,9 @@ object SharedRecoverySecrets {
             require(record.webDavPassword.isNotBlank() && record.webDavPassword.length <= MAX_PASSWORD_LENGTH) {
                 "共享账本应用密码无效"
             }
+            if (record.ledgerKeyBase64 != null) {
+                com.taostudio.tapaccounting.data.sync.SharedLedgerCrypto.decodeKeyBase64(record.ledgerKeyBase64)
+            }
             require(allowedLedgerUuids == null || record.ledgerUuid in allowedLedgerUuids) {
                 "共享账本凭据与恢复数据不匹配"
             }
@@ -58,6 +66,12 @@ object SharedRecoverySecrets {
     fun restore(context: Context, records: List<SharedRecoverySecret>): Int {
         records.forEach { record ->
             SharedCredentials.save(context, record.ledgerUuid, record.webDavPassword)
+            if (record.ledgerKeyBase64 != null) {
+                SharedCredentials.saveLedgerKey(
+                    context, record.ledgerUuid,
+                    com.taostudio.tapaccounting.data.sync.SharedLedgerCrypto.decodeKeyBase64(record.ledgerKeyBase64)
+                )
+            }
         }
         return records.size
     }

@@ -1001,7 +1001,10 @@ class BackupRepository(private val db: AppDatabase) {
                 memberId = restored.memberId,
                 displayName = restored.displayName,
                 joinOrder = restored.joinOrder,
-                isLocal = restored.isLocal
+                isLocal = restored.isLocal,
+                profileId = restored.profileId,
+                joinedAt = restored.joinedAt
+                    ?: if (restored.displayName.isNotBlank() || restored.joinOrder == 1) 1L else null
             )
         }
         if (restoredMembers.isNotEmpty()) db.sharedMemberDao().insertAll(restoredMembers)

@@ -37,8 +37,38 @@ object SharedCredentials {
     }.getOrNull()
 
     fun clear(context: Context, ledgerUuid: String) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(ledgerUuid).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(ledgerUuid).remove(ledgerKeyPrefKey(ledgerUuid)).apply()
     }
+
+    fun saveLedgerKey(context: Context, ledgerUuid: String, key: ByteArray) {
+        require(key.size == 32) { "账本密钥长度无效" }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val encrypted = cipher.doFinal(key)
+        val value = Base64.encodeToString(cipher.iv + encrypted, Base64.NO_WRAP)
+        check(
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(ledgerKeyPrefKey(ledgerUuid), value)
+                .commit()
+        ) { "无法保存共享账本密钥" }
+    }
+
+    fun loadLedgerKey(context: Context, ledgerUuid: String): ByteArray? = runCatching {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(ledgerKeyPrefKey(ledgerUuid), null) ?: return null
+        val bytes = Base64.decode(raw, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes.copyOfRange(0, 12)))
+        cipher.doFinal(bytes.copyOfRange(12, bytes.size)).also {
+            require(it.size == 32) { "账本密钥长度无效" }
+        }
+    }.getOrNull()
+
+    fun clearLedgerKey(context: Context, ledgerUuid: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(ledgerKeyPrefKey(ledgerUuid)).apply()
+    }
+
+    private fun ledgerKeyPrefKey(ledgerUuid: String) = "ledger_key_$ledgerUuid"
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

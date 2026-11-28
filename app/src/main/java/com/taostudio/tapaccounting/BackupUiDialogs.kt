@@ -147,6 +147,7 @@ internal class BackupUiDialogs(
     /** Direct backups remember a derived key; Save As keeps its independently derived key in memory. */
     fun promptBackupPasswordSetup(
         persistForDirectBackup: Boolean,
+        isReset: Boolean = false,
         onPasswordPersisted: () -> Unit = {},
         onReady: (BackupPasswordKeyMaterial) -> Unit
     ) {
@@ -154,13 +155,13 @@ internal class BackupUiDialogs(
         fun dp(value: Int): Int = (value * density).toInt()
         val first = EditText(activity).apply {
             hint = activity.getString(R.string.backup_password_input_hint)
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            filters = arrayOf(InputFilter.LengthFilter(BackupPasswordCrypto.MAX_PIN_DIGITS))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            filters = arrayOf(InputFilter.LengthFilter(BackupPasswordCrypto.MAX_PASSWORD_LENGTH))
         }
         val confirmation = EditText(activity).apply {
             hint = activity.getString(R.string.backup_password_confirm_hint)
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            filters = arrayOf(InputFilter.LengthFilter(BackupPasswordCrypto.MAX_PIN_DIGITS))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            filters = arrayOf(InputFilter.LengthFilter(BackupPasswordCrypto.MAX_PASSWORD_LENGTH))
         }
         val content = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -171,14 +172,22 @@ internal class BackupUiDialogs(
         val dialog = AlertDialog.Builder(activity)
             .setTitle(
                 if (persistForDirectBackup) {
-                    R.string.backup_password_setup_title
+                    if (isReset) {
+                        R.string.backup_password_reset_title
+                    } else {
+                        R.string.backup_password_setup_title
+                    }
                 } else {
                     R.string.backup_save_as_password_title
                 }
             )
             .setMessage(
                 if (persistForDirectBackup) {
-                    R.string.backup_password_setup_message
+                    if (isReset) {
+                        R.string.backup_password_reset_message
+                    } else {
+                        R.string.backup_password_setup_message
+                    }
                 } else {
                     R.string.backup_save_as_password_message
                 }
@@ -241,8 +250,8 @@ internal class BackupUiDialogs(
     ) {
         val input = EditText(activity).apply {
             hint = activity.getString(R.string.backup_password_input_hint)
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            filters = arrayOf(InputFilter.LengthFilter(BackupPasswordCrypto.MAX_PIN_DIGITS))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            filters = arrayOf(InputFilter.LengthFilter(BackupPasswordCrypto.MAX_PASSWORD_LENGTH))
         }
         val dialog = AlertDialog.Builder(activity)
             .setTitle(R.string.backup_password_restore_title)

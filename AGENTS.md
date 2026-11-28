@@ -122,3 +122,16 @@ opencode run --auto -c "<继续指令>"
 - Qwen：`opencode-go/qwen4-max`、`opencode-go/qwen3.8-max`
 - GPT / Grok / Gemini / Claude：`opencode-go/gpt-6-luna`、`opencode-go/grok-4.7`、`opencode-go/gemini-4-argon`、`opencode-go/claude-haiku-5-5`
 - MiMo：`xiaomi/mimo-v2.6-pro`、`xiaomi/mimo-v2.6-pro-ultraspeed`、`opencode-go/mimo-v2.6-pro`
+
+## 9. 版本号管理
+
+- 唯一版本来源：根目录 `version.properties`（`VERSION_MAJOR` / `VERSION_MINOR` / `VERSION_PATCH`）；`app/build.gradle.kts` 自动派生 `versionName = "$major.$minor.$patch"`、`versionCode = major * 10000 + minor * 100 + patch`。禁止在 `app/build.gradle.kts` 或代码里硬编码版本号，代码内统一读 `BuildConfig.VERSION_NAME` / `BuildConfig.VERSION_CODE`。
+- 递增工具：使用 PowerShell 脚本，不手改数字算 `versionCode`：
+  ```powershell
+  .\tools\bump-version.ps1           # patch +1（默认：bug 修复、小体验优化、装机验收前）
+  .\tools\bump-version.ps1 minor     # minor +1，patch 归 0（新增功能模块或协议/数据库大升级）
+  .\tools\bump-version.ps1 major     # major +1，minor/patch 归 0（架构级大版本，必须先征得确认）
+  ```
+- 触发时机：
+  - 每次准备发版（打正式包 / 给用户装机交付一轮完整功能或修复）前，应按改动级别递增一次版本号，并随该次提交一起入库。
+  - 纯文档、单测、内部重构且不发包时不必递增；递增 `major` 或修改 `capture-plugin` 版本前必须先询问确认。

@@ -29,7 +29,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:lineSpacingExtra="2dp"
-            android:text="先创建共享账本，再逐个邀请成员；最多 5 人通过坚果云同步"
+            android:text="先创建共享账本，再逐个邀请成员；最多 5 人通过 WebDAV 同步"
             android:textColor="@color/dialog_subtitle"
             android:textSize="@dimen/dialog_subtitle_size" />
 
@@ -96,16 +96,72 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="坚果云同步"
+            android:text="WebDAV 云同步"
             android:textColor="@color/shared_dialog_section_title"
             android:textSize="12sp"
             android:textStyle="bold" />
 
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btn_shared_pick_preset"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dialog_button_cancel"
+                android:gravity="center"
+                android:text="选择云服务预设"
+                android:textColor="@color/dialog_button_cancel_text"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btn_shared_reuse_backup_cloud"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_dialog_button_cancel"
+                android:gravity="center"
+                android:text="填入备份云配置"
+                android:textColor="@color/dialog_button_cancel_text"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
-            android:hint="坚果云账号"
+            android:layout_marginTop="8dp"
+            android:hint="WebDAV 地址（HTTPS）"
+            app:boxBackgroundColor="@color/shared_dialog_input_bg"
+            app:boxBackgroundMode="outline"
+            app:boxCornerRadiusBottomEnd="14dp"
+            app:boxCornerRadiusBottomStart="14dp"
+            app:boxCornerRadiusTopEnd="14dp"
+            app:boxCornerRadiusTopStart="14dp"
+            app:boxStrokeColor="@color/shared_dialog_input_stroke">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/et_webdav_url"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textUri"
+                android:maxLines="1"
+                android:minHeight="50dp"
+                android:textColor="@color/dialog_title"
+                android:textSize="14sp" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="WebDAV 账号 / 用户名"
             app:boxBackgroundColor="@color/shared_dialog_input_bg"
             app:boxBackgroundMode="outline"
             app:boxCornerRadiusBottomEnd="14dp"
@@ -138,7 +194,7 @@
             app:boxCornerRadiusTopStart="14dp"
             app:boxStrokeColor="@color/shared_dialog_input_stroke"
             app:endIconMode="password_toggle"
-            app:helperText="在坚果云「安全选项」中生成，不是登录密码">
+            app:helperText="请使用云盘的 WebDAV 应用密码，不是网页登录密码">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/et_webdav_password"

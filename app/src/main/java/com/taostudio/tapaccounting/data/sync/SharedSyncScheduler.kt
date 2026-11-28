@@ -33,9 +33,9 @@ object SharedSyncScheduler {
     private const val PRIMARY_WORK = "shared-ledger-sync"
     private const val SAFETY_NET_WORK = "shared-ledger-sync-safety-net"
     private const val FULL_REFRESH_WORK = "shared-ledger-sync-full-refresh"
-    private const val FULL_REFRESH_DEBOUNCE_MS = 15_000L
-    private const val PRIMARY_UPLOAD_DELAY_SECONDS = 45L
-    private const val SAFETY_NET_DELAY_SECONDS = 60L
+    private const val FULL_REFRESH_DEBOUNCE_MS = 3_000L
+    private const val PRIMARY_UPLOAD_DELAY_SECONDS = 3L
+    private const val SAFETY_NET_DELAY_SECONDS = 15L
     private val network = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
     private var lastFullRefreshEnqueuedAt = 0L
 

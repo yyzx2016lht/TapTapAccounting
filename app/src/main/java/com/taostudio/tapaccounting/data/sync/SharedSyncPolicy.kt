@@ -18,12 +18,8 @@ class SharedSyncGate {
 }
 
 object SharedSyncPolicy {
-    /** 后台完整远端轮询间隔；本地待上传内容不受此间隔影响。 */
-    const val BACKGROUND_QUIET_PERIOD_MS = 5 * 60_000L
-    const val SERVER_BUSY_COOLDOWN_MS = 15 * 60_000L
-    const val RATE_LIMIT_COOLDOWN_MS = 20 * 60_000L
-    const val MIN_COOLDOWN_MS = 5_000L
-    const val MAX_COOLDOWN_MS = 30 * 60_000L
+    /** 后台完整远端轮询间隔；ETag 304 保护下几乎 0 流量。 */
+    const val BACKGROUND_QUIET_PERIOD_MS = 2 * 60_000L
 
     enum class BackgroundMode { SKIP, UPLOAD_ONLY, FULL }
 
@@ -45,27 +41,4 @@ object SharedSyncPolicy {
 
     fun shouldRetryWorker(failedLedgerCount: Int, pendingUploadCount: Int): Boolean =
         failedLedgerCount > 0 || pendingUploadCount > 0
-
-    fun cooldownMillis(statusCode: Int, retryAfterMillis: Long?): Long? {
-        val fallback = when (statusCode) {
-            429 -> RATE_LIMIT_COOLDOWN_MS
-            503 -> SERVER_BUSY_COOLDOWN_MS
-            else -> return null
-        }
-        return (retryAfterMillis ?: fallback).coerceIn(MIN_COOLDOWN_MS, MAX_COOLDOWN_MS)
-    }
-}
-
-object RemoteOperationPlanner {
-    fun pendingFiles(
-        remoteFiles: List<String>,
-        knownOperationIds: Set<String>,
-        processedBundles: Set<String>
-    ): List<String> = remoteFiles.distinct().filter { relative ->
-        if (relative.endsWith(".json.gz", ignoreCase = true)) {
-            relative !in processedBundles
-        } else {
-            relative.substringAfterLast('/').removeSuffix(".json") !in knownOperationIds
-        }
-    }
 }

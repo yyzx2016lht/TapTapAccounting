@@ -151,6 +151,9 @@ internal class BackupSectionBinder(private val activity: BackupActivity) {
                 if (configured) R.color.success_color else R.color.warning_color
             )
         )
+        activity.findViewById<MaterialButton?>(R.id.btn_manage_backup_password)?.setText(
+            if (configured) R.string.backup_password_manage_reset else R.string.backup_password_manage_setup
+        )
     }
 
     fun currentBackupModeTag(): String =

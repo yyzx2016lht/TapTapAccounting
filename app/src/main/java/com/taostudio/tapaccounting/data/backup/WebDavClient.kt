@@ -21,8 +21,17 @@ import java.net.URLEncoder
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+
+class WebDavTransportException(
+    val statusCode: Int,
+    val retryAfterMillis: Long?,
+    message: String
+) : IllegalStateException(message)
 
 data class CloudBackupConfig(
     val baseUrl: String,
@@ -134,6 +143,9 @@ object WebDavClient {
         zoneId: ZoneId = ZoneId.systemDefault()
     ): BackupRetentionDecision<CloudBackupEntry> =
         transport.cleanupBackupHistory(config, policy, zoneId)
+
+    fun deleteBackup(config: CloudBackupConfig, entry: CloudBackupEntry) =
+        transport.deleteBackup(config, entry)
 }
 
 internal class WebDavTransport(
@@ -142,6 +154,7 @@ internal class WebDavTransport(
 ) {
     private val octet: MediaType = "application/octet-stream".toMediaType()
     private val xml: MediaType = "text/xml; charset=utf-8".toMediaType()
+    private val ensuredDirectories = Collections.synchronizedSet(mutableSetOf<String>())
 
     fun testConnection(config: CloudBackupConfig) {
         val request = Request.Builder()
@@ -398,6 +411,18 @@ internal class WebDavTransport(
         }
     }
 
+    fun deleteBackup(config: CloudBackupConfig, entry: CloudBackupEntry) {
+        requireSafeFileName(entry.name)
+        val authorization = auth(config)
+        val segments = remoteSegments(config) + when (val device = entry.deviceName) {
+            null -> listOf(safeDeviceDirectory(config.deviceName))
+            "" -> emptyList()
+            else -> listOf(safeDeviceDirectory(device))
+        }
+        val url = buildUrl(config.baseUrl, *(segments + entry.name).toTypedArray())
+        delete(url, authorization, allowMissing = false)
+    }
+
     private fun listBackupsAt(
         config: CloudBackupConfig,
         authorization: String,
@@ -480,6 +505,8 @@ internal class WebDavTransport(
         var created = emptyList<String>()
         segments.forEach { segment ->
             created = created + segment
+            val key = "${normalizeBaseUrl(baseUrl)}|${authorization.hashCode()}|${created.joinToString("/")}"
+            if (key in ensuredDirectories) return@forEach
             val request = Request.Builder()
                 .url(buildUrl(baseUrl, *created.toTypedArray()))
                 .header("Authorization", authorization)
@@ -490,6 +517,7 @@ internal class WebDavTransport(
                 // generic 2xx responses are not silently treated as success.
                 requireStatus("创建云端目录失败", response, setOf(200, 201, 204, 405))
             }
+            ensuredDirectories.add(key)
         }
     }
 
@@ -499,16 +527,43 @@ internal class WebDavTransport(
         if (response.code !in allowed) throw statusFailure(action, response, allowed)
     }
 
-    private fun statusFailure(action: String, response: Response, allowed: Set<Int>): Exception {
+    private fun statusFailure(action: String, response: Response, allowed: Set<Int>): WebDavTransportException {
         val detail = runCatching { response.peekBody(512).string().trim() }
             .getOrNull()
             .orEmpty()
             .takeIf(String::isNotBlank)
             ?.let { "；${it.replace(Regex("\\s+"), " ")}" }
             .orEmpty()
-        return IllegalStateException(
-            "$action：HTTP ${response.code}（期望 ${allowed.sorted().joinToString("/")}）$detail"
-        )
+        val reason = when (response.code) {
+            401, 403 -> "认证失败：请检查账号或应用密码"
+            404 -> "远端路径不存在：请检查 WebDAV 地址是否完整（如结尾的 /dav/）"
+            429 -> "请求过于频繁，请稍后再试"
+            503 -> "云端服务暂时繁忙，请稍后再试"
+            else -> null
+        }
+        val retryAfter = retryAfterMillis(response.header("Retry-After"))
+        return if (reason != null) {
+            WebDavTransportException(
+                response.code,
+                retryAfter,
+                "$action：$reason（HTTP ${response.code}，期望 ${allowed.sorted().joinToString("/")}）$detail"
+            )
+        } else {
+            WebDavTransportException(
+                response.code,
+                retryAfter,
+                "$action：HTTP ${response.code}（期望 ${allowed.sorted().joinToString("/")}）$detail"
+            )
+        }
+    }
+
+    private fun retryAfterMillis(raw: String?): Long? {
+        if (raw.isNullOrBlank()) return null
+        raw.trim().toLongOrNull()?.let { seconds -> return seconds.coerceAtLeast(0L) * 1_000L }
+        return runCatching {
+            (ZonedDateTime.parse(raw, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() -
+                System.currentTimeMillis()).coerceAtLeast(0L)
+        }.getOrNull()
     }
 
     private fun auth(config: CloudBackupConfig): String =
@@ -548,21 +603,8 @@ internal class WebDavTransport(
     private fun encodeSegment(raw: String): String =
         URLEncoder.encode(raw, "UTF-8").replace("+", "%20")
 
-    private fun normalizeBaseUrl(url: String): String {
-        val trimmed = url.trim()
-        require(trimmed.isNotBlank()) { "WebDAV 地址不能为空" }
-        val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-            trimmed
-        } else {
-            "https://$trimmed"
-        }
-        val parsed = runCatching { URI(withScheme) }.getOrNull()
-        require(parsed?.scheme.equals("https", ignoreCase = true) && !parsed?.host.isNullOrBlank()) {
-            "备份 WebDAV 必须使用有效的 HTTPS 地址"
-        }
-        require(parsed?.userInfo.isNullOrBlank()) { "请勿把账号密码写入 WebDAV 地址" }
-        return if (withScheme.endsWith('/')) withScheme else "$withScheme/"
-    }
+    private fun normalizeBaseUrl(url: String): String =
+        CloudWebDavPresets.normalizeUrl(url, requireHttps = true, rejectUserInfo = true)
 
     private fun normalizedPath(urlOrPath: String): String {
         val decoded = if (urlOrPath.startsWith("http://") || urlOrPath.startsWith("https://")) {

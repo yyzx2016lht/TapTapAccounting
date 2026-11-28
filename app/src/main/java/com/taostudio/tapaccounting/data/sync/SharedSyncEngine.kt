@@ -3,21 +3,21 @@ package com.taostudio.tapaccounting.data.sync
 import android.content.Context
 import androidx.room.withTransaction
 import com.google.gson.Gson
+import com.taostudio.tapaccounting.DeviceIdManager
 import com.taostudio.tapaccounting.Prefs
+import com.taostudio.tapaccounting.data.backup.WebDavCooldownStore
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.data.local.entity.Budget
+import com.taostudio.tapaccounting.data.local.entity.Category
 import com.taostudio.tapaccounting.data.local.entity.SharedMember
-import com.taostudio.tapaccounting.data.local.entity.SyncedRemoteFile
 import com.taostudio.tapaccounting.data.local.entity.SyncOperation
 import com.taostudio.tapaccounting.data.local.entity.SyncState
-import com.taostudio.tapaccounting.data.sync.protocol.Operation
 import com.taostudio.tapaccounting.data.sync.protocol.ManifestValidator
+import com.taostudio.tapaccounting.data.sync.protocol.Operation
 import com.taostudio.tapaccounting.logic.CategoryPathResolver
 import com.taostudio.tapaccounting.widget.ExpenseWidgetUpdater
 import kotlinx.coroutines.delay
-import java.security.MessageDigest
-import java.util.UUID
 
 data class SharedSyncRunResult(
     val attemptedLedgerCount: Int,
@@ -62,7 +62,8 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
 
     private suspend fun syncLedgerSerial(ledgerId: Long, fullSync: Boolean) {
         val ledger = db.sharedLedgerDao().getById(ledgerId) ?: return
-        val current = db.syncStateDao().get(ledgerId) ?: SyncState(ledgerId, com.taostudio.tapaccounting.DeviceIdManager.getDeviceId(context))
+        UserProfileIdentity.rememberId(context, ledger.localMemberId)
+        val current = db.syncStateDao().get(ledgerId) ?: SyncState(ledgerId, DeviceIdManager.getDeviceId(context))
         try {
             val password = SharedCredentials.load(context, ledger.uuid) ?: error("缺少 WebDAV 应用密码")
             val config = SharedWebDavClient.Config(ledger.webdavUrl, ledger.webdavUser, password)
@@ -74,63 +75,45 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
                 SharedLedgerService(context, db).exitKeepingLocalCopy(ledgerId, syncFirst = false)
                 return
             }
-            refreshMemberNames(ledger.id, ledger.uuid, ledger.remotePath, config)
+            val ledgerKey = SharedCredentials.loadLedgerKey(context, ledger.uuid)
+            refreshMembersV2(ledgerId, ledger.uuid, ledger.remotePath, ledger.localMemberId, localBookName, config)
             enqueueMissingIcons(ledger.id, ledger.uuid, ledger.localMemberId, localBookName)
-            webDav.ensureDirectory(config, "${ledger.remotePath}/operations")
-            val queuedBatches = db.syncQueueDao().getByLedgerId(ledgerId).chunked(500)
-            val hasQueuedBillChanges = queuedBatches.asSequence().flatten().any { queued ->
-                SharedOperationCodec.decode(queued.operationJson)?.entityType == "bill"
-            }
-            if (queuedBatches.isNotEmpty()) webDav.ensureDirectory(config, "${ledger.remotePath}/operations/batches")
-            queuedBatches.forEach { batch ->
-                try {
-                    val first = SharedOperationCodec.decode(batch.first().operationJson) ?: error("本地共享操作无效")
-                    val batchId = UUID.nameUUIDFromBytes(batch.joinToString("|") { it.operationId }.toByteArray()).toString()
-                    val month = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date(batch.first().createdAt))
-                    val path = "${ledger.remotePath}/operations/batches/$month/${first.deviceId}/$batchId.json.gz"
-                    if (!webDav.exists(config, path)) {
-                        webDav.ensureDirectory(config, path.substringBeforeLast('/'))
-                        webDav.putGzip(config, path, SharedOperationBundleCodec.encode(batch.map { it.operationJson }))
-                    }
-                    val relative = path.removePrefix("${ledger.remotePath}/operations/")
-                    db.syncedRemoteFileDao().markProcessed(
-                        SyncedRemoteFile(ledgerId, relative, System.currentTimeMillis())
-                    )
-                    batch.forEach { db.syncQueueDao().delete(it.operationId) }
-                } catch (e: Exception) {
-                    batch.forEach { db.syncQueueDao().markFailure(it.operationId, e.message ?: "上传失败") }
-                    throw e
-                }
-            }
-            if (hasQueuedBillChanges) {
-                uploadLocalBillSnapshot(ledger.id, ledger.uuid, ledger.remotePath, ledger.localMemberId, localBookName, config)
-            }
-            if (fullSync) {
-                val files = webDav.listOperations(config, "${ledger.remotePath}/operations")
-                val pendingFiles = RemoteOperationPlanner.pendingFiles(
-                    remoteFiles = files.filter { it.substringAfterLast('/').removeSuffix(".json") != "meta" },
-                    knownOperationIds = db.syncOperationDao().getOperationIds(ledgerId).toSet(),
-                    processedBundles = db.syncedRemoteFileDao().getProcessedPaths(ledgerId).toSet()
-                )
-                for (relative in pendingFiles) {
-                    val path = "${ledger.remotePath}/operations/${relative.removePrefix("operations/")}"
-                    if (path.endsWith(".json.gz", true)) {
-                        val bytes = webDav.getBytes(config, path)
-                        val bundled = runCatching { SharedOperationBundleCodec.decode(bytes) }.getOrNull() ?: continue
-                        bundled.forEach { (op, raw) ->
-                            if (!db.syncOperationDao().exists(op.operationId)) applyRemote(ledgerId, ledger.bookId, localBookName, op, raw)
-                        }
-                        db.syncedRemoteFileDao().markProcessed(
-                            SyncedRemoteFile(ledgerId, relative, System.currentTimeMillis())
-                        )
-                    } else {
-                        val raw = webDav.get(config, path)
-                        val op = SharedOperationCodec.decode(raw) ?: continue
-                        if (!db.syncOperationDao().exists(op.operationId)) applyRemote(ledgerId, ledger.bookId, localBookName, op, raw)
-                    }
-                }
+            val pendingCount = db.syncQueueDao().count(ledgerId)
+            val headEtag = SharedV2StateStore.getMemberHeadEtag(context, ledger.uuid, ledger.localMemberId)
+            if (headEtag == null) {
+                // 首次 bootstrap：不论有没有待上传内容，都先拉自己的云端历史，避免空 head 覆盖。
                 reconcileTombstones(ledgerId)
-                downloadAndApplyBillSnapshots(ledger.id, ledger.uuid, ledger.remotePath, localBookName, config)
+                downloadV2Shards(
+                    ledgerId, ledger.uuid, ledger.bookId, ledger.remotePath,
+                    ledger.localMemberId, localBookName, config, ledgerKey,
+                    includeSelfForBootstrap = true
+                )
+                val postPullHeadEtag = SharedV2StateStore.getMemberHeadEtag(
+                    context, ledger.uuid, ledger.localMemberId
+                )
+                val postPullPending = db.syncQueueDao().count(ledgerId)
+                val postPullHasBills = hasLocalMemberSharedBills(localBookName, ledger.localMemberId)
+                if (postPullPending > 0 || (postPullHeadEtag == null && postPullHasBills)) {
+                    uploadV2Shards(
+                        ledgerId, ledger.uuid, ledger.bookId, ledger.remotePath,
+                        ledger.localMemberId, localBookName, config, ledgerKey
+                    )
+                }
+            } else {
+                if (pendingCount > 0) {
+                    uploadV2Shards(
+                        ledgerId, ledger.uuid, ledger.bookId, ledger.remotePath,
+                        ledger.localMemberId, localBookName, config, ledgerKey
+                    )
+                }
+                if (fullSync) {
+                    reconcileTombstones(ledgerId)
+                    downloadV2Shards(
+                        ledgerId, ledger.uuid, ledger.bookId, ledger.remotePath,
+                        ledger.localMemberId, localBookName, config, ledgerKey,
+                        includeSelfForBootstrap = false
+                    )
+                }
             }
             db.syncStateDao().save(current.copy(
                 lastSyncTime = if (fullSync) System.currentTimeMillis() else current.lastSyncTime,
@@ -147,45 +130,98 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
     }
 
     private fun throwIfCoolingDown(config: SharedWebDavClient.Config) {
-        val now = System.currentTimeMillis()
-        val cooldownUntil = context.getSharedPreferences(SYNC_PREFS, Context.MODE_PRIVATE)
-            .getLong(cooldownKey(config.baseUrl, config.username), 0L)
-        if (cooldownUntil <= now) return
-        val seconds = ((cooldownUntil - now + 999L) / 1_000L).coerceAtLeast(1L)
-        val message = if (seconds >= 60L) {
-            val minutes = (seconds + 59L) / 60L
-            "坚果云正在冷却，请 $minutes 分钟后再试"
-        } else {
-            "坚果云正在冷却，请 $seconds 秒后再试"
-        }
-        error(message)
+        WebDavCooldownStore.throwIfCoolingDown(context, config.baseUrl, config.username)
     }
+
+    private suspend fun hasLocalMemberSharedBills(bookName: String, localMemberId: String): Boolean =
+        db.billDao().getAllByBookName(bookName).any {
+            it.isShared && it.memberId == localMemberId && it.sharedId != null
+        }
 
     private fun recordCooldown(error: WebDavHttpException, baseUrl: String, username: String) {
-        val duration = SharedSyncPolicy.cooldownMillis(error.statusCode, error.retryAfterMillis) ?: return
-        context.getSharedPreferences(SYNC_PREFS, Context.MODE_PRIVATE).edit()
-            .putLong(cooldownKey(baseUrl, username), System.currentTimeMillis() + duration)
-            .apply()
-    }
-
-    private fun cooldownKey(baseUrl: String, username: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest("${baseUrl.trim().lowercase()}|${username.trim().lowercase()}".toByteArray())
-        return "webdav_cooldown_until_" + digest.take(8).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        WebDavCooldownStore.record(context, baseUrl, username, error.statusCode, error.retryAfterMillis)
     }
 
     /**
-     * 每个成员只覆盖自己在当前共享账本中的账单快照。这样遗漏的 delete 操作也能在下次同步时被纠正，
-     * 同时不会覆盖另一位成员创建的账单。
+     * V2 条件刷新 meta.json：304 时只做本地成员存在性检查，省掉一次下载和 DB 事务。
      */
-    private suspend fun uploadLocalBillSnapshot(
+    private suspend fun refreshMembersV2(
         ledgerId: Long,
         ledgerUuid: String,
         remotePath: String,
         localMemberId: String,
-        bookName: String,
+        localBookName: String,
         config: SharedWebDavClient.Config
     ) {
+        val cached = SharedV2StateStore.getMetaEtag(context, ledgerUuid)
+        val res = webDav.getTextIfModified(config, "$remotePath/meta.json", cached)
+        if (res.notModified) {
+            require(db.sharedMemberDao().get(ledgerId, localMemberId) != null) {
+                "本机成员已被移出或已退出该共享账本"
+            }
+            return
+        }
+        val raw = res.content ?: error("云端共享账本信息为空")
+        val manifest = SharedLedgerService(context, db).decodeManifest(raw)
+        require(manifest.sharedBookId == ledgerUuid && ManifestValidator.validate(manifest).isValid) {
+            "远端共享账本信息无效"
+        }
+        require(manifest.members.any { it.memberId == localMemberId && it.leftAt == null }) {
+            "本机成员已被移出或已退出该共享账本"
+        }
+        db.withTransaction {
+            val activeRemoteIds = manifest.members.filter { it.leftAt == null }.mapTo(hashSetOf()) { it.memberId }
+            db.sharedMemberDao().getByLedgerId(ledgerId)
+                .filterNot { it.memberId in activeRemoteIds }
+                .forEach { db.sharedMemberDao().delete(ledgerId, it.memberId) }
+            manifest.members.filter { it.leftAt == null }.forEach { remote ->
+                val local = db.sharedMemberDao().get(ledgerId, remote.memberId)
+                db.sharedMemberDao().insert(
+                    SharedMember(
+                        id = local?.id ?: 0L,
+                        ledgerId = ledgerId,
+                        memberId = remote.memberId,
+                        displayName = remote.displayName,
+                        joinOrder = remote.joinOrder,
+                        isLocal = remote.memberId == localMemberId,
+                        profileId = remote.profileId,
+                        joinedAt = remote.joinedAt
+                            ?: if (remote.joinOrder == 1 || (remote.invitedAt == null && remote.displayName.isNotBlank())) 1L else null
+                    )
+                )
+                if (remote.memberId != localMemberId &&
+                    (remote.profileId != null || remote.displayName.isNotBlank())
+                ) {
+                    db.billDao().updateSharedMemberOwnerMeta(
+                        bookName = localBookName,
+                        memberId = remote.memberId,
+                        ownerTag = remote.profileId ?: remote.memberId,
+                        ownerName = remote.displayName.ifBlank { "成员${remote.joinOrder}" }
+                    )
+                }
+            }
+        }
+        SharedV2StateStore.setMetaEtag(context, ledgerUuid, res.etag)
+    }
+
+    /**
+     * V2 增量分片上传：只有哈希变化的月份才加密上传；空分片顺手删除。
+     */
+    private suspend fun uploadV2Shards(
+        ledgerId: Long,
+        ledgerUuid: String,
+        bookId: Long,
+        remotePath: String,
+        localMemberId: String,
+        bookName: String,
+        config: SharedWebDavClient.Config,
+        ledgerKey: ByteArray?
+    ) {
+        webDav.ensureDirectory(config, "$remotePath/members/$localMemberId/months")
+        // 在读取账单前先快照本次待上传 operationId，避免上传期间新记账单被误删队列
+        val capturedQueueIds = db.syncQueueDao().getByLedgerId(ledgerId).map { it.operationId }
+        val now = System.currentTimeMillis()
+        val deviceId = DeviceIdManager.getDeviceId(context)
         val bills = db.billDao().getAllByBookName(bookName)
             .filter {
                 it.isShared &&
@@ -193,92 +229,504 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
                     it.sharedId != null &&
                     SharedLedgerService.run { it.isShareable() }
             }
-            .sortedWith(compareBy<Bill> { it.time }.thenBy { it.sharedId })
-            .map { bill ->
-                bill.copy(
-                    id = 0,
-                    bookName = "",
-                    accountId = null,
-                    toAccountId = null,
-                    accountName = "",
-                    toAccountName = "",
-                    accountBalanceAfter = null,
-                    toAccountBalanceAfter = null
+        val grouped = bills.groupBy { SharedV2Codec.monthKey(it.time) }
+        val uploadedMonths = SharedV2StateStore.getMemberMonthHashes(context, ledgerUuid, localMemberId)
+        val newHashes = mutableMapOf<String, String>()
+        grouped.forEach { (ym, monthBills) ->
+            val sanitizedBills = monthBills
+                .sortedWith(compareBy<Bill> { it.time }.thenBy { it.sharedId })
+                .map { sanitizeBillForUpload(it) }
+            val hash = SharedV2Codec.monthContentHash(sanitizedBills)
+            newHashes[ym] = hash
+            if (uploadedMonths[ym] != hash) {
+                val shard = SharedMonthShard(
+                    ledgerId = ledgerUuid,
+                    memberId = localMemberId,
+                    yearMonth = ym,
+                    updatedAt = now,
+                    bills = sanitizedBills
+                )
+                val plain = SharedV2Codec.canonicalJson(shard)
+                webDav.putBytes(
+                    config,
+                    "$remotePath/members/$localMemberId/months/$ym.enc",
+                    SharedV2Codec.encodePayload(
+                        plain,
+                        ledgerKey,
+                        SharedV2Codec.monthAad(ledgerUuid, localMemberId, ym)
+                    )
                 )
             }
-        val snapshot = SharedBillSnapshot(
+        }
+        (uploadedMonths.keys - newHashes.keys).forEach { ym ->
+            runCatching {
+                webDav.deleteIfExists(config, "$remotePath/members/$localMemberId/months/$ym.enc")
+            }
+        }
+        val budgetsHash = uploadBudgetShard(
+            ledgerId, ledgerUuid, bookId, remotePath, localMemberId, now, deviceId, config, ledgerKey
+        )
+        val hints = bills.mapNotNull { bill ->
+            val name = bill.categoryName.trim()
+            if (name.isBlank()) null
+            else SharedCategoryHint(
+                name = name,
+                type = bill.type,
+                icon = bill.cateIcon?.trim()?.takeIf { it.isNotBlank() }
+            )
+        }.distinct().take(200)
+        val head = SharedMemberHead(
             ledgerId = ledgerUuid,
             memberId = localMemberId,
-            deviceId = com.taostudio.tapaccounting.DeviceIdManager.getDeviceId(context),
-            generatedAt = System.currentTimeMillis(),
-            bills = bills
+            deviceId = deviceId,
+            updatedAt = now,
+            months = newHashes.toSortedMap(),
+            budgetsHash = budgetsHash,
+            categoryHints = hints
         )
-        webDav.ensureDirectory(config, "$remotePath/snapshots/bills")
-        webDav.putGzip(
+        val headPlain = SharedV2Codec.canonicalJson(head)
+        val headEtag = webDav.putBytes(
             config,
-            "$remotePath/snapshots/bills/$localMemberId.json.gz",
-            SharedBillSnapshotCodec.encode(snapshot)
+            "$remotePath/members/$localMemberId/head.json.enc",
+            SharedV2Codec.encodePayload(
+                headPlain,
+                ledgerKey,
+                SharedV2Codec.headAad(ledgerUuid, localMemberId)
+            )
         )
+        // 部分 WebDAV 实现 PUT 不返回 ETag：用 head 哈希做已上传标记，
+        // 条件 GET 时自然不命中 304（多一次小的 head 下载），但不会触发重复上传。
+        SharedV2StateStore.setMemberHeadEtag(
+            context, ledgerUuid, localMemberId,
+            headEtag ?: "sha256:${SharedV2Codec.sha256Hex(headPlain)}"
+        )
+        SharedV2StateStore.setMemberMonthHashes(context, ledgerUuid, localMemberId, newHashes)
+        SharedV2StateStore.setMemberBudgetsHash(context, ledgerUuid, localMemberId, budgetsHash)
+        capturedQueueIds.forEach { db.syncQueueDao().delete(it) }
     }
 
-    private suspend fun downloadAndApplyBillSnapshots(
+    /**
+     * 创建共享账本时为预留的历史成员席位直接上传其分片（同一个 ledgerKey/AAD）。
+     *
+     * 返回 headEtag 与各月哈希，调用方写入 [SharedV2StateStore]，避免创建者首次同步时重复下载。
+     */
+    internal suspend fun uploadInitialMemberShards(
+        config: SharedWebDavClient.Config,
+        remotePath: String,
+        ledgerUuid: String,
+        memberId: String,
+        deviceId: String,
+        bills: List<Bill>,
+        ledgerKey: ByteArray
+    ): Pair<String?, Map<String, String>> {
+        webDav.ensureDirectory(config, "$remotePath/members/$memberId/months")
+        val now = System.currentTimeMillis()
+        val monthHashes = linkedMapOf<String, String>()
+        bills.groupBy { SharedV2Codec.monthKey(it.time) }
+            .toSortedMap()
+            .forEach { (yearMonth, monthBills) ->
+                val sanitizedBills = monthBills
+                    .sortedWith(compareBy<Bill> { it.time }.thenBy { it.sharedId })
+                    .map { sanitizeBillForUpload(it) }
+                val hash = SharedV2Codec.monthContentHash(sanitizedBills)
+                monthHashes[yearMonth] = hash
+                val shard = SharedMonthShard(
+                    ledgerId = ledgerUuid,
+                    memberId = memberId,
+                    yearMonth = yearMonth,
+                    updatedAt = now,
+                    bills = sanitizedBills
+                )
+                val plain = SharedV2Codec.canonicalJson(shard)
+                webDav.putBytes(
+                    config,
+                    "$remotePath/members/$memberId/months/$yearMonth.enc",
+                    SharedV2Codec.encodePayload(
+                        plain,
+                        ledgerKey,
+                        SharedV2Codec.monthAad(ledgerUuid, memberId, yearMonth)
+                    )
+                )
+            }
+        val hints = bills.mapNotNull { bill ->
+            val name = bill.categoryName.trim()
+            if (name.isBlank()) null
+            else SharedCategoryHint(
+                name = name,
+                type = bill.type,
+                icon = bill.cateIcon?.trim()?.takeIf { it.isNotBlank() }
+            )
+        }.distinct().take(200)
+        val head = SharedMemberHead(
+            ledgerId = ledgerUuid,
+            memberId = memberId,
+            deviceId = deviceId,
+            updatedAt = now,
+            months = monthHashes.toSortedMap(),
+            budgetsHash = null,
+            categoryHints = hints
+        )
+        val headPlain = SharedV2Codec.canonicalJson(head)
+        val headEtag = webDav.putBytes(
+            config,
+            "$remotePath/members/$memberId/head.json.enc",
+            SharedV2Codec.encodePayload(
+                headPlain,
+                ledgerKey,
+                SharedV2Codec.headAad(ledgerUuid, memberId)
+            )
+        )
+        return (headEtag ?: "sha256:${SharedV2Codec.sha256Hex(headPlain)}") to monthHashes
+    }
+
+    /**
+     * 预算分片上传：本地共享预算 + 已入队的预算删除墓碑。无预算时返回 null
+     *（远端残留的旧 budgets.enc 一并清理）。
+     */
+    private suspend fun uploadBudgetShard(
         ledgerId: Long,
         ledgerUuid: String,
+        bookId: Long,
         remotePath: String,
-        bookName: String,
-        config: SharedWebDavClient.Config
-    ) {
-        db.sharedMemberDao().getByLedgerId(ledgerId).forEach { member ->
-            val path = "$remotePath/snapshots/bills/${member.memberId}.json.gz"
-            if (!webDav.exists(config, path)) return@forEach
-            val snapshot = SharedBillSnapshotCodec.decode(webDav.getBytes(config, path)) ?: return@forEach
-            if (snapshot.ledgerId != ledgerUuid || snapshot.memberId != member.memberId) return@forEach
-            applyBillSnapshot(ledgerId, bookName, snapshot)
-        }
-    }
-
-    private suspend fun applyBillSnapshot(ledgerId: Long, bookName: String, snapshot: SharedBillSnapshot) {
-        val localMemberId = db.sharedLedgerDao().getById(ledgerId)?.localMemberId ?: return
-        db.withTransaction {
-            val incomingById = snapshot.bills.associateBy { it.sharedId!! }
-            val allCategories = db.categoryDao().getAllCategoriesList()
-            val current = db.billDao().getAllByBookName(bookName)
-                .filter { it.isShared && it.memberId == snapshot.memberId && it.sharedId != null }
-
-            current.filter { it.sharedId !in incomingById }.forEach { existing ->
-                if (snapshotCovers(ledgerId, existing.sharedId!!, snapshot.generatedAt)) {
-                    db.billDao().delete(existing)
+        localMemberId: String,
+        now: Long,
+        deviceId: String,
+        config: SharedWebDavClient.Config,
+        ledgerKey: ByteArray?
+    ): String? {
+        val live = db.budgetDao().getAllByBookId(bookId)
+            .filter { it.isShared && it.sharedId != null }
+            .map { toSharedBudgetRecord(it, deviceId) }
+        val tombstones = db.syncOperationDao().getDeletedEntityIds(ledgerId, "budget")
+            .mapNotNull { buildBudgetTombstone(ledgerId, it, now) }
+        val tombstoneIds = tombstones.map { it.sharedId }.toSet()
+        val records = (live.filterNot { it.sharedId in tombstoneIds } + tombstones)
+            .sortedBy { it.sharedId }
+        val lastHash = SharedV2StateStore.getMemberBudgetsHash(context, ledgerUuid, localMemberId)
+        if (records.isEmpty()) {
+            if (lastHash != null) {
+                runCatching {
+                    webDav.deleteIfExists(config, "$remotePath/members/$localMemberId/budgets.enc")
                 }
             }
+            return null
+        }
+        val hash = SharedV2Codec.budgetsContentHash(records)
+        if (hash != lastHash) {
+            val shard = SharedBudgetShard(
+                ledgerId = ledgerUuid,
+                memberId = localMemberId,
+                updatedAt = now,
+                budgets = records
+            )
+            val plain = SharedV2Codec.canonicalJson(shard)
+            webDav.putBytes(
+                config,
+                "$remotePath/members/$localMemberId/budgets.enc",
+                SharedV2Codec.encodePayload(
+                    plain,
+                    ledgerKey,
+                    SharedV2Codec.budgetsAad(ledgerUuid, localMemberId)
+                )
+            )
+        }
+        return hash
+    }
 
-            incomingById.forEach { (sharedId, remote) ->
-                if (!snapshotCovers(ledgerId, sharedId, snapshot.generatedAt)) return@forEach
-                val existing = db.billDao().getBySharedId(sharedId)
-                // 按整条「父 - 子」路径挂回本地分类：同名二级分类（宠物 - 药品 / 医疗 - 药品）
-                // 只看叶子名会挂到第一个同名分类上，同步一次就错一笔。
-                val localCategoryId = remote.categoryName.takeIf { it.isNotBlank() }
-                    ?.let { CategoryPathResolver.resolve(allCategories, remote.type, it)?.id }
-                val incoming = SharedBillAssetBindingPolicy.merge(existing, remote.copy(
-                    id = existing?.id ?: 0,
-                    bookName = bookName,
-                    categoryId = localCategoryId,
-                    relatedBillId = remote.relatedSharedId?.let { db.billDao().getBySharedId(it)?.id }
-                ), ownedByLocalMember = snapshot.memberId == localMemberId)
-                if (existing == null) db.billDao().insertBill(incoming) else db.billDao().updateBill(incoming)
-                db.billDao().linkPendingSharedRefunds(sharedId, existing?.id ?: db.billDao().getBySharedId(sharedId)?.id ?: 0)
+    private fun toSharedBudgetRecord(budget: Budget, fallbackDeviceId: String): SharedBudgetRecord =
+        SharedBudgetRecord(
+            sharedId = budget.sharedId!!,
+            yearMonth = budget.yearMonth,
+            categoryName = budget.categoryName,
+            categoryKey = budget.categoryKey,
+            amount = budget.amount,
+            alertThreshold = budget.alertThreshold,
+            revision = budget.revision,
+            updatedAt = budget.updatedAt,
+            deviceId = budget.sharedDeviceId ?: fallbackDeviceId,
+            deleted = false
+        )
+
+    private suspend fun buildBudgetTombstone(
+        ledgerId: Long,
+        sharedId: String,
+        now: Long
+    ): SharedBudgetRecord? {
+        val history = db.syncOperationDao().getHistory(ledgerId, "budget", sharedId)
+        if (history.isEmpty()) return null
+        val winner = history.first()
+        var yearMonth: String? = null
+        var categoryName: String? = null
+        var categoryKey = 0L
+        var amount = 0.0
+        var alertThreshold = 0.8
+        for (row in history) {
+            val raw = row.payload ?: continue
+            val op = SharedOperationCodec.decode(raw) ?: continue
+            val budget = SharedBudgetPayloadCodec.decode(op.payload) ?: continue
+            yearMonth = budget.yearMonth
+            categoryName = budget.categoryName
+            categoryKey = budget.categoryKey
+            amount = budget.amount
+            alertThreshold = budget.alertThreshold
+            break
+        }
+        return SharedBudgetRecord(
+            sharedId = sharedId,
+            yearMonth = yearMonth ?: SharedV2Codec.monthKey(now),
+            categoryName = categoryName,
+            categoryKey = categoryKey,
+            amount = amount,
+            alertThreshold = alertThreshold,
+            revision = winner.revision,
+            updatedAt = winner.appliedAt,
+            deviceId = winner.deviceId,
+            deleted = true
+        )
+    }
+
+    private fun sanitizeBillForUpload(bill: Bill): Bill = bill.copy(
+        id = 0,
+        bookName = "",
+        accountId = null,
+        toAccountId = null,
+        accountName = "",
+        toAccountName = "",
+        accountBalanceAfter = null,
+        toAccountBalanceAfter = null,
+        ownerTag = null,
+        ownerName = null
+    )
+
+    /**
+     * V2 条件拉取：head 304 直接跳过（0 流量）；变化的月份逐月下载并做权威 diff。
+     */
+    private suspend fun downloadV2Shards(
+        ledgerId: Long,
+        ledgerUuid: String,
+        bookId: Long,
+        remotePath: String,
+        localMemberId: String,
+        bookName: String,
+        config: SharedWebDavClient.Config,
+        ledgerKey: ByteArray?,
+        includeSelfForBootstrap: Boolean
+    ) {
+        val members = db.sharedMemberDao().getByLedgerId(ledgerId)
+            .filter { includeSelfForBootstrap || it.memberId != localMemberId }
+        val allCategories = db.categoryDao().getAllCategoriesList()
+        members.forEach { member ->
+            val cached = SharedV2StateStore.getMemberHeadEtag(context, ledgerUuid, member.memberId)
+            val res = webDav.getBytesIfModified(
+                config,
+                "$remotePath/members/${member.memberId}/head.json.enc",
+                cached
+            )
+            if (res.notModified || res.bytes == null) return@forEach
+            val head = SharedV2Codec.decodePayload(
+                res.bytes,
+                SharedMemberHead::class.java,
+                ledgerKey,
+                SharedV2Codec.headAad(ledgerUuid, member.memberId)
+            ) ?: return@forEach
+            if (!SharedV2Codec.isValidHead(head, ledgerUuid, member.memberId)) return@forEach
+            val appliedMonths = SharedV2StateStore.getMemberMonthHashes(context, ledgerUuid, member.memberId)
+            val cleared = appliedMonths.keys - head.months.keys
+            val changedMonths = head.months.filter { (ym, hash) -> appliedMonths[ym] != hash }
+            val shards = mutableMapOf<String, SharedMonthShard>()
+            var monthsOk = true
+            changedMonths.keys.forEach { ym ->
+                val bytes = runCatching {
+                    webDav.getBytes(config, "$remotePath/members/${member.memberId}/months/$ym.enc")
+                }.getOrNull()
+                val shard = bytes?.let {
+                    SharedV2Codec.decodePayload(
+                        it,
+                        SharedMonthShard::class.java,
+                        ledgerKey,
+                        SharedV2Codec.monthAad(ledgerUuid, member.memberId, ym)
+                    )
+                }?.takeIf { SharedV2Codec.isValidMonthShard(it, ledgerUuid, member.memberId, ym) }
+                if (shard == null) {
+                    monthsOk = false
+                    return@forEach
+                }
+                shards[ym] = shard
             }
+            val appliedBudgetsHash =
+                SharedV2StateStore.getMemberBudgetsHash(context, ledgerUuid, member.memberId)
+            var budgetShard: SharedBudgetShard? = null
+            var budgetsOk = true
+            if (head.budgetsHash != null && head.budgetsHash != appliedBudgetsHash) {
+                val bytes = runCatching {
+                    webDav.getBytes(config, "$remotePath/members/${member.memberId}/budgets.enc")
+                }.getOrNull()
+                val decoded = bytes?.let {
+                    SharedV2Codec.decodePayload(
+                        it,
+                        SharedBudgetShard::class.java,
+                        ledgerKey,
+                        SharedV2Codec.budgetsAad(ledgerUuid, member.memberId)
+                    )
+                }?.takeIf { SharedV2Codec.isValidBudgetShard(it, ledgerUuid, member.memberId) }
+                if (decoded == null) {
+                    budgetsOk = false
+                } else {
+                    budgetShard = decoded
+                }
+            }
+            db.withTransaction {
+                if (cleared.isNotEmpty()) {
+                    db.billDao().getAllByBookName(bookName)
+                        .filter {
+                            it.isShared && it.memberId == member.memberId && it.sharedId != null &&
+                                SharedV2Codec.monthKey(it.time) in cleared
+                        }
+                        .forEach { db.billDao().delete(it) }
+                }
+                shards.forEach { (ym, shard) ->
+                    applyMonthShard(
+                        bookName = bookName,
+                        memberId = member.memberId,
+                        localMemberId = localMemberId,
+                        yearMonth = ym,
+                        shard = shard,
+                        allCategories = allCategories,
+                        memberProfileId = member.profileId,
+                        memberResolvedName = member.resolvedName(),
+                        isBootstrapSelfPull = includeSelfForBootstrap && member.memberId == localMemberId
+                    )
+                }
+                budgetShard?.let { applyBudgetShard(bookId, bookName, it, allCategories) }
+            }
+            if (!budgetsOk || !monthsOk) return@forEach
+            SharedV2StateStore.setMemberHeadEtag(context, ledgerUuid, member.memberId, res.etag)
+            SharedV2StateStore.setMemberMonthHashes(context, ledgerUuid, member.memberId, head.months)
+            SharedV2StateStore.setMemberBudgetsHash(context, ledgerUuid, member.memberId, head.budgetsHash)
         }
     }
 
-    /** 不允许较旧快照覆盖该快照生成后产生的增量操作。 */
-    private suspend fun snapshotCovers(ledgerId: Long, sharedId: String, generatedAt: Long): Boolean {
-        if (db.syncOperationDao().hasDelete(ledgerId, "bill", sharedId)) return false
-        val winner = db.syncOperationDao().getWinner(ledgerId, "bill", sharedId) ?: return true
-        val operationTime = winner.payload
-            ?.let(SharedOperationCodec::decode)
-            ?.timestamp
-            ?: winner.appliedAt
-        return operationTime <= generatedAt
+    private suspend fun applyMonthShard(
+        bookName: String,
+        memberId: String,
+        localMemberId: String,
+        yearMonth: String,
+        shard: SharedMonthShard,
+        allCategories: List<Category>,
+        memberProfileId: String?,
+        memberResolvedName: String,
+        isBootstrapSelfPull: Boolean
+    ) {
+        val incomingById = shard.bills.associateBy { it.sharedId!! }
+        val current = db.billDao().getAllByBookName(bookName)
+            .filter {
+                it.isShared && it.memberId == memberId && it.sharedId != null &&
+                    SharedV2Codec.monthKey(it.time) == yearMonth
+            }
+        // bootstrap 拉自己时只做增量合并：本地刚入队、云端暂未出现的账单不能被删掉。
+        if (!isBootstrapSelfPull) {
+            current.filter { it.sharedId !in incomingById }.forEach { db.billDao().delete(it) }
+        }
+        val ownedByLocal = memberId == localMemberId
+        val ownerTag = if (ownedByLocal) null
+        else memberProfileId?.takeIf { it.isNotBlank() } ?: memberId
+        val ownerName = if (ownedByLocal) null else memberResolvedName
+        incomingById.forEach { (sharedId, remote) ->
+            val existing = db.billDao().getBySharedId(sharedId)
+            val localCategoryId = remote.categoryName.takeIf { it.isNotBlank() }?.let { rawName ->
+                resolveCategoryWithLeafFallback(allCategories, remote.type, rawName)
+            }
+            val incoming = SharedBillAssetBindingPolicy.merge(existing, remote.copy(
+                id = existing?.id ?: 0,
+                bookName = bookName,
+                categoryId = localCategoryId,
+                memberId = memberId,
+                isShared = true,
+                relatedBillId = remote.relatedSharedId?.let { db.billDao().getBySharedId(it)?.id },
+                ownerTag = ownerTag,
+                ownerName = ownerName
+            ), ownedByLocalMember = ownedByLocal)
+            if (existing == null) db.billDao().insertBill(incoming) else db.billDao().updateBill(incoming)
+            db.billDao().linkPendingSharedRefunds(sharedId, existing?.id ?: db.billDao().getBySharedId(sharedId)?.id ?: 0)
+        }
+    }
+
+    private fun resolveCategoryWithLeafFallback(
+        allCategories: List<Category>,
+        type: Int,
+        rawName: String
+    ): Long? {
+        CategoryPathResolver.resolve(allCategories, type, rawName)?.let { return it.id }
+        val leaf = rawName.split(" - ").lastOrNull()?.trim().orEmpty()
+        if (leaf.isEmpty()) return null
+        val candidates = allCategories.filter { it.type == type && it.name.equals(leaf, ignoreCase = true) }
+        return if (candidates.size == 1) candidates.single().id else null
+    }
+
+    private suspend fun applyBudgetShard(
+        bookId: Long,
+        bookName: String,
+        shard: SharedBudgetShard,
+        allCategories: List<Category>
+    ) {
+        shard.budgets.forEach { record ->
+            val existing = db.budgetDao().getBySharedId(record.sharedId)
+            if (existing == null) {
+                if (record.deleted) return@forEach
+                db.budgetDao().insert(newBudgetFromRecord(record, 0L, record.updatedAt, bookId, bookName, allCategories))
+                return@forEach
+            }
+            val wins = record.revision > existing.revision ||
+                (record.revision == existing.revision &&
+                    (record.updatedAt > existing.updatedAt ||
+                        (record.updatedAt == existing.updatedAt &&
+                            record.deviceId > existing.sharedDeviceId.orEmpty())))
+            if (!wins) return@forEach
+            if (record.deleted) {
+                db.budgetDao().delete(existing)
+                return@forEach
+            }
+            db.budgetDao().update(
+                newBudgetFromRecord(record, existing.id, existing.createdAt, bookId, bookName, allCategories)
+            )
+        }
+        Prefs.enableSharedBudgetDisplayDefaultsIfUnset(context, bookName)
+    }
+
+    private fun newBudgetFromRecord(
+        record: SharedBudgetRecord,
+        id: Long,
+        createdAt: Long,
+        bookId: Long,
+        bookName: String,
+        allCategories: List<Category>
+    ): Budget {
+        val localCategoryId = record.categoryName?.takeIf { it.isNotBlank() }?.let {
+            resolveCategoryWithLeafFallback(allCategories, Bill.TYPE_EXPENSE, it)
+        }
+        val localCategoryKey = when {
+            record.categoryKey == Budget.TOTAL_CATEGORY_KEY -> Budget.TOTAL_CATEGORY_KEY
+            localCategoryId != null -> localCategoryId
+            else -> stableNegativeKey(record.sharedId)
+        }
+        return Budget(
+            id = id,
+            bookId = bookId,
+            bookName = bookName,
+            categoryId = localCategoryId,
+            categoryKey = localCategoryKey,
+            categoryName = record.categoryName,
+            yearMonth = record.yearMonth,
+            amount = record.amount,
+            currency = "CNY",
+            alertThreshold = record.alertThreshold,
+            createdAt = createdAt,
+            updatedAt = record.updatedAt,
+            sharedId = record.sharedId,
+            revision = record.revision,
+            isShared = true,
+            sharedDeviceId = record.deviceId
+        )
     }
 
     /**
@@ -295,76 +743,6 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
         }
     }
 
-    private suspend fun refreshMemberNames(
-        ledgerId: Long,
-        ledgerUuid: String,
-        remotePath: String,
-        config: SharedWebDavClient.Config
-    ) {
-        val manifest = SharedLedgerService(context, db)
-            .decodeManifest(webDav.get(config, "$remotePath/meta.json"))
-        require(manifest.sharedBookId == ledgerUuid && ManifestValidator.validate(manifest).isValid) {
-            "远端共享账本信息无效"
-        }
-        val localMemberId = db.sharedLedgerDao().getById(ledgerId)?.localMemberId ?: return
-        require(manifest.members.any { it.memberId == localMemberId }) {
-            "本机成员身份已不在远端共享账本中"
-        }
-        db.withTransaction {
-            val remoteIds = manifest.members.mapTo(hashSetOf()) { it.memberId }
-            db.sharedMemberDao().getByLedgerId(ledgerId)
-                .filterNot { it.memberId in remoteIds }
-                .forEach { db.sharedMemberDao().delete(ledgerId, it.memberId) }
-            manifest.members.forEach { remote ->
-                val local = db.sharedMemberDao().get(ledgerId, remote.memberId)
-                db.sharedMemberDao().insert(
-                    SharedMember(
-                        id = local?.id ?: 0L,
-                        ledgerId = ledgerId,
-                        memberId = remote.memberId,
-                        displayName = remote.displayName,
-                        joinOrder = remote.joinOrder,
-                        isLocal = remote.memberId == localMemberId
-                    )
-                )
-            }
-        }
-    }
-
-    private suspend fun applyRemote(ledgerId: Long, bookId: Long, bookName: String, op: Operation, raw: String) {
-        val localMemberId = db.sharedLedgerDao().getById(ledgerId)?.localMemberId ?: return
-        if (db.sharedMemberDao().get(ledgerId, op.memberId) == null) return
-        if (op.entityType == "bill") {
-            val current = db.billDao().getBySharedId(op.entityId)
-            if (current?.memberId != null && current.memberId != op.memberId) return
-        }
-        db.withTransaction {
-            val old = db.syncOperationDao().getWinner(ledgerId, op.entityType, op.entityId)
-            val tombstoned = op.type != "delete" && db.syncOperationDao().hasDelete(ledgerId, op.entityType, op.entityId)
-            val (existingRevision, existingDeviceId) = if (old == null) {
-                when (op.entityType) {
-                    "bill" -> {
-                        val current = db.billDao().getBySharedId(op.entityId)
-                        (current?.sharedRevision ?: 0L) to current?.sharedDeviceId
-                    }
-                    "budget" -> {
-                        val currentBudget = db.budgetDao().getBySharedId(op.entityId)
-                        (currentBudget?.revision ?: 0L) to currentBudget?.sharedDeviceId
-                    }
-                    else -> 0L to null
-                }
-            } else {
-                0L to null
-            }
-            val wins = !tombstoned && wins(old, op, existingRevision, existingDeviceId)
-            if (wins) when (op.entityType) {
-                "bill" -> applyBill(bookName, op, ownedByLocalMember = op.memberId == localMemberId)
-                "budget" -> applyBudget(bookId, bookName, op)
-            }
-            db.syncOperationDao().insertIgnore(SyncOperation(op.operationId, ledgerId, op.entityType, op.entityId, op.type, op.revision, op.deviceId, op.memberId, raw, System.currentTimeMillis()))
-        }
-    }
-
     private suspend fun enqueueMissingIcons(ledgerId: Long, ledgerUuid: String, localMemberId: String, bookName: String) {
         db.billDao().getAllByBookName(bookName)
             .filter { it.isShared && it.memberId == localMemberId && it.sharedId != null && it.cateIcon.isNullOrBlank() }
@@ -374,7 +752,7 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
                     .takeIf { it.isNotBlank() } ?: return@forEach
                 val revision = db.syncOperationDao().maxRevision(ledgerId, "bill", bill.sharedId!!) + 1
                 val updated = bill.copy(cateIcon = icon, sharedRevision = revision,
-                    sharedDeviceId = com.taostudio.tapaccounting.DeviceIdManager.getDeviceId(context))
+                    sharedDeviceId = DeviceIdManager.getDeviceId(context))
                 db.billDao().updateBill(updated)
                 SharedLedgerService(context, db).enqueue(
                     ledgerId, ledgerUuid, "bill", bill.sharedId, "update", revision, localMemberId,
@@ -385,65 +763,7 @@ class SharedSyncEngine(private val context: Context, private val db: AppDatabase
             }
     }
 
-    private suspend fun applyBill(bookName: String, op: Operation, ownedByLocalMember: Boolean) {
-        val existing = db.billDao().getBySharedId(op.entityId)
-        if (op.type == "delete") {
-            existing?.let { db.billDao().delete(it) }
-            return
-        }
-        val decoded = gson.fromJson(op.payload, Bill::class.java)
-        val localCategoryId = decoded.categoryName.takeIf { it.isNotBlank() }
-            ?.let {
-                CategoryPathResolver.resolve(
-                    db.categoryDao().getAllCategoriesList(),
-                    decoded.type,
-                    it
-                )?.id
-            }
-        val incoming = SharedBillAssetBindingPolicy.merge(existing, decoded.copy(
-            id = existing?.id ?: 0, bookName = bookName, sharedId = op.entityId,
-            memberId = op.memberId, isShared = true, sharedRevision = op.revision, categoryId = localCategoryId,
-            sharedDeviceId = op.deviceId,
-            relatedBillId = decoded.relatedSharedId?.let { db.billDao().getBySharedId(it)?.id }
-        ), ownedByLocalMember)
-        val savedId = if (existing == null) db.billDao().insertBill(incoming) else {
-            db.billDao().updateBill(incoming)
-            existing.id
-        }
-        db.billDao().linkPendingSharedRefunds(op.entityId, savedId)
-    }
-
-    private suspend fun applyBudget(bookId: Long, bookName: String, op: Operation) {
-        val existing = db.budgetDao().getBySharedId(op.entityId)
-        if (op.type == "delete") {
-            existing?.let { db.budgetDao().delete(it) }
-            return
-        }
-        val decoded = SharedBudgetPayloadCodec.decode(op.payload) ?: return
-        val localCategoryId = decoded.categoryName?.takeIf { it.isNotBlank() }
-            ?.let {
-                CategoryPathResolver.resolve(
-                    db.categoryDao().getAllCategoriesList(),
-                    Bill.TYPE_EXPENSE,
-                    it
-                )?.id
-            }
-        val localCategoryKey = when {
-            decoded.categoryKey == Budget.TOTAL_CATEGORY_KEY -> Budget.TOTAL_CATEGORY_KEY
-            localCategoryId != null -> localCategoryId
-            else -> stableNegativeKey(op.entityId)
-        }
-        val incoming = decoded.copy(
-            id = existing?.id ?: 0, bookId = bookId, bookName = bookName, sharedId = op.entityId,
-            revision = op.revision, isShared = true, sharedDeviceId = op.deviceId,
-            categoryId = localCategoryId, categoryKey = localCategoryKey
-        )
-        if (existing == null) db.budgetDao().insert(incoming) else db.budgetDao().update(incoming)
-        Prefs.enableSharedBudgetDisplayDefaultsIfUnset(context, bookName)
-    }
-
     companion object {
-        private const val SYNC_PREFS = "shared_sync"
         private const val INTER_LEDGER_DELAY_MS = 750L
 
         internal fun wins(

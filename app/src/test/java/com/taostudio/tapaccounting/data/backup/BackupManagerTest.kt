@@ -9,6 +9,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 class BackupManagerTest {
@@ -113,6 +114,60 @@ class BackupManagerTest {
         assertFalse(BackupMediaRegistry.isAllowedRestoreRelativePath("asr_model/model.bin"))
         assertFalse(BackupMediaRegistry.isAllowedRestoreRelativePath("database_downgrade_backups/app.db"))
         assertFalse(BackupMediaRegistry.isAllowedRestoreRelativePath("banners/owned.jpg"))
+    }
+
+    @Test
+    fun `backupAndInspect matches inspectArchiveModules`() {
+        val bannerDir = temp.newFolder("banners")
+        File(bannerDir, "b.jpg").writeText("banner-b")
+        File(bannerDir, "a.jpg").writeText("banner-a-longer-content")
+        val voice1 = temp.newFile("v1.m4a").apply { writeText("voice-1") }
+        val voice2 = temp.newFile("v2.m4a").apply { writeText("voice-2-longer") }
+        val backup = temp.newFile("inspect.bak")
+
+        val dataMap = mapOf(
+            "zebra" to listOf(mapOf("a" to 1), mapOf("b" to 2)),
+            "alpha" to mapOf("k" to "v"),
+            "middle" to """{"raw":true}"""
+        )
+        val inspected = BackupManager.backupAndInspect(
+            outputFile = backup,
+            dataMap = dataMap,
+            bannerDir = bannerDir,
+            chatMediaFiles = mapOf(
+                "chat_voice/b.m4a" to voice2,
+                "chat_voice/a.m4a" to voice1
+            )
+        )
+
+        BackupManager.validateArchive(backup)
+        val restored = BackupManager.restore(backup)
+        val expected = BackupManager.inspectArchiveModules(backup, restored)
+        assertEquals(expected, inspected)
+    }
+
+    @Test
+    fun `compressed media uses STORED while json uses DEFLATED`() {
+        val bannerDir = temp.newFolder("banners-stored")
+        File(bannerDir, "pic.jpg").writeText("banner-bytes")
+        val voice = temp.newFile("voice.m4a").apply { writeText("voice-bytes") }
+        val backup = temp.newFile("stored.bak")
+
+        BackupManager.backupAndInspect(
+            outputFile = backup,
+            dataMap = mapOf("settings_books" to """{"a":1}"""),
+            bannerDir = bannerDir,
+            chatMediaFiles = mapOf("chat_voice/voice.m4a" to voice)
+        )
+
+        ZipFile(backup).use { zip ->
+            val json = zip.getEntry("settings_books.json")
+            val jpg = zip.getEntry("banners/pic.jpg")
+            val m4a = zip.getEntry("chat_media/chat_voice/voice.m4a")
+            assertEquals(ZipEntry.DEFLATED, json.method)
+            assertEquals(ZipEntry.STORED, jpg.method)
+            assertEquals(ZipEntry.STORED, m4a.method)
+        }
     }
 
     @Test

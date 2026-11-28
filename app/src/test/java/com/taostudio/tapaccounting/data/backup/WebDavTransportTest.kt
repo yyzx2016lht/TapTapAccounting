@@ -348,6 +348,129 @@ class WebDavTransportTest {
         assertEquals(setOf(liteOld, fullOld), deleted.toSet())
     }
 
+    @Test
+    fun `deleteBackup removes file under device directory`() {
+        val deleted = mutableListOf<String>()
+        val entry = CloudBackupEntry(
+            name = "backup_phone_full_20260829_123456.bak",
+            mode = "full",
+            timestamp = "20260829_123456",
+            deviceName = "phone"
+        )
+        val interceptor = Interceptor { chain ->
+            val request = chain.request()
+            check(request.method == "DELETE")
+            deleted += request.url.encodedPath
+            response(request, 204)
+        }
+
+        transport(interceptor).deleteBackup(config, entry)
+
+        assertEquals(1, deleted.size)
+        assertTrue(deleted[0].endsWith("/backups/phone/backup_phone_full_20260829_123456.bak"))
+    }
+
+    @Test
+    fun `deleteBackup removes legacy backup at remote root`() {
+        val deleted = mutableListOf<String>()
+        val entry = CloudBackupEntry(
+            name = "backup_old_lite_20260801_010203.bak",
+            mode = "lite",
+            timestamp = "20260801_010203",
+            deviceName = ""
+        )
+        val interceptor = Interceptor { chain ->
+            val request = chain.request()
+            check(request.method == "DELETE")
+            deleted += request.url.encodedPath
+            response(request, 204)
+        }
+
+        transport(interceptor).deleteBackup(config, entry)
+
+        assertEquals(1, deleted.size)
+        assertTrue(deleted[0].endsWith("/backups/backup_old_lite_20260801_010203.bak"))
+        assertFalse(deleted[0].contains("/backups/phone/"))
+    }
+
+    @Test
+    fun `status failures carry friendly chinese reason and code`() {
+        val cases = mapOf(
+            401 to "认证失败",
+            404 to "远端路径不存在",
+            429 to "请求过于频繁",
+            503 to "暂时繁忙"
+        )
+        cases.forEach { (code, reason) ->
+            val interceptor = Interceptor { chain ->
+                val request = chain.request()
+                when (request.method) {
+                    "MKCOL" -> response(request, 405)
+                    "PROPFIND" -> response(request, code, "error-body")
+                    else -> error("Unexpected ${request.method}")
+                }
+            }
+            val failure = runCatching { transport(interceptor).listBackups(config) }.exceptionOrNull()
+            assertNotNull("code $code should fail", failure)
+            assertTrue("code $code message should contain reason: ${failure!!.message}", failure.message!!.contains(reason))
+            assertTrue("code $code message should contain code: ${failure.message}", failure.message!!.contains(code.toString()))
+            assertTrue("code $code message should contain HTTP: ${failure.message}", failure.message!!.contains("HTTP"))
+        }
+    }
+
+    @Test
+    fun `second listBackups on same transport skips MKCOL`() {
+        val methods = mutableListOf<String>()
+        val backupName = "backup_Pixel_8_lite_20260829_123456.bak"
+        val interceptor = Interceptor { chain ->
+            val request = chain.request()
+            methods += request.method
+            when (request.method) {
+                "MKCOL" -> response(request, 405)
+                "PROPFIND" -> {
+                    val path = request.url.encodedPath.trimEnd('/')
+                    response(request, 207, listingXml(collection("$path/"), file("$path/$backupName", 10)))
+                }
+                else -> error("Unexpected ${request.method}")
+            }
+        }
+        val t = transport(interceptor)
+
+        t.listBackups(config)
+        t.listBackups(config)
+
+        assertEquals(2, methods.count { it == "MKCOL" })
+        assertEquals(2, methods.count { it == "PROPFIND" })
+    }
+
+    @Test
+    fun `429 with Retry-After throws transport exception with parsed millis`() {
+        val interceptor = Interceptor { chain ->
+            val request = chain.request()
+            when (request.method) {
+                "MKCOL" -> response(request, 405)
+                "PROPFIND" -> Response.Builder()
+                    .request(request)
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(429)
+                    .message("test")
+                    .addHeader("Retry-After", "120")
+                    .body("busy".toByteArray().toResponseBody("application/octet-stream".toMediaType()))
+                    .build()
+                else -> error("Unexpected ${request.method}")
+            }
+        }
+
+        val failure = runCatching { transport(interceptor).listBackups(config) }.exceptionOrNull()
+
+        assertNotNull(failure)
+        assertTrue(failure is WebDavTransportException)
+        val transportFailure = failure as WebDavTransportException
+        assertEquals(429, transportFailure.statusCode)
+        assertEquals(120_000L, transportFailure.retryAfterMillis)
+        assertTrue(transportFailure is IllegalStateException)
+    }
+
     private fun transport(interceptor: Interceptor): WebDavTransport = WebDavTransport(
         client = OkHttpClient.Builder().addInterceptor(interceptor).build(),
         idGenerator = { "fixed-id" }

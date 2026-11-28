@@ -25,7 +25,7 @@ object SharedMutationHooks {
         return bill.copy(sharedId = entityId, memberId = ledger.localMemberId, isShared = true,
             sharedRevision = revision, sharedDeviceId = DeviceIdManager.getDeviceId(TapApplication.app()),
             relatedSharedId = bill.relatedBillId?.let { db.billDao().getBillById(it)?.sharedId },
-            cateIcon = icon)
+            cateIcon = icon, ownerTag = null, ownerName = null)
     }
 
     suspend fun requireOwner(db: AppDatabase, bill: Bill) {
@@ -100,7 +100,8 @@ object SharedMutationHooks {
                 if (bill.isShared) enqueueDelete(db, bill)
                 val local = bill.copy(
                     bookName = targetBook, sharedId = null, memberId = null, isShared = false,
-                    sharedRevision = 0, sharedDeviceId = null, relatedSharedId = null
+                    sharedRevision = 0, sharedDeviceId = null, relatedSharedId = null,
+                    ownerTag = null, ownerName = null
                 )
                 val moved = prepareLocalBill(db, local)
                 db.billDao().updateBill(moved)
@@ -122,7 +123,8 @@ object SharedMutationHooks {
                     ?.let { enqueueDeleteFromLedger(db, it, bill) }
                 db.billDao().updateBill(bill.copy(
                     sharedId = null, memberId = null, isShared = false, sharedRevision = 0,
-                    sharedDeviceId = null, relatedSharedId = null
+                    sharedDeviceId = null, relatedSharedId = null,
+                    ownerTag = null, ownerName = null
                 ))
             }
         }

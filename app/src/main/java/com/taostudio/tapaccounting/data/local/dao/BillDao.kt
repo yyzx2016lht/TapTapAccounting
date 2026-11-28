@@ -78,6 +78,30 @@ interface BillDao {
     """)
     suspend fun clearSharedState(bookName: String)
 
+    /** 退出共享并只保留本机账单：删除其他成员记的账，以及退出后仍带外部归属的离线账单。 */
+    @Query("""
+        DELETE FROM bills
+        WHERE bookName = :bookName
+          AND (
+              (isShared = 1 AND memberId IS NOT NULL AND memberId != :localMemberId)
+              OR (ownerTag IS NOT NULL AND TRIM(ownerTag) != '')
+          )
+    """)
+    suspend fun deleteExternalMemberBills(bookName: String, localMemberId: String)
+
+    /** 远端成员换名/获得 profileId 后，同步刷新其历史账单的归属快照。 */
+    @Query("""
+        UPDATE bills
+        SET ownerTag = :ownerTag, ownerName = :ownerName
+        WHERE bookName = :bookName AND isShared = 1 AND memberId = :memberId
+    """)
+    suspend fun updateSharedMemberOwnerMeta(
+        bookName: String,
+        memberId: String,
+        ownerTag: String,
+        ownerName: String
+    )
+
     @Query("UPDATE bills SET relatedBillId=:sourceId WHERE relatedSharedId=:sourceSharedId")
     suspend fun linkPendingSharedRefunds(sourceSharedId: String, sourceId: Long)
 

@@ -150,6 +150,16 @@ class BackupActivity : AppCompatActivity() {
         binder.setupCleanupButtons()
         binder.updateBackupProtectionHint()
         binder.updateBackupModeHint()
+        findViewById<MaterialButton>(R.id.btn_manage_backup_password).setOnClickListener {
+            dialogs.promptBackupPasswordSetup(
+                persistForDirectBackup = true,
+                isReset = hasUsableBackupPasswordKey(applicationContext),
+                onPasswordPersisted = {
+                    binder.updateBackupProtectionHint()
+                    webDav.updateAutoBackupStatus()
+                }
+            ) { material -> material.keyBytes.fill(0) }
+        }
         handleOpenSectionIntent()
     }
 

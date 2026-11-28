@@ -22,6 +22,7 @@ import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.sync.InviteCodec
 import com.taostudio.tapaccounting.data.sync.SharedInvite
 import com.taostudio.tapaccounting.data.sync.SharedLedgerService
+import com.taostudio.tapaccounting.data.sync.SharedOwnershipPolicy
 import android.util.AttributeSet
 import android.util.Log
 import android.view.MotionEvent
@@ -478,6 +479,14 @@ class MainActivity : AppCompatActivity() {
         if (source?.action != Intent.ACTION_SEND || source.type != "text/plain") return
         val text = source.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
         source.action = null
+        if (InviteCodec.isBundle(text)) {
+            val preview = InviteCodec.peekBundle(text) ?: return
+            pendingInviteDialog = true
+            showBundleInviteConfirmDialog("收到共享账本邀请", preview) {
+                showBundleJoinOptionsDialog(preview, text, "handled_bundle_${preview.ledgerId}_${text.trim().hashCode()}")
+            }
+            return
+        }
         val invite = InviteCodec.decode(text) ?: return
         pendingInviteDialog = true
         showInviteConfirmDialog("收到共享账本邀请", invite) {
@@ -489,6 +498,17 @@ class MainActivity : AppCompatActivity() {
         if (pendingInviteDialog) return
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
+        if (text.isBlank()) return
+        if (InviteCodec.isBundle(text)) {
+            val preview = InviteCodec.peekBundle(text) ?: return
+            val key = "handled_bundle_${preview.ledgerId}_${text.trim().hashCode()}"
+            if (getSharedPreferences("shared_invites", MODE_PRIVATE).getBoolean(key, false)) return
+            pendingInviteDialog = true
+            showBundleInviteConfirmDialog("发现共享账本邀请", preview) {
+                showBundleJoinOptionsDialog(preview, text, key)
+            }
+            return
+        }
         val invite = InviteCodec.decode(text) ?: return
         val key = "handled_invite_${invite.ledgerId}_${invite.memberId}"
         if (getSharedPreferences("shared_invites", MODE_PRIVATE).getBoolean(key, false)) return
@@ -522,7 +542,19 @@ class MainActivity : AppCompatActivity() {
             buttonText = "下一步",
             multiline = true
         ) { input, dialog, button ->
-            val invite = InviteCodec.decode(input.text.toString())
+            val raw = input.text.toString()
+            if (InviteCodec.isBundle(raw)) {
+                val preview = InviteCodec.peekBundle(raw)
+                if (preview == null) {
+                    input.error = "邀请文本无效或不完整"
+                    return@showJoinInputDialog
+                }
+                dialog.dismiss()
+                pendingInviteDialog = true
+                showBundleJoinOptionsDialog(preview, raw, "handled_bundle_${preview.ledgerId}_${preview.joinOrder}")
+                return@showJoinInputDialog
+            }
+            val invite = InviteCodec.decode(raw)
             if (invite == null) {
                 input.error = "邀请文本无效或不完整"
                 return@showJoinInputDialog
@@ -573,6 +605,195 @@ class MainActivity : AppCompatActivity() {
         }
         dialog.setOnCancelListener { pendingInviteDialog = false }
         OverlayDialogs.showPageCenterDialog(dialog, this, widthRatio = 0.88f)
+    }
+
+    private fun showBundleInviteConfirmDialog(title: String, preview: InviteCodec.SharedInvitePreview, onJoin: () -> Unit) {
+        val panel = LayoutInflater.from(this).inflate(R.layout.dialog_delete_followup_confirm, null, false)
+        val dialog = AlertDialog.Builder(ContextThemeWrapper(this, R.style.Theme_TapAccounting)).setView(panel).create()
+        panel.findViewById<TextView>(R.id.tv_followup_confirm_title).text = title
+        val pinNote = if (preview.requiresPin) "（需要 6 位口令码）" else "（一键直连，免输密码）"
+        panel.findViewById<TextView>(R.id.tv_followup_confirm_message).text = "是否加入“${preview.ledgerName}”？$pinNote"
+        panel.findViewById<TextView>(R.id.btn_followup_confirm_cancel).setOnClickListener {
+            pendingInviteDialog = false
+            dialog.dismiss()
+        }
+        panel.findViewById<TextView>(R.id.btn_followup_confirm_ok).apply {
+            text = "加入"
+            setOnClickListener { dialog.dismiss(); onJoin() }
+        }
+        dialog.setOnCancelListener { pendingInviteDialog = false }
+        OverlayDialogs.showPageCenterDialog(dialog, this, widthRatio = 0.86f)
+    }
+
+    private suspend fun loadJoinBookOptions(): List<String?> {
+        return withContext(Dispatchers.IO) {
+            val db = AppDatabase.getDatabase(applicationContext)
+            val names = linkedSetOf<String>().apply {
+                addAll(BookAccountManager.getBookAccounts(this@MainActivity))
+                addAll(db.billDao().getAllBookNames())
+                addAll(db.bookDao().getAll().map { it.name })
+            }
+            names.filter { name ->
+                name.isNotBlank() && name != BookAccountManager.ALL_BOOK &&
+                    db.bookDao().getByName(name)?.let { db.sharedLedgerDao().getByBookId(it.id) == null } != false
+            }.map { it as String? }
+        }
+    }
+
+    private fun showBundleJoinOptionsDialog(preview: InviteCodec.SharedInvitePreview, rawText: String, handledKey: String) {
+        lifecycleScope.launch {
+            val books = loadJoinBookOptions().filterNotNull()
+            if (isFinishing) return@launch
+            val panel = LayoutInflater.from(this@MainActivity).inflate(R.layout.dialog_book_delete_options, null, false)
+            panel.findViewById<TextView>(R.id.tv_delete_book_title).text = "选择加入方式"
+            panel.findViewById<TextView>(R.id.tv_delete_book_desc).text = "可创建新账本，也可将本机已有账本合并进来"
+            val container = panel.findViewById<LinearLayout>(R.id.layout_delete_book_options)
+            val dialog = AlertDialog.Builder(ContextThemeWrapper(this@MainActivity, R.style.Theme_TapAccounting)).setView(panel).create()
+            val options = listOf(null) + books
+            options.forEach { book ->
+                val item = LayoutInflater.from(this@MainActivity).inflate(R.layout.item_book_delete_option, container, false)
+                item.findViewById<TextView>(R.id.tv_delete_option_title).text =
+                    book?.let { "合并已有账本“$it”（将自动跳过与云端重复的账单）" } ?: "创建新账本（推荐 · 只拉取云端）"
+                item.findViewById<TextView>(R.id.tv_delete_option_desc).text =
+                    if (book == null) "使用“${preview.ledgerName}”创建一个新账本" else "上传其中的普通收支、退款和预算（去重后）"
+                item.findViewById<TextView>(R.id.tv_delete_option_risk).visibility = View.GONE
+                item.setOnClickListener {
+                    dialog.dismiss()
+                    showBundleMemberNameDialog(preview, rawText, handledKey, book)
+                }
+                container.addView(item)
+            }
+            panel.findViewById<TextView>(R.id.btn_delete_book_cancel).setOnClickListener {
+                pendingInviteDialog = false
+                dialog.dismiss()
+            }
+            dialog.setOnCancelListener { pendingInviteDialog = false }
+            OverlayDialogs.showPageCenterDialog(dialog, this@MainActivity, widthRatio = 0.88f)
+        }
+    }
+
+    private fun showBundleMemberNameDialog(preview: InviteCodec.SharedInvitePreview, rawText: String, handledKey: String, existingBookName: String?) {
+        showJoinInputDialog(
+            title = "设置我的成员名称",
+            subtitle = "名称由你自己填写，加入后会显示给共享账本中的其他成员",
+            hint = "我的成员名称",
+            buttonText = "下一步",
+            initialValue = Prefs.getUserChatName(this).trim().takeUnless { it == "我" }
+        ) { input, dialog, _ ->
+            val memberName = input.text.toString().trim()
+            if (memberName.isBlank()) {
+                input.error = "请输入你的成员名称"
+                return@showJoinInputDialog
+            }
+            dialog.dismiss()
+            if (preview.requiresPin) {
+                showBundlePinDialog(preview, rawText, handledKey, existingBookName, memberName)
+            } else {
+                executeBundleJoin(rawText, null, handledKey, existingBookName, memberName)
+            }
+        }
+    }
+
+    private fun showBundlePinDialog(preview: InviteCodec.SharedInvitePreview, rawText: String, handledKey: String, existingBookName: String?, memberName: String) {
+        showJoinInputDialog("输入 6 位口令码", "创建者设置的 6 位口令码，解包后自动加入", "6 位口令码", "加入", password = true) { input, dialog, button ->
+            val pin = input.text.toString().trim()
+            if (!Regex("^\\d{4,8}$").matches(pin)) {
+                input.error = "口令码必须是 4~8 位数字"
+                return@showJoinInputDialog
+            }
+            button.isEnabled = false
+            lifecycleScope.launch {
+                val bundle = withContext(Dispatchers.IO) { InviteCodec.decodeBundle(rawText, pin) }
+                if (bundle == null) {
+                    button.isEnabled = true
+                    Toast.makeText(this@MainActivity, "口令码错误或邀请已损坏", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                dialog.dismiss()
+                executeBundleJoin(rawText, pin, handledKey, existingBookName, memberName)
+            }
+        }
+    }
+
+    private fun executeBundleJoin(rawText: String, pin: String?, handledKey: String, existingBookName: String?, memberName: String) {
+        lifecycleScope.launch {
+            val bundle = withContext(Dispatchers.IO) { InviteCodec.decodeBundle(rawText, pin) }
+            if (bundle == null) {
+                Toast.makeText(this@MainActivity, "邀请解析失败", Toast.LENGTH_LONG).show()
+                pendingInviteDialog = false
+                return@launch
+            }
+            val seatChoice = runCatching {
+                resolveJoinSeatChoice(bundle.invite, bundle.webdavPassword)
+            }.getOrElse { error ->
+                pendingInviteDialog = false
+                Toast.makeText(this@MainActivity, "检查历史成员身份失败：${error.message ?: "请检查网络后重试"}", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            if (!seatChoice.proceed) {
+                pendingInviteDialog = false
+                return@launch
+            }
+            if (existingBookName != null) {
+                // 先跑 previewMerge 弹确认框；预检失败必须中断，绝不盲目合并
+                val previewResult = runCatching {
+                    withContext(Dispatchers.IO) {
+                        SharedLedgerService(applicationContext, AppDatabase.getDatabase(applicationContext))
+                            .previewMerge(bundle.invite, bundle.webdavPassword, existingBookName, bundle.ledgerKey)
+                    }
+                }
+                val preview = previewResult.getOrElse { error ->
+                    pendingInviteDialog = false
+                    Toast.makeText(this@MainActivity, "合并预检失败：${error.message ?: "请检查网络后重试"}", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                val proceed = withContext(Dispatchers.Main) {
+                    val latch = kotlinx.coroutines.CompletableDeferred<Boolean>()
+                    val panel = LayoutInflater.from(this@MainActivity).inflate(R.layout.dialog_delete_followup_confirm, null, false)
+                    val dialog = AlertDialog.Builder(ContextThemeWrapper(this@MainActivity, R.style.Theme_TapAccounting)).setView(panel).create()
+                    panel.findViewById<TextView>(R.id.tv_followup_confirm_title).text = "合并确认"
+                    panel.findViewById<TextView>(R.id.tv_followup_confirm_message).text =
+                        "本机 ${preview.localTotalCount} 条，将跳过重复 ${preview.duplicateCount} 条，仅上传独有 ${preview.uniqueToUploadCount} 条"
+                    panel.findViewById<TextView>(R.id.btn_followup_confirm_cancel).setOnClickListener {
+                        dialog.dismiss(); latch.complete(false)
+                    }
+                    panel.findViewById<TextView>(R.id.btn_followup_confirm_ok).apply {
+                        text = "继续加入"
+                        setOnClickListener { dialog.dismiss(); latch.complete(true) }
+                    }
+                    dialog.setOnCancelListener { latch.complete(false) }
+                    OverlayDialogs.showPageCenterDialog(dialog, this@MainActivity, widthRatio = 0.86f)
+                    latch.await()
+                }
+                if (!proceed) {
+                    pendingInviteDialog = false
+                    return@launch
+                }
+            }
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    SharedLedgerService(applicationContext, AppDatabase.getDatabase(applicationContext))
+                        .join(bundle.invite, bundle.webdavPassword, memberName, existingBookName, bundle.ledgerKey, claimMemberId = seatChoice.claimMemberId)
+                }
+            }.onSuccess { ledgerId ->
+                val db = AppDatabase.getDatabase(applicationContext)
+                val ledger = withContext(Dispatchers.IO) { db.sharedLedgerDao().getById(ledgerId) }
+                val initialSyncError = withContext(Dispatchers.IO) { db.syncStateDao().get(ledgerId)?.lastError }
+                val bookName = ledger?.let { withContext(Dispatchers.IO) { db.bookDao().getById(it.bookId)?.name } }
+                if (!bookName.isNullOrBlank()) {
+                    BookAccountManager.addBookAccount(this@MainActivity, bookName)
+                    BookAccountManager.setSelectedBook(this@MainActivity, bookName)
+                }
+                getSharedPreferences("shared_invites", MODE_PRIVATE).edit().putBoolean(handledKey, true).apply()
+                pendingInviteDialog = false
+                val message = if (initialSyncError.isNullOrBlank()) "已加入共享账本" else "已加入，但首次同步失败：$initialSyncError。稍后会自动重试"
+                Toast.makeText(this@MainActivity, message, Toast.LENGTH_LONG).show()
+                recreate()
+            }.onFailure {
+                pendingInviteDialog = false
+                Toast.makeText(this@MainActivity, it.message ?: "加入失败", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun showJoinOptionsDialog(invite: SharedInvite, handledKey: String) {
@@ -643,7 +864,7 @@ class MainActivity : AppCompatActivity() {
         memberName: String
     ) {
         val title = existingBookName?.let { "合并“$it”并加入" } ?: "加入 ${invite.ledgerName}"
-        showJoinInputDialog(title, "请输入创建者同一坚果云账号的应用密码", "坚果云应用密码", "加入", password = true) { input, dialog, button ->
+        showJoinInputDialog(title, "请输入创建者同一 WebDAV 账号的应用密码", "WebDAV 应用密码", "加入", password = true) { input, dialog, button ->
             val password = input.text.toString()
             if (password.isBlank()) {
                 input.error = "请输入应用密码"
@@ -651,7 +872,29 @@ class MainActivity : AppCompatActivity() {
             }
             button.isEnabled = false
             lifecycleScope.launch {
-                    runCatching { withContext(Dispatchers.IO) { SharedLedgerService(applicationContext, AppDatabase.getDatabase(applicationContext)).join(invite, password, memberName, existingBookName) } }
+                    val seatChoice = runCatching { resolveJoinSeatChoice(invite, password) }
+                        .getOrElse { error ->
+                            button.isEnabled = true
+                            Toast.makeText(
+                                this@MainActivity,
+                                "检查历史成员身份失败：${error.message ?: "请检查网络后重试"}",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return@launch
+                        }
+                    if (!seatChoice.proceed) {
+                        button.isEnabled = true
+                        return@launch
+                    }
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            SharedLedgerService(applicationContext, AppDatabase.getDatabase(applicationContext))
+                                .join(
+                                    invite, password, memberName, existingBookName,
+                                    claimMemberId = seatChoice.claimMemberId
+                                )
+                        }
+                    }
                         .onSuccess { ledgerId ->
                             val db = AppDatabase.getDatabase(applicationContext)
                             val ledger = withContext(Dispatchers.IO) { db.sharedLedgerDao().getById(ledgerId) }
@@ -678,6 +921,73 @@ class MainActivity : AppCompatActivity() {
                         }
             }
         }
+    }
+
+    private data class JoinSeatChoice(val proceed: Boolean, val claimMemberId: String?)
+
+    /** 结合本机 knownIds 判断是否自动认领历史席位；无法自动匹配时让用户选择。 */
+    private suspend fun resolveJoinSeatChoice(invite: SharedInvite, password: String): JoinSeatChoice {
+        val resolution = withContext(Dispatchers.IO) {
+            SharedLedgerService(applicationContext, AppDatabase.getDatabase(applicationContext))
+                .inspectJoinSeats(invite, password)
+        }
+        val auto = resolution.autoMatchedSeat
+        if (auto != null) return JoinSeatChoice(true, auto.memberId)
+        if (resolution.claimableSeats.isEmpty()) return JoinSeatChoice(true, null)
+        val chosen = showJoinSeatClaimDialog(resolution, invite.memberId)
+            ?: return JoinSeatChoice(false, null)
+        return JoinSeatChoice(true, chosen)
+    }
+
+    private suspend fun showJoinSeatClaimDialog(
+        resolution: SharedOwnershipPolicy.JoinSeatResolution,
+        inviteMemberId: String
+    ): String? = withContext(Dispatchers.Main) {
+        val latch = kotlinx.coroutines.CompletableDeferred<String?>()
+        val panel = LayoutInflater.from(this@MainActivity)
+            .inflate(R.layout.dialog_book_delete_options, null, false)
+        panel.findViewById<TextView>(R.id.tv_delete_book_title).text = "认领历史成员身份"
+        panel.findViewById<TextView>(R.id.tv_delete_book_desc).text =
+            "该共享账本包含保留的历史成员账单；如果你是其中一员请选择认领，否则可作为全新成员加入"
+        val container = panel.findViewById<LinearLayout>(R.id.layout_delete_book_options)
+        val dialog = AlertDialog.Builder(ContextThemeWrapper(this@MainActivity, R.style.Theme_TapAccounting))
+            .setView(panel)
+            .create()
+
+        fun addOption(title: String, description: String, memberId: String) {
+            val item = LayoutInflater.from(this@MainActivity)
+                .inflate(R.layout.item_book_delete_option, container, false)
+            item.findViewById<TextView>(R.id.tv_delete_option_title).text = title
+            item.findViewById<TextView>(R.id.tv_delete_option_desc).text = description
+            item.findViewById<TextView>(R.id.tv_delete_option_risk).visibility = View.GONE
+            item.setOnClickListener {
+                dialog.dismiss()
+                latch.complete(memberId)
+            }
+            container.addView(item)
+        }
+
+        resolution.claimableSeats.forEach { seat ->
+            addOption(
+                title = "认领「${seat.displayName.ifBlank { "成员${seat.joinOrder}" }}」的历史账单",
+                description = "加入后自动接管该成员此前记录的账单",
+                memberId = seat.memberId
+            )
+        }
+        if (resolution.claimableSeats.none { it.memberId == inviteMemberId }) {
+            addOption(
+                title = "作为全新成员加入",
+                description = "保留原历史席位给对方认领，不接管其账单",
+                memberId = inviteMemberId
+            )
+        }
+        panel.findViewById<TextView>(R.id.btn_delete_book_cancel).setOnClickListener {
+            dialog.dismiss()
+            latch.complete(null)
+        }
+        dialog.setOnCancelListener { latch.complete(null) }
+        OverlayDialogs.showPageCenterDialog(dialog, this@MainActivity, widthRatio = 0.88f)
+        latch.await()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

@@ -1,7 +1,6 @@
 package com.taostudio.tapaccounting.data.sync
 
 import com.taostudio.tapaccounting.data.sync.protocol.Operation
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -73,28 +72,6 @@ class SharedSyncPolicyTest {
                 hasLastError = true
             ) == SharedSyncPolicy.BackgroundMode.FULL
         )
-    }
-
-    @Test
-    fun `503 and 429 use updated fifteen and twenty minute cooldown defaults`() {
-        assertEquals(15 * 60_000L, SharedSyncPolicy.SERVER_BUSY_COOLDOWN_MS)
-        assertEquals(20 * 60_000L, SharedSyncPolicy.RATE_LIMIT_COOLDOWN_MS)
-        assertEquals(
-            15 * 60_000L,
-            SharedSyncPolicy.cooldownMillis(503, retryAfterMillis = null)
-        )
-        assertEquals(
-            20 * 60_000L,
-            SharedSyncPolicy.cooldownMillis(429, retryAfterMillis = null)
-        )
-    }
-
-    @Test
-    fun `server retry-after takes precedence within five seconds to thirty minutes`() {
-        assertEquals(5_000L, SharedSyncPolicy.cooldownMillis(429, retryAfterMillis = 1_000L))
-        assertEquals(90_000L, SharedSyncPolicy.cooldownMillis(429, retryAfterMillis = 90_000L))
-        assertEquals(30 * 60_000L, SharedSyncPolicy.cooldownMillis(429, retryAfterMillis = 30 * 60_000L))
-        assertEquals(30 * 60_000L, SharedSyncPolicy.cooldownMillis(429, retryAfterMillis = 60 * 60_000L))
     }
 
     @Test

@@ -58,7 +58,50 @@ import com.taostudio.tapaccounting.data.local.entity.SyncedRemoteFile
 import com.taostudio.tapaccounting.logic.InvestmentInterestService
 
 /** 与 backupIfDowngrade 第三个参数保持同步。 */
-private const val DB_VERSION = 45
+private const val DB_VERSION = 46
+
+/**
+ * v46：账单保留记账人归属快照，共享成员保留稳定 profileId / 加入时间。
+ *
+ * 回填只处理当前活跃共享账本里「非本机成员」记的账单；转入旧 books/shared_ledger/shared_member
+ * 的实际库结构即可直接执行，单测 [BillOwnerMigration45To46Test] 会逐列比对 46.json。
+ */
+internal val BILL_OWNER_MIGRATION_45_46_SQL: List<String> = listOf(
+    "ALTER TABLE `bills` ADD COLUMN `ownerTag` TEXT",
+    "ALTER TABLE `bills` ADD COLUMN `ownerName` TEXT",
+    "ALTER TABLE `shared_member` ADD COLUMN `profileId` TEXT",
+    "ALTER TABLE `shared_member` ADD COLUMN `joinedAt` INTEGER",
+    """
+    UPDATE `bills`
+    SET
+        `ownerTag` = `memberId`,
+        `ownerName` = (
+            SELECT CASE
+                WHEN TRIM(sm.`displayName`) <> '' THEN sm.`displayName`
+                ELSE '成员' || sm.`joinOrder`
+            END
+            FROM `books` b
+            INNER JOIN `shared_ledger` sl ON sl.`bookId` = b.`id`
+            INNER JOIN `shared_member` sm ON sm.`ledgerId` = sl.`id` AND sm.`memberId` = `bills`.`memberId`
+            WHERE b.`name` = `bills`.`bookName`
+            LIMIT 1
+        )
+    WHERE `isShared` = 1
+      AND `memberId` IS NOT NULL
+      AND EXISTS (
+          SELECT 1
+          FROM `books` b
+          INNER JOIN `shared_ledger` sl ON sl.`bookId` = b.`id`
+          WHERE b.`name` = `bills`.`bookName`
+            AND sl.`localMemberId` <> `bills`.`memberId`
+      )
+    """.trimIndent(),
+    """
+    UPDATE `shared_member`
+    SET `joinedAt` = 1
+    WHERE `joinedAt` IS NULL AND (`joinOrder` = 1 OR TRIM(`displayName`) <> '')
+    """.trimIndent()
+)
 
 /**
  * Room 主库。改 schema 前请先读本节，避免误用破坏性迁移或漏改版本号。
@@ -131,6 +174,10 @@ abstract class AppDatabase : RoomDatabase() {
     companion object {
         /** 对外暴露的数据库版本号（与 [DB_VERSION] 相同）。 */
         const val CODE_VERSION = DB_VERSION
+
+        /** v45 -> v46 迁移 SQL；文件级同名常量供同包单测直接引用。 */
+        val BILL_OWNER_MIGRATION_45_46_SQL: List<String>
+            get() = com.taostudio.tapaccounting.data.local.BILL_OWNER_MIGRATION_45_46_SQL
 
         @Volatile
         private var INSTANCE: AppDatabase? = null
@@ -835,6 +882,13 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v46：账单记账人归属快照 + 共享成员 profileId/joinedAt。 */
+        val MIGRATION_45_46 = object : Migration(45, 46) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                BILL_OWNER_MIGRATION_45_46_SQL.forEach(database::execSQL)
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val appCtx = context.applicationContext
@@ -890,7 +944,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_41_42,
                         MIGRATION_42_43,
                         MIGRATION_43_44,
-                        MIGRATION_44_45
+                        MIGRATION_44_45,
+                        MIGRATION_45_46
                     )
                     // 仅处理降级：清库并按当前代码 schema 重建。升级缺迁移时仍应抛异常，不要改成 fallbackToDestructiveMigration()。
                     .fallbackToDestructiveMigrationOnDowngrade()

@@ -73,6 +73,8 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         rootRef = view
+        view.findViewById<TextView>(R.id.tv_app_version)?.text =
+            "${getString(R.string.app_name)} v${BuildConfig.VERSION_NAME}"
 
         setupMainSettings(view)
         setupProfileInsets(view)
@@ -246,17 +248,6 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         }
         view.findViewById<View>(R.id.btn_backup_restore).setOnClickListener {
             requireActivity().startActivity(Intent(requireContext(), BackupActivity::class.java))
-        }
-        btnSyncRemoteConfig = view.findViewById(R.id.btn_sync_remote_config)
-        groupSyncRemoteConfig = view.findViewById(R.id.group_sync_remote_config)
-        refreshSyncRemoteConfigVisibility()
-        btnSyncRemoteConfig?.setOnClickListener {
-            viewScope.launch {
-                val ok = RemoteConfigManager.syncIfConfigured(requireContext())
-                withContext(Dispatchers.Main) {
-                    Utils.toast(requireContext(), if (ok) getString(R.string.remote_config_synced) else getString(R.string.remote_config_failed))
-                }
-            }
         }
         groupShizukuMode = view.findViewById(R.id.group_shizuku_mode)
         groupShizukuPersistence = view.findViewById(R.id.group_shizuku_persistence)
@@ -516,8 +507,6 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         }
     }
 
-    private var btnSyncRemoteConfig: View? = null
-    private var groupSyncRemoteConfig: View? = null
     private var groupShizukuMode: View? = null
     private var groupShizukuPersistence: View? = null
 
@@ -530,7 +519,6 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
             clean = clean.replace("5201314", "")
             Prefs.setApiConfigUnlocked(ctx, true)
             changed = true
-            refreshSyncRemoteConfigVisibility()
             showApiKeyDialog()
             Utils.toast(ctx, getString(R.string.api_unlocked))
         }
@@ -543,11 +531,6 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         }
 
         return if (changed && clean.isBlank()) "" else clean.trim()
-    }
-
-    private fun refreshSyncRemoteConfigVisibility() {
-        val show = Prefs.isApiConfigUnlocked(requireContext()) && RemoteConfigManager.isConfigUrlConfigured()
-        groupSyncRemoteConfig?.visibility = if (show) View.VISIBLE else View.GONE
     }
 
     private fun refreshShizukuVisibility() {
@@ -572,7 +555,6 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
             Prefs.setApiConfigUnlocked(ctx, newState)
             Prefs.setAiDetailConfigUnlocked(ctx, newState)
             Prefs.setShizukuUnlocked(ctx, newState)
-            refreshSyncRemoteConfigVisibility()
             refreshShizukuVisibility()
             Utils.toast(ctx, if (newState) getString(R.string.all_features_unlocked) else getString(R.string.all_features_locked))
         }
@@ -610,7 +592,6 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
             Prefs.setAiUrl(ctx, etUrl.text.toString().trim())
             Prefs.setAiKey(ctx, etKey.text.toString().trim())
             Utils.toast(ctx, getString(R.string.profile_api_key_saved))
-            refreshSyncRemoteConfigVisibility()
         }
         builder.setNeutralButton(getString(R.string.test_connection_btn)) { _, _ ->
             val url = etUrl.text.toString().trim()

@@ -1,6 +1,7 @@
 package com.taostudio.tapaccounting.data.backup
 
 import android.content.Context
+import com.taostudio.tapaccounting.BuildConfig
 import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Asset
@@ -37,7 +38,7 @@ class RecoverySnapshotService(
         apiPin: String? = null
     ): CreatedRecoverySnapshot {
         val sourceKey = suppliedPasswordKey ?: BackupPasswordKeyStore.load(context)
-            ?: throw BackupPasswordKeyUnavailableException("请先设置 8 至 12 位备份密码")
+            ?: throw BackupPasswordKeyUnavailableException("请先设置 8 至 32 位备份密码")
         val passwordKey = BackupPasswordKeyMaterial(
             keyBytes = sourceKey.keyBytes.copyOf(),
             parameters = BackupPasswordKdfParameters(
@@ -113,19 +114,12 @@ class RecoverySnapshotService(
                 emptyMap()
             }
 
-            BackupManager.backup(
+            val manifestModules = BackupManager.backupAndInspect(
                 outputFile = clearPayload,
                 dataMap = jsonModules.mapValuesTo(linkedMapOf()) { it.value.json },
                 bannerDir = bannerDir,
                 chatMediaFiles = chatMediaFiles
             )
-
-            // Inventory the sealed ZIP rather than reading live media a second time. Files may be
-            // added or changed while a backup is running; the manifest must describe the exact
-            // bytes that were archived and will later be restored.
-            BackupManager.validateArchive(clearPayload)
-            val archivedJsonModules = BackupManager.restore(clearPayload)
-            val manifestModules = BackupManager.inspectArchiveModules(clearPayload, archivedJsonModules)
 
             val manifest = BackupV2Manifest.create(
                 appVersion = appVersionName(),
@@ -217,10 +211,7 @@ class RecoverySnapshotService(
         return result
     }
 
-    private fun appVersionName(): String = runCatching {
-        @Suppress("DEPRECATION")
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName
-    }.getOrNull().orEmpty().ifBlank { "unknown" }
+    private fun appVersionName(): String = BuildConfig.VERSION_NAME
 
     private fun atomicCopy(source: File, destination: File) {
         destination.absoluteFile.parentFile?.mkdirs()

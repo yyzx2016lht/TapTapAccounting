@@ -11,6 +11,7 @@ import android.os.ParcelFileDescriptor
 import android.provider.Settings
 import com.taostudio.tapaccounting.AIService
 import com.taostudio.tapaccounting.BookAccountManager
+import com.taostudio.tapaccounting.BuildConfig
 import com.taostudio.tapaccounting.ImagePickerActivity
 import com.taostudio.tapaccounting.OverlayService
 import com.taostudio.tapaccounting.Prefs
@@ -87,14 +88,13 @@ class CaptureBridgeProvider : ContentProvider() {
     // ---------------- 方法 ----------------
 
     private fun ping(ctx: Context): JSONObject {
-        val appVersion = runCatching {
-            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName.orEmpty()
-        }.getOrDefault("")
+        val appVersion = BuildConfig.VERSION_NAME
         val hasAiKey = runCatching { Prefs.getAiKey(ctx).isNotBlank() }.getOrDefault(false)
         return JSONObject()
             .put("ok", true)
             .put("contractVersion", CaptureContract.CONTRACT_VERSION)
             .put("appVersion", appVersion)
+            .put("appVersionCode", BuildConfig.VERSION_CODE)
             .put("importEnabled", true)
             .put("aiEnabled", hasAiKey)
     }

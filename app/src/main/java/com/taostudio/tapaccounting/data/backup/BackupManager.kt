@@ -9,6 +9,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.zip.CRC32
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -49,31 +50,175 @@ object BackupManager {
         dataMap: Map<String, Any>,
         bannerDir: File? = null,
         chatMediaFiles: Map<String, File> = emptyMap()
-    ) {
+    ): List<BackupV2Module> = backupAndInspect(outputFile, dataMap, bannerDir, chatMediaFiles)
+
+    fun backupAndInspect(
+        outputFile: File,
+        dataMap: Map<String, Any>,
+        bannerDir: File? = null,
+        chatMediaFiles: Map<String, File> = emptyMap()
+    ): List<BackupV2Module> {
+        val jsonEntries = dataMap.map { (fileName, data) ->
+            val json = if (data is String) data else gson.toJson(data)
+            val entryName = "$fileName.json"
+            Triple(fileName, entryName, json)
+        }.sortedBy { it.second }
+
+        val bannerFiles = (if (bannerDir != null && bannerDir.isDirectory) {
+            bannerDir.listFiles()?.filter { it.isFile } ?: emptyList()
+        } else {
+            emptyList()
+        }).sortedBy { "$BANNER_ZIP_PREFIX${it.name}" }
+
+        val chatEntries = chatMediaFiles.entries
+            .filter { it.value.exists() && it.value.isFile }
+            .sortedBy { "$CHAT_MEDIA_ZIP_PREFIX${it.key}" }
+
+        val jsonModules = mutableListOf<BackupV2Module>()
+        val bannerDigest = MessageDigest.getInstance("SHA-256")
+        var bannerByteSize = 0L
+        val chatDigest = MessageDigest.getInstance("SHA-256")
+        var chatByteSize = 0L
+
         ZipOutputStream(BufferedOutputStream(FileOutputStream(outputFile))).use { zos ->
-            zos.setLevel(Deflater.BEST_COMPRESSION)
-            for ((fileName, data) in dataMap) {
-                val json = if (data is String) data else gson.toJson(data)
-                zos.putNextEntry(ZipEntry("$fileName.json"))
-                zos.write(json.toByteArray(Charsets.UTF_8))
+            zos.setLevel(Deflater.DEFAULT_COMPRESSION)
+            for ((moduleName, entryName, json) in jsonEntries) {
+                val jsonBytes = json.toByteArray(Charsets.UTF_8)
+                val element = try {
+                    JsonParser.parseString(json)
+                } catch (error: Exception) {
+                    throw BackupFormatException("备份模块 $moduleName 不是有效 JSON", error)
+                }
+                val itemCount = if (element.isJsonArray) element.asJsonArray.size().toLong() else 1L
+                val digest = MessageDigest.getInstance("SHA-256")
+                digest.update(jsonBytes)
+                jsonModules += BackupV2Module(
+                    moduleName,
+                    itemCount,
+                    jsonBytes.size.toLong(),
+                    digest.digest().toHex()
+                )
+                zos.putNextEntry(ZipEntry(entryName))
+                zos.write(jsonBytes)
                 zos.closeEntry()
             }
 
-            if (bannerDir != null && bannerDir.isDirectory) {
-                bannerDir.listFiles()?.filter { it.isFile }?.forEach { imgFile ->
-                    zos.putNextEntry(ZipEntry("$BANNER_ZIP_PREFIX${imgFile.name}"))
-                    imgFile.inputStream().use { it.copyTo(zos) }
-                    zos.closeEntry()
+            for (imgFile in bannerFiles) {
+                val relativePath = imgFile.name
+                val entryName = "$BANNER_ZIP_PREFIX$relativePath"
+                val pathBytes = relativePath.toByteArray(Charsets.UTF_8)
+                bannerDigest.update(pathBytes)
+                bannerByteSize += pathBytes.size
+                if (isStoredEntry(entryName)) {
+                    val (size, crc) = fileSizeAndCrc(imgFile, bannerDigest)
+                    bannerByteSize += size
+                    writeStoredEntry(zos, entryName, imgFile, size, crc)
+                } else {
+                    bannerByteSize += copyFileToZip(zos, entryName, imgFile, bannerDigest)
                 }
             }
 
-            chatMediaFiles.forEach { (relativePath, file) ->
-                if (!file.exists() || !file.isFile) return@forEach
-                zos.putNextEntry(ZipEntry("$CHAT_MEDIA_ZIP_PREFIX$relativePath"))
-                file.inputStream().use { it.copyTo(zos) }
-                zos.closeEntry()
+            for ((relativePath, file) in chatEntries) {
+                val entryName = "$CHAT_MEDIA_ZIP_PREFIX$relativePath"
+                val pathBytes = relativePath.toByteArray(Charsets.UTF_8)
+                chatDigest.update(pathBytes)
+                chatByteSize += pathBytes.size
+                if (isStoredEntry(entryName)) {
+                    val (size, crc) = fileSizeAndCrc(file, chatDigest)
+                    chatByteSize += size
+                    writeStoredEntry(zos, entryName, file, size, crc)
+                } else {
+                    chatByteSize += copyFileToZip(zos, entryName, file, chatDigest)
+                }
             }
         }
+
+        val result = jsonModules.toMutableList()
+        if (bannerFiles.isNotEmpty()) {
+            result += BackupV2Module(
+                name = "banners",
+                itemCount = bannerFiles.size.toLong(),
+                byteSize = bannerByteSize,
+                sha256 = bannerDigest.digest().toHex()
+            )
+        }
+        if (chatEntries.isNotEmpty()) {
+            result += BackupV2Module(
+                name = "chat_media",
+                itemCount = chatEntries.size.toLong(),
+                byteSize = chatByteSize,
+                sha256 = chatDigest.digest().toHex()
+            )
+        }
+        return result
+    }
+
+    private val STORED_EXTENSIONS = setOf(
+        "jpg", "jpeg", "png", "webp", "gif", "heic", "heif",
+        "mp3", "m4a", "aac", "ogg", "opus", "amr",
+        "mp4", "mov", "mkv", "zip", "gz"
+    )
+
+    private fun isStoredEntry(entryName: String): Boolean {
+        val ext = entryName.substringAfterLast('.', missingDelimiterValue = "").lowercase()
+        return ext in STORED_EXTENSIONS
+    }
+
+    private fun fileSizeAndCrc(file: File, digest: MessageDigest): Pair<Long, Long> {
+        val crc = CRC32()
+        var size = 0L
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        FileInputStream(file).use { input ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (read == 0) continue
+                crc.update(buffer, 0, read)
+                digest.update(buffer, 0, read)
+                size += read
+            }
+        }
+        return size to crc.value
+    }
+
+    private fun writeStoredEntry(
+        zos: ZipOutputStream,
+        entryName: String,
+        file: File,
+        size: Long,
+        crcValue: Long
+    ) {
+        val entry = ZipEntry(entryName)
+        entry.method = ZipEntry.STORED
+        entry.size = size
+        entry.compressedSize = size
+        entry.crc = crcValue
+        zos.putNextEntry(entry)
+        file.inputStream().use { it.copyTo(zos) }
+        zos.closeEntry()
+    }
+
+    private fun copyFileToZip(
+        zos: ZipOutputStream,
+        entryName: String,
+        file: File,
+        digest: MessageDigest
+    ): Long {
+        zos.putNextEntry(ZipEntry(entryName))
+        var copied = 0L
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        file.inputStream().use { input ->
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (read == 0) continue
+                digest.update(buffer, 0, read)
+                zos.write(buffer, 0, read)
+                copied += read
+            }
+        }
+        zos.closeEntry()
+        return copied
     }
 
     fun restore(zipFile: File): Map<String, String> {

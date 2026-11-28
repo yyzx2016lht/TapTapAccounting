@@ -7,6 +7,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.taostudio.tapaccounting.DeviceIdManager
 import com.taostudio.tapaccounting.Prefs
+import com.taostudio.tapaccounting.data.backup.CloudWebDavPresets
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.*
 import com.taostudio.tapaccounting.data.sync.protocol.Manifest
@@ -34,23 +35,44 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
         val normalizedCreatorName = creatorName.trim()
         require(normalizedCreatorName.isNotBlank()) { "请输入你的成员名称" }
         require(normalizedCreatorName.length <= Manifest.MAX_MEMBER_DISPLAY_NAME_LENGTH) { "成员名称过长" }
-        require(webdavUrl.trim().trimEnd('/') == JIANGUOYUN_WEBDAV_URL.trimEnd('/')) {
-            "新共享账本仅支持坚果云 WebDAV"
-        }
-        val normalizedWebdavUrl = JIANGUOYUN_WEBDAV_URL
+        val normalizedWebdavUrl = normalizeWebDavUrl(webdavUrl)
+        val creatorProfileId = UserProfileIdentity.getProfileId(context)
+        val localKnownIds = UserProfileIdentity.getKnownIds(context)
         val bookId = db.bookDao().resolveOrCreateId(bookName)
         val book = db.bookDao().getById(bookId) ?: error("无法创建账本身份")
         check(db.sharedLedgerDao().getByBookId(book.id) == null) { "该账本已经是共享账本" }
+
         val ledgerUuid = UUID.randomUUID().toString()
         val createdAt = System.currentTimeMillis()
-        val members = listOf(
-            ManifestMember(
-                memberId = UUID.randomUUID().toString(),
-                displayName = normalizedCreatorName,
-                joinOrder = SharedInvitePolicy.CREATOR_JOIN_ORDER,
-                joinedAt = createdAt
-            )
+        val creatorMemberId = UUID.randomUUID().toString()
+        val allShareableBills = db.billDao().getAllByBookName(book.name)
+            .filter { it.isShareable() }
+        val reservedGroups = SharedOwnershipPolicy.extractReservedOwnerGroups(
+            allShareableBills, localKnownIds
         )
+        val members = buildList {
+            add(
+                ManifestMember(
+                    memberId = creatorMemberId,
+                    displayName = normalizedCreatorName,
+                    joinOrder = SharedInvitePolicy.CREATOR_JOIN_ORDER,
+                    joinedAt = createdAt,
+                    profileId = creatorProfileId
+                )
+            )
+            reservedGroups.forEachIndexed { index, group ->
+                add(
+                    ManifestMember(
+                        memberId = UUID.randomUUID().toString(),
+                        displayName = group.ownerName,
+                        joinOrder = index + 2,
+                        invitedAt = createdAt,
+                        joinedAt = null,
+                        profileId = group.ownerTag
+                    )
+                )
+            }
+        }
         val remotePath = "/shared-ledger/$ledgerUuid"
         val config = SharedWebDavClient.Config(normalizedWebdavUrl, webdavUser, password)
         webDav.ensureDirectory(config, "$remotePath/operations")
@@ -58,16 +80,60 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
         require(ManifestValidator.validate(manifest).isValid) { "共享账本信息无效" }
         webDav.put(config, "$remotePath/meta.json", gson.toJson(manifest))
 
+        val ledgerKey = SharedLedgerCrypto.generateKey()
+        val deviceId = DeviceIdManager.getDeviceId(context)
+        val allocatedBills = allocateSharedBills(
+            bills = allShareableBills,
+            members = members,
+            reservedGroups = reservedGroups,
+            creatorMemberId = creatorMemberId,
+            deviceId = deviceId
+        )
+        var reservedShardState = emptyMap<String, Pair<String?, Map<String, String>>>()
         val ledgerId = try {
+            // 预留席位的历史账单先直传云端，避免创建者队列重复上传；失败则写 closed.json 回滚。
+            reservedShardState = members.drop(1).mapNotNull { seat ->
+                val seatBills = allocatedBills
+                    .filter { it.memberId == seat.memberId }
+                    .map { it.asShardBill() }
+                if (seatBills.isEmpty()) null
+                else seat.memberId to SharedSyncEngine(context, db).uploadInitialMemberShards(
+                    config = config,
+                    remotePath = remotePath,
+                    ledgerUuid = ledgerUuid,
+                    memberId = seat.memberId,
+                    deviceId = deviceId,
+                    bills = seatBills,
+                    ledgerKey = ledgerKey
+                )
+            }.toMap()
+
             db.withTransaction {
                 val ledgerId = db.sharedLedgerDao().insert(SharedLedger(
                     uuid = ledgerUuid, bookId = book.id, name = ledgerName, webdavUrl = normalizedWebdavUrl,
-                    webdavUser = webdavUser, remotePath = remotePath, localMemberId = members.first().memberId,
+                    webdavUser = webdavUser, remotePath = remotePath, localMemberId = creatorMemberId,
                     createdAt = manifest.createdAt
                 ))
-                db.sharedMemberDao().insertAll(members.map { SharedMember(ledgerId = ledgerId, memberId = it.memberId, displayName = it.displayName, joinOrder = it.joinOrder, isLocal = it.joinOrder == 1) })
-                db.syncStateDao().save(SyncState(ledgerId, DeviceIdManager.getDeviceId(context)))
-                seedHistory(ledgerId, ledgerUuid, book.name, book.id, members.first().memberId)
+                db.sharedMemberDao().insertAll(members.map {
+                    SharedMember(
+                        ledgerId = ledgerId,
+                        memberId = it.memberId,
+                        displayName = it.displayName,
+                        joinOrder = it.joinOrder,
+                        isLocal = it.memberId == creatorMemberId,
+                        profileId = it.profileId,
+                        joinedAt = it.joinedAt
+                    )
+                })
+                db.syncStateDao().save(SyncState(ledgerId, deviceId))
+                allocatedBills.sortedBy { it.bill.subType == Bill.SUBTYPE_REFUND }.forEach { allocation ->
+                    val bill = allocation.asShardBill()
+                    db.billDao().updateBill(bill)
+                    if (allocation.memberId == creatorMemberId) {
+                        enqueue(ledgerId, ledgerUuid, "bill", allocation.entityId, "create", 1, creatorMemberId, billPayload(bill))
+                    }
+                }
+                seedBudgetHistory(ledgerId, ledgerUuid, book.id, book.name, creatorMemberId)
                 ledgerId
             }
         } catch (e: Exception) {
@@ -81,6 +147,12 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
             throw e
         }
         SharedCredentials.save(context, ledgerUuid, password)
+        runCatching { SharedCredentials.saveLedgerKey(context, ledgerUuid, ledgerKey) }
+        reservedShardState.forEach { (memberId, state) ->
+            SharedV2StateStore.setMemberHeadEtag(context, ledgerUuid, memberId, state.first)
+            SharedV2StateStore.setMemberMonthHashes(context, ledgerUuid, memberId, state.second)
+        }
+        UserProfileIdentity.rememberId(context, creatorMemberId)
         SharedSyncScheduler.enqueueNow(context)
         return ledgerId
     }
@@ -89,56 +161,153 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
         invite: SharedInvite,
         password: String,
         memberName: String,
-        existingBookName: String? = null
+        existingBookName: String? = null,
+        ledgerKey: ByteArray? = null,
+        seedExistingLocalBills: Boolean = false,
+        claimMemberId: String? = null
     ): Long {
         check(db.sharedLedgerDao().getByUuid(invite.ledgerId) == null) { "已经加入该共享账本" }
         val config = SharedWebDavClient.Config(invite.webdavUrl, invite.webdavUser, password)
         check(!webDav.exists(config, "${invite.remotePath}/closed.json")) { "该共享账本已解散" }
-        var previousMember: ManifestMember? = null
-        val (manifest, _) = updateManifest(config, "${invite.remotePath}/meta.json") { current ->
+        var previousMembers: List<ManifestMember>? = null
+        var previousTargetProfileId: String? = null
+        val myProfileId = UserProfileIdentity.getProfileId(context)
+        val (manifest, effectiveMemberId) = updateManifest(config, "${invite.remotePath}/meta.json") { current ->
             require(current.sharedBookId == invite.ledgerId) { "邀请与远端账本不一致" }
             val invitedMember = current.members.singleOrNull { it.memberId == invite.memberId }
                 ?: error("邀请成员不存在")
             require(invitedMember.joinOrder == invite.joinOrder) { "邀请成员顺序不一致" }
-            previousMember = invitedMember
-            val joinedMember = SharedInvitePolicy.joinWithName(invitedMember, memberName)
-            current.copy(members = current.members.map { member ->
+            previousMembers = current.members
+            val resolution = SharedOwnershipPolicy.resolveJoinSeats(
+                current, invite.memberId, UserProfileIdentity.getKnownIds(context)
+            )
+            val targetSeat = when {
+                claimMemberId != null -> current.members.singleOrNull { it.memberId == claimMemberId }
+                    ?: error("所选历史席位不存在")
+                resolution.autoMatchedSeat != null -> resolution.autoMatchedSeat
+                else -> invitedMember
+            }
+            previousTargetProfileId = targetSeat.profileId
+            val joinedMember = SharedInvitePolicy.joinWithName(
+                targetSeat, memberName, profileId = myProfileId
+            )
+            var updatedMembers = current.members.map { member ->
                 if (member.memberId == joinedMember.memberId) joinedMember else member
-            }) to Unit
+            }
+            // 认领历史席位后，原空白临时邀请席位顺手释放，避免白占名额。
+            if (targetSeat.memberId != invitedMember.memberId &&
+                invitedMember.profileId.isNullOrBlank() &&
+                invitedMember.joinedAt == null &&
+                invitedMember.invitedAt != null
+            ) {
+                updatedMembers = updatedMembers.filterNot { it.memberId == invitedMember.memberId }
+            }
+            current.copy(members = updatedMembers) to joinedMember.memberId
         }
         val localName = existingBookName?.trim()?.takeIf { it.isNotBlank() } ?: uniqueBookName(manifest.name)
+        val isMergingExisting = existingBookName?.trim()?.isNotBlank() == true
         val bookId = db.bookDao().resolveOrCreateId(localName)
         check(db.sharedLedgerDao().getByBookId(bookId) == null) { "所选账本已经是共享账本" }
+        // 合并已有账本时必须在事务外先拉齐远端账单再做防重，绝不在 Room 写事务内做网络 IO，
+        // 也不依赖尚未保存的 SharedCredentials。
+        val preFetchedRemoteBills = if (isMergingExisting) {
+            fetchRemoteBillsForDedup(config, invite.remotePath, invite.ledgerId, manifest, ledgerKey)
+        } else {
+            emptyList()
+        }
         val ledgerId = try {
             db.withTransaction {
                 val id = db.sharedLedgerDao().insert(SharedLedger(
                     uuid = manifest.sharedBookId, bookId = bookId, name = manifest.name,
                     webdavUrl = invite.webdavUrl, webdavUser = invite.webdavUser,
-                    remotePath = invite.remotePath, localMemberId = invite.memberId, createdAt = manifest.createdAt
+                    remotePath = invite.remotePath, localMemberId = effectiveMemberId, createdAt = manifest.createdAt
                 ))
-                db.sharedMemberDao().insertAll(manifest.members.map { SharedMember(ledgerId = id, memberId = it.memberId, displayName = it.displayName, joinOrder = it.joinOrder, isLocal = it.memberId == invite.memberId) })
+                db.sharedMemberDao().insertAll(
+                    manifest.members
+                        .filter { it.leftAt == null }
+                        .map {
+                            SharedMember(
+                                ledgerId = id,
+                                memberId = it.memberId,
+                                displayName = it.displayName,
+                                joinOrder = it.joinOrder,
+                                isLocal = it.memberId == effectiveMemberId,
+                                profileId = it.profileId,
+                                joinedAt = it.joinedAt
+                                    ?: if (it.joinOrder == 1 || (it.invitedAt == null && it.displayName.isNotBlank())) 1L else null
+                            )
+                        }
+                )
                 db.syncStateDao().save(SyncState(id, DeviceIdManager.getDeviceId(context)))
-                seedHistory(id, manifest.sharedBookId, localName, bookId, invite.memberId)
+                if (isMergingExisting) {
+                    val otherMemberProfileIds = manifest.members
+                        .filter { it.leftAt == null && it.memberId != effectiveMemberId }
+                        .mapNotNull { it.profileId?.trim()?.takeIf(String::isNotEmpty) }
+                        .toSet()
+                    // 合并已有账本：只上传云端不存在且非其他活跃成员归属的独有账单，并清掉已匹配远端的未共享旧副本避免本地翻倍
+                    seedUniqueLocalHistory(
+                        id, manifest.sharedBookId, localName, bookId, effectiveMemberId,
+                        preFetchedRemoteBills, otherMemberProfileIds
+                    )
+                }
                 id
             }
         } catch (e: Exception) {
             // P1-15: 远端已标记加入但本地失败 → 回滚远端成员状态
-            val restore = previousMember
+            val restore = previousMembers
             if (restore != null) {
                 runCatching {
                     updateManifest(config, "${invite.remotePath}/meta.json") { current ->
-                        current.copy(members = current.members.map { member ->
-                            if (member.memberId == restore.memberId) restore else member
-                        }) to Unit
+                        current.copy(members = restore) to Unit
                     }
                 }
             }
             throw e
         }
         SharedCredentials.save(context, invite.ledgerId, password)
+        if (ledgerKey != null) {
+            runCatching { SharedCredentials.saveLedgerKey(context, invite.ledgerId, ledgerKey) }
+        }
+        UserProfileIdentity.rememberId(context, effectiveMemberId)
+        UserProfileIdentity.rememberId(context, previousTargetProfileId)
         runCatching { SharedSyncEngine(context, db).syncLedger(ledgerId) }
             .onFailure { SharedSyncScheduler.enqueueFullNow(context) }
         return ledgerId
+    }
+
+    /** 只读远端 meta.json，判断这次邀请应自动认领历史席位，还是让用户选择。 */
+    suspend fun inspectJoinSeats(
+        invite: SharedInvite,
+        password: String
+    ): SharedOwnershipPolicy.JoinSeatResolution {
+        val config = SharedWebDavClient.Config(invite.webdavUrl, invite.webdavUser, password)
+        check(!webDav.exists(config, "${invite.remotePath}/closed.json")) { "该共享账本已解散" }
+        val manifest = decodeManifest(webDav.get(config, "${invite.remotePath}/meta.json"))
+        require(manifest.sharedBookId == invite.ledgerId && ManifestValidator.validate(manifest).isValid) {
+            "远端共享账本信息无效"
+        }
+        return SharedOwnershipPolicy.resolveJoinSeats(
+            manifest, invite.memberId, UserProfileIdentity.getKnownIds(context)
+        )
+    }
+
+    private suspend fun markMemberLeftRemote(ledger: SharedLedger) {
+        val password = SharedCredentials.load(context, ledger.uuid) ?: return
+        val config = SharedWebDavClient.Config(ledger.webdavUrl, ledger.webdavUser, password)
+        runCatching {
+            updateManifest(config, "${ledger.remotePath}/meta.json") { current ->
+                require(current.sharedBookId == ledger.uuid) { "远端共享账本信息无效" }
+                val updated = current.members.map { member ->
+                    if (member.memberId == ledger.localMemberId && member.leftAt == null) {
+                        // 只有非创建者写 leftAt；创建者退出走解散/保留副本，仍标记以便清理
+                        member.copy(leftAt = System.currentTimeMillis())
+                    } else member
+                }
+                // 非创建者才写 leftAt；创建者退出不改变远端成员（避免误伤创建者席位校验）
+                val isCreator = current.members.any { it.memberId == ledger.localMemberId && it.joinOrder == 1 }
+                if (isCreator) current to Unit else current.copy(members = updated) to Unit
+            }
+        }
     }
 
     suspend fun exitKeepingLocalCopy(ledgerId: Long, syncFirst: Boolean = false) {
@@ -147,6 +316,8 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
             SharedSyncEngine(context, db).syncLedger(ledgerId)
             check(db.syncQueueDao().count(ledgerId) == 0) { "仍有内容未上传，请联网同步后重试" }
         }
+        UserProfileIdentity.rememberId(context, ledger.localMemberId)
+        runCatching { markMemberLeftRemote(ledger) }
         val bookName = db.bookDao().getById(ledger.bookId)?.name ?: ledger.name
         db.withTransaction {
             db.billDao().clearSharedState(bookName)
@@ -154,10 +325,33 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
             db.sharedLedgerDao().deleteById(ledgerId)
         }
         SharedCredentials.clear(context, ledger.uuid)
+        SharedV2StateStore.clearLedger(context, ledger.uuid)
+    }
+
+    /** 退出共享但只保留自己记的账：删除其他成员账单后回到普通本地账本。 */
+    suspend fun exitKeepingOnlyLocalBills(ledgerId: Long, syncFirst: Boolean = false) {
+        val ledger = db.sharedLedgerDao().getById(ledgerId) ?: return
+        if (syncFirst) {
+            SharedSyncEngine(context, db).syncLedger(ledgerId)
+            check(db.syncQueueDao().count(ledgerId) == 0) { "仍有内容未上传，请联网同步后重试" }
+        }
+        UserProfileIdentity.rememberId(context, ledger.localMemberId)
+        runCatching { markMemberLeftRemote(ledger) }
+        val bookName = db.bookDao().getById(ledger.bookId)?.name ?: ledger.name
+        db.withTransaction {
+            db.billDao().deleteExternalMemberBills(bookName, ledger.localMemberId)
+            db.billDao().clearSharedState(bookName)
+            db.budgetDao().clearSharedState(ledger.bookId)
+            db.sharedLedgerDao().deleteById(ledgerId)
+        }
+        SharedCredentials.clear(context, ledger.uuid)
+        SharedV2StateStore.clearLedger(context, ledger.uuid)
     }
 
     suspend fun exitDeletingLocalCopy(ledgerId: Long) {
         val ledger = db.sharedLedgerDao().getById(ledgerId) ?: return
+        UserProfileIdentity.rememberId(context, ledger.localMemberId)
+        runCatching { markMemberLeftRemote(ledger) }
         val bookName = db.bookDao().getById(ledger.bookId)?.name ?: ledger.name
         db.withTransaction {
             db.billDao().deleteAllByBookName(bookName)
@@ -166,6 +360,7 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
             db.sharedLedgerDao().deleteById(ledgerId)
         }
         SharedCredentials.clear(context, ledger.uuid)
+        SharedV2StateStore.clearLedger(context, ledger.uuid)
     }
 
     suspend fun dissolve(ledgerId: Long) {
@@ -184,7 +379,7 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
         exitKeepingLocalCopy(ledgerId, syncFirst = false)
     }
 
-    suspend fun createInvite(ledgerId: Long): String {
+    suspend fun createInvite(ledgerId: Long, pin: String? = null): String {
         val ledger = db.sharedLedgerDao().getById(ledgerId) ?: error("共享账本不存在")
         val localMember = db.sharedMemberDao().get(ledgerId, ledger.localMemberId)
             ?: error("本机成员不存在")
@@ -205,10 +400,10 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
                 isLocal = false
             )
         )
-        return encodeInvite(ledger, remoteMember)
+        return encodeInvite(ledger, remoteMember, pin)
     }
 
-    suspend fun inviteText(ledgerId: Long, memberId: String): String {
+    suspend fun inviteText(ledgerId: Long, memberId: String, pin: String? = null): String {
         val ledger = db.sharedLedgerDao().getById(ledgerId) ?: error("共享账本不存在")
         val localMember = db.sharedMemberDao().get(ledgerId, ledger.localMemberId)
             ?: error("本机成员不存在")
@@ -223,7 +418,98 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
             ?: error("邀请成员不存在")
         require(member.joinOrder in 2..Manifest.MAX_MEMBER_COUNT) { "不能生成创建者身份邀请" }
         if (member.invitedAt != null) check(member.joinedAt == null) { "该成员已经加入" }
-        return encodeInvite(ledger, member)
+        return encodeInvite(ledger, member, pin)
+    }
+
+    suspend fun removeMember(ledgerId: Long, targetMemberId: String) {
+        val ledger = db.sharedLedgerDao().getById(ledgerId) ?: error("共享账本不存在")
+        val localMember = db.sharedMemberDao().get(ledgerId, ledger.localMemberId)
+            ?: error("本机成员不存在")
+        val target = db.sharedMemberDao().get(ledgerId, targetMemberId) ?: error("成员不存在")
+        check(SharedInvitePolicy.canRemoveMember(localMember.joinOrder, remoteManifestMember(ledger, target))) {
+            "只有创建者可以移除已加入的非创建者成员"
+        }
+        val password = SharedCredentials.load(context, ledger.uuid) ?: error("缺少 WebDAV 应用密码")
+        val config = SharedWebDavClient.Config(ledger.webdavUrl, ledger.webdavUser, password)
+        updateManifest(config, "${ledger.remotePath}/meta.json") { manifest ->
+            require(manifest.sharedBookId == ledger.uuid) { "远端共享账本信息无效" }
+            val member = manifest.members.singleOrNull { it.memberId == targetMemberId }
+                ?: error("成员不存在")
+            check(member.leftAt == null) { "该成员已退出" }
+            check(member.joinOrder != SharedInvitePolicy.CREATOR_JOIN_ORDER) { "不能移除创建者" }
+            manifest.copy(members = manifest.members.map {
+                if (it.memberId == targetMemberId) it.copy(leftAt = System.currentTimeMillis()) else it
+            }) to Unit
+        }
+        db.sharedMemberDao().delete(ledgerId, targetMemberId)
+    }
+
+    private suspend fun remoteManifestMember(ledger: SharedLedger, target: SharedMember): ManifestMember {
+        val password = SharedCredentials.load(context, ledger.uuid)
+        if (password != null) {
+            runCatching {
+                val config = SharedWebDavClient.Config(ledger.webdavUrl, ledger.webdavUser, password)
+                val manifest = decodeManifest(webDav.get(config, "${ledger.remotePath}/meta.json"))
+                manifest.members.singleOrNull { it.memberId == target.memberId }?.let { return it }
+            }
+        }
+        return ManifestMember(target.memberId, target.displayName, target.joinOrder)
+    }
+
+    suspend fun previewMerge(invite: SharedInvite, password: String, existingBookName: String, ledgerKey: ByteArray? = null): SharedBillDedup.MergePreview {
+        val config = SharedWebDavClient.Config(invite.webdavUrl, invite.webdavUser, password)
+        val manifest = decodeManifest(webDav.get(config, "${invite.remotePath}/meta.json"))
+        val localBills = db.billDao().getAllByBookName(existingBookName).filter { it.isShareable() }
+        val remoteBills = fetchRemoteBillsForDedup(config, invite.remotePath, invite.ledgerId, manifest, ledgerKey)
+        return SharedBillDedup.preview(localBills, remoteBills)
+    }
+
+    private fun fetchRemoteBillsForDedup(
+        config: SharedWebDavClient.Config,
+        remotePath: String,
+        ledgerUuid: String,
+        manifest: Manifest,
+        suppliedLedgerKey: ByteArray? = null
+    ): List<Bill> {
+        val remoteBills = mutableListOf<Bill>()
+        val ledgerKey = suppliedLedgerKey ?: SharedCredentials.loadLedgerKey(context, ledgerUuid)
+        manifest.members.filter { it.leftAt == null }.forEach { member ->
+            val headPath = "$remotePath/members/${member.memberId}/head.json.enc"
+            val headBytes = runCatching {
+                if (webDav.exists(config, headPath)) webDav.getBytes(config, headPath) else null
+            }.getOrNull()
+            val head = headBytes?.let {
+                SharedV2Codec.decodePayload(
+                    it,
+                    SharedMemberHead::class.java,
+                    ledgerKey,
+                    SharedV2Codec.headAad(ledgerUuid, member.memberId)
+                )
+            }?.takeIf { SharedV2Codec.isValidHead(it, ledgerUuid, member.memberId) }
+            if (head != null) {
+                head.months.keys.forEach { ym ->
+                    runCatching {
+                        webDav.getBytes(config, "$remotePath/members/${member.memberId}/months/$ym.enc")
+                    }.getOrNull()?.let { bytes ->
+                        SharedV2Codec.decodePayload(
+                            bytes,
+                            SharedMonthShard::class.java,
+                            ledgerKey,
+                            SharedV2Codec.monthAad(ledgerUuid, member.memberId, ym)
+                        )?.takeIf { SharedV2Codec.isValidMonthShard(it, ledgerUuid, member.memberId, ym) }
+                            ?.let { remoteBills += it.bills }
+                    }
+                }
+                return@forEach
+            }
+            val path = "$remotePath/snapshots/bills/${member.memberId}.json.gz"
+            if (webDav.exists(config, path)) {
+                SharedBillSnapshotCodec.decode(webDav.getBytes(config, path))?.let { snapshot ->
+                    if (snapshot.ledgerId == ledgerUuid) remoteBills += snapshot.bills
+                }
+            }
+        }
+        return remoteBills
     }
 
     suspend fun cancelInvite(ledgerId: Long, memberId: String) {
@@ -231,6 +517,12 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
         val localMember = db.sharedMemberDao().get(ledgerId, ledger.localMemberId)
             ?: error("本机成员不存在")
         check(SharedInvitePolicy.canCreateInvite(localMember.joinOrder)) { "只有创建者可以撤销成员邀请" }
+        val bookName = db.bookDao().getById(ledger.bookId)?.name ?: ledger.name
+        check(
+            db.billDao().getAllByBookName(bookName).none {
+                it.isShared && it.memberId == memberId
+            }
+        ) { "该席位保留了历史账单归属，无法撤销，请发送邀请供成员认领" }
         val password = SharedCredentials.load(context, ledger.uuid) ?: error("缺少 WebDAV 应用密码")
         val config = SharedWebDavClient.Config(ledger.webdavUrl, ledger.webdavUser, password)
         updateManifest(config, "${ledger.remotePath}/meta.json") { manifest ->
@@ -255,7 +547,11 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
             require(manifest.members.any { it.memberId == ledger.localMemberId }) { "本机成员不存在" }
             manifest.copy(members = manifest.members.map { member ->
                 if (member.memberId == ledger.localMemberId) {
-                    member.copy(displayName = normalized, joinedAt = member.joinedAt ?: System.currentTimeMillis())
+                    member.copy(
+                        displayName = normalized,
+                        joinedAt = member.joinedAt ?: System.currentTimeMillis(),
+                        profileId = member.profileId ?: UserProfileIdentity.getProfileId(context)
+                    )
                 } else member
             }) to Unit
         }
@@ -263,39 +559,105 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
     }
 
     suspend fun updateJianguoyunPassword(ledgerId: Long, password: String) {
-        require(password.isNotBlank()) { "请输入坚果云应用密码" }
+        require(password.isNotBlank()) { "请输入 WebDAV 应用密码" }
         val ledger = db.sharedLedgerDao().getById(ledgerId) ?: error("共享账本不存在")
         val config = SharedWebDavClient.Config(ledger.webdavUrl, ledger.webdavUser, password)
         check(!webDav.exists(config, "${ledger.remotePath}/closed.json")) { "该共享账本已解散" }
         val manifest = decodeManifest(webDav.get(config, "${ledger.remotePath}/meta.json"))
         require(manifest.sharedBookId == ledger.uuid && ManifestValidator.validate(manifest).isValid) {
-            "坚果云中的共享账本信息不匹配"
+            "云端共享账本信息不匹配"
         }
-        require(manifest.members.any { it.memberId == ledger.localMemberId }) { "本机成员身份不在远端账本中" }
+        require(manifest.members.any { it.memberId == ledger.localMemberId && it.leftAt == null }) { "本机成员身份不在远端活跃成员中" }
         SharedCredentials.save(context, ledger.uuid, password)
         SharedSyncScheduler.enqueueFullNow(context)
     }
 
-    private fun encodeInvite(ledger: SharedLedger, member: ManifestMember): String {
-        return InviteCodec.encode(SharedInvite(
-            ledger.uuid, ledger.name, ledger.webdavUrl, ledger.webdavUser, ledger.remotePath,
-            member.memberId, member.displayName, member.joinOrder
-        ))
+    private fun encodeInvite(ledger: SharedLedger, member: ManifestMember, pin: String? = null): String {
+        val password = SharedCredentials.load(context, ledger.uuid) ?: error("缺少 WebDAV 应用密码")
+        val ledgerKey = SharedCredentials.loadLedgerKey(context, ledger.uuid)
+        return InviteCodec.encodeBundle(
+            InviteCodec.SharedInviteBundle(
+                SharedInvite(
+                    ledger.uuid, ledger.name, ledger.webdavUrl, ledger.webdavUser, ledger.remotePath,
+                    member.memberId, member.displayName, member.joinOrder
+                ),
+                password, ledgerKey
+            ),
+            pin
+        )
     }
 
-    private suspend fun seedHistory(ledgerId: Long, ledgerUuid: String, bookName: String, bookId: Long, memberId: String) {
-        val bills = db.billDao().getAllByBookName(bookName).filter { it.isShareable() }
-        val idMap = bills.associate { it.id to (it.sharedId ?: UUID.randomUUID().toString()) }
-        bills.sortedBy { it.subType == Bill.SUBTYPE_REFUND }.forEach { old ->
+    private suspend fun seedUniqueLocalHistory(
+        ledgerId: Long,
+        ledgerUuid: String,
+        bookName: String,
+        bookId: Long,
+        memberId: String,
+        remoteBills: List<Bill>,
+        otherMemberProfileIds: Set<String> = emptySet()
+    ) {
+        val localBills = db.billDao().getAllByBookName(bookName).filter { it.isShareable() }
+        if (localBills.isEmpty()) return
+        val preview = SharedBillDedup.preview(localBills, remoteBills)
+        val uniqueIds = preview.uniqueLocalBillIds
+        val duplicateUnshared = localBills.filter { it.id !in uniqueIds && !it.isShared }
+        if (duplicateUnshared.isNotEmpty()) {
+            db.billDao().delete(duplicateUnshared)
+        }
+        // 不把明确归属其他活跃成员（例如创建者）的历史离线账单误归到本机成员名下上传。
+        val unique = localBills.filter { bill ->
+            bill.id in uniqueIds &&
+                bill.ownerTag?.trim()?.takeIf(String::isNotEmpty)?.let { it !in otherMemberProfileIds } != false
+        }
+        val idMap = mutableMapOf<Long, String>()
+        unique.forEach { idMap[it.id] = it.sharedId ?: UUID.randomUUID().toString() }
+        unique.sortedBy { it.subType == Bill.SUBTYPE_REFUND }.forEach { old ->
             val entityId = idMap.getValue(old.id)
             val icon = old.cateIcon ?: com.taostudio.tapaccounting.CategoryIconHelper
                 .findCategoryIcon(context, old.categoryName, old.type).takeIf { it.isNotBlank() }
             val bill = old.copy(sharedId = entityId, memberId = memberId, isShared = true, sharedRevision = 1,
-                sharedDeviceId = DeviceIdManager.getDeviceId(context), relatedSharedId = old.relatedBillId?.let(idMap::get))
+                sharedDeviceId = DeviceIdManager.getDeviceId(context), relatedSharedId = old.relatedBillId?.let(idMap::get),
+                ownerTag = null, ownerName = null)
                 .copy(cateIcon = icon)
             db.billDao().updateBill(bill)
             enqueue(ledgerId, ledgerUuid, "bill", entityId, "create", 1, memberId, billPayload(bill))
         }
+    }
+
+    private suspend fun allocateSharedBills(
+        bills: List<Bill>,
+        members: List<ManifestMember>,
+        reservedGroups: List<SharedOwnershipPolicy.ReservedOwnerGroup>,
+        creatorMemberId: String,
+        deviceId: String
+    ): List<SharedBillAllocation> {
+        val idMap = bills.associate { it.id to (it.sharedId ?: UUID.randomUUID().toString()) }
+        val seatByTag = members.drop(1)
+            .mapIndexed { index, seat -> reservedGroups[index].ownerTag to seat }
+            .toMap()
+        return bills.map { old ->
+            val icon = old.cateIcon ?: com.taostudio.tapaccounting.CategoryIconHelper
+                .findCategoryIcon(context, old.categoryName, old.type).takeIf { it.isNotBlank() }
+            val tag = old.ownerTag?.trim()
+            val seat = tag?.takeIf { it.isNotBlank() }?.let(seatByTag::get)
+            if (seat == null) {
+                SharedBillAllocation(old, idMap.getValue(old.id), creatorMemberId, null, null, icon, idMap, deviceId)
+            } else {
+                SharedBillAllocation(
+                    bill = old,
+                    entityId = idMap.getValue(old.id),
+                    memberId = seat.memberId,
+                    ownerTag = tag,
+                    ownerName = seat.displayName.ifBlank { "成员${seat.joinOrder}" },
+                    cateIcon = icon,
+                    idMap = idMap,
+                    deviceId = deviceId
+                )
+            }
+        }
+    }
+
+    private suspend fun seedBudgetHistory(ledgerId: Long, ledgerUuid: String, bookId: Long, bookName: String, memberId: String) {
         db.budgetDao().getAllByBookId(bookId).forEach { old ->
             val slot = old.categoryName?.trim()?.lowercase().orEmpty().ifBlank { "__total__" }
             val entityId = old.sharedId ?: UUID.nameUUIDFromBytes("$ledgerUuid|${old.yearMonth}|$slot".toByteArray()).toString()
@@ -356,8 +718,37 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
     companion object {
         const val JIANGUOYUN_WEBDAV_URL = "https://dav.jianguoyun.com/dav/"
 
+        fun normalizeWebDavUrl(raw: String): String = CloudWebDavPresets.normalizeUrl(raw)
+
+        fun webdavProviderLabel(url: String): String = CloudWebDavPresets.providerLabel(url)
+
         fun Bill.isShareable() =
             type in setOf(Bill.TYPE_EXPENSE, Bill.TYPE_INCOME) &&
                 subType in setOf(Bill.SUBTYPE_NORMAL, Bill.SUBTYPE_REFUND)
     }
 }
+
+/** 创建共享账本时对单条历史账单的归属分桶结果。 */
+private data class SharedBillAllocation(
+    val bill: Bill,
+    val entityId: String,
+    val memberId: String,
+    val ownerTag: String?,
+    val ownerName: String?,
+    val cateIcon: String?,
+    val idMap: Map<Long, String>,
+    val deviceId: String
+) {
+    fun asShardBill(): Bill = bill.copy(
+        sharedId = entityId,
+        memberId = memberId,
+        isShared = true,
+        sharedRevision = 1,
+        sharedDeviceId = deviceId,
+        relatedSharedId = bill.relatedBillId?.let(idMap::get),
+        ownerTag = ownerTag,
+        ownerName = ownerName,
+        cateIcon = cateIcon
+    )
+}
+

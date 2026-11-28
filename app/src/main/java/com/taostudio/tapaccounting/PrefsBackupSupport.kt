@@ -1,6 +1,7 @@
 package com.taostudio.tapaccounting
 
 import android.content.Context
+import com.taostudio.tapaccounting.data.sync.UserProfileIdentity
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Calendar
@@ -317,6 +318,14 @@ object PrefsBackupSupport {
 
         check(edit.commit()) { "无法恢复应用设置" }
 
+        if (root.has("shared_profile_id_v1") || root.has("shared_known_profile_ids_v1")) {
+            UserProfileIdentity.restoreFromBackup(
+                ctx,
+                root.optString("shared_profile_id_v1").takeIf { it.isNotBlank() },
+                root.optString("shared_known_profile_ids_v1").takeIf { it.isNotBlank() }
+            )
+        }
+
         if (root.has("ai_provider_keys_v1")) {
             Prefs.importAiProviderKeysFromBackup(ctx, root.getString("ai_provider_keys_v1"))
         } else if (root.has("ai_api_key_v1")) {
@@ -519,6 +528,8 @@ object PrefsBackupSupport {
             put("cloud_webdav_pass_v1", com.taostudio.tapaccounting.data.backup.CloudBackupCredentials.loadPassword(ctx) ?: "")
             put("cloud_webdav_dir_v1", cloudPrefs.getString(KEY_CLOUD_WEBDAV_DIR, "") ?: "")
             put("cloud_device_name_v1", cloudPrefs.getString(KEY_CLOUD_DEVICE_NAME, "") ?: "")
+            put("shared_profile_id_v1", UserProfileIdentity.getProfileId(ctx))
+            put("shared_known_profile_ids_v1", UserProfileIdentity.exportKnownIdsJson(ctx))
         }.toString()
     }
 
@@ -534,7 +545,7 @@ object PrefsBackupSupport {
             "settings_display_multibill" to filterSettingsModule(full, "multi_bill_enabled_v1", "multi_bill_not_sync_v1"),
         "settings_ai_core" to filterSettingsModule(full, "ai_api_key_v1", "ai_provider_keys_v1", "ai_api_url_v1", "ai_provider_v1", "ai_text_model_v1", "ai_model_id_v1", "ai_multi_model_v1", "ai_modify_model_v1", "ai_category_refine_model_v1", "ai_router_model_v1", "ai_rule_model_v1", "ai_receipt_model_v1", "ai_receipt_vision_model_v1", "ai_screen_model_v1", "ai_receipt_ocr_refine_model_v1", "ai_speech_model_v1", "ai_vision_model_v1", "ai_online_speech_model_v1", "ai_llm_router_enabled_v1", "screen_vision_supported_models_v1", "ai_models_cache_v1", "ai_model_catalog_v1", "ai_model_catalog_fetched_at_v1", "ai_model_capability_overrides_v1", "asr_mode_v1", "asr_download_source_v1", "ocr_mode_v1", "receipt_lang_mode_v1", "receipt_ocr_refine_enabled_v1", "ai_prompt_correction_v1", "local_rule_override_v1", "ai_thinking_modify_bill_v1", "ai_thinking_category_refine_v1", "ai_enable_thinking_v1", "ai_thinking_multi_bill_v1", "ai_thinking_vision_v1", "ai_manual_model_selection_v1", "receipt_image_draft_confirm_v1", "image_accounting_natural_language_v1", "screen_accounting_use_image_flow_v1"),
             "settings_ai_chat" to filterSettingsModule(full, "ai_entry_mode_v1", "ai_chat_name_v1", "ai_chat_identity_v1", "user_chat_name_v1", "user_profile_desc_v1", "ai_chat_avatar_path_v1", "user_chat_avatar_path_v1", "ai_chat_bg_path_v1", "ai_chat_model_v1", "ai_chat_reply_style_v1", "ai_chat_reply_style_custom_v1", "ai_chat_model_audio_support_v1", "ai_chat_session_titles_v1"),
-            "settings_books" to filterSettingsModule(full, "book_accounts_v1", "collapsed_book_accounts_v1", "selected_book_v1", "default_book_v1", "book_colors_v1", "book_banners_v1"),
+            "settings_books" to filterSettingsModule(full, "book_accounts_v1", "collapsed_book_accounts_v1", "selected_book_v1", "default_book_v1", "book_colors_v1", "book_banners_v1", "shared_profile_id_v1", "shared_known_profile_ids_v1"),
             "settings_advanced_runtime" to filterSettingsModule(full, "vibrate_feedback_v1", "save_vibrate_v1", "shizuku_persistence_v1", "shizuku_mode_v1", "logging_enabled_v1")
         )
     }

@@ -14,7 +14,10 @@ import com.taostudio.tapaccounting.data.backup.BackupArtifactNames
 import com.taostudio.tapaccounting.data.backup.CloudBackupConfig
 import com.taostudio.tapaccounting.data.backup.CloudBackupCredentials
 import com.taostudio.tapaccounting.data.backup.CloudBackupEntry
+import com.taostudio.tapaccounting.data.backup.CloudWebDavPresets
 import com.taostudio.tapaccounting.data.backup.WebDavClient
+import com.taostudio.tapaccounting.data.backup.WebDavCooldownStore
+import com.taostudio.tapaccounting.data.backup.WebDavTransportException
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -43,8 +46,11 @@ internal class BackupWebDavSyncService(
     fun setupAutoBackupUi() {
         val rowToggle = activity.findViewById<View>(R.id.row_auto_backup_toggle)
         val rowAutoCloud = activity.findViewById<View>(R.id.row_auto_cloud_sync)
+        val rowWifiOnly = activity.findViewById<View>(R.id.row_auto_cloud_wifi_only)
+        val dividerWifiOnly = activity.findViewById<View>(R.id.divider_auto_cloud_wifi)
         val switchEnabled = activity.findViewById<SwitchMaterial>(R.id.switch_auto_backup)
         val switchCloud = activity.findViewById<SwitchMaterial>(R.id.switch_auto_cloud)
+        val switchWifiOnly = activity.findViewById<SwitchMaterial>(R.id.switch_auto_cloud_wifi_only)
         val groupOptions = activity.findViewById<View>(R.id.group_auto_backup_options)
         val segInterval6h = activity.findViewById<TextView>(R.id.seg_interval_6h)
         val segInterval12h = activity.findViewById<TextView>(R.id.seg_interval_12h)
@@ -56,6 +62,7 @@ internal class BackupWebDavSyncService(
         val enabled = AutoBackupWorker.isEnabled(appContext)
         val intervalHours = AutoBackupWorker.getIntervalHours(appContext)
         val cloudEnabled = AutoBackupWorker.isCloudEnabled(appContext)
+        val cloudWifiOnly = AutoBackupWorker.isCloudWifiOnly(appContext)
         val mode = AutoBackupWorker.getBackupMode(appContext)
 
         selectedIntervalHours = when (intervalHours) {
@@ -67,7 +74,11 @@ internal class BackupWebDavSyncService(
 
         switchEnabled.isChecked = enabled
         switchCloud.isChecked = cloudEnabled
+        switchWifiOnly.isChecked = cloudWifiOnly
         groupOptions.visibility = if (enabled) View.VISIBLE else View.GONE
+        val wifiRowVisible = enabled && cloudEnabled
+        rowWifiOnly.visibility = if (wifiRowVisible) View.VISIBLE else View.GONE
+        dividerWifiOnly.visibility = if (wifiRowVisible) View.VISIBLE else View.GONE
 
         fun renderIntervalSegments() {
             applySegmentedPillStyle(segInterval6h, selectedIntervalHours == 6)
@@ -104,6 +115,7 @@ internal class BackupWebDavSyncService(
 
         rowToggle.setOnClickListener { switchEnabled.performClick() }
         rowAutoCloud.setOnClickListener { switchCloud.performClick() }
+        rowWifiOnly.setOnClickListener { switchWifiOnly.performClick() }
 
         switchEnabled.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked && !hasUsableBackupPasswordKey(appContext)) {
@@ -112,9 +124,18 @@ internal class BackupWebDavSyncService(
                 return@setOnCheckedChangeListener
             }
             groupOptions.visibility = if (isChecked) View.VISIBLE else View.GONE
+            val showWifi = isChecked && switchCloud.isChecked
+            rowWifiOnly.visibility = if (showWifi) View.VISIBLE else View.GONE
+            dividerWifiOnly.visibility = if (showWifi) View.VISIBLE else View.GONE
             saveAutoBackupSettings()
         }
-        switchCloud.setOnCheckedChangeListener { _, _ -> saveAutoBackupSettings() }
+        switchCloud.setOnCheckedChangeListener { _, isChecked ->
+            val showWifi = switchEnabled.isChecked && isChecked
+            rowWifiOnly.visibility = if (showWifi) View.VISIBLE else View.GONE
+            dividerWifiOnly.visibility = if (showWifi) View.VISIBLE else View.GONE
+            saveAutoBackupSettings()
+        }
+        switchWifiOnly.setOnCheckedChangeListener { _, _ -> saveAutoBackupSettings() }
 
         updateAutoBackupStatus()
     }
@@ -122,12 +143,14 @@ internal class BackupWebDavSyncService(
     fun saveAutoBackupSettings() {
         val enabled = activity.findViewById<SwitchMaterial>(R.id.switch_auto_backup).isChecked
         val cloudEnabled = activity.findViewById<SwitchMaterial>(R.id.switch_auto_cloud).isChecked
+        val cloudWifiOnly = activity.findViewById<SwitchMaterial>(R.id.switch_auto_cloud_wifi_only).isChecked
         AutoBackupWorker.saveSettings(
             appContext,
             enabled,
             selectedIntervalHours,
             cloudEnabled,
-            selectedAutoMode
+            selectedAutoMode,
+            cloudWifiOnly
         )
         updateAutoBackupStatus()
     }
@@ -158,6 +181,30 @@ internal class BackupWebDavSyncService(
 
     fun setupCloudSettingsUi() {
         loadCloudSettings()
+        activity.findViewById<MaterialButton>(R.id.btn_choose_cloud_preset)?.setOnClickListener {
+            val presets = CloudWebDavPresets.all
+            val names = presets.map { it.displayName }.toTypedArray()
+            val dialog = AlertDialog.Builder(activity)
+                .setTitle(R.string.cloud_preset_title)
+                .setItems(names) { _, which ->
+                    val preset = presets[which]
+                    val urlView = activity.findViewById<EditText>(R.id.et_webdav_url)
+                    if (preset.defaultUrl.isNotBlank()) {
+                        urlView.setText(preset.defaultUrl)
+                    } else if (urlView.text.toString().trim() in presets.map { it.defaultUrl }) {
+                        urlView.setText("")
+                    }
+                    urlView.hint = preset.urlHint
+                    activity.findViewById<TextView>(R.id.tv_cloud_preset_guide)?.apply {
+                        text = preset.guide
+                        visibility = View.VISIBLE
+                    }
+                    saveCloudSettings()
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .create()
+            OverlayDialogs.showPageCenterDialog(dialog = dialog, ctx = activity, cancelOnTouchOutside = true, useSolidPanelBackground = true)
+        }
         activity.findViewById<MaterialButton>(R.id.btn_save_cloud_settings).setOnClickListener {
             saveCloudSettings()
             Utils.toast(activity, activity.getString(R.string.cloud_saved))
@@ -167,16 +214,19 @@ internal class BackupWebDavSyncService(
             val config = readCloudConfigOrToast() ?: return@setOnClickListener
             activity.lifecycleScope.launch(Dispatchers.IO) {
                 try {
-                    WebDavClient.testConnection(config)
+                    withCooldown(config.baseUrl, config.username) {
+                        WebDavClient.testConnection(config)
+                    }
                     withContext(Dispatchers.Main) {
                         activity.runOnUiIfAlive {
                             Utils.toast(activity, activity.getString(R.string.connection_success))
                         }
                     }
                 } catch (e: Exception) {
+                    Log.e("BackupActivity", "测试云端连接失败", e)
                     withContext(Dispatchers.Main) {
                         activity.runOnUiIfAlive {
-                            Utils.toast(activity, activity.getString(R.string.connection_failed))
+                            Utils.toast(activity, activity.getString(R.string.cloud_test_failed_fmt, rootCauseMessage(e)))
                         }
                     }
                 }
@@ -191,7 +241,7 @@ internal class BackupWebDavSyncService(
                 Utils.toast(activity, activity.getString(R.string.select_module))
                 return@setOnClickListener
             }
-            performCloudUpload(config, options, modeTag)
+            activity.ensureBackupPasswordReady { performCloudUpload(config, options, modeTag) }
         }
         activity.findViewById<MaterialButton>(R.id.btn_manual_download).setOnClickListener {
             saveCloudSettings()
@@ -210,22 +260,24 @@ internal class BackupWebDavSyncService(
 
     fun saveCloudSettings() {
         val password = activity.findViewById<EditText>(R.id.et_webdav_pass).text?.toString().orEmpty()
-        appContext.getSharedPreferences(CLOUD_PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_WEBDAV_URL, activity.findViewById<EditText>(R.id.et_webdav_url).text?.toString().orEmpty().trim())
-            .putString(KEY_WEBDAV_USER, activity.findViewById<EditText>(R.id.et_webdav_user).text?.toString().orEmpty().trim())
-            .putString(KEY_WEBDAV_DIR, activity.findViewById<EditText>(R.id.et_webdav_dir).text?.toString().orEmpty().trim())
-            .putString(KEY_DEVICE_NAME, activity.findViewById<EditText>(R.id.et_device_name).text?.toString().orEmpty().trim())
+        val device = activity.findViewById<EditText>(R.id.et_device_name).text?.toString().orEmpty().trim()
+        appContext.getSharedPreferences(CloudBackupCredentials.PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(CloudBackupCredentials.KEY_WEBDAV_URL, activity.findViewById<EditText>(R.id.et_webdav_url).text?.toString().orEmpty().trim())
+            .putString(CloudBackupCredentials.KEY_WEBDAV_USER, activity.findViewById<EditText>(R.id.et_webdav_user).text?.toString().orEmpty().trim())
+            .putString(CloudBackupCredentials.KEY_WEBDAV_DIR, activity.findViewById<EditText>(R.id.et_webdav_dir).text?.toString().orEmpty().trim())
+            .putString(CloudBackupCredentials.KEY_DEVICE_NAME, device)
+            .putString(CloudBackupCredentials.LEGACY_KEY_DEVICE_NAME, device)
             .apply()
         CloudBackupCredentials.savePassword(appContext, password)
     }
 
     fun loadCloudSettings() {
-        val sp = appContext.getSharedPreferences(CLOUD_PREFS, Context.MODE_PRIVATE)
-        activity.findViewById<EditText>(R.id.et_webdav_url).setText(sp.getString(KEY_WEBDAV_URL, "") ?: "")
-        activity.findViewById<EditText>(R.id.et_webdav_user).setText(sp.getString(KEY_WEBDAV_USER, "") ?: "")
-        activity.findViewById<EditText>(R.id.et_webdav_pass).setText(CloudBackupCredentials.loadPassword(appContext) ?: "")
-        activity.findViewById<EditText>(R.id.et_webdav_dir).setText(sp.getString(KEY_WEBDAV_DIR, "TapAccount") ?: "TapAccount")
-        activity.findViewById<EditText>(R.id.et_device_name).setText(sp.getString(KEY_DEVICE_NAME, android.os.Build.MODEL ?: "android") ?: "android")
+        val config = CloudBackupCredentials.loadConfig(appContext)
+        activity.findViewById<EditText>(R.id.et_webdav_url).setText(config.url)
+        activity.findViewById<EditText>(R.id.et_webdav_user).setText(config.user)
+        activity.findViewById<EditText>(R.id.et_webdav_pass).setText(config.password ?: "")
+        activity.findViewById<EditText>(R.id.et_webdav_dir).setText(config.dir)
+        activity.findViewById<EditText>(R.id.et_device_name).setText(config.deviceName)
     }
 
     fun readCloudConfigOrToast(): CloudBackupConfig? {
@@ -267,24 +319,28 @@ internal class BackupWebDavSyncService(
             val ts = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
             val tempFile = File(appContext.cacheDir, "temp_cloud_upload_$ts.bak")
             try {
-                val created = crypto.buildArchive(tempFile, options)
-                val fileName = BackupArtifactNames.create(
-                    deviceName = config.deviceName,
-                    mode = modeTag,
-                    createdAt = Instant.ofEpochMilli(created.manifest.createdAt),
-                    backupId = created.manifest.backupId
-                )
-                WebDavClient.uploadBackup(config, fileName, tempFile)
-                runCatching { WebDavClient.cleanupBackupHistory(config) }
+                val fileName = withCooldown(config.baseUrl, config.username) {
+                    val created = crypto.buildArchive(tempFile, options)
+                    val name = BackupArtifactNames.create(
+                        deviceName = config.deviceName,
+                        mode = modeTag,
+                        createdAt = Instant.ofEpochMilli(created.manifest.createdAt),
+                        backupId = created.manifest.backupId
+                    )
+                    WebDavClient.uploadBackup(config, name, tempFile)
+                    runCatching { WebDavClient.cleanupBackupHistory(config) }
+                    name
+                }
                 withContext(Dispatchers.Main) {
                     activity.runOnUiIfAlive {
                         Utils.toast(activity, activity.getString(R.string.uploaded_fmt, fileName))
                     }
                 }
             } catch (e: Exception) {
+                Log.e("BackupActivity", "云端上传失败", e)
                 withContext(Dispatchers.Main) {
                     activity.runOnUiIfAlive {
-                        Utils.toast(activity, activity.getString(R.string.upload_failed))
+                        Utils.toast(activity, activity.getString(R.string.cloud_upload_failed_fmt, rootCauseMessage(e)))
                     }
                 }
             } finally {
@@ -296,30 +352,110 @@ internal class BackupWebDavSyncService(
     fun performCloudDownload(config: CloudBackupConfig) {
         activity.lifecycleScope.launch {
             try {
-                val entries = withContext(Dispatchers.IO) { WebDavClient.listAllBackups(config) }
+                val entries = withContext(Dispatchers.IO) {
+                    withCooldown(config.baseUrl, config.username) {
+                        WebDavClient.listAllBackups(config)
+                    }
+                }
                 if (entries.isEmpty()) {
                     activity.runOnUiIfAlive {
                         Utils.toast(activity, activity.getString(R.string.cloud_no_backup))
                     }
                     return@launch
                 }
-                val labels = entries.map(::cloudBackupLabel).toTypedArray()
-                val dialog = AlertDialog.Builder(activity)
-                    .setTitle(R.string.choose_cloud_backup)
-                    .setItems(labels) { _, which -> downloadCloudBackup(config, entries[which]) }
-                    .setNegativeButton(R.string.cancel, null)
-                    .create()
-                OverlayDialogs.showPageCenterDialog(
-                    dialog = dialog,
-                    ctx = activity,
-                    widthRatio = 0.95f,
-                    cancelOnTouchOutside = true,
-                    useSolidPanelBackground = true
-                )
+                showCloudBackupOptions(config, entries)
             } catch (e: Exception) {
                 Log.e("BackupActivity", "读取云端备份历史失败", e)
                 activity.runOnUiIfAlive {
-                    Utils.toast(activity, activity.getString(R.string.download_failed))
+                    Utils.toast(activity, activity.getString(R.string.cloud_list_failed_fmt, rootCauseMessage(e)))
+                }
+            }
+        }
+    }
+
+    private fun showCloudBackupOptions(config: CloudBackupConfig, entries: List<CloudBackupEntry>) {
+        val labels = entries.map(::cloudBackupLabel).toTypedArray()
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.choose_cloud_backup)
+            .setItems(labels) { _, which -> showCloudEntryActions(config, entries[which]) }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        OverlayDialogs.showPageCenterDialog(
+            dialog = dialog,
+            ctx = activity,
+            widthRatio = 0.95f,
+            cancelOnTouchOutside = true,
+            useSolidPanelBackground = true
+        )
+    }
+
+    private fun showCloudEntryActions(config: CloudBackupConfig, entry: CloudBackupEntry) {
+        val actions = arrayOf(
+            activity.getString(R.string.cloud_action_download_restore),
+            activity.getString(R.string.cloud_action_delete)
+        )
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.cloud_entry_options_title)
+            .setItems(actions) { _, which ->
+                when (which) {
+                    0 -> downloadCloudBackup(config, entry)
+                    else -> confirmDeleteCloudBackup(config, entry)
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        OverlayDialogs.showPageCenterDialog(
+            dialog = dialog,
+            ctx = activity,
+            widthRatio = 0.92f,
+            cancelOnTouchOutside = true,
+            useSolidPanelBackground = true
+        )
+    }
+
+    private fun confirmDeleteCloudBackup(config: CloudBackupConfig, entry: CloudBackupEntry) {
+        val dialog = AlertDialog.Builder(activity)
+            .setTitle(R.string.cloud_delete_confirm_title)
+            .setMessage(activity.getString(R.string.cloud_delete_confirm_message_fmt, entry.name))
+            .setPositiveButton(R.string.delete, null)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        OverlayDialogs.showPageCenterDialog(
+            dialog = dialog,
+            ctx = activity,
+            widthRatio = 0.92f,
+            cancelOnTouchOutside = false,
+            useSolidPanelBackground = true
+        )
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            dialog.dismiss()
+            activity.lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    withCooldown(config.baseUrl, config.username) {
+                        WebDavClient.deleteBackup(config, entry)
+                    }
+                    val remainingResult = runCatching {
+                        withCooldown(config.baseUrl, config.username) {
+                            WebDavClient.listAllBackups(config)
+                        }
+                    }
+                    withContext(Dispatchers.Main) {
+                        activity.runOnUiIfAlive {
+                            Utils.toast(activity, activity.getString(R.string.cloud_deleted))
+                            remainingResult.onSuccess { remaining ->
+                                if (remaining.isNotEmpty()) {
+                                    showCloudBackupOptions(config, remaining)
+                                }
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.e("BackupActivity", "删除云端备份失败", e)
+                    withContext(Dispatchers.Main) {
+                        activity.runOnUiIfAlive {
+                            Utils.toast(activity, activity.getString(R.string.cloud_delete_failed_fmt, rootCauseMessage(e)))
+                        }
+                    }
                 }
             }
         }
@@ -338,7 +474,9 @@ internal class BackupWebDavSyncService(
         activity.lifecycleScope.launch(Dispatchers.IO) {
             val tempFile = File(appContext.cacheDir, "temp_cloud_restore_${UUID.randomUUID()}.bak")
             try {
-                WebDavClient.downloadBackup(config, entry, tempFile)
+                withCooldown(config.baseUrl, config.username) {
+                    WebDavClient.downloadBackup(config, entry, tempFile)
+                }
                 withContext(Dispatchers.Main) {
                     activity.runOnUiIfAlive {
                         Utils.toast(activity, activity.getString(R.string.downloaded_fmt, entry.name))
@@ -350,19 +488,23 @@ internal class BackupWebDavSyncService(
                 Log.e("BackupActivity", "下载云端备份失败", e)
                 withContext(Dispatchers.Main) {
                     activity.runOnUiIfAlive {
-                        Utils.toast(activity, activity.getString(R.string.download_failed))
+                        Utils.toast(activity, activity.getString(R.string.cloud_download_failed_fmt, rootCauseMessage(e)))
                     }
                 }
             }
         }
     }
 
-    private companion object {
-        private const val CLOUD_PREFS = "tap_cloud_backup_prefs"
-        private const val KEY_WEBDAV_URL = "webdav_url"
-        private const val KEY_WEBDAV_USER = "webdav_user"
-        private const val KEY_WEBDAV_DIR = "webdav_dir"
-        private const val KEY_DEVICE_NAME = "webdav_device_name"
+    private inline fun <T> withCooldown(url: String, user: String, block: () -> T): T {
+        WebDavCooldownStore.throwIfCoolingDown(appContext, url, user)
+        return try {
+            block()
+        } catch (e: WebDavTransportException) {
+            runCatching {
+                WebDavCooldownStore.record(appContext, url, user, e.statusCode, e.retryAfterMillis)
+            }
+            throw e
+        }
     }
 }
 

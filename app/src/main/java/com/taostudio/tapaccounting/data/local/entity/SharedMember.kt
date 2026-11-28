@@ -16,7 +16,9 @@ data class SharedMember(
     val memberId: String,
     val displayName: String,
     val joinOrder: Int,
-    val isLocal: Boolean
+    val isLocal: Boolean,
+    val profileId: String? = null,
+    val joinedAt: Long? = null
 ) {
     fun resolvedName(): String = displayName.ifBlank { "成员$joinOrder" }
 }

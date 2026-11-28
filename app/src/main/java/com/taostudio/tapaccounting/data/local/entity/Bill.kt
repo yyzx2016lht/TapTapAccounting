@@ -75,7 +75,11 @@ data class Bill(
     val sharedDeviceId: String? = null,
     val relatedSharedId: String? = null,
     /** 同一笔实际扣款拆成的多条账单共用的 UUID；仅影响资产详情的合并显示，不影响分类统计。 */
-    val paymentGroupId: String? = null
+    val paymentGroupId: String? = null,
+    /** 离线/换云后保留的记账人唯一标识；NULL 表示本机“我”所记，非空为外部成员的 profileId（或旧版 memberId）。 */
+    val ownerTag: String? = null,
+    /** 与 ownerTag 对应的展示昵称快照（纯展示用，不参与身份匹配）。 */
+    val ownerName: String? = null
 ) {
     companion object {
         const val TYPE_EXPENSE = 0

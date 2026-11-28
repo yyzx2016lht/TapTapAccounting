@@ -100,7 +100,9 @@ data class SharedMemberBackup(
     val memberId: String,
     val displayName: String,
     val joinOrder: Int,
-    val isLocal: Boolean
+    val isLocal: Boolean,
+    val profileId: String? = null,
+    val joinedAt: Long? = null
 )
 
 /**
@@ -215,7 +217,9 @@ internal fun buildSharedRestoreData(
             memberId = member.memberId,
             displayName = member.displayName,
             joinOrder = member.joinOrder,
-            isLocal = member.isLocal
+            isLocal = member.isLocal,
+            profileId = member.profileId,
+            joinedAt = member.joinedAt
         )
     }
 

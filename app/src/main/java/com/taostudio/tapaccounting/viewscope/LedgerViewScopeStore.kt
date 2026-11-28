@@ -16,6 +16,24 @@ object LedgerViewScopeStore {
 
     fun revision(context: Context): Long = prefs(context).getLong(KEY_REVISION, 0L)
 
+    internal fun nextRevisionAfterClear(currentRevision: Long): Long = currentRevision + 1L
+
+    /**
+     * 账本切换（legacy 账本名变更）时清除旧的查看范围选择，回到按 legacy 账本名兜底。
+     * 纯 SharedPreferences 操作，无 DB IO，可在主线程调用。
+     * 清除 KEY_BOOK_MODE / KEY_BOOK_IDS，将成员范围复位为 EVERYONE，并递增 revision
+     * 以便 HomeViewModel.syncAndLoad 能感知到变化并清空旧账单缓存。
+     */
+    fun clearBookSelectionForLegacySwitch(context: Context) {
+        val preferences = prefs(context)
+        preferences.edit()
+            .remove(KEY_BOOK_MODE)
+            .remove(KEY_BOOK_IDS)
+            .putString(KEY_MEMBER_SCOPE, LedgerMemberScope.EVERYONE.name)
+            .putLong(KEY_REVISION, nextRevisionAfterClear(preferences.getLong(KEY_REVISION, 0L)))
+            .apply()
+    }
+
     fun save(context: Context, scope: LedgerViewScope) {
         val preferences = prefs(context)
         val edit = preferences.edit()

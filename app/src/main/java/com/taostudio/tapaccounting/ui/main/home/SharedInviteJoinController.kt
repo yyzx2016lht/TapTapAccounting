@@ -368,17 +368,19 @@ internal class SharedInviteJoinController(
                 input.error = "口令码必须是 4~8 位数字"
                 return@showJoinInputDialog
             }
-            button.isEnabled = false
+            val originalText = button.text
+            val cancelBtn = dialog.findViewById<TextView>(R.id.btn_shared_join_cancel)
+            markSharedSubmitBusy(dialog, button, cancelBtn, "正在加入…")
             activity.lifecycleScope.launch {
                 val bundle = runCatching {
                     withContext(Dispatchers.IO) { InviteCodec.decodeBundle(rawText, pin) }
                 }.getOrElse { error ->
-                    button.isEnabled = true
+                    restoreSharedSubmitIdle(activity, dialog, button, cancelBtn, originalText)
                     Toast.makeText(activity, error.message ?: "邀请解析失败", Toast.LENGTH_LONG).show()
                     return@launch
                 }
                 if (bundle == null) {
-                    button.isEnabled = true
+                    restoreSharedSubmitIdle(activity, dialog, button, cancelBtn, originalText)
                     Toast.makeText(activity, "口令码错误或邀请已损坏", Toast.LENGTH_LONG).show()
                     return@launch
                 }
@@ -530,11 +532,13 @@ internal class SharedInviteJoinController(
                 input.error = "请输入应用密码"
                 return@showJoinInputDialog
             }
-            button.isEnabled = false
+            val originalText = button.text
+            val cancelBtn = dialog.findViewById<TextView>(R.id.btn_shared_join_cancel)
+            markSharedSubmitBusy(dialog, button, cancelBtn, "正在加入…")
             launchPendingInviteTask {
                 val seatChoice = runCatching { resolveJoinSeatChoice(invite, password) }
                     .getOrElse { error ->
-                        button.isEnabled = true
+                        restoreSharedSubmitIdle(activity, dialog, button, cancelBtn, originalText)
                         Toast.makeText(
                             activity,
                             "检查历史成员身份失败：${error.message ?: "请检查网络后重试"}",
@@ -543,7 +547,7 @@ internal class SharedInviteJoinController(
                         return@launchPendingInviteTask
                     }
                 if (!seatChoice.proceed) {
-                    button.isEnabled = true
+                    restoreSharedSubmitIdle(activity, dialog, button, cancelBtn, originalText)
                     return@launchPendingInviteTask
                 }
                 runCatching {
@@ -576,7 +580,7 @@ internal class SharedInviteJoinController(
                         Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
                         activity.recreate()
                     }.onFailure {
-                        button.isEnabled = true
+                        restoreSharedSubmitIdle(activity, dialog, button, cancelBtn, originalText)
                         Toast.makeText(activity, it.message ?: "加入失败", Toast.LENGTH_LONG).show()
                     }
             }

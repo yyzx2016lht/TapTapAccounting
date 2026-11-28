@@ -56,7 +56,30 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val viewScopeRevision: Long = -1L,
         /** true 表示 Room 查询正在进行中（首次加载），false 表示已有数据 */
         val isLoading: Boolean = true
-    )
+    ) {
+        companion object {
+            /** 切账本/视图范围变化时是否必须清空旧账单缓存，避免新标题+旧账单同屏。 */
+            fun shouldClearCachedBills(
+                oldBookName: String,
+                newBookName: String,
+                oldRevision: Long,
+                newRevision: Long
+            ): Boolean = oldBookName != newBookName || oldRevision != newRevision
+
+            /** 切账本时的 UI 快照：清空旧账单并置为加载中（纯函数，便于 JVM 单测）。 */
+            fun clearedForBookSwitch(
+                state: HomeUiState,
+                newBookName: String,
+                newRevision: Long
+            ): HomeUiState = state.copy(
+                selectedBookName = newBookName,
+                viewScopeRevision = newRevision,
+                monthlyBills = emptyList(),
+                filteredByBook = emptyList(),
+                isLoading = true
+            )
+        }
+    }
 
     private val _uiState = MutableStateFlow(
         HomeUiState(selectedBookName = BookAccountManager.getDefaultBook(application))
@@ -101,16 +124,30 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         Log.d(TAG, "syncAndLoad: cacheHit=$cacheHit  changed=$changed  jobActive=${fetchJob?.isActive}  billsInCache=${cur.monthlyBills.size}")
 
         // 更新 UI 参数（即使不重新查询也需要刷新图表隐藏状态等）
-        _uiState.value = cur.copy(
-            selectedBookName = bookName,
-            selectedYear = normalizedYear,
-            selectedMonth = normalizedMonth,
-            currentTimeRange = timeRange,
-            currentType = type,
-            isChartHidden = isChartHidden,
-            viewScopeRevision = scopeRevision,
-            isLoading = if (changed) true else cur.isLoading
+        // 切账本/视图范围变化瞬间立刻清空旧账单，杜绝「新标题 + 旧账单」同屏闪现或卡死。
+        val bookSwitched = HomeUiState.shouldClearCachedBills(
+            cur.selectedBookName, bookName, cur.viewScopeRevision, scopeRevision
         )
+        _uiState.value = if (bookSwitched) {
+            HomeUiState.clearedForBookSwitch(cur, bookName, scopeRevision).copy(
+                selectedYear = normalizedYear,
+                selectedMonth = normalizedMonth,
+                currentTimeRange = timeRange,
+                currentType = type,
+                isChartHidden = isChartHidden
+            )
+        } else {
+            cur.copy(
+                selectedBookName = bookName,
+                selectedYear = normalizedYear,
+                selectedMonth = normalizedMonth,
+                currentTimeRange = timeRange,
+                currentType = type,
+                isChartHidden = isChartHidden,
+                viewScopeRevision = scopeRevision,
+                isLoading = if (changed) true else cur.isLoading
+            )
+        }
 
         // 如果 Flow 还没启动（首次）或参数变化，重新启动 Flow
         if (fetchJob == null || !fetchJob!!.isActive || changed) {
@@ -145,25 +182,50 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val normalizedYear = normalizeYear(year)
         val normalizedMonth = normalizeMonth(month)
         SharedYearMonthSession.setYearMonth(normalizedYear, normalizedMonth)
-        _uiState.value = _uiState.value.copy(
-            selectedBookName = bookName,
-            selectedYear = normalizedYear,
-            selectedMonth = normalizedMonth,
-            currentTimeRange = timeRange,
-            currentType = type,
-            isChartHidden = isChartHidden,
-            viewScopeRevision = LedgerViewScopeStore.revision(getApplication()),
-            isLoading = true
-        )
+        val cur = _uiState.value
+        val scopeRevision = LedgerViewScopeStore.revision(getApplication())
+        _uiState.value = if (HomeUiState.shouldClearCachedBills(
+                cur.selectedBookName, bookName, cur.viewScopeRevision, scopeRevision
+            )) {
+            HomeUiState.clearedForBookSwitch(cur, bookName, scopeRevision).copy(
+                selectedYear = normalizedYear,
+                selectedMonth = normalizedMonth,
+                currentTimeRange = timeRange,
+                currentType = type,
+                isChartHidden = isChartHidden
+            )
+        } else {
+            cur.copy(
+                selectedBookName = bookName,
+                selectedYear = normalizedYear,
+                selectedMonth = normalizedMonth,
+                currentTimeRange = timeRange,
+                currentType = type,
+                isChartHidden = isChartHidden,
+                viewScopeRevision = scopeRevision,
+                isLoading = true
+            )
+        }
         startFlow()
     }
 
-    /** 账本切换：不清空旧数据，直接触发新查询，DiffUtil 会复用现有 ViewHolder 完成替换，避免 inflate */
+    /** 账本切换：立刻清空旧账单再触发新查询，避免新标题配旧账单 */
     fun switchBook(bookName: String) {
-        _uiState.value = _uiState.value.copy(
-            selectedBookName = bookName,
-            isLoading = true   // 标记加载中，防止短暂显示"暂无账单"
-        )
+        val cur = _uiState.value
+        val scopeRevision = LedgerViewScopeStore.revision(getApplication())
+        _uiState.value = if (HomeUiState.shouldClearCachedBills(
+                cur.selectedBookName, bookName, cur.viewScopeRevision, scopeRevision
+            )) {
+            HomeUiState.clearedForBookSwitch(cur, bookName, scopeRevision)
+        } else {
+            cur.copy(
+                selectedBookName = bookName,
+                viewScopeRevision = scopeRevision,
+                monthlyBills = emptyList(),
+                filteredByBook = emptyList(),
+                isLoading = true
+            )
+        }
         startFlow()
     }
 

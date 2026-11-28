@@ -11,6 +11,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.lifecycle.lifecycleScope
 import com.taostudio.tapaccounting.BookAccountManager
@@ -107,6 +108,70 @@ internal object HomeSharedLedgerHelpers {
     }
 }
 
+/** 共享相关提交按钮的统一忙碌态：禁用 + 文案 + 半透明 + 锁对话框，防止误触与重复提交。 */
+internal fun markSharedSubmitBusy(
+    dialog: AlertDialog,
+    confirm: TextView,
+    cancel: TextView?,
+    busyText: String
+): CharSequence {
+    val original = confirm.text
+    confirm.isEnabled = false
+    confirm.alpha = 0.6f
+    confirm.text = busyText
+    if (cancel != null) {
+        cancel.isEnabled = false
+        cancel.alpha = 0.6f
+    }
+    dialog.setCancelable(false)
+    dialog.setCanceledOnTouchOutside(false)
+    return original
+}
+
+internal fun restoreSharedSubmitIdle(
+    fragment: androidx.fragment.app.Fragment,
+    dialog: AlertDialog?,
+    confirm: TextView?,
+    cancel: TextView?,
+    originalText: CharSequence
+) {
+    if (!fragment.isAdded) return
+    if (dialog != null && !dialog.isShowing) return
+    confirm?.apply {
+        text = originalText
+        isEnabled = true
+        alpha = 1f
+    }
+    cancel?.apply {
+        isEnabled = true
+        alpha = 1f
+    }
+    dialog?.setCancelable(true)
+    dialog?.setCanceledOnTouchOutside(true)
+}
+
+internal fun restoreSharedSubmitIdle(
+    activity: AppCompatActivity,
+    dialog: AlertDialog?,
+    confirm: TextView?,
+    cancel: TextView?,
+    originalText: CharSequence
+) {
+    if (activity.isFinishing || activity.isDestroyed) return
+    if (dialog != null && !dialog.isShowing) return
+    confirm?.apply {
+        text = originalText
+        isEnabled = true
+        alpha = 1f
+    }
+    cancel?.apply {
+        isEnabled = true
+        alpha = 1f
+    }
+    dialog?.setCancelable(true)
+    dialog?.setCanceledOnTouchOutside(true)
+}
+
 internal fun HomeBookDrawerController.showCreateSharedLedgerDialog(bookName: String) {
     dismissKeyboardForDialog()
     val themeCtx = ContextThemeWrapper(fragment.requireContext(), R.style.Theme_TapAccounting)
@@ -160,60 +225,61 @@ internal fun HomeBookDrawerController.showCreateSharedLedgerDialog(bookName: Str
         if (!saved.password.isNullOrBlank()) etWebdavPassword.setText(saved.password)
         Toast.makeText(ctx, "已填入备份云配置", Toast.LENGTH_SHORT).show()
     }
-    panel.findViewById<TextView>(R.id.btn_create_shared_cancel).setOnClickListener {
-        dialog.dismiss()
-    }
+        val btnConfirm = panel.findViewById<TextView>(R.id.btn_create_shared_confirm)
+        val btnCancel = panel.findViewById<TextView>(R.id.btn_create_shared_cancel)
+        btnCancel.setOnClickListener { dialog.dismiss() }
+        btnConfirm.setOnClickListener {
+            val ledgerName = etLedgerName.text.toString().trim()
+            val member1Name = etMember1Name.text.toString().trim()
+            val webdavUrl = etWebdavUrl.text.toString().trim()
+            val webdavUser = etWebdavUser.text.toString().trim()
+            val webdavPassword = etWebdavPassword.text.toString().trim()
 
-    panel.findViewById<TextView>(R.id.btn_create_shared_confirm).setOnClickListener {
-        val ledgerName = etLedgerName.text.toString().trim()
-        val member1Name = etMember1Name.text.toString().trim()
-        val webdavUrl = etWebdavUrl.text.toString().trim()
-        val webdavUser = etWebdavUser.text.toString().trim()
-        val webdavPassword = etWebdavPassword.text.toString().trim()
+            if (ledgerName.isEmpty()) {
+                Toast.makeText(fragment.requireContext(), "请输入账本名称", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
 
-        if (ledgerName.isEmpty()) {
-            Toast.makeText(fragment.requireContext(), "请输入账本名称", Toast.LENGTH_SHORT).show()
-            return@setOnClickListener
-        }
+            if (member1Name.isEmpty()) {
+                Toast.makeText(fragment.requireContext(), "请输入你的成员名称", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
 
-        if (member1Name.isEmpty()) {
-            Toast.makeText(fragment.requireContext(), "请输入你的成员名称", Toast.LENGTH_SHORT).show()
-            return@setOnClickListener
-        }
+            if (webdavUser.isEmpty() || webdavPassword.isEmpty()) {
+                Toast.makeText(fragment.requireContext(), "请填写 WebDAV 账号和应用密码", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            if (webdavUrl.isEmpty()) {
+                Toast.makeText(fragment.requireContext(), "请填写 WebDAV 地址", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
 
-        if (webdavUser.isEmpty() || webdavPassword.isEmpty()) {
-            Toast.makeText(fragment.requireContext(), "请填写 WebDAV 账号和应用密码", Toast.LENGTH_SHORT).show()
-            return@setOnClickListener
-        }
-        if (webdavUrl.isEmpty()) {
-            Toast.makeText(fragment.requireContext(), "请填写 WebDAV 地址", Toast.LENGTH_SHORT).show()
-            return@setOnClickListener
-        }
-
-        panel.findViewById<TextView>(R.id.btn_create_shared_confirm).isEnabled = false
-        fragment.lifecycleScope.launch {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    SharedLedgerService(fragment.requireContext().applicationContext, AppDatabase.getDatabase(fragment.requireContext()))
-                        .create(
-                            bookName,
-                            ledgerName,
-                            member1Name,
-                            webdavUrl,
-                            webdavUser,
-                            webdavPassword
-                        )
+            val originalText = markSharedSubmitBusy(dialog, btnConfirm, btnCancel, "正在云端创建…")
+            fragment.lifecycleScope.launch {
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        SharedLedgerService(fragment.requireContext().applicationContext, AppDatabase.getDatabase(fragment.requireContext()))
+                            .create(
+                                bookName,
+                                ledgerName,
+                                member1Name,
+                                webdavUrl,
+                                webdavUser,
+                                webdavPassword
+                            )
+                    }
+                }.onSuccess { ledgerId ->
+                    dialog.dismiss()
+                    Toast.makeText(fragment.requireContext(), "共享账本已创建，可以继续邀请成员", Toast.LENGTH_LONG).show()
+                    showSharedLedgerDetails(bookName, ledgerId)
+                }.onFailure { error ->
+                    restoreSharedSubmitIdle(fragment, dialog, btnConfirm, btnCancel, originalText)
+                    if (fragment.isAdded && dialog.isShowing) {
+                        Toast.makeText(fragment.requireContext(), error.message ?: "创建失败", Toast.LENGTH_LONG).show()
+                    }
                 }
-            }.onSuccess { ledgerId ->
-                dialog.dismiss()
-                Toast.makeText(fragment.requireContext(), "共享账本已创建，可以继续邀请成员", Toast.LENGTH_LONG).show()
-                showSharedLedgerDetails(bookName, ledgerId)
-            }.onFailure { error ->
-                panel.findViewById<TextView>(R.id.btn_create_shared_confirm).isEnabled = true
-                Toast.makeText(fragment.requireContext(), error.message ?: "创建失败", Toast.LENGTH_LONG).show()
             }
         }
-    }
 
     OverlayDialogs.showPageCenterDialog(
         dialog = dialog,
@@ -493,7 +559,9 @@ internal fun HomeBookDrawerController.showEditSharedMemberNameDialog(
         .setView(panel)
         .create()
     panel.findViewById<TextView>(R.id.btn_shared_join_cancel).setOnClickListener { dialog.dismiss() }
-    panel.findViewById<TextView>(R.id.btn_shared_join_confirm).apply {
+    val btnMemberConfirm = panel.findViewById<TextView>(R.id.btn_shared_join_confirm)
+    val btnMemberCancel = panel.findViewById<TextView>(R.id.btn_shared_join_cancel)
+    btnMemberConfirm.apply {
         text = "保存"
         setOnClickListener {
             val name = input.text.toString().trim()
@@ -501,7 +569,7 @@ internal fun HomeBookDrawerController.showEditSharedMemberNameDialog(
                 input.error = "请输入你的成员名称"
                 return@setOnClickListener
             }
-            isEnabled = false
+            val originalText = markSharedSubmitBusy(dialog, btnMemberConfirm, btnMemberCancel, "正在保存…")
             fragment.lifecycleScope.launch {
                 val error = withContext(Dispatchers.IO) {
                     runCatching {
@@ -515,8 +583,10 @@ internal fun HomeBookDrawerController.showEditSharedMemberNameDialog(
                     Toast.makeText(fragment.requireContext(), "成员名称已更新", Toast.LENGTH_SHORT).show()
                     showSharedLedgerDetails(bookName, ledgerId)
                 } else {
-                    isEnabled = true
-                    Toast.makeText(fragment.requireContext(), error.message ?: "更新失败", Toast.LENGTH_LONG).show()
+                    restoreSharedSubmitIdle(fragment, dialog, btnMemberConfirm, btnMemberCancel, originalText)
+                    if (fragment.isAdded && dialog.isShowing) {
+                        Toast.makeText(fragment.requireContext(), error.message ?: "更新失败", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }
@@ -544,7 +614,9 @@ internal fun HomeBookDrawerController.showUpdateSharedPasswordDialog(bookName: S
         .setView(panel)
         .create()
     panel.findViewById<TextView>(R.id.btn_shared_join_cancel).setOnClickListener { dialog.dismiss() }
-    panel.findViewById<TextView>(R.id.btn_shared_join_confirm).apply {
+    val btnPwdConfirm = panel.findViewById<TextView>(R.id.btn_shared_join_confirm)
+    val btnPwdCancel = panel.findViewById<TextView>(R.id.btn_shared_join_cancel)
+    btnPwdConfirm.apply {
         text = "验证并保存"
         setOnClickListener {
             val password = input.text.toString()
@@ -552,7 +624,7 @@ internal fun HomeBookDrawerController.showUpdateSharedPasswordDialog(bookName: S
                 input.error = "请输入 WebDAV 应用密码"
                 return@setOnClickListener
             }
-            isEnabled = false
+            val originalText = markSharedSubmitBusy(dialog, btnPwdConfirm, btnPwdCancel, "正在验证并保存…")
             fragment.lifecycleScope.launch {
                 val error = withContext(Dispatchers.IO) {
                     runCatching {
@@ -566,8 +638,10 @@ internal fun HomeBookDrawerController.showUpdateSharedPasswordDialog(bookName: S
                     Toast.makeText(fragment.requireContext(), "云同步连接已更新，正在同步", Toast.LENGTH_LONG).show()
                     showSharedLedgerDetails(bookName, ledgerId)
                 } else {
-                    isEnabled = true
-                    Toast.makeText(fragment.requireContext(), error.message ?: "连接验证失败", Toast.LENGTH_LONG).show()
+                    restoreSharedSubmitIdle(fragment, dialog, btnPwdConfirm, btnPwdCancel, originalText)
+                    if (fragment.isAdded && dialog.isShowing) {
+                        Toast.makeText(fragment.requireContext(), error.message ?: "连接验证失败", Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }

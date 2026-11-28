@@ -168,7 +168,7 @@ internal fun StatsFragment.showBookFilterDialog() {
                 val resolved = withContext(Dispatchers.IO) {
                     LedgerViewScopeStore.resolve(context, db, current.legacyBookName)
                 }
-                BookAccountManager.setSelectedBook(requireContext(), resolved.legacyBookName)
+                BookAccountManager.setSelectedBook(requireContext(), resolved.legacyBookName, syncViewScope = false)
                 lastHostSyncSignature = null
                 viewModel.setViewScope(resolved)
                 homeViewModel.switchBook(resolved.legacyBookName)

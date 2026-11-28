@@ -1,6 +1,7 @@
 package com.taostudio.tapaccounting
 
 import android.content.Context
+import com.taostudio.tapaccounting.viewscope.LedgerViewScopeStore
 import org.json.JSONArray
 import java.io.File
 
@@ -175,10 +176,18 @@ object BookAccountManager {
         }
     }
 
-    fun setSelectedBook(context: Context, bookName: String) {
+    fun setSelectedBook(context: Context, bookName: String, syncViewScope: Boolean = true) {
         val normalized = normalizeBookName(bookName)
         val old = prefs(context).getString(KEY_SELECTED_BOOK, null)
         prefs(context).edit().putString(KEY_SELECTED_BOOK, normalized).apply()
+        if (syncViewScope) {
+            // 统一单一事实源：切账本即清除旧查看范围（多账本合并/只看我残留），
+            // 并 bump revision 让 HomeViewModel 感知变化。纯 prefs 操作，无 DB IO。
+            // 调用方刚 save() 完多账本合并范围时必须传 syncViewScope = false。
+            runCatching {
+                LedgerViewScopeStore.clearBookSelectionForLegacySwitch(context)
+            }
+        }
         if (old != normalized) {
             // 待记通知上展示的账本跟着当前选中走；切账本后异步刷一次，避免显示旧账本。
             runCatching {

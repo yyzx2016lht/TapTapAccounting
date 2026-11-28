@@ -163,7 +163,8 @@ internal class HomeBookDrawerController(
                         if (!fragment.isAdded) return@launch
                         val legacyBook = next.legacyBookName
                         setSelectedBookName(legacyBook)
-                        BookAccountManager.setSelectedBook(fragment.requireContext(), legacyBook)
+                        // 刚 save() 完用户选的多账本合并范围，绝不能再清掉。
+                        BookAccountManager.setSelectedBook(fragment.requireContext(), legacyBook, syncViewScope = false)
                         applyViewScopeRow(next)
                         bookAccountAdapter.submitList(
                             books = drawerDisplayBooks,
@@ -173,8 +174,7 @@ internal class HomeBookDrawerController(
                         )
                         updateHeaderBanner()
                         setAnimateNextBookDataReveal(true)
-                        setPendingBookSwitchName(legacyBook)
-                        drawerBooks.closeDrawer(GravityCompat.START)
+                        deliverBookSwitchOrDefer(legacyBook)
                     }
                 }
             }
@@ -346,7 +346,11 @@ internal class HomeBookDrawerController(
                 }
                 val bookChanged = resolvedSelected != currentSelected
                 setSelectedBookName(resolvedSelected)
-                BookAccountManager.setSelectedBook(fragment.requireContext(), resolvedSelected)
+                // 仅账本真正变化时才同步 selected_book；处于多账本合并视图时
+                // 无故调用会清掉用户刚选的多账本范围。
+                if (bookChanged) {
+                    BookAccountManager.setSelectedBook(fragment.requireContext(), resolvedSelected)
+                }
                 setAvailableBookNames(booksWithAll)
                 drawerDisplayBooks = buildDrawerDisplayBooks(booksWithAll, defaultBook)
                 applyViewScopeRow(resolvedScope)
@@ -522,6 +526,7 @@ internal class HomeBookDrawerController(
                 BookAccountManager.setDefaultBook(fragment.requireContext(), newName)
             }
             setSelectedBookName(newName)
+            BookAccountManager.setSelectedBook(fragment.requireContext(), newName)
             hideInlineAddBookInput(clearText = true)
             refreshBookAccounts(reloadTransactions = true)
         } else {
@@ -552,7 +557,8 @@ internal class HomeBookDrawerController(
             if (!fragment.isAdded) return@launch
             setSelectedBookName(target)
             setAnimateNextBookDataReveal(true)
-            BookAccountManager.setSelectedBook(fragment.requireContext(), target)
+            // 刚 saveLegacySelection() 完，同步 selected_book 时不能再清范围。
+            BookAccountManager.setSelectedBook(fragment.requireContext(), target, syncViewScope = false)
             applyViewScopeRow(resolved)
             bookAccountAdapter.submitList(
                 books = drawerDisplayBooks,
@@ -561,8 +567,30 @@ internal class HomeBookDrawerController(
                 collapsedBookNames = BookAccountManager.getCollapsedBookAccounts(fragment.requireContext())
             )
             updateHeaderBanner()
+            deliverBookSwitchOrDefer(target)
+        }
+    }
+
+    /**
+     * 抽屉切换的竞态兜底：IO 返回时抽屉可能已经关闭（快速点击/按返回），
+     * 此时 onDrawerClosed 不会再触发，pending 会滞留、列表卡在旧账本。
+     * 抽屉还开着才走 pending + closeDrawer；已经关了就直接加载。
+     */
+    private fun deliverBookSwitchOrDefer(target: String) {
+        if (!fragment.isAdded) return
+        if (drawerBooks.isDrawerOpen(GravityCompat.START)) {
             setPendingBookSwitchName(target)
             drawerBooks.closeDrawer(GravityCompat.START)
+        } else {
+            setPendingBookSwitchName(null)
+            homeViewModel.syncAndLoad(
+                bookName = target,
+                year = getSelectedYear(),
+                month = getSelectedMonth(),
+                timeRange = getCurrentTimeRange(),
+                type = getCurrentType(),
+                isChartHidden = !Prefs.isShowHomeTrendCard(fragment.requireContext())
+            )
         }
     }
 
@@ -577,7 +605,7 @@ internal class HomeBookDrawerController(
             if (!fragment.isAdded) return@launch
             setSelectedBookName(target)
             setAnimateNextBookDataReveal(true)
-            BookAccountManager.setSelectedBook(fragment.requireContext(), target)
+            BookAccountManager.setSelectedBook(fragment.requireContext(), target, syncViewScope = false)
             applyViewScopeRow(resolved)
             bookAccountAdapter.submitList(
                 books = drawerDisplayBooks,

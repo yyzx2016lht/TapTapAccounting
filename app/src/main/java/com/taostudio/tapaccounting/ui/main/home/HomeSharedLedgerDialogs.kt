@@ -94,6 +94,17 @@ internal object HomeSharedLedgerHelpers {
         val at = text.indexOf('@')
         return if (at > 1) "${text.first()}***${text.substring(at)}" else text.take(2) + "***"
     }
+
+    /** 成员管理入口说明：创建者有席位/邀请可管，普通成员只能改自己的名称。 */
+    fun memberManageDescription(snapshot: SharedDetailSnapshot, isCreator: Boolean): String {
+        val pendingSeats = snapshot.members.count { isPendingSeat(it) }
+        return when {
+            isCreator && pendingSeats > 0 ->
+                "包含 $pendingSeats 个待加入/待认领席位；可邀请、发邀、改名或移除成员"
+            isCreator -> "邀请新成员、修改我的昵称或管理已有成员"
+            else -> "修改我的成员名称或查看成员列表"
+        }
+    }
 }
 
 internal fun HomeBookDrawerController.showCreateSharedLedgerDialog(bookName: String) {
@@ -255,81 +266,37 @@ internal fun HomeBookDrawerController.showSharedLedgerDetails(bookName: String, 
             .setView(panel)
             .create()
 
-        val actions = buildList {
-            if (isCreator && snapshot.members.size < SharedLedger.ACTIVE_MEMBER_LIMIT) {
-                add(SharedDetailAction(
-                    title = "邀请新成员（${snapshot.members.size}/${SharedLedger.ACTIVE_MEMBER_LIMIT}）",
-                    description = "创建一个新成员席位；对方加入时自行填写名称",
-                    onClick = { createSharedMemberInvite(ledgerId) }
-                ))
-            }
-            if (isCreator) {
-                snapshot.members.filter { HomeSharedLedgerHelpers.isPendingSeat(it) }.forEach { member ->
-                    if (!member.profileId.isNullOrBlank()) {
-                        add(SharedDetailAction(
-                            title = "发送「${member.resolvedName()}」的专属邀请",
-                            description = "该席位已保留原成员历史账单归属，对方加入后自动接管",
-                            onClick = { copySharedInvite(ledgerId, member.memberId) }
-                        ))
-                    } else {
-                        add(SharedDetailAction(
-                            title = "发送成员 ${member.joinOrder} 的邀请",
-                            description = "该席位正在等待成员加入",
-                            onClick = { copySharedInvite(ledgerId, member.memberId) }
-                        ))
-                        add(SharedDetailAction(
-                            title = "撤销成员 ${member.joinOrder} 的邀请",
-                            description = "释放这个尚未加入的成员席位",
-                            highRisk = true,
-                            onClick = { confirmCancelSharedInvite(bookName, ledgerId, member) }
-                        ))
-                    }
-                }
-            }
-            add(SharedDetailAction(
-                title = "修改我的成员名称",
-                description = "名称由你自己维护，并同步给其他成员",
-                onClick = { showEditSharedMemberNameDialog(bookName, ledgerId, snapshot.localMember.displayName) }
-            ))
-            add(SharedDetailAction(
+        val actions = listOf(
+            SharedDetailAction(
                 title = "立即同步",
-                description = "从云端拉取其他成员的数据，并上传本机待同步内容",
+                description = "拉取最新账单并上传待同步内容（待上传 ${snapshot.pendingCount} 项）",
                 onClick = {
                     SharedSyncScheduler.enqueueFullNow(fragment.requireContext().applicationContext)
                     Toast.makeText(fragment.requireContext(), "已开始同步", Toast.LENGTH_SHORT).show()
                 }
-            ))
-            add(SharedDetailAction(
-                title = "更新 WebDAV 应用密码",
-                description = "密码失效或更换后，在这里验证并重新连接",
+            ),
+            SharedDetailAction(
+                title = "成员管理（${snapshot.members.size}/${SharedLedger.ACTIVE_MEMBER_LIMIT}）",
+                description = HomeSharedLedgerHelpers.memberManageDescription(snapshot, isCreator),
+                onClick = { showSharedMemberManageDialog(bookName, ledgerId, snapshot) }
+            ),
+            SharedDetailAction(
+                title = "云同步连接设置",
+                description = "${SharedLedgerService.webdavProviderLabel(snapshot.ledger.webdavUrl)} · " +
+                    "${HomeSharedLedgerHelpers.maskSharedAccount(snapshot.ledger.webdavUser)}；可更新应用密码",
                 onClick = { showUpdateSharedPasswordDialog(bookName, ledgerId) }
-            ))
-            if (isCreator) {
-                snapshot.members
-                    .filter { !it.isLocal && !HomeSharedLedgerHelpers.isPendingSeat(it) }
-                    .forEach { member ->
-                        add(SharedDetailAction(
-                            title = "移除成员 ${member.resolvedName()}",
-                            description = "将其移出共享账本，对方下次同步后停止共享",
-                            highRisk = true,
-                            onClick = { confirmRemoveSharedMember(bookName, ledgerId, member) }
-                        ))
-                    }
-            }
-            add(SharedDetailAction(
-                title = "退出共享账本",
-                description = "可选择保留全部账单、仅保留我记的账，或删除整个本地副本",
-                onClick = { showExitSharedOptionsDialog(bookName, ledgerId) }
-            ))
-            if (isCreator) {
-                add(SharedDetailAction(
-                    title = "解散共享账本",
-                    description = "所有成员下次同步后停止共享并保留副本",
-                    highRisk = true,
-                    onClick = { confirmDissolveShared(bookName, ledgerId) }
-                ))
-            }
-        }
+            ),
+            SharedDetailAction(
+                title = "退出或解散共享",
+                description = if (isCreator) {
+                    "可选择保留或删除本地账单退出，或解散整个共享账本"
+                } else {
+                    "可选择保留全部账单、仅保留我记的账，或删除本地副本"
+                },
+                highRisk = true,
+                onClick = { showExitSharedOptionsDialog(bookName, ledgerId, isCreator) }
+            ),
+        )
 
         actions.forEach { action ->
             val item = LayoutInflater.from(fragment.requireContext())
@@ -355,8 +322,105 @@ internal fun HomeBookDrawerController.showSharedLedgerDetails(bookName: String, 
     }
 }
 
-internal fun HomeBookDrawerController.createSharedMemberInvite(ledgerId: Long) {
-    fragment.lifecycleScope.launch {
+/**
+ * 二级「成员管理」弹窗：把原来平铺在主详情里的邀请/发邀/改名/移除收敛到这里，
+ * 主详情永远只有 4 张卡片。具体操作逻辑与原实现完全一致。
+ */
+internal fun HomeBookDrawerController.showSharedMemberManageDialog(
+    bookName: String,
+    ledgerId: Long,
+    snapshot: SharedDetailSnapshot
+) {
+    val isCreator = snapshot.localMember.joinOrder == 1
+    val panel = LayoutInflater.from(fragment.requireContext())
+        .inflate(R.layout.dialog_book_delete_options, null, false)
+    panel.findViewById<TextView>(R.id.tv_delete_book_title).text = "成员管理「$bookName」"
+    panel.findViewById<TextView>(R.id.tv_delete_book_desc).text = buildString {
+        append("当前成员 ${snapshot.members.size}/${SharedLedger.ACTIVE_MEMBER_LIMIT}；")
+        append(
+            if (isCreator) "可邀请新成员、发送或撤销邀请、修改我的名称，或移除已加入的成员"
+            else "可修改我的成员名称或查看成员列表"
+        )
+    }
+    val container = panel.findViewById<LinearLayout>(R.id.layout_delete_book_options)
+    val dialog = AlertDialog.Builder(ContextThemeWrapper(fragment.requireContext(), R.style.Theme_TapAccounting))
+        .setView(panel)
+        .create()
+
+    val actions = buildList {
+        if (isCreator && snapshot.members.size < SharedLedger.ACTIVE_MEMBER_LIMIT) {
+            add(SharedDetailAction(
+                title = "邀请新成员（${snapshot.members.size}/${SharedLedger.ACTIVE_MEMBER_LIMIT}）",
+                description = "创建一个新成员席位；对方加入时自行填写名称",
+                onClick = { createSharedMemberInvite(ledgerId) }
+            ))
+        }
+        if (isCreator) {
+            snapshot.members.filter { HomeSharedLedgerHelpers.isPendingSeat(it) }.forEach { member ->
+                if (!member.profileId.isNullOrBlank()) {
+                    add(SharedDetailAction(
+                        title = "发送「${member.resolvedName()}」的专属邀请",
+                        description = "该席位已保留原成员历史账单归属，对方加入后自动接管",
+                        onClick = { copySharedInvite(ledgerId, member.memberId) }
+                    ))
+                } else {
+                    add(SharedDetailAction(
+                        title = "发送成员 ${member.joinOrder} 的邀请",
+                        description = "该席位正在等待成员加入",
+                        onClick = { copySharedInvite(ledgerId, member.memberId) }
+                    ))
+                    add(SharedDetailAction(
+                        title = "撤销成员 ${member.joinOrder} 的邀请",
+                        description = "释放这个尚未加入的成员席位",
+                        highRisk = true,
+                        onClick = { confirmCancelSharedInvite(bookName, ledgerId, member) }
+                    ))
+                }
+            }
+        }
+        add(SharedDetailAction(
+            title = "修改我的成员名称",
+            description = "名称由你自己维护，并同步给其他成员",
+            onClick = { showEditSharedMemberNameDialog(bookName, ledgerId, snapshot.localMember.displayName) }
+        ))
+        if (isCreator) {
+            snapshot.members
+                .filter { !it.isLocal && !HomeSharedLedgerHelpers.isPendingSeat(it) }
+                .forEach { member ->
+                    add(SharedDetailAction(
+                        title = "移除成员 ${member.resolvedName()}",
+                        description = "将其移出共享账本，对方下次同步后停止共享",
+                        highRisk = true,
+                        onClick = { confirmRemoveSharedMember(bookName, ledgerId, member) }
+                    ))
+                }
+        }
+    }
+
+    actions.forEach { action ->
+        val item = LayoutInflater.from(fragment.requireContext())
+            .inflate(R.layout.item_book_delete_option, container, false)
+        item.findViewById<TextView>(R.id.tv_delete_option_title).text = action.title
+        item.findViewById<TextView>(R.id.tv_delete_option_desc).text = action.description
+        item.findViewById<TextView>(R.id.tv_delete_option_risk).visibility =
+            if (action.highRisk) View.VISIBLE else View.GONE
+        item.setOnClickListener {
+            dialog.dismiss()
+            action.onClick()
+        }
+        container.addView(item)
+    }
+    panel.findViewById<TextView>(R.id.btn_delete_book_cancel).setOnClickListener { dialog.dismiss() }
+    OverlayDialogs.showPageCenterDialog(
+        dialog = dialog,
+        ctx = fragment.requireContext(),
+        widthRatio = 0.86f,
+        cancelOnTouchOutside = true,
+        useSolidPanelBackground = true
+    )
+}
+
+internal fun HomeBookDrawerController.createSharedMemberInvite(ledgerId: Long) {    fragment.lifecycleScope.launch {
         runCatching {
             withContext(Dispatchers.IO) {
                 val ctx = fragment.requireContext().applicationContext
@@ -523,15 +587,36 @@ internal enum class SharedExitMode {
     DELETE_ALL
 }
 
-internal fun HomeBookDrawerController.showExitSharedOptionsDialog(bookName: String, ledgerId: Long) {
+internal fun HomeBookDrawerController.showExitSharedOptionsDialog(
+    bookName: String,
+    ledgerId: Long,
+    isCreator: Boolean
+) {
     val themeCtx = ContextThemeWrapper(fragment.requireContext(), R.style.Theme_TapAccounting)
     val panel = LayoutInflater.from(fragment.requireContext())
         .inflate(R.layout.dialog_book_delete_options, null, false)
     panel.findViewById<TextView>(R.id.tv_delete_book_title).text = "退出共享账本「$bookName」"
-    panel.findViewById<TextView>(R.id.tv_delete_book_desc).text =
+    panel.findViewById<TextView>(R.id.tv_delete_book_desc).text = if (isCreator) {
+        "可选择保留或删除本地账单退出，或解散整个共享账本"
+    } else {
         "可选择保留全部账单、仅保留我记的账，或删除整个本地副本"
+    }
     val container = panel.findViewById<LinearLayout>(R.id.layout_delete_book_options)
     val dialog = AlertDialog.Builder(themeCtx).setView(panel).create()
+
+    fun renderOption(title: String, description: String, highRisk: Boolean, onClick: () -> Unit) {
+        val item = LayoutInflater.from(fragment.requireContext())
+            .inflate(R.layout.item_book_delete_option, container, false)
+        item.findViewById<TextView>(R.id.tv_delete_option_title).text = title
+        item.findViewById<TextView>(R.id.tv_delete_option_desc).text = description
+        item.findViewById<TextView>(R.id.tv_delete_option_risk).visibility =
+            if (highRisk) View.VISIBLE else View.GONE
+        item.setOnClickListener {
+            dialog.dismiss()
+            onClick()
+        }
+        container.addView(item)
+    }
 
     val options = listOf(
         Triple(
@@ -551,17 +636,18 @@ internal fun HomeBookDrawerController.showExitSharedOptionsDialog(bookName: Stri
         )
     )
     options.forEach { (title, description, mode) ->
-        val item = LayoutInflater.from(fragment.requireContext())
-            .inflate(R.layout.item_book_delete_option, container, false)
-        item.findViewById<TextView>(R.id.tv_delete_option_title).text = title
-        item.findViewById<TextView>(R.id.tv_delete_option_desc).text = description
-        item.findViewById<TextView>(R.id.tv_delete_option_risk).visibility =
-            if (mode == SharedExitMode.KEEP_ALL) View.GONE else View.VISIBLE
-        item.setOnClickListener {
-            dialog.dismiss()
+        renderOption(title, description, highRisk = mode != SharedExitMode.KEEP_ALL) {
             confirmExitShared(bookName, ledgerId, mode)
         }
-        container.addView(item)
+    }
+    if (isCreator) {
+        renderOption(
+            title = "解散共享账本",
+            description = "所有成员下次同步后停止共享并保留副本",
+            highRisk = true,
+        ) {
+            confirmDissolveShared(bookName, ledgerId)
+        }
     }
     panel.findViewById<TextView>(R.id.btn_delete_book_cancel).setOnClickListener { dialog.dismiss() }
     OverlayDialogs.showPageCenterDialog(

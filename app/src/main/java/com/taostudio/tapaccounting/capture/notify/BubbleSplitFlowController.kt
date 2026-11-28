@@ -1,5 +1,6 @@
 package com.taostudio.tapaccounting.capture.notify
 
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -13,8 +14,10 @@ import com.taostudio.tapaccounting.capture.bridge.RuleLearningManager
 import com.taostudio.tapaccounting.capture.contract.CaptureStatus
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
+import com.taostudio.tapaccounting.capture.ui.PendingListActivity
 import com.taostudio.tapaccounting.capture.ui.RefundLinkController
 import com.taostudio.tapaccounting.capture.ui.SplitConfirmSheet
+import com.taostudio.tapaccounting.capture.ui.SplitDraftStore
 import com.taostudio.tapaccounting.logic.RuleAskCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -61,6 +64,8 @@ internal suspend fun BubbleCardUi.importGroupAndToast(
             CaptureApp.from(app).repository
                 .updateStatus(capture.id, CaptureStatus.RECORDED)
         }
+        // 已入账，气泡侧草稿使命结束；残留会误导下次打开待记。
+        SplitDraftStore.clearDirect(app, capture.id)
         if (!result.duplicate) {
             val billType = capture.billType ?: LocalBillType.TYPE_EXPENSE
             RuleAskCoordinator.showIfNeeded(
@@ -91,6 +96,10 @@ internal suspend fun BubbleCardUi.importGroupAndToast(
 
 internal fun BubbleCardUi.showSplitConfirm(base: PaymentCapture, preview: CaptureBridgeClient.SplitPreviewResult) {
     if (!isActive()) return
+    // 拆单结果一出来立刻落盘：之后无论点取消、返回还是去 App 细调，明细都不会丢。
+    if (preview.items.isNotEmpty()) {
+        SplitDraftStore.saveDirect(app, base.id, preview.items)
+    }
     runtime.cancelAutoDismiss()
     session.state = BubbleState.SPLIT
     session.root.removeAllViews()
@@ -101,15 +110,28 @@ internal fun BubbleCardUi.showSplitConfirm(base: PaymentCapture, preview: Captur
             context = app,
             capture = base,
             preview = preview,
-            onCancel = { runtime.dismissImmediate(app) },
-            onEdit = {
+            onCancel = {
+                // 只关气泡，已落盘草稿保留；进 App 待记列表还能接着改。
                 runtime.dismissImmediate(app)
-                toast("已保留待记，可在待记列表改备注后重试")
+                toast("拆分草稿已保留，可在待记列表继续编辑")
+            },
+            onEdit = {
+                // 草稿已落盘，关气泡后直接拉对待记列表，省去用户自己找入口。
+                runtime.dismissImmediate(app)
+                runCatching {
+                    app.startActivity(
+                        Intent(app, PendingListActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
             },
             onConfirm = { items ->
                 val total = base.amountCents ?: 0L
                 runtime.dismissImmediate(app)
                 runtime.scope.launch { importGroupAndToast(base, items, total) }
+            },
+            onDraftChanged = { latest ->
+                SplitDraftStore.saveDirect(app, base.id, latest)
             },
         )
     )

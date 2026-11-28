@@ -105,6 +105,7 @@ internal object SplitConfirmSheet {
         onCancel: () -> Unit,
         onEdit: () -> Unit,
         onConfirm: (List<CaptureBridgeClient.SplitItem>) -> Unit,
+        onDraftChanged: ((List<CaptureBridgeClient.SplitItem>) -> Unit)? = null,
     ): View = Content(
         context = context,
         capture = capture,
@@ -112,6 +113,7 @@ internal object SplitConfirmSheet {
         onCancel = onCancel,
         onEdit = onEdit,
         onConfirm = onConfirm,
+        onDraftChanged = onDraftChanged,
     ).view
 
     private class Content(
@@ -121,6 +123,7 @@ internal object SplitConfirmSheet {
         private val onCancel: () -> Unit,
         private val onEdit: () -> Unit,
         private val onConfirm: (List<CaptureBridgeClient.SplitItem>) -> Unit,
+        private val onDraftChanged: ((List<CaptureBridgeClient.SplitItem>) -> Unit)? = null,
     ) {
         private val items = preview.items.toMutableList()
         private val totalCents = preview.totalCents
@@ -212,7 +215,7 @@ internal object SplitConfirmSheet {
                 },
             )
             adjustRow.addView(
-                sheetButton("改备注", CaptureUi.textSecondary(context), CaptureUi.bgSubtle(context)) { onEdit() },
+                sheetButton("去 App 细调", CaptureUi.textSecondary(context), CaptureUi.bgSubtle(context)) { onEdit() },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.7f),
             )
             root.addView(adjustRow)
@@ -274,19 +277,19 @@ internal object SplitConfirmSheet {
                 }
 
                 diff > 0L -> {
-                    hintText.text = "还差 ${formatCents(diff)}：可补一笔“$adjustCategoryLabel”，或点“改备注”"
+                    hintText.text = "还差 ${formatCents(diff)}：可补一笔“$adjustCategoryLabel”，或点“去 App 细调”"
                     hintText.setTextColor(CaptureUi.warning(context))
                     hintText.visibility = View.VISIBLE
                 }
 
                 diff < 0L -> {
-                    hintText.text = "明细合计超出付款 ${formatCents(-diff)}，请点“改备注”"
+                    hintText.text = "明细合计超出付款 ${formatCents(-diff)}，请点“去 App 细调”"
                     hintText.setTextColor(CaptureUi.danger(context))
                     hintText.visibility = View.VISIBLE
                 }
 
                 missingCount > 0 -> {
-                    hintText.text = "有 $missingCount 项未归类，请点“改备注”或先配置 AI/规则"
+                    hintText.text = "有 $missingCount 项未归类，请点“去 App 细调”或先配置 AI/规则"
                     hintText.setTextColor(CaptureUi.warning(context))
                     hintText.visibility = View.VISIBLE
                 }
@@ -401,6 +404,12 @@ internal object SplitConfirmSheet {
                 )
             )
             render()
+            notifyDraftChanged()
+        }
+
+        /** 用户在确认页改动明细后，把最新列表交给调用方落盘（气泡→草稿保护）。 */
+        private fun notifyDraftChanged() {
+            onDraftChanged?.invoke(items.toList())
         }
 
         private fun canConfirm(): Boolean {

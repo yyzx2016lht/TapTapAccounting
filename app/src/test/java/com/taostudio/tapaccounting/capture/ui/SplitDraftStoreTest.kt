@@ -1,6 +1,7 @@
 package com.taostudio.tapaccounting.capture.ui
 
 import com.taostudio.tapaccounting.capture.bridge.CaptureBridgeClient.SplitItem
+import com.taostudio.tapaccounting.capture.bridge.CaptureBridgeClient.SplitItemSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -138,4 +139,84 @@ class SplitDraftStoreTest {
         assertEquals(1, isolated.drafts("cap-9").size)
         assertEquals(store.cached("nothing"), null)
     }
+
+    @Test
+    fun `encode decode keeps source for new data`() {
+        val items = mutableListOf(
+            SplitItem("火锅", 12000L, "餐饮", false, SplitItemSource.AI),
+            SplitItem("打车", 1500L, "交通", false, SplitItemSource.RULE),
+        )
+        val decoded = SplitDraftStore.decode(SplitDraftStore.encode(items))
+        assertEquals(items, decoded)
+        assertEquals(SplitItemSource.AI, decoded[0].source)
+    }
+
+    @Test
+    fun `decode old json without source stays compatible`() {
+        val legacy = "[{\"name\":\"火锅\",\"amountCents\":12000,\"categoryName\":\"餐饮\",\"inferred\":false}]"
+        val decoded = SplitDraftStore.decode(legacy)
+        assertEquals(1, decoded.size)
+        assertEquals("火锅", decoded[0].name)
+        assertNull(decoded[0].source)
+    }
+
+    @Test
+    fun `invalidateMemory picks up drafts written externally by the bubble`() {
+        val (store, backing) = memoryBacked()
+        // App 侧先缓存旧草稿。
+        store.drafts("cap-1").add(SplitItem("旧", 100L, null, false))
+        assertEquals(1, store.drafts("cap-1").size)
+
+        // 气泡侧（无 Activity，直接写同一个 prefs 文件）落盘新草稿。
+        backing[SplitDraftStore.keyFor("cap-1")] = SplitDraftStore.encode(sampleItems())
+
+        // 不失效内存 → 仍是旧值；失效后 → 读到气泡最新的两条。
+        assertEquals(1, store.drafts("cap-1").size)
+        store.invalidateMemory()
+        assertEquals(sampleItems(), store.drafts("cap-1"))
+    }
+
+    @Test
+    fun `reload refreshes memory from disk`() {
+        val (store, backing) = memoryBacked()
+        store.drafts("cap-1").add(SplitItem("旧", 100L, null, false))
+
+        backing[SplitDraftStore.keyFor("cap-1")] =
+            SplitDraftStore.encode(listOf(SplitItem("新", 900L, "餐饮", false, SplitItemSource.AI)))
+
+        val reloaded = store.reload("cap-1")
+        assertEquals("新", reloaded.first().name)
+        assertEquals(900L, reloaded.first().amountCents)
+        // 内存已被刷新，后续 drafts() 不再返回旧值。
+        assertEquals("新", store.drafts("cap-1").first().name)
+    }
+
+    @Test
+    fun `save and clear direct-style writes remove key when empty`() {
+        val backing = mutableMapOf<String, String?>()
+        val writer = prefsWriter(backing)
+
+        SplitDraftStore.writeDraft(writer, "cap-1", sampleItems())
+        assertTrue(backing.containsKey(SplitDraftStore.keyFor("cap-1")))
+        assertEquals(2, SplitDraftStore.readDraft({ key -> backing[key] }, "cap-1").size)
+
+        // 空列表 = 删键（saveDirect 空草稿 / clearDirect 同一口径）。
+        SplitDraftStore.writeDraft(writer, "cap-1", emptyList())
+        assertFalse(backing.containsKey(SplitDraftStore.keyFor("cap-1")))
+        assertTrue(SplitDraftStore.readDraft({ key -> backing[key] }, "cap-1").isEmpty())
+    }
+
+    @Test
+    fun `remove still clears memory and key after external write`() {
+        val (store, backing) = memoryBacked()
+        store.drafts("cap-1").addAll(sampleItems())
+        store.persist("cap-1")
+        store.remove("cap-1")
+        store.invalidateMemory()
+        assertFalse(backing.containsKey(SplitDraftStore.keyFor("cap-1")))
+        assertTrue(store.drafts("cap-1").isEmpty())
+    }
+
+    private fun prefsWriter(backing: MutableMap<String, String?>): (String, String?) -> Unit =
+        { key, value -> if (value == null) backing.remove(key) else backing[key] = value }
 }

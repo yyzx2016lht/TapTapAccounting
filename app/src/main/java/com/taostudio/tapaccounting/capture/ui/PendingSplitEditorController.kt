@@ -97,7 +97,7 @@ import java.util.UUID
 // 不新增 DB 字段/迁移（见报告风险），至少覆盖 Activity 重建与进程被杀场景。
 // 两级存储实现见 SplitDraftStore；键格式 split_draft_<captureId> 与既有落盘兼容。
 internal fun PendingListActivity.splitPrefs() =
-    applicationContext.getSharedPreferences("capture_plugin_prefs", Context.MODE_PRIVATE)
+    applicationContext.getSharedPreferences(SplitDraftStore.PREFS_NAME, Context.MODE_PRIVATE)
 
 internal fun PendingListActivity.showSplitError(error: String?, message: String?) {
     softDialog()

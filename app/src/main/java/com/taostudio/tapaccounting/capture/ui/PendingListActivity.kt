@@ -187,6 +187,8 @@ class PendingListActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // 气泡可能刚写入/更新过拆分草稿；丢弃内存缓存，保证下次 drafts() 读到磁盘最新值。
+        splitDraftStore.invalidateMemory()
         if (skipNextResumeLoad) {
             skipNextResumeLoad = false
         } else {

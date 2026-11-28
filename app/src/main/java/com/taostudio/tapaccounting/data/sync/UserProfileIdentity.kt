@@ -181,12 +181,19 @@ object SharedOwnershipPolicy {
             SharedInvitePolicy.isPendingInvite(member) &&
                 member.profileId?.trim()?.isNotEmpty() == true
         }
+        // 已退出成员的历史席位：leftAt != null，但 joinedAt 与 profileId 仍保留，可凭本机 knownIds 重认领。
+        val departedSeats = manifest.members.filter { member ->
+            member.joinOrder in 2..Manifest.MAX_MEMBER_COUNT && member.leftAt != null
+        }
         fun matches(member: ManifestMember): Boolean =
-            member.profileId?.trim()?.let { it in known } == true
+            member.profileId?.trim()?.let { it in known } == true ||
+                member.memberId.trim() in known
 
+        // 先匹配仍在预留中的席位，再匹配已退出的席位（多个命中时以最近退出者优先）。
         val autoMatched = unclaimedReserved.firstOrNull {
             it.memberId == inviteTargetSeat.memberId && matches(it)
         } ?: unclaimedReserved.firstOrNull(::matches)
+            ?: departedSeats.filter(::matches).maxByOrNull { it.leftAt ?: 0L }
         if (autoMatched != null) {
             return JoinSeatResolution(
                 autoMatchedSeat = autoMatched,

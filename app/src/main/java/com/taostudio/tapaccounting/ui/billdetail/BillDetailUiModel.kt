@@ -27,6 +27,8 @@ data class BillDetailUiModel(
     val amountFormula: String? = null,
     /** 有退款时，备注后面追加的退款流水说明。 */
     val refundFlowRemark: String? = null,
+    /** 共享账本中属于其他成员的账单：只允许查看，禁止编辑/删除/退款/不计入统计。 */
+    val isOtherMemberSharedBill: Boolean = false,
 ) {
     val isTransfer: Boolean get() = bill.type == Bill.TYPE_TRANSFER
 

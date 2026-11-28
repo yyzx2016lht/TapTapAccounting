@@ -318,8 +318,7 @@ class BudgetManageActivity : AppCompatActivity() {
             }
             if (requestedMonth != yearMonth) return@launch
 
-            val total = budgetsWithProgress.firstOrNull { it.budget.categoryId == null }
-            val categories = budgetsWithProgress.filter { it.budget.categoryId != null }
+            val (total, categories) = partitionBudgets(budgetsWithProgress)
             totalBudget = total?.budget
             bindSummary(total)
             adapter.submitList(categories)
@@ -1066,7 +1065,7 @@ ${suggestionLines.ifBlank { "无" }}
             spinner.isEnabled = false
             setupMemberBudgetSplit(dialogView, sharedMembers, budget.memberBudgetAllocations)
             dialogView.findViewById<View>(R.id.layout_member_budget_split).visibility =
-                if (budget.categoryId == null && sharedMembers.size >= 2) View.VISIBLE else View.GONE
+                if (budget.categoryKey == Budget.TOTAL_CATEGORY_KEY && sharedMembers.size >= 2) View.VISIBLE else View.GONE
 
             val dialog = BottomSheetDialog(this@BudgetManageActivity)
             dialog.setContentView(dialogView)
@@ -1080,7 +1079,7 @@ ${suggestionLines.ifBlank { "无" }}
                     return@setOnClickListener
                 }
                 val memberAllocations = try {
-                    if (budget.categoryId == null) readMemberBudgetAllocations(dialogView, sharedMembers, newAmount)
+                    if (budget.categoryKey == Budget.TOTAL_CATEGORY_KEY) readMemberBudgetAllocations(dialogView, sharedMembers, newAmount)
                     else null
                 } catch (_: IllegalArgumentException) {
                     Toast.makeText(
@@ -1212,4 +1211,18 @@ ${suggestionLines.ifBlank { "无" }}
             isDanger = true
         )
     }
+}
+
+/**
+ * 按 [Budget.TOTAL_CATEGORY_KEY] 拆分总预算与分类预算。
+ *
+ * 跨设备同步来的分类预算可能只有负的 [Budget.categoryKey] 而没有本地 [Budget.categoryId]，
+ * 因此不能再用 categoryId 是否为 null 来区分总预算。
+ */
+internal fun partitionBudgets(
+    budgets: List<BudgetService.BudgetOverview>
+): Pair<BudgetService.BudgetOverview?, List<BudgetService.BudgetOverview>> {
+    val total = budgets.firstOrNull { it.budget.categoryKey == Budget.TOTAL_CATEGORY_KEY }
+    val categories = budgets.filter { it.budget.categoryKey != Budget.TOTAL_CATEGORY_KEY }
+    return total to categories
 }

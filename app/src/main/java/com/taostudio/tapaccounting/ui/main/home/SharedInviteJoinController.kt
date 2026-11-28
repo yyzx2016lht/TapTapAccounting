@@ -275,7 +275,12 @@ internal class SharedInviteJoinController(
             setOnClickListener { onConfirm(input, dialog, this) }
         }
         dialog.setOnCancelListener { pendingInviteDialog = false }
-        OverlayDialogs.showPageCenterDialog(dialog, activity, widthRatio = 0.88f)
+        OverlayDialogs.showPageCenterDialog(
+            dialog = dialog,
+            ctx = activity,
+            widthRatio = 0.88f,
+            cancelOnTouchOutside = false
+        )
     }
 
     private fun showBundleInviteConfirmDialog(title: String, preview: InviteCodec.SharedInvitePreview, onJoin: () -> Unit) {

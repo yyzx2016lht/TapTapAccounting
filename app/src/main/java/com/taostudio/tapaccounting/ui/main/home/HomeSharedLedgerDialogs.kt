@@ -285,7 +285,7 @@ internal fun HomeBookDrawerController.showCreateSharedLedgerDialog(bookName: Str
         dialog = dialog,
         ctx = fragment.requireContext(),
         widthRatio = 0.9f,
-        cancelOnTouchOutside = true,
+        cancelOnTouchOutside = false,
         useSolidPanelBackground = true
     )
 }
@@ -595,7 +595,7 @@ internal fun HomeBookDrawerController.showEditSharedMemberNameDialog(
         dialog = dialog,
         ctx = fragment.requireContext(),
         widthRatio = 0.88f,
-        cancelOnTouchOutside = true,
+        cancelOnTouchOutside = false,
         useSolidPanelBackground = true
     )
 }
@@ -650,7 +650,7 @@ internal fun HomeBookDrawerController.showUpdateSharedPasswordDialog(bookName: S
         dialog = dialog,
         ctx = fragment.requireContext(),
         widthRatio = 0.88f,
-        cancelOnTouchOutside = true,
+        cancelOnTouchOutside = false,
         useSolidPanelBackground = true
     )
 }

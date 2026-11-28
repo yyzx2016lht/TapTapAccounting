@@ -324,9 +324,14 @@ internal fun StatsFragment.updateFeatureEntryStatus(state: StatsUiState) {
                 emptyList()
             }
             val budgetProgress = budgets
-                .filter { it.budget.categoryId != null && it.progress.status == BudgetService.BudgetStatus.EXCEEDED }
+                .filter {
+                    it.budget.categoryKey != com.taostudio.tapaccounting.data.local.entity.Budget.TOTAL_CATEGORY_KEY &&
+                        it.progress.status == BudgetService.BudgetStatus.EXCEEDED
+                }
                 .maxByOrNull { -it.progress.remaining }
-                ?: budgets.firstOrNull { it.budget.categoryId == null }
+                ?: budgets.firstOrNull {
+                    it.budget.categoryKey == com.taostudio.tapaccounting.data.local.entity.Budget.TOTAL_CATEGORY_KEY
+                }
                 ?: budgets.maxByOrNull { it.progress.percent }
 
             fun isBookInView(bookName: String): Boolean {
@@ -367,7 +372,8 @@ internal fun StatsFragment.updateFeatureEntryStatus(state: StatsUiState) {
             } else budgetProgress?.let {
                 val progress = it.progress
                 when {
-                    progress.status == BudgetService.BudgetStatus.EXCEEDED && it.budget.categoryId != null ->
+                    progress.status == BudgetService.BudgetStatus.EXCEEDED &&
+                        it.budget.categoryKey != com.taostudio.tapaccounting.data.local.entity.Budget.TOTAL_CATEGORY_KEY ->
                         getString(
                             R.string.budget_entry_over_category_fmt,
                             it.budget.categoryName ?: getString(R.string.budget_monthly_total),

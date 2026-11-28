@@ -3,6 +3,7 @@ package com.taostudio.tapaccounting.data.sync
 import com.taostudio.tapaccounting.data.local.entity.Bill
 import com.taostudio.tapaccounting.data.sync.protocol.Manifest
 import com.taostudio.tapaccounting.data.sync.protocol.ManifestMember
+import com.taostudio.tapaccounting.data.sync.protocol.ManifestValidator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -161,5 +162,101 @@ class SharedOwnershipPolicyTest {
 
         assertNull(resolution.autoMatchedSeat)
         assertTrue(resolution.claimableSeats.isEmpty())
+    }
+
+    @Test
+    fun `departed seat is auto reclaimed by profile id`() {
+        val exited = reservedA.copy(joinedAt = 50L, leftAt = 200L)
+        val resolution = SharedOwnershipPolicy.resolveJoinSeats(
+            manifest = manifest(exited, reservedB),
+            inviteMemberId = blankInvite.memberId,
+            localKnownIds = setOf(reservedA.profileId!!)
+        )
+
+        assertEquals(exited.memberId, resolution.autoMatchedSeat?.memberId)
+        assertTrue(resolution.claimableSeats.isEmpty())
+    }
+
+    @Test
+    fun `departed seat is auto reclaimed by member id`() {
+        val exited = reservedA.copy(joinedAt = 50L, leftAt = 200L)
+        val resolution = SharedOwnershipPolicy.resolveJoinSeats(
+            manifest = manifest(exited, reservedB),
+            inviteMemberId = blankInvite.memberId,
+            localKnownIds = setOf(exited.memberId)
+        )
+
+        assertEquals(exited.memberId, resolution.autoMatchedSeat?.memberId)
+    }
+
+    @Test
+    fun `departed seat reclaim prefers the most recently exited seat`() {
+        val older = reservedA.copy(joinedAt = 50L, leftAt = 200L)
+        val newer = reservedB.copy(joinedAt = 60L, leftAt = 300L)
+        val resolution = SharedOwnershipPolicy.resolveJoinSeats(
+            manifest = manifest(older, newer),
+            inviteMemberId = blankInvite.memberId,
+            localKnownIds = setOf(reservedA.profileId!!, reservedB.profileId!!)
+        )
+
+        assertEquals(newer.memberId, resolution.autoMatchedSeat?.memberId)
+    }
+
+    @Test
+    fun `reclaiming a departed seat clears leftAt and refreshes identity`() {
+        val exited = reservedA.copy(joinedAt = 50L, leftAt = 200L)
+        val newProfileId = "123e4567-e89b-42d3-a456-426614174095"
+
+        val joined = SharedInvitePolicy.joinWithName(
+            exited,
+            "新昵称",
+            joinedAt = 300L,
+            profileId = newProfileId,
+            allowReclaimDeparted = true
+        )
+
+        assertNull(joined.leftAt)
+        assertEquals("新昵称", joined.displayName)
+        assertEquals(300L, joined.joinedAt)
+        assertEquals(newProfileId, joined.profileId)
+    }
+
+    @Test
+    fun `reclaiming borrowed order when old order is taken keeps manifest valid`() {
+        val departed = reservedA.copy(joinedAt = 50L, leftAt = 200L, joinOrder = 3)
+        val activeOther = ManifestMember(
+            memberId = "123e4567-e89b-42d3-a456-426614174005",
+            displayName = "阿C",
+            joinOrder = 3,
+            joinedAt = 150L
+        )
+        val withConflict = manifest(departed, activeOther)
+
+        val resolution = SharedOwnershipPolicy.resolveJoinSeats(
+            manifest = withConflict,
+            inviteMemberId = blankInvite.memberId,
+            localKnownIds = setOf(departed.profileId!!)
+        )
+        val target = requireNotNull(resolution.autoMatchedSeat)
+        assertEquals(departed.memberId, target.memberId)
+
+        // 旧 joinOrder 已被 activeOther 占用，认领时借用空白邀请席位的 joinOrder。
+        val joined = SharedInvitePolicy.joinWithName(
+            target,
+            "老婆",
+            joinedAt = 300L,
+            profileId = departed.profileId,
+            allowReclaimDeparted = true,
+            reassignedJoinOrder = blankInvite.joinOrder
+        )
+        val updated = withConflict.copy(
+            members = withConflict.members
+                .map { if (it.memberId == joined.memberId) joined else it }
+                .filterNot { it.memberId == blankInvite.memberId }
+        )
+
+        assertEquals(blankInvite.joinOrder, joined.joinOrder)
+        assertNull(joined.leftAt)
+        assertTrue(ManifestValidator.validate(updated).isValid)
     }
 }

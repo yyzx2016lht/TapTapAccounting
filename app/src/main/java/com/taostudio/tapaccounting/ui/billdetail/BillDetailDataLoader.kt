@@ -28,7 +28,9 @@ class BillDetailDataLoader(private val context: Context) {
             readOnly = request.readOnly,
             assetDisplay = request.assetDisplay,
             toAccountName = bill.toAccountName.takeIf { it.isNotBlank() },
-            amountFormula = buildAmountFormula(bill, request)
+            amountFormula = buildAmountFormula(bill, request),
+            // 本机账单 ownerTag 为空，外部成员账单非空；先按快照判断，消除首帧按钮闪烁。
+            isOtherMemberSharedBill = bill.isShared && !bill.ownerTag.isNullOrBlank()
         )
     }
 
@@ -85,6 +87,12 @@ class BillDetailDataLoader(private val context: Context) {
             emptyList()
         }
 
+        // 共享账单：精确比对本地成员 ID，确认是否属于其他成员。
+        val isOtherMemberSharedBill = bill.isShared && !bill.memberId.isNullOrBlank() && runCatching {
+            val ledger = db.sharedLedgerDao().getByBookName(bill.bookName)
+            ledger != null && bill.memberId != ledger.localMemberId
+        }.getOrDefault(!bill.ownerTag.isNullOrBlank())
+
         BillDetailUiModel(
             bill = bill,
             readOnly = request.readOnly,
@@ -100,7 +108,8 @@ class BillDetailDataLoader(private val context: Context) {
                 BillDisplayFormatter.buildRefundFlowRemark(bill.remark, refundRecords)
             } else {
                 null
-            }
+            },
+            isOtherMemberSharedBill = isOtherMemberSharedBill
         )
     }
 

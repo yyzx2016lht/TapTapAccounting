@@ -465,7 +465,13 @@ object BillDetailSheetBinder {
         val btnEdit = view.findViewById<View>(R.id.btn_edit)
         val btnDelete = view.findViewById<View>(R.id.btn_delete)
 
-        if (model.readOnly) {
+        if (model.isOtherMemberSharedBill) {
+            // 共享账本中他人记的账单：全部修改入口隐藏，只允许查看详情。
+            btnExcludeStats.visibility = View.GONE
+            btnRefund.visibility = View.GONE
+            btnEdit.visibility = View.GONE
+            btnDelete.visibility = View.GONE
+        } else if (model.readOnly) {
             // 统计页只读：只留「编辑」，其余三个按钮隐藏。
             btnExcludeStats.visibility = View.GONE
             btnRefund.visibility = View.GONE

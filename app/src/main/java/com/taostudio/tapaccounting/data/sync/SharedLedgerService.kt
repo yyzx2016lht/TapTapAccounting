@@ -189,8 +189,25 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
             }
             previousTargetSeat = targetSeat
             previousTargetProfileId = targetSeat.profileId
+            // 认领已退出席位时，原 joinOrder 可能已被其他活跃成员占用，冲突就借用本次新邀请的序号。
+            val reclaimingDeparted = targetSeat.leftAt != null
+            val reassignedOrder = if (reclaimingDeparted) {
+                val orderTakenByActiveMember = current.members.any { other ->
+                    other.leftAt == null &&
+                        other.memberId != targetSeat.memberId &&
+                        other.memberId != invitedMember.memberId &&
+                        other.joinOrder == targetSeat.joinOrder
+                }
+                if (orderTakenByActiveMember) invitedMember.joinOrder else null
+            } else {
+                null
+            }
             val joinedMember = SharedInvitePolicy.joinWithName(
-                targetSeat, memberName, profileId = myProfileId
+                targetSeat,
+                memberName,
+                profileId = myProfileId,
+                allowReclaimDeparted = reclaimingDeparted,
+                reassignedJoinOrder = reassignedOrder
             )
             var updatedMembers = current.members.map { member ->
                 if (member.memberId == joinedMember.memberId) joinedMember else member
@@ -525,6 +542,7 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
             }) to Unit
         }
         db.sharedMemberDao().updateDisplayName(ledgerId, ledger.localMemberId, normalized)
+        SharedSyncScheduler.enqueueNow(context)
     }
 
     suspend fun updateJianguoyunPassword(ledgerId: Long, password: String) {
@@ -737,7 +755,9 @@ internal object SharedRemoteBillFetch {
         ledgerKey: ByteArray?
     ): List<Bill> {
         val remoteBills = mutableListOf<Bill>()
-        manifest.members.filter { it.leftAt == null }.forEach { member ->
+        // 已退出成员在云端的分片仍属于该共享账本历史账单；去重预检与合并必须包含全部成员，
+        // 避免退出后再加入时把自己原本已在云端的账单当成“独有账单”重复上传。
+        manifest.members.forEach { member ->
             val headPath = "$remotePath/members/${member.memberId}/head.json.enc"
             if (webDav.exists(config, headPath)) {
                 if (ledgerKey == null) {

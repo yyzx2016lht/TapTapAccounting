@@ -75,7 +75,9 @@ interface BudgetDao {
 
     @Transaction
     suspend fun saveForSlot(budget: Budget): Long {
-        val normalized = budget.copy(categoryKey = budget.categoryId ?: Budget.TOTAL_CATEGORY_KEY)
+        val normalized = budget.copy(
+            categoryKey = resolveBudgetCategoryKey(budget.categoryId, budget.categoryKey)
+        )
         val existing = getBySlot(normalized.bookId, normalized.yearMonth, normalized.categoryKey)
         if (existing == null) return insert(normalized)
         update(
@@ -111,3 +113,14 @@ interface BudgetDao {
     @Query("DELETE FROM budgets WHERE isShared = 0 AND bookId NOT IN (:excludedBookIds)")
     suspend fun deleteNonSharedExcludingBookIds(excludedBookIds: List<Long>)
 }
+
+/**
+ * 规范化预算槽位键：优先用本地分类 ID，其次保留已有 [categoryKey]。
+ *
+ * 跨设备同步来的分类预算可能 `categoryId == null` 且 `categoryKey` 为负值；
+ * 此时必须保留负 key，绝不能压回 [Budget.TOTAL_CATEGORY_KEY] 覆盖总预算。
+ */
+internal fun resolveBudgetCategoryKey(categoryId: Long?, categoryKey: Long): Long =
+    categoryId
+        ?: categoryKey.takeIf { it != Budget.TOTAL_CATEGORY_KEY }
+        ?: Budget.TOTAL_CATEGORY_KEY

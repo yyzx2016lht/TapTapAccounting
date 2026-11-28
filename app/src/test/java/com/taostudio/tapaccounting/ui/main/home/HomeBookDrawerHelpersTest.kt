@@ -237,6 +237,98 @@ class HomeBookDrawerHelpersTest {
         )
     }
 
+    // ---- memberManageCards ----
+
+    @Test
+    fun `member manage collapses one creator plus one member plus two pending seats into five cards`() {
+        val local = member(joinOrder = 1, name = "我", local = true)
+        val snapshot = SharedDetailSnapshot(
+            ledger = ledger(),
+            members = listOf(
+                local,
+                member(joinOrder = 2, name = "小林", local = false, joinedAt = 100L),
+                member(joinOrder = 3, name = "", local = false, profileId = "profile-3"),
+                member(joinOrder = 4, name = "", local = false)
+            ),
+            localMember = local,
+            syncState = null,
+            pendingCount = 0
+        )
+
+        val cards = HomeSharedLedgerHelpers.memberManageCards(snapshot)
+
+        assertEquals(5, cards.size)
+        assertEquals(
+            listOf(
+                SharedMemberCardKind.INVITE_NEW_MEMBER,
+                SharedMemberCardKind.EDIT_MY_NAME,
+                SharedMemberCardKind.REMOVE_JOINED_MEMBER,
+                SharedMemberCardKind.INVITE_PENDING_SEAT,
+                SharedMemberCardKind.PENDING_SEAT_ACTIONS
+            ),
+            cards.map { it.kind }
+        )
+        assertEquals("邀请新成员（4/${SharedLedger.ACTIVE_MEMBER_LIMIT}）", cards[0].title)
+        assertEquals("修改我的成员名称", cards[1].title)
+        assertEquals("小林（成员 2）", cards[2].title)
+        assertEquals("成员3（待认领历史席位）", cards[3].title)
+        assertEquals("成员 4（等待加入）", cards[4].title)
+        assertTrue(cards[2].highRisk)
+        assertFalse(cards[3].highRisk)
+        assertFalse(cards[4].highRisk)
+        assertEquals("member-2", cards[2].memberId)
+        assertEquals("member-3", cards[3].memberId)
+        assertEquals("member-4", cards[4].memberId)
+    }
+
+    @Test
+    fun `member manage keeps every capability even when the ledger is full`() {
+        val local = member(joinOrder = 1, name = "我", local = true)
+        val snapshot = SharedDetailSnapshot(
+            ledger = ledger(),
+            members = buildList {
+                add(local)
+                (2..SharedLedger.ACTIVE_MEMBER_LIMIT).forEach { order ->
+                    add(member(joinOrder = order, name = "成员$order", local = false, joinedAt = 100L))
+                }
+            },
+            localMember = local,
+            syncState = null,
+            pendingCount = 0
+        )
+
+        val cards = HomeSharedLedgerHelpers.memberManageCards(snapshot)
+
+        // 满员不再显示「邀请新成员」，但改名 + 4 张成员卡片仍然保留
+        assertEquals(SharedLedger.ACTIVE_MEMBER_LIMIT, cards.size)
+        assertEquals(SharedMemberCardKind.EDIT_MY_NAME, cards.first().kind)
+        assertEquals(
+            SharedLedger.ACTIVE_MEMBER_LIMIT - 1,
+            cards.count { it.kind == SharedMemberCardKind.REMOVE_JOINED_MEMBER }
+        )
+    }
+
+    @Test
+    fun `non-creator only gets the edit-name card and never manages other members`() {
+        val local = member(joinOrder = 2, name = "小林", local = true, joinedAt = 100L)
+        val snapshot = SharedDetailSnapshot(
+            ledger = ledger(),
+            members = listOf(
+                member(joinOrder = 1, name = "阿杰", local = false, joinedAt = 100L),
+                local,
+                member(joinOrder = 3, name = "", local = false)
+            ),
+            localMember = local,
+            syncState = null,
+            pendingCount = 0
+        )
+
+        val cards = HomeSharedLedgerHelpers.memberManageCards(snapshot)
+
+        assertEquals(1, cards.size)
+        assertEquals(SharedMemberCardKind.EDIT_MY_NAME, cards.single().kind)
+    }
+
     // ---- currentMonthRange ----
 
     @Test
@@ -291,13 +383,21 @@ class HomeBookDrawerHelpersTest {
         assertTrue(cursor(start).get(Calendar.YEAR) == 2026)
     }
 
-    private fun member(joinOrder: Int, name: String, local: Boolean) = SharedMember(
+    private fun member(
+        joinOrder: Int,
+        name: String,
+        local: Boolean,
+        profileId: String? = null,
+        joinedAt: Long? = null
+    ) = SharedMember(
         id = joinOrder.toLong(),
         ledgerId = 1L,
         memberId = "member-$joinOrder",
         displayName = name,
         joinOrder = joinOrder,
-        isLocal = local
+        isLocal = local,
+        profileId = profileId,
+        joinedAt = joinedAt
     )
 
     private fun ledger() = SharedLedger(

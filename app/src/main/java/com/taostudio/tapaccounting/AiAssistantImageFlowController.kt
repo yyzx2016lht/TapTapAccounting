@@ -145,7 +145,7 @@ internal class AiAssistantImageFlowController(private val host: AiAssistant) {
             if (!continued) onAbandoned?.invoke()
         }
 
-        dialog.show()
+        // createDialog() 内部已经 show() 过一次，这里不再重复调用，避免二次 show 噪音。
     }
 
     /**

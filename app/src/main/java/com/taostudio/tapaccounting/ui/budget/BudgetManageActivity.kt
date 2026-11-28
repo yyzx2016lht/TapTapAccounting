@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.EditText
@@ -861,7 +862,7 @@ ${suggestionLines.ifBlank { "无" }}
                 (0 until array.length()).mapNotNull { index ->
                     val item = array.optJSONObject(index) ?: return@mapNotNull null
                     val amount = item.optDouble("amount", 0.0)
-                    if (amount <= 0.0) return@mapNotNull null
+                    if (!amount.isFinite() || amount <= 0.0 || amount > BudgetUi.MAX_BUDGET_AMOUNT) return@mapNotNull null
                     BudgetAiDraft(
                         name = item.optString("category_name", getString(R.string.budget_monthly_total))
                             .ifBlank { getString(R.string.budget_monthly_total) },
@@ -921,6 +922,13 @@ ${suggestionLines.ifBlank { "无" }}
 
     private fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density).toInt()
+    }
+
+    /** 保存前先收起软键盘，避免平板/小屏下键盘焦点漂移改动输入框内容。 */
+    private fun hideBudgetKeyboard(anchor: View) {
+        val token = anchor.windowToken ?: return
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return
+        runCatching { imm.hideSoftInputFromWindow(token, 0) }
     }
 
     private fun showAddBudgetDialog(
@@ -989,8 +997,9 @@ ${suggestionLines.ifBlank { "无" }}
             dialogView.findViewById<View>(R.id.btn_budget_cancel).setOnClickListener { dialog.dismiss() }
             val saveButton = dialogView.findViewById<View>(R.id.btn_budget_save)
             saveButton.setOnClickListener {
-                    val amount = etAmount.text.toString().toDoubleOrNull()
-                    if (amount == null || amount <= 0) {
+                    hideBudgetKeyboard(etAmount)
+                    val amount = BudgetUi.parseAmount(etAmount.text)
+                    if (amount == null) {
                         Toast.makeText(this@BudgetManageActivity, getString(R.string.budget_amount_invalid), Toast.LENGTH_SHORT).show()
                         return@setOnClickListener
                     }
@@ -1073,8 +1082,9 @@ ${suggestionLines.ifBlank { "无" }}
             dialogView.findViewById<View>(R.id.btn_budget_cancel).setOnClickListener { dialog.dismiss() }
             val saveButton = dialogView.findViewById<View>(R.id.btn_budget_save)
             saveButton.setOnClickListener {
-                val newAmount = etAmount.text.toString().toDoubleOrNull()
-                if (newAmount == null || newAmount <= 0) {
+                hideBudgetKeyboard(etAmount)
+                val newAmount = BudgetUi.parseAmount(etAmount.text)
+                if (newAmount == null) {
                     Toast.makeText(this@BudgetManageActivity, getString(R.string.budget_amount_invalid), Toast.LENGTH_SHORT).show()
                     return@setOnClickListener
                 }

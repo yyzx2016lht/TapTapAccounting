@@ -12,6 +12,20 @@ import com.taostudio.tapaccounting.logic.BudgetService
 /** 预算相关页面共用的配色与格式，阈值与统计页预算概览一致（80% 预警、100% 超支）。 */
 internal object BudgetUi {
 
+    /** 单条预算金额上限：拦住误触键盘输入的天文数字，同时远高于日常预算。 */
+    const val MAX_BUDGET_AMOUNT = 1_000_000_000.0
+
+    /**
+     * 新增/编辑预算共用的金额校验：拒绝空白、非法数字、NaN/Infinity、0 或负值，
+     * 以及超过 [MAX_BUDGET_AMOUNT] 的误触输入。
+     */
+    fun parseAmount(text: CharSequence?): Double? {
+        val amount = text?.toString()?.trim()?.toDoubleOrNull() ?: return null
+        if (!amount.isFinite()) return null
+        if (amount <= 0.0 || amount > MAX_BUDGET_AMOUNT) return null
+        return amount
+    }
+
     fun money(amount: Double): String = "¥${AmountFormatHelper.formatAmount(amount)}"
 
     fun usageColor(context: Context, spent: Double, budget: Double): Int {

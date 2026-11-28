@@ -383,10 +383,17 @@ class CaptureBridgeProvider : ContentProvider() {
             return errorJson("missing_image", "缺少图片数据，请重新选择")
         }
         val mime = extras?.getString(CaptureContract.EXTRA_IMAGE_MIME) ?: "image/jpeg"
-        val timeout = if (pfds.size > 1) 90_000L else 45_000L
-        return withTimeoutOrNull(timeout) {
-            CaptureImportService.previewImageSplit(ctx, pfds, mime, payload)
-        } ?: errorJson("ai_timeout", "AI 识图拆分超时，请重试或改用清晰图片")
+        // Binder 线程是同步 runBlocking，超时必须小于系统 ANR 窗口：单图 35s、多图 60s。
+        // CaptureImportService 在调用 AI 前已读完图片并自行关闭 pfds；这里再兜一层，
+        // 覆盖超时/取消/异常路径，ParcelFileDescriptor.close() 幂等，重复关闭安全。
+        val timeout = if (pfds.size > 1) 60_000L else 35_000L
+        return try {
+            withTimeoutOrNull(timeout) {
+                CaptureImportService.previewImageSplit(ctx, pfds, mime, payload)
+            } ?: errorJson("ai_timeout", "AI 识图拆分超时，请重试或改用清晰图片")
+        } finally {
+            pfds.forEach { runCatching { it.close() } }
+        }
     }
 
     /** 拆分入账：N 条账单同一 paymentGroupId，一条 captureId 回执。 */

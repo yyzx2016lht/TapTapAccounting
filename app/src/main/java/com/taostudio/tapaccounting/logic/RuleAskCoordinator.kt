@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.view.ContextThemeWrapper
 import com.taostudio.tapaccounting.R
+import com.taostudio.tapaccounting.RuleKeywordPolicy
 import com.taostudio.tapaccounting.capture.bridge.RuleLearningManager
 import com.taostudio.tapaccounting.capture.data.CapturePrefs
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
@@ -40,16 +41,24 @@ object RuleAskCoordinator {
         }
         if (eligible.isEmpty()) return false
 
-        val title = if (eligible.size == 1) "记住这条规则？" else "记住这 ${eligible.size} 条规则？"
-        val message = if (eligible.size == 1) {
+        // 备注本身是并列短词时，本地直接拆成多个原子关键词展示，确认后一并学习。
+        val previews = eligible.flatMap { entry ->
+            val leaf = entry.categoryName.substringAfterLast(" - ")
+                .substringAfterLast(" > ").trim()
+            val local = RuleKeywordPolicy.directKeywordsFromNote(entry.note).orEmpty()
+            if (local.isEmpty()) {
+                listOf(entry.note.trim().take(16) to leaf)
+            } else {
+                local.map { it to leaf }
+            }
+        }
+        val title = if (previews.size == 1) "记住这条规则？" else "记住这 ${previews.size} 条规则？"
+        val message = if (previews.size == 1 && eligible.size == 1) {
             val entry = eligible.first()
             "以后「${entry.note.trim().take(30)}」自动归入「${entry.categoryName.trim()}」？"
         } else {
-            eligible.take(8).joinToString("\n") { entry ->
-                val leaf = entry.categoryName.substringAfterLast(" - ")
-                    .substringAfterLast(" > ").trim()
-                "· ${entry.note.trim().take(16)} → $leaf"
-            } + if (eligible.size > 8) "\n… 还有 ${eligible.size - 8} 条" else ""
+            previews.take(8).joinToString("\n") { (text, leaf) -> "· $text → $leaf" } +
+                if (previews.size > 8) "\n… 还有 ${previews.size - 8} 条" else ""
         }
 
         val themeCtx = ContextThemeWrapper(ctx, R.style.Theme_TapAccounting)

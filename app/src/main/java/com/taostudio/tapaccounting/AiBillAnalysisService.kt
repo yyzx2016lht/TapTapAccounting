@@ -513,19 +513,19 @@ internal object AiBillAnalysisService {
     }
 
     /**
-     * AI 规则学习：批量从备注 + 已确认分类中提取可复用的备注关键词。
+     * AI 规则学习：批量从备注 + 已确认分类中提取可复用的备注关键词（每条 1 个或多个原子词）。
      *
-     * 与输入 items 等长，无法提取或不符合规则返回空串。
-     * 本地短词直接出，长词合并为一次批量 AI 调用。
+     * 与输入 items 等长，无法提取或不符合规则返回空列表。
+     * 本地短词（含并列短词）直接拆出，复杂整句合并为一次批量 AI 调用。
      */
-    suspend fun suggestRuleKeywords(
+    suspend fun suggestRuleKeywordsMulti(
         ctx: Context,
         items: List<AIService.RuleKeywordInput>,
-    ): List<String> {
+    ): List<List<String>> {
         if (items.isEmpty()) return emptyList()
 
         // 预分配结果
-        val results = MutableList(items.size) { "" }
+        val results = MutableList<List<String>>(items.size) { emptyList() }
         val pendingAiIndices = mutableListOf<Int>()
         val pendingAiItems = mutableListOf<AIService.RuleKeywordInput>()
 
@@ -535,16 +535,15 @@ internal object AiBillAnalysisService {
             if (cleanNote.isEmpty() || cleanCategory.isEmpty()) return@forEachIndexed
             if (item.billType != Bill.TYPE_EXPENSE && item.billType != Bill.TYPE_INCOME) return@forEachIndexed
 
-            val leafCategory = cleanCategory.split(Regex("""\s*(?:-|/|>|›|→)\s*"""))
-                .lastOrNull { it.isNotBlank() }
-                ?.trim()
-                .orEmpty()
+            val leafCategory = RuleKeywordPolicy.leafCategoryName(cleanCategory)
             if (leafCategory == "其他" || leafCategory == "差额调整") return@forEachIndexed
 
-            val direct = RuleKeywordPolicy.directKeywordFromNote(cleanNote)
-            if (direct != null && !direct.equals(leafCategory, ignoreCase = true)) {
+            val direct = RuleKeywordPolicy.directKeywordsFromNote(cleanNote)
+            if (direct != null) {
                 results[index] = direct
-            } else if (direct == null) {
+                    .filterNot { it.equals(leafCategory, ignoreCase = true) }
+                    .take(5)
+            } else {
                 pendingAiIndices.add(index)
                 pendingAiItems.add(item)
             }
@@ -594,7 +593,7 @@ internal object AiBillAnalysisService {
             Logger.dPriv(
                 ctx,
                 "AIService",
-                "suggestRuleKeywords failed: errType=${e.javaClass.simpleName}",
+                "suggestRuleKeywordsMulti failed: errType=${e.javaClass.simpleName}",
                 "Batch rule keywords failure detail=${detailedHttpError(e)}"
             )
             null
@@ -605,23 +604,27 @@ internal object AiBillAnalysisService {
             runCatching {
                 if (jsonText != null) {
                     val root = JSONObject(jsonText)
-                    val resArr = root.optJSONArray("results")
-                    if (resArr != null) {
-                        for (i in 0 until resArr.length()) {
-                            val obj = resArr.optJSONObject(i) ?: continue
-                            val subIdx = obj.optInt("index", -1)
-                            val rawKw = obj.optNullableString("keyword")
-                            if (subIdx in pendingAiIndices.indices) {
-                                val origIdx = pendingAiIndices[subIdx]
-                                val item = items[origIdx]
-                                val leaf = item.categoryName.trim().split(Regex("""\s*(?:-|/|>|›|→)\s*"""))
-                                    .lastOrNull { it.isNotBlank() }?.trim().orEmpty()
-                                val kw = RuleKeywordPolicy.sanitize(rawKw)
-                                if (kw.isNotEmpty() && !kw.equals(leaf, ignoreCase = true)) {
-                                    results[origIdx] = kw
-                                }
+                    val resArr = root.optJSONArray("results") ?: return@runCatching
+                    for (i in 0 until resArr.length()) {
+                        val obj = resArr.optJSONObject(i) ?: continue
+                        val subIdx = obj.optInt("index", -1)
+                        if (subIdx !in pendingAiIndices.indices) continue
+
+                        // 新协议 keywords 数组优先；旧协议 keyword 字符串继续兼容。
+                        val rawCandidates = mutableListOf<String?>()
+                        val keywordArray = obj.optJSONArray("keywords")
+                        if (keywordArray != null) {
+                            for (k in 0 until keywordArray.length()) {
+                                rawCandidates.add(keywordArray.optString(k, ""))
                             }
+                        } else {
+                            rawCandidates.add(obj.optNullableString("keyword"))
                         }
+
+                        val origIdx = pendingAiIndices[subIdx]
+                        val leaf = RuleKeywordPolicy.leafCategoryName(items[origIdx].categoryName)
+                        results[origIdx] = RuleKeywordPolicy.sanitizeList(rawCandidates)
+                            .filterNot { it.equals(leaf, ignoreCase = true) }
                     }
                 }
             }
@@ -629,6 +632,15 @@ internal object AiBillAnalysisService {
 
         return results
     }
+
+    /**
+     * AI 规则学习：批量提取关键词，每条只取第一个，保持旧调用方签名与行为。
+     */
+    suspend fun suggestRuleKeywords(
+        ctx: Context,
+        items: List<AIService.RuleKeywordInput>,
+    ): List<String> =
+        suggestRuleKeywordsMulti(ctx, items).map { it.firstOrNull().orEmpty() }
 
     /**
      * AI 规则学习：从备注 + 已确认分类中提取一个 1-8 字的可复用备注关键词。
@@ -646,10 +658,7 @@ internal object AiBillAnalysisService {
         val cleanCategory = categoryName.trim()
         if (cleanNote.isEmpty() || cleanCategory.isEmpty()) return ""
         if (billType != Bill.TYPE_EXPENSE && billType != Bill.TYPE_INCOME) return ""
-        val leafCategory = cleanCategory.split(Regex("""\s*(?:-|/|>|›|→)\s*"""))
-            .lastOrNull { it.isNotBlank() }
-            ?.trim()
-            .orEmpty()
+        val leafCategory = RuleKeywordPolicy.leafCategoryName(cleanCategory)
         if (leafCategory == "其他" || leafCategory == "差额调整") return ""
 
         RuleKeywordPolicy.directKeywordFromNote(cleanNote)?.let { direct ->

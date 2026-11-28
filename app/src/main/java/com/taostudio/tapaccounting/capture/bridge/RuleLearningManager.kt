@@ -76,9 +76,10 @@ object RuleLearningManager {
     /**
      * 批量学习给定的条目列表：
      * 1. 过滤不合格条目（空备注、空分类、分类叶子 == "其他" 或 "差额调整"、非普通收支）。
-     * 2. 本地短词（<=8 字符无空格/标点/动词且不等于叶子分类）直接作为关键词。
-     * 3. 较长或需要 AI 提炼的条目，合并一次调用 AIService.suggestRuleKeywords。
-     * 4. 保存学习到的规则至 accounting_rules 并同步至 category_rules。
+     * 2. 本地短词（含并列短词）直接拆成原子关键词，复杂整句合并一次调用
+     *    [AIService.suggestRuleKeywordsMulti]。
+     * 3. 每条备注可能产出多个关键词（“香蕉和苹果” -> 香蕉、苹果），逐个独立写入
+     *    accounting_rules，批量内按小写去重。
      */
     suspend fun learnEntries(context: Context, entries: List<RuleLearnEntry>): List<LearnedRule> =
         withContext(Dispatchers.IO) {
@@ -109,72 +110,30 @@ object RuleLearningManager {
             }
 
             val keywords = try {
-                AIService.suggestRuleKeywords(context, aiInputs)
+                AIService.suggestRuleKeywordsMulti(context, aiInputs)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                Log.w(TAG, "suggestRuleKeywords failed in learnEntries", t)
+                Log.w(TAG, "suggestRuleKeywordsMulti failed in learnEntries", t)
                 emptyList()
             }
 
-            val app = CaptureApp.from(context)
-            val db = app.database
-            val accountingRuleDao = db.accountingRuleDao()
-
+            val db = CaptureApp.from(context).database
             val learned = mutableListOf<LearnedRule>()
             val processedKeywordsInBatch = mutableSetOf<String>()
 
             for (i in eligible.indices) {
                 val entry = eligible[i]
-                val rawKeyword = keywords.getOrNull(i)?.trim().orEmpty()
-                if (rawKeyword.isEmpty()) continue
+                keywords.getOrNull(i).orEmpty().forEach { candidate ->
+                    val rawKeyword = candidate.trim()
+                    if (rawKeyword.isEmpty()) return@forEach
 
-                val lower = rawKeyword.lowercase()
-                if (processedKeywordsInBatch.contains(lower)) {
-                    continue
-                }
-                processedKeywordsInBatch.add(lower)
+                    val lower = rawKeyword.lowercase()
+                    if (!processedKeywordsInBatch.add(lower)) return@forEach
 
-                val targetCategory = entry.categoryName
-                val existingAcc = accountingRuleDao.findAllByKeyword(rawKeyword)
-                val decision = RuleLearningPolicy.decideUnified(existingAcc, rawKeyword, targetCategory)
-
-                var wasLearned = false
-                val now = System.currentTimeMillis()
-                when (decision) {
-                    RuleLearningPolicy.UnifiedDecision.Insert -> {
-                        accountingRuleDao.upsert(
-                            RuleLearningPolicy.newAccountingRule(
-                                keyword = rawKeyword,
-                                targetCategory = targetCategory,
-                                targetType = entry.billType,
-                                learnedAt = now,
-                            )
-                        )
-                        wasLearned = true
+                    if (writeLearnedKeyword(db, rawKeyword, entry.categoryName, entry.billType)) {
+                        learned += LearnedRule(rawKeyword, entry.categoryName, entry.billType)
                     }
-                    is RuleLearningPolicy.UnifiedDecision.Update -> {
-                        accountingRuleDao.update(
-                            decision.rule.copy(
-                                targetCategory = targetCategory,
-                                targetType = entry.billType,
-                                matchMode = RuleLearningPolicy.preferredMatchMode(rawKeyword),
-                                source = AccountingRule.Source.AI,
-                                learnedAt = now,
-                                updatedAt = now,
-                                enabled = true,
-                            )
-                        )
-                        wasLearned = true
-                    }
-                    RuleLearningPolicy.UnifiedDecision.SkipSameCategory,
-                    RuleLearningPolicy.UnifiedDecision.SkipProtected -> {
-                        // 跳过
-                    }
-                }
-
-                if (wasLearned) {
-                    learned += LearnedRule(rawKeyword, targetCategory, entry.billType)
                 }
             }
             if (learned.isNotEmpty()) {
@@ -183,6 +142,49 @@ object RuleLearningManager {
 
             learned
         }
+
+    /** 单条关键词写库：USER/SEED/IMPORT 保护、同分类 AI 规则去重、跨分类更新。 */
+    private suspend fun writeLearnedKeyword(
+        db: AppDatabase,
+        keyword: String,
+        targetCategory: String,
+        billType: Int,
+    ): Boolean {
+        val accountingRuleDao = db.accountingRuleDao()
+        val existingAcc = accountingRuleDao.findAllByKeyword(keyword)
+        val now = System.currentTimeMillis()
+        return when (val decision = RuleLearningPolicy.decideUnified(existingAcc, keyword, targetCategory)) {
+            RuleLearningPolicy.UnifiedDecision.Insert -> {
+                accountingRuleDao.upsert(
+                    RuleLearningPolicy.newAccountingRule(
+                        keyword = keyword,
+                        targetCategory = targetCategory,
+                        targetType = billType,
+                        learnedAt = now,
+                    )
+                )
+                true
+            }
+
+            is RuleLearningPolicy.UnifiedDecision.Update -> {
+                accountingRuleDao.update(
+                    decision.rule.copy(
+                        targetCategory = targetCategory,
+                        targetType = billType,
+                        matchMode = RuleLearningPolicy.preferredMatchMode(keyword),
+                        source = AccountingRule.Source.AI,
+                        learnedAt = now,
+                        updatedAt = now,
+                        enabled = true,
+                    )
+                )
+                true
+            }
+
+            RuleLearningPolicy.UnifiedDecision.SkipSameCategory,
+            RuleLearningPolicy.UnifiedDecision.SkipProtected -> false
+        }
+    }
 
     /** 入账成功后调用：满足条件就入队，并立刻在后台尝试学习。 */
     suspend fun schedule(context: Context, captureId: String) {
@@ -305,11 +307,11 @@ object RuleLearningManager {
                     } catch (t: Throwable) {
                         Log.w(TAG, "process rule learning task failed: ${task.captureId}", t)
                         failTask(dao, task)
-                        null
+                        emptyList()
                     }
-                    if (result != null) {
+                    if (result.isNotEmpty()) {
                         learned += result
-                        if (notify) RuleLearningToast.show(context, result)
+                        if (notify) result.firstOrNull()?.let { RuleLearningToast.show(context, it) }
                     }
                 }
                 learned
@@ -321,28 +323,28 @@ object RuleLearningManager {
         app: CaptureApp,
         taskDao: RuleLearningTaskDao,
         task: RuleLearningTask,
-    ): LearnedRule? {
+    ): List<LearnedRule> {
         if (CapturePrefs.getRuleLearnMode(context) == CapturePrefs.RULE_LEARN_OFF) {
             taskDao.deleteAll()
-            return null
+            return emptyList()
         }
 
         if (task.attempts >= RuleLearningPolicy.MAX_FAILED_ATTEMPTS) {
             taskDao.deleteById(task.id)
-            return null
+            return emptyList()
         }
 
         // 用户可能在后台学习前改了备注/分类：以最终落库的账单为准，任务里的旧值不再使用。
         val capture = app.repository.findById(task.captureId)
         if (capture?.splitRequested == true) {
             taskDao.deleteById(task.id)
-            return null
+            return emptyList()
         }
         val bill = resolveBill(app.database, task.captureId)
         if (bill == null) {
             // 账单已删：没有可学习的最终值，任务作废。
             taskDao.deleteById(task.id)
-            return null
+            return emptyList()
         }
         val values = RuleLearningPolicy.resolveLearnValues(
             note = bill.remark,
@@ -351,13 +353,13 @@ object RuleLearningManager {
             subType = bill.subType,
         ) ?: run {
             taskDao.deleteById(task.id)
-            return null
+            return emptyList()
         }
 
         val targetCategory = values.categoryName
 
-        val keyword = try {
-            val res = AIService.suggestRuleKeywords(
+        val keywords = try {
+            AIService.suggestRuleKeywordsMulti(
                 ctx = context,
                 items = listOf(
                     AIService.RuleKeywordInput(
@@ -366,59 +368,35 @@ object RuleLearningManager {
                         billType = values.billType,
                     )
                 )
-            )
-            res.firstOrNull()?.trim().orEmpty()
+            ).firstOrNull().orEmpty()
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (t: Throwable) {
-            Log.w(TAG, "suggestRuleKeyword error for task: ${task.captureId}", t)
+            Log.w(TAG, "suggestRuleKeywordsMulti error for task: ${task.captureId}", t)
             failTask(taskDao, task)
-            return null
+            return emptyList()
         }
 
         // 空关键词是 AI 明确判断“没有可复用词”，重试也不会变好，直接结束。
-        if (keyword.isEmpty()) {
+        if (keywords.isEmpty()) {
             taskDao.deleteById(task.id)
-            return null
+            return emptyList()
         }
 
         val db = app.database
-        val accountingRuleDao = db.accountingRuleDao()
-
-        val existingAcc = accountingRuleDao.findAllByKeyword(keyword)
-        val now = System.currentTimeMillis()
-        val learned = when (val decision = RuleLearningPolicy.decideUnified(existingAcc, keyword, targetCategory)) {
-            RuleLearningPolicy.UnifiedDecision.Insert -> {
-                accountingRuleDao.upsert(
-                    RuleLearningPolicy.newAccountingRule(
-                        keyword = keyword,
-                        targetCategory = targetCategory,
-                        targetType = values.billType,
-                        learnedAt = now,
-                    )
-                )
+        val learned = keywords.mapNotNull { candidate ->
+            val keyword = candidate.trim()
+            if (keyword.isEmpty()) return@mapNotNull null
+            if (writeLearnedKeyword(db, keyword, targetCategory, values.billType)) {
                 LearnedRule(keyword, targetCategory, values.billType)
+            } else {
+                null
             }
-
-            is RuleLearningPolicy.UnifiedDecision.Update -> {
-                accountingRuleDao.update(
-                    decision.rule.copy(
-                        targetCategory = targetCategory,
-                        targetType = values.billType,
-                        matchMode = RuleLearningPolicy.preferredMatchMode(keyword),
-                        source = AccountingRule.Source.AI,
-                        learnedAt = now,
-                        updatedAt = now,
-                        enabled = true,
-                    )
-                )
-                LearnedRule(keyword, targetCategory, values.billType)
-            }
-
-            RuleLearningPolicy.UnifiedDecision.SkipSameCategory,
-            RuleLearningPolicy.UnifiedDecision.SkipProtected -> null
         }
 
+        if (learned.isNotEmpty()) {
+            com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine.invalidateCache()
+        }
         taskDao.deleteById(task.id)
         return learned
     }

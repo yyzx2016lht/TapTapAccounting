@@ -12,6 +12,9 @@ import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
+import com.taostudio.tapaccounting.capture.rules.DefaultAccountingRuleEngine
+import com.taostudio.tapaccounting.data.local.AppDatabase
+import com.taostudio.tapaccounting.data.local.entity.BillRuleProvenance
 import com.taostudio.tapaccounting.logic.AccountingFormController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +89,10 @@ class OverlayPendingCaptureController(
     internal var batchCommitButton: TextView? = null
     internal var batchSubHint: TextView? = null
     private var imeWasVisible = false
+    /** 新账模式（无 captureId）写完备注后的自动分类任务。 */
+    private var newBillClassifyJob: Job? = null
+    /** 上一次正在分类/已分类的 (billType, note)，相同输入不重复请求。 */
+    private var lastNewBillClassifyKey: Pair<Int, String>? = null
 
     /** 待记模式草稿（切到新账/批量面板时暂存）。 */
     internal var pendingDraft: AccountingFormController.DraftSnapshot? = null
@@ -135,7 +142,7 @@ class OverlayPendingCaptureController(
         }
 
         etRemark?.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) autoClassifySinglePending()
+            if (!hasFocus) autoClassifyOnRemarkDone()
         }
         installImeHideWatcher()
         listRenderer.renderContextBar()
@@ -189,6 +196,8 @@ class OverlayPendingCaptureController(
         formController.onCategoryClickIntercept = null
         noteSyncJobs.values.forEach { it.cancel() }
         classifyingCaptureIds.clear()
+        newBillClassifyJob?.cancel()
+        newBillClassifyJob = null
         scope.cancel()
     }
 
@@ -258,6 +267,9 @@ class OverlayPendingCaptureController(
         currentIndex = 0
         noteSyncJobs.values.forEach { it.cancel() }
         noteSyncJobs.clear()
+        newBillClassifyJob?.cancel()
+        newBillClassifyJob = null
+        lastNewBillClassifyKey = null
         isIncomeRefundToggle = false
         switchSplitBill?.text = "拆分记账"
         splitToggleRow?.visibility = View.GONE
@@ -340,6 +352,9 @@ class OverlayPendingCaptureController(
         mode = OverlayPendingMode.NEW_BILL
         isBatchDrawerOpen = false
         isIncomeRefundToggle = false
+        newBillClassifyJob?.cancel()
+        newBillClassifyJob = null
+        lastNewBillClassifyKey = null
         splitToggleRow?.visibility = View.GONE
         switchSplitBill?.text = "拆分记账"
         if (isSplitMode) {
@@ -485,7 +500,21 @@ class OverlayPendingCaptureController(
     /** 关闭输入法即触发一次自动分类，不用按回车。 */
     private fun onRemarkImeClosed() {
         if (isBatchDrawerOpen || isBusy) return
-        autoClassifySinglePending()
+        autoClassifyOnRemarkDone()
+    }
+
+    /**
+     * 备注输入结束后的统一分流：
+     * - 普通新账（无 captureId）走本地规则 + 轻量 AI 的独立分支；
+     * - 待记 / 气泡态显式 captureId 仍走原有链路。
+     */
+    private fun autoClassifyOnRemarkDone() {
+        if (isBatchDrawerOpen || isBusy) return
+        if (mode == OverlayPendingMode.NEW_BILL && formController.currentCaptureId().isNullOrBlank()) {
+            autoClassifyNewBillRemark()
+        } else {
+            autoClassifySinglePending()
+        }
     }
 
     private fun onSingleCategoryChanged(categoryName: String) {
@@ -619,11 +648,13 @@ class OverlayPendingCaptureController(
         if (note.isBlank()) return
         if (isPending) {
             val current = item ?: return
-            if (!current.categoryName.isNullOrBlank()) return
+            // 空分类 / “其他” / 之前由规则或 AI 自动填的分类允许按新备注重新分类；
+            // 用户手动锁定的分类不覆盖。
+            if (!canAutoFillCategory(current.categoryName, current.categorySource)) return
             if (isTransferItem(current)) return
             current.note = note
         } else {
-            if (formController.currentCategoryName().isNotBlank()) return
+            if (!canAutoFillCategory(formController.currentCategoryName(), formController.currentCategorySource)) return
             // 转账 / 还款不参与分类（spinner: 0 支出 1 收入 2 转账 3 还款）。
             if (formController.spType.selectedItemPosition >= 2) return
         }
@@ -662,6 +693,115 @@ class OverlayPendingCaptureController(
     }
 
     /**
+     * 普通新账（NEW_BILL，未绑定 captureId）写完备注后的自动分类：
+     * 1. 先在 IO 线程查本地 [DefaultAccountingRuleEngine] 规则，命中立即回填，0 AI 成本；
+     * 2. 本地未命中且配置了 AI Key 时，只把 note/billType 交给
+     *    [CaptureImportService.classifyNotes]（临时 captureId 不会被读/写 DB）。
+     *
+     * 用户手动锁定过非“其他”分类时不覆盖；相同 (billType, note) 只请求一次。
+     */
+    private fun autoClassifyNewBillRemark() {
+        if (isBatchDrawerOpen || isBusy) return
+        if (mode != OverlayPendingMode.NEW_BILL) return
+        if (!formController.currentCaptureId().isNullOrBlank()) return
+        // 转账 / 还款不参与分类（spinner: 0 支出 1 收入 2 转账 3 还款）。
+        val typePosition = formController.spType.selectedItemPosition
+        if (typePosition >= 2) return
+        val note = etRemark?.text?.toString()?.trim().orEmpty()
+        if (note.isEmpty()) return
+        if (!canAutoFillCategory(formController.currentCategoryName(), formController.currentCategorySource)) return
+
+        val billType = if (typePosition == 1) LocalBillType.TYPE_INCOME else LocalBillType.TYPE_EXPENSE
+        val key = billType to note
+        if (key == lastNewBillClassifyKey) return
+
+        // 新请求开始前取消旧请求，避免旧备注的 AI 结果回填到新备注。
+        newBillClassifyJob?.cancel()
+        lastNewBillClassifyKey = key
+        newBillClassifyJob = scope.launch {
+            try {
+                val rules = withContext(Dispatchers.IO) {
+                    AppDatabase.getDatabase(ctx).accountingRuleDao().listEnabled()
+                }
+                val typedRules = rules.filter { rule ->
+                    rule.enabled &&
+                        !rule.targetCategory.isNullOrBlank() &&
+                        (rule.targetType == null || rule.targetType == billType)
+                }
+                val localMatch = DefaultAccountingRuleEngine.matchAiBillWithRules(typedRules, note, note)
+                    ?: DefaultAccountingRuleEngine.matchNoteWithRules(typedRules, note)
+                val localCategory = localMatch?.categoryName?.takeIf { it.isNotBlank() }
+                if (localCategory != null) {
+                    if (isNewBillRequestStillValid(note, typePosition, billType)) {
+                        formController.applyCategoryName(
+                            localCategory,
+                            BillRuleProvenance.Source.RULE,
+                            localMatch.ruleId,
+                        )
+                    }
+                    return@launch
+                }
+
+                if (Prefs.getAiKey(ctx).isBlank()) return@launch
+                val input = JSONArray().put(
+                    JSONObject().apply {
+                        put("captureId", "new_bill_${UUID.randomUUID()}")
+                        putOpt("note", note)
+                        putOpt("billType", billType)
+                    },
+                )
+                val res = withContext(Dispatchers.IO) {
+                    CaptureImportService.classifyNotes(ctx, input)
+                }
+                if (!res.optBoolean("ok", false)) {
+                    if (lastNewBillClassifyKey == key) lastNewBillClassifyKey = null
+                    return@launch
+                }
+                val category = res.optJSONArray("drafts")
+                    ?.optJSONObject(0)
+                    ?.optString("categoryName", "")
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?: return@launch
+                if (isNewBillRequestStillValid(note, typePosition, billType)) {
+                    formController.applyCategoryName(category, BillRuleProvenance.Source.AI, null)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // 失败允许下次收起键盘或重新聚焦后重试，不永久锁死同一备注。
+                if (lastNewBillClassifyKey == key) lastNewBillClassifyKey = null
+            }
+        }
+    }
+
+    /** AI/规则返回前再核一次：模式、captureId、备注、类型、用户手选状态都没变。 */
+    private fun isNewBillRequestStillValid(note: String, typePosition: Int, billType: Int): Boolean {
+        if (mode != OverlayPendingMode.NEW_BILL) return false
+        if (!formController.currentCaptureId().isNullOrBlank()) return false
+        if (formController.spType.selectedItemPosition != typePosition) return false
+        val currentBillType = if (typePosition == 1) LocalBillType.TYPE_INCOME else LocalBillType.TYPE_EXPENSE
+        if (currentBillType != billType) return false
+        if (etRemark?.text?.toString()?.trim().orEmpty() != note) return false
+        return canAutoFillCategory(formController.currentCategoryName(), formController.currentCategorySource)
+    }
+
+    /**
+     * 当前分类能否被自动结果覆盖：空、叶子名为“其他/其它”，或之前就是规则/AI 自动填的。
+     * 用户手动选过且不是“其他”的分类必须保留。
+     */
+    private fun canAutoFillCategory(categoryName: String?, source: String?): Boolean {
+        val clean = categoryName?.trim().orEmpty()
+        if (clean.isEmpty()) return true
+        val leaf = clean.split(Regex("""\s*(?:-|/|>|›|→)\s*"""))
+            .lastOrNull { it.isNotBlank() }
+            ?.trim()
+            .orEmpty()
+        if (leaf == "其他" || leaf == "其它") return true
+        return source == BillRuleProvenance.Source.RULE || source == BillRuleProvenance.Source.AI
+    }
+
+    /**
      * 显式 captureId（气泡态转悬浮窗修改）走轻量 AI 分类：
      * 只把 captureId/note/billType 交给 [CaptureImportService.classifyNotes]。
      */
@@ -689,7 +829,7 @@ class OverlayPendingCaptureController(
             ?: return false
         if (formController.currentCaptureId() != cid ||
             etRemark?.text?.toString()?.trim().orEmpty() != note ||
-            formController.currentCategoryName().isNotBlank()
+            !canAutoFillCategory(formController.currentCategoryName(), formController.currentCategorySource)
         ) {
             return false
         }
@@ -731,7 +871,8 @@ class OverlayPendingCaptureController(
         if (isBatchDrawerOpen) return
         if (formController.currentCaptureId() != cid) return
         if (etRemark?.text?.toString()?.trim().orEmpty() != note) return
-        if (formController.currentCategoryName().isNotBlank()) return
+        // 允许覆盖空分类/“其他”/之前自动填的分类，但不覆盖用户手动锁定的分类。
+        if (!canAutoFillCategory(formController.currentCategoryName(), formController.currentCategorySource)) return
         formController.applyCategoryName(category, categorySource, categoryRuleId)
     }
 

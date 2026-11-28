@@ -228,6 +228,12 @@ object AIService {
         items: List<RuleKeywordInput>,
     ): List<String> = AiBillAnalysisService.suggestRuleKeywords(ctx, items)
 
+    /** 每条备注返回 1..N 个独立原子关键词（并列商品会拆开）。 */
+    suspend fun suggestRuleKeywordsMulti(
+        ctx: Context,
+        items: List<RuleKeywordInput>,
+    ): List<List<String>> = AiBillAnalysisService.suggestRuleKeywordsMulti(ctx, items)
+
     suspend fun suggestRuleKeyword(
         ctx: Context,
         note: String,

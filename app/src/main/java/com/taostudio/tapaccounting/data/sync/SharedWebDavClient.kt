@@ -19,16 +19,9 @@ internal class WebDavHttpException(
     message: String
 ) : IOException(message)
 
-class SharedWebDavClient {
+class SharedWebDavClient(private val client: OkHttpClient = defaultClient) {
     private val json = "application/json; charset=utf-8".toMediaType()
     private val octet = "application/octet-stream".toMediaType()
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        // P1-14: 禁止重定向，避免凭据被带到其他主机（对齐备份侧 WebDavClient）
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
 
     data class Config(val baseUrl: String, val username: String, val password: String)
     data class TextResource(val content: String, val etag: String?)
@@ -177,5 +170,14 @@ class SharedWebDavClient {
     companion object {
         /** 同一进程内只确认一次稳定目录；失败的 MKCOL 不会写入缓存。 */
         private val ensuredDirectories = Collections.synchronizedSet(mutableSetOf<String>())
+
+        /** 生产默认客户端；单元测试可注入带自定义 Interceptor 的 OkHttpClient。 */
+        private val defaultClient: OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            // P1-14: 禁止重定向，避免凭据被带到其他主机（对齐备份侧 WebDavClient）
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
     }
 }

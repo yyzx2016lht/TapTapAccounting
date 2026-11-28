@@ -2,7 +2,9 @@ package com.taostudio.tapaccounting
 
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.os.Build
 import android.util.Log
+import com.taostudio.tapaccounting.data.local.AppDatabase
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -85,7 +87,16 @@ object Logger {
     fun crash(ctx: Context, thread: Thread, throwable: Throwable) {
         val sw = StringWriter()
         throwable.printStackTrace(PrintWriter(sw))
-        val entry = "[CRASH] Thread=${thread.name}\n$sw"
+        val entry = formatCrashEntry(
+            threadName = thread.name,
+            stackTrace = sw.toString(),
+            appVersionName = BuildConfig.VERSION_NAME,
+            appVersionCode = BuildConfig.VERSION_CODE,
+            dbVersion = AppDatabase.CODE_VERSION,
+            androidRelease = Build.VERSION.RELEASE,
+            sdkInt = Build.VERSION.SDK_INT,
+            deviceModel = listOfNotNull(Build.MANUFACTURER, Build.MODEL).joinToString(" ").trim(),
+        )
         Log.e("Crash", entry)
         writeLog(ctx, getCrashFile(ctx), entry)
     }
@@ -207,9 +218,39 @@ object Logger {
         return File(dir, CRASH_FILE_NAME)
     }
 
+    /** 是否存在非空的崩溃日志（供「查看日志」入口在未开启运行日志时也能露出）。 */
+    fun hasCrashLogs(ctx: Context): Boolean = getCrashFile(ctx).let { it.isFile && it.length() > 0L }
+
     fun clearLogs(ctx: Context) {
         getLogFile(ctx).delete()
         getLogFile(ctx).let { File(it.parent, it.name + ".bak").delete() }
         getCrashFile(ctx).delete()
     }
+}
+
+/**
+ * 崩溃条目的纯 Kotlin 格式化（不依赖 Android API，便于单测）。
+ *
+ * 第一行是元数据头，只包含版本/设备/线程等诊断信息，不写任何用户财务数据或凭据：
+ *   [CRASH] App=2.0.0(20000) DB=46 Android=14(API 34) Device=Xiaomi 23049RAD8C Thread=main
+ * 其余行为堆栈。
+ */
+internal fun formatCrashEntry(
+    threadName: String,
+    stackTrace: String,
+    appVersionName: String,
+    appVersionCode: Int,
+    dbVersion: Int,
+    androidRelease: String,
+    sdkInt: Int,
+    deviceModel: String,
+): String {
+    val version = appVersionName.trim().ifBlank { "unknown" }
+    val android = androidRelease.trim().ifBlank { "unknown" }
+    val device = deviceModel.trim().ifBlank { "unknown" }
+    val thread = threadName.trim().ifBlank { "unknown" }
+    val header = "[CRASH] App=$version($appVersionCode) DB=$dbVersion " +
+        "Android=$android(API $sdkInt) Device=$device Thread=$thread"
+    val stack = stackTrace.trimEnd()
+    return if (stack.isEmpty()) header else "$header\n$stack"
 }

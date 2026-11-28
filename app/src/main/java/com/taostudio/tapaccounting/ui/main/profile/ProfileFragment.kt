@@ -99,6 +99,7 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         rootRef?.let { updateShowBookEntrySettingVisibility(it) }
         rootRef?.let { refreshUserAvatarCard(it) }
         rootRef?.let { refreshHomeTrendCardSwitch(it) }
+        rootRef?.let { updateShareLogsVisibility(it) }
         refreshTrashEntryCount()
         refreshCaptureCenterEntryCount()
     }
@@ -352,12 +353,13 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         // --- 高级留存设置 ---
 
         val btnShareLogs = view.findViewById<View>(R.id.btn_share_logs)
-        // 崩溃日志始终可查看；运行日志开关只控制 I/W/E 是否落盘
-        btnShareLogs.visibility = View.VISIBLE
+        // 运行日志关闭时，只要存在崩溃日志也要露出入口，方便用户导出闪退记录
+        updateShareLogsVisibility(view)
         view.findViewById<CompoundButton>(R.id.switch_logging).apply {
             isChecked = Prefs.isLoggingEnabled(requireContext())
             setOnCheckedChangeListener { _, isChecked ->
                 Prefs.setLoggingEnabled(requireContext(), isChecked)
+                updateShareLogsVisibility(view)
                 handleEasterEgg()
             }
         }
@@ -433,6 +435,18 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         } finally {
             suppressHomeTrendCardSwitchCallback = false
         }
+    }
+
+    /**
+     * 「查看日志」入口可见性：开启运行日志，或已产生崩溃日志时显示。
+     * 普通用户未开开发者日志但 App 闪退过，也能直接进入查看/导出 crash_logs.txt。
+     */
+    private fun updateShareLogsVisibility(root: View) {
+        if (!isAdded) return
+        val ctx = requireContext()
+        val visible = Prefs.isLoggingEnabled(ctx) || Logger.hasCrashLogs(ctx)
+        root.findViewById<View>(R.id.btn_share_logs)?.visibility =
+            if (visible) View.VISIBLE else View.GONE
     }
 
     private fun updateShowBookEntrySettingVisibility(root: View) {

@@ -781,9 +781,7 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         /** 勾选框占位：宽度随多选 0 ↔ 38dp 动画，带动日期文字平移；勾选框本身是覆盖层，不影响行高。 */
         private val spHeaderCheck: View = itemView.findViewById(R.id.sp_header_check)
         private val tvDate: TextView = itemView.findViewById(R.id.tv_header_date)
-        private val tvSummary: TextView? = itemView.findViewById(
-            itemView.context.resources.getIdentifier("tv_header_summary", "id", itemView.context.packageName)
-        )
+        private val tvSummary: TextView? = itemView.findViewById(R.id.tv_header_summary)
 
         init {
             itemView.setOnClickListener {
@@ -847,9 +845,7 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         private val tvDetail: TextView = itemView.findViewById(R.id.tv_bill_detail)
         private val checkBox: CheckBox = itemView.findViewById(R.id.cb_bill_select)
         val ivIcon: ImageView = itemView.findViewById(R.id.iv_bill_category_icon)
-        private val iconContainer: View? = itemView.findViewById(
-            itemView.context.resources.getIdentifier("layout_icon_container", "id", itemView.context.packageName)
-        )
+        private val iconContainer: View? = itemView.findViewById(R.id.layout_icon_container)
 
         // 当前 ViewHolder 的图标加载任务，复用/回收时可取消。
         var iconJob: Job? = null

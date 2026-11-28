@@ -77,6 +77,46 @@ class MemberBudgetAllocationTest {
     }
 
     @Test
+    fun `blank members split the remainder into exact cents`() {
+        val completed = MemberBudgetAllocation.complete(
+            totalBudget = 100.0,
+            memberAmounts = linkedMapOf(
+                "member-a" to 0.0,
+                "member-b" to 0.0,
+                "member-c" to null,
+                "member-d" to null,
+                "member-e" to null
+            )
+        )!!
+
+        assertEquals(0.0, completed.getValue("member-a"), 0.0)
+        assertEquals(0.0, completed.getValue("member-b"), 0.0)
+        assertEquals(33.33, completed.getValue("member-c"), 0.0)
+        assertEquals(33.33, completed.getValue("member-d"), 0.0)
+        assertEquals(33.34, completed.getValue("member-e"), 0.0)
+        assertEquals(100.0, completed.values.sum(), 1e-9)
+    }
+
+    @Test
+    fun `ten yuan divided by three blank members keeps the last cent`() {
+        val completed = MemberBudgetAllocation.complete(
+            totalBudget = 10.0,
+            memberAmounts = linkedMapOf(
+                "member-a" to 0.0,
+                "member-b" to 0.0,
+                "member-c" to null,
+                "member-d" to null,
+                "member-e" to null
+            )
+        )!!
+
+        assertEquals(3.33, completed.getValue("member-c"), 0.0)
+        assertEquals(3.33, completed.getValue("member-d"), 0.0)
+        assertEquals(3.34, completed.getValue("member-e"), 0.0)
+        assertEquals(10.0, completed.values.sum(), 1e-9)
+    }
+
+    @Test
     fun `all blank member allocations retain the shared total budget behavior`() {
         assertNull(
             MemberBudgetAllocation.complete(

@@ -27,6 +27,10 @@ object BackupPinCrypto {
     const val LEGACY_MIN_PIN_DIGITS = 4
     const val DEFAULT_ITERATIONS = 200_000
     private const val LEGACY_ITERATIONS = 60_000
+    private const val MIN_ALLOWED_ITERATIONS = LEGACY_ITERATIONS
+    private const val MAX_ALLOWED_ITERATIONS = 300_000
+    private const val MAX_CIPHERTEXT_BYTES = 64 * 1024
+    private const val GCM_TAG_BYTES = 16
     private const val KEY_BITS = 256
     private const val SALT_SIZE = 16
     private const val IV_SIZE = 12
@@ -107,9 +111,18 @@ object BackupPinCrypto {
         }
 
         val iter = payload.optInt("iter", LEGACY_ITERATIONS)
-        val salt = Base64.getDecoder().decode(payload.getString("salt"))
-        val iv = Base64.getDecoder().decode(payload.getString("iv"))
-        val ct = Base64.getDecoder().decode(payload.getString("ct"))
+        val salt = decodeBase64Field(payload, "salt", labelForError)
+        val iv = decodeBase64Field(payload, "iv", labelForError)
+        val ct = decodeBase64Field(payload, "ct", labelForError)
+
+        // 载荷参数边界校验：拒绝损坏/恶意备份，避免超大 iter 卡死 PBKDF2。
+        if (iter !in MIN_ALLOWED_ITERATIONS..MAX_ALLOWED_ITERATIONS ||
+            salt.size != SALT_SIZE ||
+            iv.size != IV_SIZE ||
+            ct.size !in (GCM_TAG_BYTES + 1)..MAX_CIPHERTEXT_BYTES
+        ) {
+            throw IllegalArgumentException(invalidPayloadMessage(labelForError))
+        }
 
         try {
             val key = deriveKey(pin, salt, iter)
@@ -127,10 +140,25 @@ object BackupPinCrypto {
 
     private fun deriveKey(pin: String, salt: ByteArray, iterations: Int): SecretKeySpec {
         val spec = PBEKeySpec(pin.toCharArray(), salt, iterations, KEY_BITS)
-        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        val encoded = factory.generateSecret(spec).encoded
-        return SecretKeySpec(encoded, "AES")
+        try {
+            val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            val encoded = factory.generateSecret(spec).encoded
+            return SecretKeySpec(encoded, "AES")
+        } finally {
+            spec.clearPassword()
+        }
     }
+
+    private fun decodeBase64Field(payload: JSONObject, field: String, labelForError: String): ByteArray {
+        return try {
+            Base64.getDecoder().decode(payload.getString(field))
+        } catch (_: Exception) {
+            throw IllegalArgumentException(invalidPayloadMessage(labelForError))
+        }
+    }
+
+    private fun invalidPayloadMessage(labelForError: String): String =
+        "备份中的加密 $labelForError 参数无效或已损坏"
 
     private fun requireValidPin(pin: String) {
         require(pinRegex.matches(pin)) {

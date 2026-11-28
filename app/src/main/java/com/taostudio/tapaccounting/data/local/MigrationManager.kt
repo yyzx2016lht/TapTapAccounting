@@ -27,6 +27,53 @@ object MigrationManager {
     // 升版本让存量数据再回填一次。回填是幂等的（只处理 categoryId IS NULL）。
     private const val PREF_KEY_CATEGORY_ID_BACKFILLED = "category_id_backfilled_v2"
     private const val PREF_KEY_CATEGORY_ALIAS_MERGED = "category_alias_merged_v1"
+    private const val NORMALIZE_BATCH_SIZE = 500
+
+    private data class LegacyAssetPrepared(
+        val name: String,
+        val type: String,
+        val currency: String,
+        val icon: String
+    )
+
+    private data class LegacyBillPrepared(
+        val type: Int,
+        val subType: Int,
+        val amount: Double,
+        val legacyCategoryName: String,
+        val normalizedCategoryName: String,
+        val assetName: String,
+        val timeMillis: Long,
+        val remark: String
+    )
+
+    private fun prepareLegacyBills(
+        oldBills: List<com.taostudio.tapaccounting.Bill>
+    ): List<LegacyBillPrepared> {
+        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        val sdfShort = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+        return oldBills.map { oldBill ->
+            var timeMillis = System.currentTimeMillis()
+            try {
+                val date = sdf.parse(oldBill.time) ?: sdfShort.parse(oldBill.time)
+                if (date != null) timeMillis = date.time
+            } catch (_: Exception) {
+                Log.e("Migration", "failed to parse time: ${oldBill.time}")
+            }
+
+            val (type, subType) = normalizeLegacyBillTypeAndSubtype(oldBill.type)
+            LegacyBillPrepared(
+                type = type,
+                subType = subType,
+                amount = oldBill.amount,
+                legacyCategoryName = oldBill.categoryName,
+                normalizedCategoryName = CategoryNameNormalizer.normalizeForStorage(oldBill.categoryName),
+                assetName = oldBill.assetName,
+                timeMillis = timeMillis,
+                remark = oldBill.remarks
+            )
+        }
+    }
 
     internal fun normalizeLegacyBillTypeAndSubtype(legacyType: Int): Pair<Int, Int> {
         return when (legacyType) {
@@ -46,21 +93,32 @@ object MigrationManager {
                 try {
                     Log.d("Migration", "start migrating legacy data to Room")
 
-                    database.withTransaction {
-                        val assetMap = mutableMapOf<String, Long>()
-                        val categoryMap = mutableMapOf<String, Long>()
-
-                        val oldAssets = Prefs.getAssets(context)
-                        for (oldAsset in oldAssets) {
-                            val assetType = when (oldAsset.type) {
+                    // 先在事务外读完 Prefs 并完成日期解析/字段规范化，避免慢 IO 长时间占用 SQLite 写锁。
+                    val oldAssets = Prefs.getAssets(context).map { oldAsset ->
+                        LegacyAssetPrepared(
+                            name = oldAsset.name,
+                            type = when (oldAsset.type) {
                                 "资金" -> "资金"
                                 "信用" -> "信用"
                                 "投资" -> "投资"
                                 else -> oldAsset.type.ifEmpty { "其他" }
-                            }
+                            },
+                            currency = oldAsset.currency,
+                            icon = oldAsset.icon
+                        )
+                    }
+                    val oldExpenseCats = Prefs.getCategories(context, Prefs.TYPE_EXPENSE)
+                    val oldIncomeCats = Prefs.getCategories(context, Prefs.TYPE_INCOME)
+                    val preparedBills = prepareLegacyBills(Prefs.getBills(context))
+
+                    database.withTransaction {
+                        val assetMap = mutableMapOf<String, Long>()
+                        val categoryMap = mutableMapOf<String, Long>()
+
+                        for (oldAsset in oldAssets) {
                             val newAsset = Asset(
                                 name = oldAsset.name,
-                                type = assetType,
+                                type = oldAsset.type,
                                 currency = oldAsset.currency,
                                 icon = oldAsset.icon,
                                 balance = 0.0,
@@ -71,45 +129,26 @@ object MigrationManager {
                             assetMap[oldAsset.name] = id
                         }
 
-                        val oldExpenseCats = Prefs.getCategories(context, Prefs.TYPE_EXPENSE)
                         migrateCategories(database, oldExpenseCats, 0, null, categoryMap)
-
-                        val oldIncomeCats = Prefs.getCategories(context, Prefs.TYPE_INCOME)
                         migrateCategories(database, oldIncomeCats, 1, null, categoryMap)
 
-                        val oldBills = Prefs.getBills(context)
-                        val newBills = mutableListOf<Bill>()
-                        val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
-                        val sdfShort = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
-
-                        for (oldBill in oldBills) {
-                            var timeMillis = System.currentTimeMillis()
-                            try {
-                                val date = sdf.parse(oldBill.time) ?: sdfShort.parse(oldBill.time)
-                                if (date != null) timeMillis = date.time
-                            } catch (_: Exception) {
-                                Log.e("Migration", "failed to parse time: ${oldBill.time}")
-                            }
-
-                            val (type, subType) = normalizeLegacyBillTypeAndSubtype(oldBill.type)
-                            val normalizedCategoryName = CategoryNameNormalizer.normalizeForStorage(oldBill.categoryName)
-                            val bill = Bill(
-                                type = type,
-                                subType = subType,
-                                amount = oldBill.amount,
-                                originalAmount = oldBill.amount,
+                        val newBills = preparedBills.map { prepared ->
+                            Bill(
+                                type = prepared.type,
+                                subType = prepared.subType,
+                                amount = prepared.amount,
+                                originalAmount = prepared.amount,
                                 currency = "CNY",
                                 exchangeRate = 1.0,
-                                categoryId = categoryMap[oldBill.categoryName],
-                                accountId = assetMap[oldBill.assetName],
+                                categoryId = categoryMap[prepared.legacyCategoryName],
+                                accountId = assetMap[prepared.assetName],
                                 toAccountId = null,
-                                categoryName = normalizedCategoryName,
-                                accountName = oldBill.assetName,
-                                time = timeMillis,
-                                remark = oldBill.remarks,
+                                categoryName = prepared.normalizedCategoryName,
+                                accountName = prepared.assetName,
+                                time = prepared.timeMillis,
+                                remark = prepared.remark,
                                 isSynced = true
                             )
-                            newBills.add(bill)
                         }
 
                         if (newBills.isNotEmpty()) {
@@ -332,19 +371,24 @@ object MigrationManager {
 
         withContext(Dispatchers.IO) {
             try {
-                var updatedCount = 0
+                // 事务外先读全表并筛出真正需要改名的子集，事务内只做批量写入。
+                val changedBills = database.billDao().getAllBillsList().mapNotNull { bill ->
+                    val normalized = CategoryNameNormalizer.normalizeForStorage(bill.categoryName)
+                    if (normalized != bill.categoryName) bill.copy(categoryName = normalized) else null
+                }
+                if (changedBills.isEmpty()) {
+                    sharedPrefs.edit().putBoolean(PREF_KEY_CATEGORY_NAME_NORMALIZED, true).apply()
+                    Log.d("Migration", "category name normalization done, updated=0")
+                    return@withContext
+                }
+
                 database.withTransaction {
-                    val allBills = database.billDao().getAllBillsList()
-                    allBills.forEach { bill ->
-                        val normalized = CategoryNameNormalizer.normalizeForStorage(bill.categoryName)
-                        if (normalized != bill.categoryName) {
-                            database.billDao().updateBill(bill.copy(categoryName = normalized))
-                            updatedCount += 1
-                        }
+                    changedBills.chunked(NORMALIZE_BATCH_SIZE).forEach { batch ->
+                        database.billDao().updateBills(batch)
                     }
                 }
                 sharedPrefs.edit().putBoolean(PREF_KEY_CATEGORY_NAME_NORMALIZED, true).apply()
-                Log.d("Migration", "category name normalization done, updated=$updatedCount")
+                Log.d("Migration", "category name normalization done, updated=${changedBills.size}")
             } catch (e: Exception) {
                 Log.e("Migration", "category name normalization failed", e)
             }

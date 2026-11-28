@@ -3,6 +3,7 @@ package com.taostudio.tapaccounting.logic
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlin.math.abs
+import kotlin.math.round
 
 /** 共享账本的可选个人预算拆分；总预算仍以 Budget.amount 为准。 */
 object MemberBudgetAllocation {
@@ -50,14 +51,18 @@ object MemberBudgetAllocation {
         }
 
         val safeRemainder = remainder.coerceAtLeast(0.0)
-        val equalShare = safeRemainder / blankMemberIds.size
+        // 按「分」均分：先取整，余数全部给最后一名留空成员，保证两位数展示时精确加总。
+        val totalCents = round(safeRemainder * 100.0).toLong()
+        val baseCents = totalCents / blankMemberIds.size
+        val extraCents = totalCents - baseCents * blankMemberIds.size
+        val lastBlankMemberId = blankMemberIds.last()
         val result = linkedMapOf<String, Double>()
-        var assignedBlankTotal = 0.0
         memberAmounts.forEach { (memberId, amount) ->
-            result[memberId] = amount ?: if (memberId == blankMemberIds.last()) {
-                safeRemainder - assignedBlankTotal
+            if (amount != null) {
+                result[memberId] = amount
             } else {
-                equalShare.also { assignedBlankTotal += it }
+                val cents = if (memberId == lastBlankMemberId) baseCents + extraCents else baseCents
+                result[memberId] = cents / 100.0
             }
         }
         require(result.values.all { it.isFinite() && it >= 0.0 })

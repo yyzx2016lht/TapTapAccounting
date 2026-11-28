@@ -1,4 +1,4 @@
-# 递增 version.properties 中的语义化版本号，并打印 versionName / versionCode。
+﻿# 递增 version.properties 中的语义化版本号，并打印 versionName / versionCode。
 # 用法：
 #   .\tools\bump-version.ps1            # patch +1（默认）
 #   .\tools\bump-version.ps1 minor      # minor +1，patch 归 0

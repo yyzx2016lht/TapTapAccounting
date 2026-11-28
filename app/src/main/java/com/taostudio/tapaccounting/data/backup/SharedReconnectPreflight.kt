@@ -17,7 +17,7 @@ object SharedReconnectPreflight {
     ): SharedRestoreData {
         val secretByLedger = secrets.associateBy(SharedRecoverySecret::ledgerUuid)
         require(secretByLedger.keys == data.ledgers.mapTo(hashSetOf(), SharedLedgerBackup::uuid)) {
-            "重新连接需要每个共享账本的坚果云应用密码"
+            "重新连接需要每个共享账本的 WebDAV 应用密码"
         }
         val webDav = SharedWebDavClient()
         val service = SharedLedgerService(context, database)
@@ -40,16 +40,19 @@ object SharedReconnectPreflight {
             require(ManifestValidator.validate(manifest).isValid && manifest.sharedBookId == ledger.uuid) {
                 "共享账本 ${ledger.name} 的云端身份不匹配"
             }
-            require(manifest.members.any { it.memberId == ledger.localMemberId }) {
+            val activeMembers = manifest.members.filter { it.leftAt == null }
+            require(activeMembers.any { it.memberId == ledger.localMemberId }) {
                 "你已不在共享账本 ${ledger.name} 的远端成员列表中"
             }
-            manifest.members.map { member ->
+            activeMembers.map { member ->
                 SharedMemberBackup(
                     ledgerUuid = ledger.uuid,
                     memberId = member.memberId,
                     displayName = member.displayName,
                     joinOrder = member.joinOrder,
-                    isLocal = member.memberId == ledger.localMemberId
+                    isLocal = member.memberId == ledger.localMemberId,
+                    profileId = member.profileId,
+                    joinedAt = member.joinedAt
                 )
             }
         }

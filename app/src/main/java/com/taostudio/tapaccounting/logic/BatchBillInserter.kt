@@ -5,6 +5,7 @@ import com.taostudio.tapaccounting.AiAssistant
 import com.taostudio.tapaccounting.BookAccountManager
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.Utils
+import androidx.room.withTransaction
 import com.taostudio.tapaccounting.resolveAccountingBookForSave
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Bill
@@ -43,7 +44,8 @@ object BatchBillInserter {
         val db = AppDatabase.getDatabase(ctx)
         val availableBooks = BookAccountManager.getBookAccounts(ctx)
         val batchBookName = json.optString("book_name", "")
-        val savedBills = mutableListOf<Bill>()
+        // 先整批解析并做汇率预检，确认没有缺汇率的条目后再统一写库。
+        val preparedBills = mutableListOf<Bill>()
 
         for (i in 0 until billsArray.length()) {
             val obj = billsArray.getJSONObject(i)
@@ -93,13 +95,17 @@ object BatchBillInserter {
 
             val a2 = if (toAssetId != null) db.assetDao().getAssetById(toAssetId) else null
             val exchangeRate = when {
-                typeIndex == Bill.TYPE_TRANSFER && a2 != null && amt > 0.0 ->
-                    BillAssetImpactService.estimateExchangeRateToTarget(amt, currency, a2.currency)
-                currency == "CNY" -> 1.0
-                else -> {
-                    val rateToCurrency = CurrencyManager.getRate(currency) ?: 1.0
-                    if (rateToCurrency != 0.0) 1.0 / rateToCurrency else 1.0
+                typeIndex == Bill.TYPE_TRANSFER && a2 != null && amt > 0.0 -> {
+                    try {
+                        BillAssetImpactService.estimateExchangeRateToTarget(amt, currency, a2.currency)
+                    } catch (e: MissingCurrencyRateException) {
+                        throw IllegalStateException(
+                            "缺少 ${e.missingCurrencies.joinToString("、")} 汇率，请先在汇率设置中更新后再入账",
+                            e
+                        )
+                    }
                 }
+                else -> resolveExchangeRateOrThrow(currency, CurrencyManager.getRate(currency))
             }
 
             val categoryId = if (typeIndex == 2 || cat.isBlank()) {
@@ -114,7 +120,7 @@ object BatchBillInserter {
                 )?.id
             }
 
-            val bill = Bill(
+            preparedBills += Bill(
                 amount = amt,
                 type = typeIndex,
                 currency = currency,
@@ -130,9 +136,23 @@ object BatchBillInserter {
                 remark = remark,
                 bookName = resolvedBook
             )
-            savedBills += BillMutationService.insertBillAndApplyImpact(db, bill)
         }
-        return savedBills
+        // 整批账单与资产影响放进同一事务：中途失败整批回滚，绝不留半批。
+        return db.withTransaction {
+            preparedBills.map { bill -> BillMutationService.insertBillAndApplyImpact(db, bill) }
+        }
+    }
+
+    /**
+     * 批量入账的汇率解析：缺汇率时必须报错，绝不能静默按 1:1 把外币当人民币记账。
+     * 抽成纯函数便于单测。
+     */
+    internal fun resolveExchangeRateOrThrow(currency: String, rateToCurrency: Double?): Double {
+        if (currency.equals("CNY", ignoreCase = true)) return 1.0
+        if (rateToCurrency == null || !rateToCurrency.isFinite() || rateToCurrency <= 0.0) {
+            throw IllegalStateException("缺少 $currency 汇率，请先在汇率设置中更新后再入账")
+        }
+        return 1.0 / rateToCurrency
     }
 
     /**

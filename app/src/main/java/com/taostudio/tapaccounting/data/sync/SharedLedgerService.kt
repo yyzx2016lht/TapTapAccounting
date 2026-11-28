@@ -169,7 +169,8 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
         check(db.sharedLedgerDao().getByUuid(invite.ledgerId) == null) { "已经加入该共享账本" }
         val config = SharedWebDavClient.Config(invite.webdavUrl, invite.webdavUser, password)
         check(!webDav.exists(config, "${invite.remotePath}/closed.json")) { "该共享账本已解散" }
-        var previousMembers: List<ManifestMember>? = null
+        var previousTargetSeat: ManifestMember? = null
+        var releasedInvitedSeat: ManifestMember? = null
         var previousTargetProfileId: String? = null
         val myProfileId = UserProfileIdentity.getProfileId(context)
         val (manifest, effectiveMemberId) = updateManifest(config, "${invite.remotePath}/meta.json") { current ->
@@ -177,7 +178,6 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
             val invitedMember = current.members.singleOrNull { it.memberId == invite.memberId }
                 ?: error("邀请成员不存在")
             require(invitedMember.joinOrder == invite.joinOrder) { "邀请成员顺序不一致" }
-            previousMembers = current.members
             val resolution = SharedOwnershipPolicy.resolveJoinSeats(
                 current, invite.memberId, UserProfileIdentity.getKnownIds(context)
             )
@@ -187,6 +187,7 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
                 resolution.autoMatchedSeat != null -> resolution.autoMatchedSeat
                 else -> invitedMember
             }
+            previousTargetSeat = targetSeat
             previousTargetProfileId = targetSeat.profileId
             val joinedMember = SharedInvitePolicy.joinWithName(
                 targetSeat, memberName, profileId = myProfileId
@@ -200,22 +201,24 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
                 invitedMember.joinedAt == null &&
                 invitedMember.invitedAt != null
             ) {
+                releasedInvitedSeat = invitedMember
                 updatedMembers = updatedMembers.filterNot { it.memberId == invitedMember.memberId }
             }
             current.copy(members = updatedMembers) to joinedMember.memberId
         }
-        val localName = existingBookName?.trim()?.takeIf { it.isNotBlank() } ?: uniqueBookName(manifest.name)
-        val isMergingExisting = existingBookName?.trim()?.isNotBlank() == true
-        val bookId = db.bookDao().resolveOrCreateId(localName)
-        check(db.sharedLedgerDao().getByBookId(bookId) == null) { "所选账本已经是共享账本" }
-        // 合并已有账本时必须在事务外先拉齐远端账单再做防重，绝不在 Room 写事务内做网络 IO，
-        // 也不依赖尚未保存的 SharedCredentials。
-        val preFetchedRemoteBills = if (isMergingExisting) {
-            fetchRemoteBillsForDedup(config, invite.remotePath, invite.ledgerId, manifest, ledgerKey)
-        } else {
-            emptyList()
-        }
+        // 从远端席位已改写开始，后续任何失败都必须回滚远端成员状态。
         val ledgerId = try {
+            val localName = existingBookName?.trim()?.takeIf { it.isNotBlank() } ?: uniqueBookName(manifest.name)
+            val isMergingExisting = existingBookName?.trim()?.isNotBlank() == true
+            val bookId = db.bookDao().resolveOrCreateId(localName)
+            check(db.sharedLedgerDao().getByBookId(bookId) == null) { "所选账本已经是共享账本" }
+            // 合并已有账本时必须在事务外先拉齐远端账单再做防重，绝不在 Room 写事务内做网络 IO，
+            // 也不依赖尚未保存的 SharedCredentials。
+            val preFetchedRemoteBills = if (isMergingExisting) {
+                fetchRemoteBillsForDedup(config, invite.remotePath, invite.ledgerId, manifest, ledgerKey)
+            } else {
+                emptyList()
+            }
             db.withTransaction {
                 val id = db.sharedLedgerDao().insert(SharedLedger(
                     uuid = manifest.sharedBookId, bookId = bookId, name = manifest.name,
@@ -253,13 +256,16 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
                 id
             }
         } catch (e: Exception) {
-            // P1-15: 远端已标记加入但本地失败 → 回滚远端成员状态
-            val restore = previousMembers
-            if (restore != null) {
-                runCatching {
-                    updateManifest(config, "${invite.remotePath}/meta.json") { current ->
-                        current.copy(members = restore) to Unit
-                    }
+            // P1-15: 远端已标记加入但后续失败 → 只回滚本次改动，绝不覆盖他人并发修改
+            runCatching {
+                updateManifest(config, "${invite.remotePath}/meta.json") { current ->
+                    current.copy(
+                        members = mergeJoinRollbackMembers(
+                            current.members,
+                            previousTargetSeat,
+                            releasedInvitedSeat
+                        )
+                    ) to Unit
                 }
             }
             throw e
@@ -464,52 +470,15 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
         return SharedBillDedup.preview(localBills, remoteBills)
     }
 
-    private fun fetchRemoteBillsForDedup(
+    private suspend fun fetchRemoteBillsForDedup(
         config: SharedWebDavClient.Config,
         remotePath: String,
         ledgerUuid: String,
         manifest: Manifest,
         suppliedLedgerKey: ByteArray? = null
     ): List<Bill> {
-        val remoteBills = mutableListOf<Bill>()
         val ledgerKey = suppliedLedgerKey ?: SharedCredentials.loadLedgerKey(context, ledgerUuid)
-        manifest.members.filter { it.leftAt == null }.forEach { member ->
-            val headPath = "$remotePath/members/${member.memberId}/head.json.enc"
-            val headBytes = runCatching {
-                if (webDav.exists(config, headPath)) webDav.getBytes(config, headPath) else null
-            }.getOrNull()
-            val head = headBytes?.let {
-                SharedV2Codec.decodePayload(
-                    it,
-                    SharedMemberHead::class.java,
-                    ledgerKey,
-                    SharedV2Codec.headAad(ledgerUuid, member.memberId)
-                )
-            }?.takeIf { SharedV2Codec.isValidHead(it, ledgerUuid, member.memberId) }
-            if (head != null) {
-                head.months.keys.forEach { ym ->
-                    runCatching {
-                        webDav.getBytes(config, "$remotePath/members/${member.memberId}/months/$ym.enc")
-                    }.getOrNull()?.let { bytes ->
-                        SharedV2Codec.decodePayload(
-                            bytes,
-                            SharedMonthShard::class.java,
-                            ledgerKey,
-                            SharedV2Codec.monthAad(ledgerUuid, member.memberId, ym)
-                        )?.takeIf { SharedV2Codec.isValidMonthShard(it, ledgerUuid, member.memberId, ym) }
-                            ?.let { remoteBills += it.bills }
-                    }
-                }
-                return@forEach
-            }
-            val path = "$remotePath/snapshots/bills/${member.memberId}.json.gz"
-            if (webDav.exists(config, path)) {
-                SharedBillSnapshotCodec.decode(webDav.getBytes(config, path))?.let { snapshot ->
-                    if (snapshot.ledgerId == ledgerUuid) remoteBills += snapshot.bills
-                }
-            }
-        }
-        return remoteBills
+        return SharedRemoteBillFetch.read(webDav, config, remotePath, ledgerUuid, manifest, ledgerKey)
     }
 
     suspend fun cancelInvite(ledgerId: Long, memberId: String) {
@@ -725,6 +694,83 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
         fun Bill.isShareable() =
             type in setOf(Bill.TYPE_EXPENSE, Bill.TYPE_INCOME) &&
                 subType in setOf(Bill.SUBTYPE_NORMAL, Bill.SUBTYPE_REFUND)
+    }
+}
+
+/**
+ * 加入失败时按 memberId 精准合并回滚：只恢复本次 join 改写的目标席位，
+ * 并补回被顺手释放的临时邀请席位，绝不覆盖其他成员在此期间产生的并发修改。
+ */
+internal fun mergeJoinRollbackMembers(
+    current: List<ManifestMember>,
+    previousTargetSeat: ManifestMember?,
+    releasedInvitedSeat: ManifestMember?
+): List<ManifestMember> {
+    if (previousTargetSeat == null && releasedInvitedSeat == null) return current
+    val merged = current.mapTo(mutableListOf()) { member ->
+        if (previousTargetSeat != null && member.memberId == previousTargetSeat.memberId) {
+            previousTargetSeat
+        } else {
+            member
+        }
+    }
+    if (releasedInvitedSeat != null && merged.none { it.memberId == releasedInvitedSeat.memberId }) {
+        merged += releasedInvitedSeat
+        merged.sortBy { it.joinOrder }
+    }
+    return merged
+}
+
+/**
+ * 合并已有账本前读取远端账单用于去重。
+ *
+ * 远端存在加密 head 时，任何密钥缺失、解密或校验失败都必须中止合并；
+ * 静默返回空列表会把云端已有账单当成「独有账单」重复上传。
+ */
+internal object SharedRemoteBillFetch {
+    fun read(
+        webDav: SharedWebDavClient,
+        config: SharedWebDavClient.Config,
+        remotePath: String,
+        ledgerUuid: String,
+        manifest: Manifest,
+        ledgerKey: ByteArray?
+    ): List<Bill> {
+        val remoteBills = mutableListOf<Bill>()
+        manifest.members.filter { it.leftAt == null }.forEach { member ->
+            val headPath = "$remotePath/members/${member.memberId}/head.json.enc"
+            if (webDav.exists(config, headPath)) {
+                if (ledgerKey == null) {
+                    error("缺少共享账本加密密钥，无法读取云端账单去重")
+                }
+                val head = SharedV2Codec.decodePayload(
+                    webDav.getBytes(config, headPath),
+                    SharedMemberHead::class.java,
+                    ledgerKey,
+                    SharedV2Codec.headAad(ledgerUuid, member.memberId)
+                )?.takeIf { SharedV2Codec.isValidHead(it, ledgerUuid, member.memberId) }
+                    ?: error("云端成员账单校验失败，无法安全合并")
+                head.months.keys.forEach { ym ->
+                    val monthShard = SharedV2Codec.decodePayload(
+                        webDav.getBytes(config, "$remotePath/members/${member.memberId}/months/$ym.enc"),
+                        SharedMonthShard::class.java,
+                        ledgerKey,
+                        SharedV2Codec.monthAad(ledgerUuid, member.memberId, ym)
+                    )?.takeIf { SharedV2Codec.isValidMonthShard(it, ledgerUuid, member.memberId, ym) }
+                        ?: error("云端成员账单分片校验失败，无法安全合并")
+                    remoteBills += monthShard.bills
+                }
+                return@forEach
+            }
+            // 兼容旧版：没有加密 head 时读取明文快照。
+            val path = "$remotePath/snapshots/bills/${member.memberId}.json.gz"
+            if (webDav.exists(config, path)) {
+                SharedBillSnapshotCodec.decode(webDav.getBytes(config, path))?.let { snapshot ->
+                    if (snapshot.ledgerId == ledgerUuid) remoteBills += snapshot.bills
+                }
+            }
+        }
+        return remoteBills
     }
 }
 

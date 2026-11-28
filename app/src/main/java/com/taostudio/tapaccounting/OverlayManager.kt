@@ -246,18 +246,25 @@ class OverlayManager(private val ctx: Context) {
         val assetFeatureEnabled = Prefs.isAssetFeatureEnabled(ctx)
 
         CoroutineScope(Dispatchers.IO).launch {
-            val savedBills = BatchBillInserter.insertBills(
-                ctx = ctx,
-                json = resultJson,
-                billsArray = billsArray,
-                fallbackBookName = fallbackBookName,
-                isAssetFeatureEnabled = assetFeatureEnabled
-            )
-            withContext(Dispatchers.Main) {
-                Utils.toast(ctx, ctx.getString(R.string.toast_batch_saved_bills, savedBills.size))
-                // 只有图片/小票这类「一次付款」的来源才追问合并，文本来源不打扰
-                if (BatchBillInserter.canMergeAsOnePayment(resultJson, savedBills)) {
-                    MergePaymentDialog.show(ctx, savedBills) { /* 一键入账本就无界面，收尾即可 */ }
+            runCatching {
+                BatchBillInserter.insertBills(
+                    ctx = ctx,
+                    json = resultJson,
+                    billsArray = billsArray,
+                    fallbackBookName = fallbackBookName,
+                    isAssetFeatureEnabled = assetFeatureEnabled
+                )
+            }.onSuccess { savedBills ->
+                withContext(Dispatchers.Main) {
+                    Utils.toast(ctx, ctx.getString(R.string.toast_batch_saved_bills, savedBills.size))
+                    // 只有图片/小票这类「一次付款」的来源才追问合并，文本来源不打扰
+                    if (BatchBillInserter.canMergeAsOnePayment(resultJson, savedBills)) {
+                        MergePaymentDialog.show(ctx, savedBills) { /* 一键入账本就无界面，收尾即可 */ }
+                    }
+                }
+            }.onFailure { error ->
+                withContext(Dispatchers.Main) {
+                    Utils.toast(ctx, error.message ?: "批量入账失败")
                 }
             }
         }

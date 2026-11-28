@@ -23,7 +23,9 @@ import com.taostudio.tapaccounting.data.sync.SharedInvite
 import com.taostudio.tapaccounting.data.sync.SharedLedgerService
 import com.taostudio.tapaccounting.data.sync.SharedOwnershipPolicy
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,39 +45,74 @@ internal class SharedInviteJoinController(
         source.action = null
         if (InviteCodec.isBundle(text)) {
             val preview = InviteCodec.peekBundle(text) ?: return
-            pendingInviteDialog = true
-            showBundleInviteConfirmDialog("收到共享账本邀请", preview) {
-                showBundleJoinOptionsDialog(preview, text, "handled_bundle_${preview.ledgerId}_${text.trim().hashCode()}")
+            showPendingInviteDialog {
+                showBundleInviteConfirmDialog("收到共享账本邀请", preview) {
+                    showBundleJoinOptionsDialog(preview, text, "handled_bundle_${preview.ledgerId}_${text.trim().hashCode()}")
+                }
             }
             return
         }
         val invite = InviteCodec.decode(text) ?: return
-        pendingInviteDialog = true
-        showInviteConfirmDialog("收到共享账本邀请", invite) {
-            showJoinOptionsDialog(invite, "handled_invite_${invite.ledgerId}_${invite.memberId}")
+        showPendingInviteDialog {
+            showInviteConfirmDialog("收到共享账本邀请", invite) {
+                showJoinOptionsDialog(invite, "handled_invite_${invite.ledgerId}_${invite.memberId}")
+            }
         }
     }
 
     fun checkClipboard() {
         if (pendingInviteDialog) return
         val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(activity)?.toString().orEmpty()
+        val text = runCatching {
+            val clip = clipboard.primaryClip
+            if (clip != null && clip.itemCount > 0) {
+                clip.getItemAt(0)?.coerceToText(activity)?.toString().orEmpty()
+            } else {
+                ""
+            }
+        }.getOrDefault("")
         if (text.isBlank()) return
         if (InviteCodec.isBundle(text)) {
             val preview = InviteCodec.peekBundle(text) ?: return
             val key = "handled_bundle_${preview.ledgerId}_${text.trim().hashCode()}"
             if (isInviteHandled(key)) return
-            pendingInviteDialog = true
-            showBundleInviteConfirmDialog("发现共享账本邀请", preview) {
-                showBundleJoinOptionsDialog(preview, text, key)
+            showPendingInviteDialog {
+                showBundleInviteConfirmDialog("发现共享账本邀请", preview) {
+                    showBundleJoinOptionsDialog(preview, text, key)
+                }
             }
             return
         }
         val invite = InviteCodec.decode(text) ?: return
         val key = "handled_invite_${invite.ledgerId}_${invite.memberId}"
         if (isInviteHandled(key)) return
+        showPendingInviteDialog { showInviteConfirmDialog("发现共享账本邀请", invite) { showJoinOptionsDialog(invite, key) } }
+    }
+
+    /**
+     * 置位 pending 标记并打开邀请弹窗。
+     * 构建/加载弹窗本身抛异常时必须复位，否则剪贴板邀请入口会永久锁死。
+     */
+    private inline fun showPendingInviteDialog(show: () -> Unit) {
         pendingInviteDialog = true
-        showInviteConfirmDialog("发现共享账本邀请", invite) { showJoinOptionsDialog(invite, key) }
+        runCatching(show).onFailure { error ->
+            pendingInviteDialog = false
+            Toast.makeText(activity, error.message ?: "打开邀请对话框失败", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** 邀请流程协程：任何未捕获异常都要复位 pending 标记并给出提示。 */
+    private fun launchPendingInviteTask(block: suspend CoroutineScope.() -> Unit) {
+        activity.lifecycleScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                pendingInviteDialog = false
+                Toast.makeText(activity, e.message ?: "加入失败", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     /** 剪贴板隔离或系统禁止后台读取时的可靠加入入口。 */
@@ -95,8 +132,9 @@ internal class SharedInviteJoinController(
                     return@showJoinInputDialog
                 }
                 dialog.dismiss()
-                pendingInviteDialog = true
-                showBundleJoinOptionsDialog(preview, raw, "handled_bundle_${preview.ledgerId}_${preview.joinOrder}")
+                showPendingInviteDialog {
+                    showBundleJoinOptionsDialog(preview, raw, "handled_bundle_${preview.ledgerId}_${preview.joinOrder}")
+                }
                 return@showJoinInputDialog
             }
             val invite = InviteCodec.decode(raw)
@@ -105,8 +143,9 @@ internal class SharedInviteJoinController(
                 return@showJoinInputDialog
             }
             dialog.dismiss()
-            pendingInviteDialog = true
-            showJoinOptionsDialog(invite, "handled_invite_${invite.ledgerId}_${invite.memberId}")
+            showPendingInviteDialog {
+                showJoinOptionsDialog(invite, "handled_invite_${invite.ledgerId}_${invite.memberId}")
+            }
         }
     }
 
@@ -266,23 +305,36 @@ internal class SharedInviteJoinController(
 
     private fun showBundleJoinOptionsDialog(preview: InviteCodec.SharedInvitePreview, rawText: String, handledKey: String) {
         activity.lifecycleScope.launch {
-            val books = loadJoinBookOptions().filterNotNull()
-            if (activity.isFinishing) return@launch
-            showOptionListDialog(
-                title = "选择加入方式",
-                description = "可创建新账本，也可将本机已有账本合并进来"
-            ) { dialog, container ->
-                val options = listOf(null) + books
-                options.forEach { book ->
-                    addOptionItem(
-                        container = container,
-                        title = book?.let { "合并已有账本“$it”（将自动跳过与云端重复的账单）" } ?: "创建新账本（推荐 · 只拉取云端）",
-                        description = if (book == null) "使用“${preview.ledgerName}”创建一个新账本" else "上传其中的普通收支、退款和预算（去重后）"
-                    ) {
-                        dialog.dismiss()
-                        showBundleMemberNameDialog(preview, rawText, handledKey, book)
+            val books = runCatching { loadJoinBookOptions().filterNotNull() }
+                .getOrElse { error ->
+                    pendingInviteDialog = false
+                    Toast.makeText(activity, error.message ?: "读取账本列表失败", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+            if (activity.isFinishing || activity.isDestroyed) {
+                pendingInviteDialog = false
+                return@launch
+            }
+            runCatching {
+                showOptionListDialog(
+                    title = "选择加入方式",
+                    description = "可创建新账本，也可将本机已有账本合并进来"
+                ) { dialog, container ->
+                    val options = listOf(null) + books
+                    options.forEach { book ->
+                        addOptionItem(
+                            container = container,
+                            title = book?.let { "合并已有账本“$it”（将自动跳过与云端重复的账单）" } ?: "创建新账本（推荐 · 只拉取云端）",
+                            description = if (book == null) "使用“${preview.ledgerName}”创建一个新账本" else "上传其中的普通收支、退款和预算（去重后）"
+                        ) {
+                            dialog.dismiss()
+                            showBundleMemberNameDialog(preview, rawText, handledKey, book)
+                        }
                     }
                 }
+            }.onFailure { error ->
+                pendingInviteDialog = false
+                Toast.makeText(activity, error.message ?: "打开加入方式失败", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -318,7 +370,13 @@ internal class SharedInviteJoinController(
             }
             button.isEnabled = false
             activity.lifecycleScope.launch {
-                val bundle = withContext(Dispatchers.IO) { InviteCodec.decodeBundle(rawText, pin) }
+                val bundle = runCatching {
+                    withContext(Dispatchers.IO) { InviteCodec.decodeBundle(rawText, pin) }
+                }.getOrElse { error ->
+                    button.isEnabled = true
+                    Toast.makeText(activity, error.message ?: "邀请解析失败", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
                 if (bundle == null) {
                     button.isEnabled = true
                     Toast.makeText(activity, "口令码错误或邀请已损坏", Toast.LENGTH_LONG).show()
@@ -331,23 +389,23 @@ internal class SharedInviteJoinController(
     }
 
     private fun executeBundleJoin(rawText: String, pin: String?, handledKey: String, existingBookName: String?, memberName: String) {
-        activity.lifecycleScope.launch {
+        launchPendingInviteTask {
             val bundle = withContext(Dispatchers.IO) { InviteCodec.decodeBundle(rawText, pin) }
             if (bundle == null) {
                 Toast.makeText(activity, "邀请解析失败", Toast.LENGTH_LONG).show()
                 pendingInviteDialog = false
-                return@launch
+                return@launchPendingInviteTask
             }
             val seatChoice = runCatching {
                 resolveJoinSeatChoice(bundle.invite, bundle.webdavPassword)
             }.getOrElse { error ->
                 pendingInviteDialog = false
                 Toast.makeText(activity, "检查历史成员身份失败：${error.message ?: "请检查网络后重试"}", Toast.LENGTH_LONG).show()
-                return@launch
+                return@launchPendingInviteTask
             }
             if (!seatChoice.proceed) {
                 pendingInviteDialog = false
-                return@launch
+                return@launchPendingInviteTask
             }
             if (existingBookName != null) {
                 // 先跑 previewMerge 弹确认框；预检失败必须中断，绝不盲目合并
@@ -360,7 +418,7 @@ internal class SharedInviteJoinController(
                 val preview = previewResult.getOrElse { error ->
                     pendingInviteDialog = false
                     Toast.makeText(activity, "合并预检失败：${error.message ?: "请检查网络后重试"}", Toast.LENGTH_LONG).show()
-                    return@launch
+                    return@launchPendingInviteTask
                 }
                 val proceed = withContext(Dispatchers.Main) {
                     val latch = CompletableDeferred<Boolean>()
@@ -376,7 +434,7 @@ internal class SharedInviteJoinController(
                 }
                 if (!proceed) {
                     pendingInviteDialog = false
-                    return@launch
+                    return@launchPendingInviteTask
                 }
             }
             runCatching {
@@ -407,23 +465,36 @@ internal class SharedInviteJoinController(
 
     private fun showJoinOptionsDialog(invite: SharedInvite, handledKey: String) {
         activity.lifecycleScope.launch {
-            val books = loadJoinBookOptions().filterNotNull()
-            if (activity.isFinishing) return@launch
-            showOptionListDialog(
-                title = "选择加入方式",
-                description = "可创建新账本，也可将本机已有账本合并进来"
-            ) { dialog, container ->
-                val options = listOf(null) + books
-                options.forEach { book ->
-                    addOptionItem(
-                        container = container,
-                        title = book?.let { "合并到已有账本“$it”" } ?: "创建新账本“${invite.ledgerName}”",
-                        description = if (book == null) "使用共享账本名称创建一个新账本" else "上传其中的普通收支、退款和预算"
-                    ) {
-                        dialog.dismiss()
-                        showJoinMemberNameDialog(invite, handledKey, book)
+            val books = runCatching { loadJoinBookOptions().filterNotNull() }
+                .getOrElse { error ->
+                    pendingInviteDialog = false
+                    Toast.makeText(activity, error.message ?: "读取账本列表失败", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+            if (activity.isFinishing || activity.isDestroyed) {
+                pendingInviteDialog = false
+                return@launch
+            }
+            runCatching {
+                showOptionListDialog(
+                    title = "选择加入方式",
+                    description = "可创建新账本，也可将本机已有账本合并进来"
+                ) { dialog, container ->
+                    val options = listOf(null) + books
+                    options.forEach { book ->
+                        addOptionItem(
+                            container = container,
+                            title = book?.let { "合并到已有账本“$it”" } ?: "创建新账本“${invite.ledgerName}”",
+                            description = if (book == null) "使用共享账本名称创建一个新账本" else "上传其中的普通收支、退款和预算"
+                        ) {
+                            dialog.dismiss()
+                            showJoinMemberNameDialog(invite, handledKey, book)
+                        }
                     }
                 }
+            }.onFailure { error ->
+                pendingInviteDialog = false
+                Toast.makeText(activity, error.message ?: "打开加入方式失败", Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -460,7 +531,7 @@ internal class SharedInviteJoinController(
                 return@showJoinInputDialog
             }
             button.isEnabled = false
-            activity.lifecycleScope.launch {
+            launchPendingInviteTask {
                 val seatChoice = runCatching { resolveJoinSeatChoice(invite, password) }
                     .getOrElse { error ->
                         button.isEnabled = true
@@ -469,11 +540,11 @@ internal class SharedInviteJoinController(
                             "检查历史成员身份失败：${error.message ?: "请检查网络后重试"}",
                             Toast.LENGTH_LONG
                         ).show()
-                        return@launch
+                        return@launchPendingInviteTask
                     }
                 if (!seatChoice.proceed) {
                     button.isEnabled = true
-                    return@launch
+                    return@launchPendingInviteTask
                 }
                 runCatching {
                     withContext(Dispatchers.IO) {

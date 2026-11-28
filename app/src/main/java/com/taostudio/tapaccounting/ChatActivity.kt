@@ -503,6 +503,8 @@ class ChatActivity : AppCompatActivity() {
     internal val pendingImages = mutableListOf<PendingImage>()
 
     internal var currentBookName: String = BookAccountManager.DEFAULT_BOOK
+    /** 上次观察到的全局选中账本；只有外部真的切换了账本才重新加载会话。 */
+    private var lastObservedSelectedBook: String = ""
     internal var currentConversationId: String = ""
     internal var chatMode: Int = MODE_ACCOUNTING
     internal var pendingScrollToMessageId: Long = -1L
@@ -551,6 +553,7 @@ class ChatActivity : AppCompatActivity() {
         StatusBarStyle.applyByColor(window, getColor(R.color.chat_toolbar_bg))
 
         currentBookName = resolveEntryBookName(intent)
+        lastObservedSelectedBook = BookAccountManager.getSelectedBook(this)
         chatMode = Prefs.getChatPageMode(this)
         pendingScrollToMessageId = intent?.getLongExtra(EXTRA_SCROLL_TO_MSG_ID, -1L) ?: -1L
 
@@ -573,11 +576,33 @@ class ChatActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        syncSelectedBookIfChanged()
         adapter.reconcileDeletedBillCards()
         if (::tvAiModel.isInitialized) {
             updateConversationSubtitle()
             ensureModelAudioSupportProbed()
             updateEmptyState()
+        }
+    }
+
+    /**
+     * 用户可能在首页/账本管理里切换了全局账本，再回到聊天页必须跟随，
+     * 否则新消息会写进旧账本（私账记到共享账本是最严重的一类串账）。
+     */
+    private fun syncSelectedBookIfChanged() {
+        val selectedBook = BookAccountManager.getSelectedBook(this)
+        if (selectedBook == lastObservedSelectedBook) return
+        lastObservedSelectedBook = selectedBook
+        if (selectedBook == currentBookName) return
+        messagePipeline.cancelCurrentRequest(showInterruptedMessage = false)
+        currentBookName = selectedBook
+        // 入口携带的旧账本会话/定位消息不能带进新账本，否则会读到别的账本的会话。
+        intent?.removeExtra(EXTRA_CONVERSATION_ID)
+        intent?.removeExtra(EXTRA_SOURCE_BOOK)
+        pendingScrollToMessageId = -1L
+        lifecycleScope.launch {
+            bootstrapConversationState()
+            loadHistoryMessages()
         }
     }
 

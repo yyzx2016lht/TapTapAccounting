@@ -84,7 +84,12 @@ interface BillDao {
         WHERE bookName = :bookName
           AND (
               (isShared = 1 AND memberId IS NOT NULL AND memberId != :localMemberId)
-              OR (ownerTag IS NOT NULL AND TRIM(ownerTag) != '')
+              OR (
+                  (isShared = 0 OR memberId IS NULL OR memberId != :localMemberId)
+                  AND ownerTag IS NOT NULL
+                  AND TRIM(ownerTag) != ''
+                  AND TRIM(ownerTag) != :localMemberId
+              )
           )
     """)
     suspend fun deleteExternalMemberBills(bookName: String, localMemberId: String)

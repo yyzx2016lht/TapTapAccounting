@@ -452,21 +452,28 @@ internal fun AccountingFormController.fillDataToUiImpl(json: JSONObject, showToa
             Prefs.isMultiBillNotSync(ctx) && !json.optBoolean("requires_review", false) && !isVisualReviewDraft
         if (explicitBatch || isNotSync) {
             scope.launch(Dispatchers.IO) {
-                val savedBills = BatchBillInserter.insertBills(
-                    ctx = ctx,
-                    json = json,
-                    billsArray = billsArray,
-                    fallbackBookName = fallbackBookName,
-                    isAssetFeatureEnabled = isAssetFeatureEnabled
-                )
+                val insertResult = runCatching {
+                    BatchBillInserter.insertBills(
+                        ctx = ctx,
+                        json = json,
+                        billsArray = billsArray,
+                        fallbackBookName = fallbackBookName,
+                        isAssetFeatureEnabled = isAssetFeatureEnabled
+                    )
+                }
                 withContext(Dispatchers.Main) {
-                    Utils.toast(ctx, ctx.getString(R.string.toast_auto_saved_bills, savedBills.size))
-                    // 只有用户明确选了「一键全部入账」才追问合并；
-                    // 「多笔不弹窗」这类静默保存不打扰用户。
-                    if (explicitBatch && BatchBillInserter.canMergeAsOnePayment(json, savedBills)) {
-                        MergePaymentDialog.show(ctx, savedBills) { onCloseRequest(true) }
-                    } else {
-                        onCloseRequest(true)
+                    insertResult.onSuccess { savedBills ->
+                        Utils.toast(ctx, ctx.getString(R.string.toast_auto_saved_bills, savedBills.size))
+                        // 只有用户明确选了「一键全部入账」才追问合并；
+                        // 「多笔不弹窗」这类静默保存不打扰用户。
+                        if (explicitBatch && BatchBillInserter.canMergeAsOnePayment(json, savedBills)) {
+                            MergePaymentDialog.show(ctx, savedBills) { onCloseRequest(true) }
+                        } else {
+                            onCloseRequest(true)
+                        }
+                    }.onFailure { error ->
+                        // 整批已回滚，保留识别结果/表单，让用户补汇率后重试或逐条处理。
+                        Utils.toast(ctx, error.message ?: "批量入账失败")
                     }
                 }
             }

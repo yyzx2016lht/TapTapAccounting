@@ -24,10 +24,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import android.os.PowerManager
 import android.os.SystemClock
@@ -46,8 +43,6 @@ import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 class ProfileFragment : Fragment(R.layout.fragment_profile) {
 
     private var rootRef: View? = null
-    // P1-29: 视图级协程作用域，onDestroyView 时取消
-    private val viewScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var suppressHomeTrendCardSwitchCallback = false
     private var trashEntrySubtitle: TextView? = null
     private var captureCenterCard: View? = null
@@ -108,17 +103,17 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
     private fun refreshTrashEntryCount() {
         val tv = trashEntrySubtitle ?: return
         val ctx = context ?: return
-        viewScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             val count = runCatching {
-                AppDatabase.getDatabase(ctx).deletedBillDao().getCount()
-            }.getOrDefault(0)
-            withContext(Dispatchers.Main) {
-                if (!isAdded) return@withContext
-                tv.text = if (count > 0) {
-                    getString(R.string.deleted_bill_count_fmt, count)
-                } else {
-                    getString(R.string.trash_entry_desc)
+                withContext(Dispatchers.IO) {
+                    AppDatabase.getDatabase(ctx).deletedBillDao().getCount()
                 }
+            }.getOrDefault(0)
+            if (!isAdded || view == null) return@launch
+            tv.text = if (count > 0) {
+                getString(R.string.deleted_bill_count_fmt, count)
+            } else {
+                getString(R.string.trash_entry_desc)
             }
         }
     }
@@ -190,8 +185,6 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
         capturePendingObserver = null
         captureCenterCard = null
         captureCenterSubtitle = null
-        // P1-29: 取消本视图协程
-        viewScope.cancel()
         rootRef = null
         super.onDestroyView()
     }
@@ -614,20 +607,20 @@ class ProfileFragment : Fragment(R.layout.fragment_profile) {
                 Utils.toast(ctx, getString(R.string.please_input_api_key))
                 return@setNeutralButton
             }
-            viewScope.launch {
+            viewLifecycleOwner.lifecycleScope.launch {
                 try {
-                    val models = AIService.fetchModelsWithDetails(url, key)
-                    withContext(Dispatchers.Main) {
-                        if (models.isNotEmpty()) {
-                            Utils.toast(ctx, getString(R.string.connection_success_models_fmt, models.size))
-                        } else {
-                            Utils.toast(ctx, getString(R.string.connection_success_no_models))
-                        }
+                    val models = withContext(Dispatchers.IO) { AIService.fetchModelsWithDetails(url, key) }
+                    if (!isAdded || view == null) return@launch
+                    if (models.isNotEmpty()) {
+                        Utils.toast(ctx, getString(R.string.connection_success_models_fmt, models.size))
+                    } else {
+                        Utils.toast(ctx, getString(R.string.connection_success_no_models))
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    withContext(Dispatchers.Main) {
-                        Utils.toast(ctx, getString(R.string.connection_failed))
-                    }
+                    if (!isAdded || view == null) return@launch
+                    Utils.toast(ctx, getString(R.string.connection_failed))
                 }
             }
         }

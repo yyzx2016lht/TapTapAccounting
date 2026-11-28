@@ -136,7 +136,16 @@ object DuplicateDetector {
         existing: PaymentCapture,
         rechargeAssetNames: Set<String> = emptySet(),
     ): Boolean {
-        if (incoming.amountCents != existing.amountCents) return false
+        // 待补金额记录（amountCents 为 null / 0 / 负数）之间没有“金额一致”可言，
+        // 直接判为不同交易，避免两笔待补金额记录被误合并。
+        val incomingAmount = incoming.amountCents
+        val existingAmount = existing.amountCents
+        if (incomingAmount == null || existingAmount == null ||
+            incomingAmount <= 0L || existingAmount <= 0L
+        ) {
+            return false
+        }
+        if (incomingAmount != existingAmount) return false
 
         val timeDiff = abs(incoming.paidAt - existing.paidAt)
         if (timeDiff > DEFAULT_WINDOW_MILLIS) return false

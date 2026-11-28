@@ -147,7 +147,7 @@ object CaptureNotifier {
     }
 
     /**
-     * 新报文被“已记账”的父单吸收时给一次轻提示（6 秒自动消失、不响铃）。
+     * 新报文被“已记账”的父单吸收时给一次轻提示（API 26+ 6 秒自动消失、不响铃）。
      *
      * 对齐自动记账的「检测到重复账单，已自动合并」提示。只在这个场景提示，
      * 合并进待记父单时不打扰——待记卡片本身已经带上了合并后的信息。
@@ -197,7 +197,10 @@ object CaptureNotifier {
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_STATUS)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-            .setTimeoutAfter(6_000L)
+        // setTimeoutAfter 是 API 26（Android 8.0）新增；minSdk 24 上直接调用会 NoSuchMethodError。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            builder.setTimeoutAfter(6_000L)
+        }
         manager.notify(NOTIFICATION_ID_MERGE_HINT, builder.build())
     }
 

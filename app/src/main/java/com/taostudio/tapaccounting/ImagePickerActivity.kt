@@ -22,6 +22,11 @@ import java.io.File
  * 使用方式：
  *   OverlayManager 通过广播或接口回调通知本 Activity，
  *   本 Activity 拿到图片 URI 后通过静态回调传回给 OverlayManager。
+ *
+ * 安全边界：本 Activity **只在主应用进程内部**被拉起（OverlayManager /
+ * PendingListActivity / CaptureBridgeProvider 等，见 android:exported="false"）。
+ * 它接受 EXTRA_CAPTURE_ID 并把选好的图片交给 [CaptureImageAccountingActivity]，
+ * 一旦改回 exported="true"，外部任意 App 就能伪造待记 id 注入内部记账流程。
  */
 class ImagePickerActivity : Activity() {
 

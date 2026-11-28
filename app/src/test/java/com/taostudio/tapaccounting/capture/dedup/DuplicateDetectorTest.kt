@@ -1616,4 +1616,53 @@ class DuplicateDetectorTest {
         assertEquals("o1_pay", dao.items["o1_bank"]?.groupId)
         assertEquals("o2_pay", dao.items["o2_bank"]?.groupId)
     }
+
+    // ---------------- E: 空 / 非正金额不参与判重（B4-2） ----------------
+
+    @Test
+    fun `two records without amount on different channels are NOT duplicate`() {
+        val wechat = createCapture(id = "1", paidAt = 100000L, source = "WECHAT", channel = "微信支付")
+            .copy(amountCents = null, needsAmount = true)
+        val bankSms = createCapture(id = "2", paidAt = 100000L, source = "SMS", channel = "招商银行短信")
+            .copy(amountCents = null, needsAmount = true)
+        assertFalse(DuplicateDetector.isDuplicate(bankSms, wechat))
+        assertFalse(DuplicateDetector.isDuplicate(wechat, bankSms))
+    }
+
+    @Test
+    fun `zero amount records are NOT duplicate`() {
+        val first = createCapture(id = "1", paidAt = 100000L, source = "WECHAT", channel = "微信支付")
+            .copy(amountCents = 0L, needsAmount = true)
+        val second = createCapture(id = "2", paidAt = 100000L, source = "SMS", channel = "招商银行短信")
+            .copy(amountCents = 0L, needsAmount = true)
+        assertFalse(DuplicateDetector.isDuplicate(second, first))
+
+        // 一侧 0、一侧正数同样不能合并。
+        val positive = createCapture(id = "3", paidAt = 100000L, amountCents = 100L)
+        assertFalse(DuplicateDetector.isDuplicate(positive, first))
+    }
+
+    @Test
+    fun `negative amount records are NOT duplicate`() {
+        val first = createCapture(id = "1", paidAt = 100000L, source = "WECHAT", channel = "微信支付")
+            .copy(amountCents = -100L)
+        val second = createCapture(id = "2", paidAt = 100000L, source = "SMS", channel = "招商银行短信")
+            .copy(amountCents = -100L)
+        assertFalse(DuplicateDetector.isDuplicate(second, first))
+
+        val positive = createCapture(id = "3", paidAt = 100000L, amountCents = 100L)
+        assertFalse(DuplicateDetector.isDuplicate(positive, first))
+    }
+
+    @Test
+    fun `findDuplicate ignores candidate without amount`() {
+        val incoming = createCapture(id = "in", paidAt = 100000L)
+        val noAmount = createCapture(
+            id = "no-amount",
+            paidAt = 100000L,
+            source = "SMS",
+            channel = "招商银行短信",
+        ).copy(amountCents = null, needsAmount = true)
+        assertNull(DuplicateDetector.findDuplicate(incoming, listOf(noAmount)))
+    }
 }

@@ -32,6 +32,12 @@ val versionProps = Properties().apply {
 val appVersionMajor = (versionProps["VERSION_MAJOR"] as? String)?.trim()?.toIntOrNull() ?: 2
 val appVersionMinor = (versionProps["VERSION_MINOR"] as? String)?.trim()?.toIntOrNull() ?: 0
 val appVersionPatch = (versionProps["VERSION_PATCH"] as? String)?.trim()?.toIntOrNull() ?: 0
+// versionCode = major*10000 + minor*100 + patch：minor/patch 必须落在 0..99，否则会进位串号。
+require(appVersionMajor >= 0 && appVersionMinor in 0..99 && appVersionPatch in 0..99) {
+    "version.properties 版本号非法：$appVersionMajor.$appVersionMinor.$appVersionPatch。" +
+        "versionCode 规则要求 minor / patch 都在 0..99；" +
+        "patch 满 99 请用 tools/bump-version.ps1 minor，minor 满 99 请用 tools/bump-version.ps1 major。"
+}
 val appVersionCode = appVersionMajor * 10000 + appVersionMinor * 100 + appVersionPatch
 val appVersionName = "$appVersionMajor.$appVersionMinor.$appVersionPatch"
 
@@ -134,7 +140,8 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.6.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("com.google.android.material:material:1.11.0")
-    implementation("org.jetbrains.kotlin:kotlin-stdlib:1.8.0")
+    // kotlin-stdlib 版本由 Kotlin Gradle Plugin（libs.versions.toml 的 kotlin = 2.0.21）自动对齐，
+    // 不要再手写 implementation("org.jetbrains.kotlin:kotlin-stdlib:x.y.z")，否则会混入两套 stdlib。
 
     implementation(libs.androidx.fragment.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

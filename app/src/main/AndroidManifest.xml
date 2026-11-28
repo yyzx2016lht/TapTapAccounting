@@ -233,7 +233,7 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:taskAffinity=""
             android:excludeFromRecents="true"
-            android:exported="true" />
+            android:exported="false" />
         <activity
             android:name=".CaptureImageAccountingActivity"
             android:label="待记图片记账"

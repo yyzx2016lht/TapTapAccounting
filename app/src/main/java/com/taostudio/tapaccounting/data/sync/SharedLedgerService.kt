@@ -15,6 +15,7 @@ import com.taostudio.tapaccounting.data.sync.protocol.ManifestMember
 import com.taostudio.tapaccounting.data.sync.protocol.ManifestValidator
 import com.taostudio.tapaccounting.data.sync.protocol.Operation
 import com.taostudio.tapaccounting.data.sync.protocol.StrictJsonParser
+import com.taostudio.tapaccounting.logic.billToDeletedBill
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -598,6 +599,12 @@ class SharedLedgerService(private val context: Context, private val db: AppDatab
         val uniqueIds = preview.uniqueLocalBillIds
         val duplicateUnshared = localBills.filter { it.id !in uniqueIds && !it.isShared }
         if (duplicateUnshared.isNotEmpty()) {
+            // R1-1: 判重可能有误（同一秒同金额同分类同备注的真实消费），删除前先入回收站，
+            // 用户仍可在回收站里找回；这一步沿用调用方已开启的 db.withTransaction。
+            val deletedAt = System.currentTimeMillis()
+            db.deletedBillDao().insertAll(
+                duplicateUnshared.map { billToDeletedBill(it, deletedAt = deletedAt) }
+            )
             db.billDao().delete(duplicateUnshared)
         }
         // 不把明确归属其他活跃成员（例如创建者）的历史离线账单误归到本机成员名下上传。

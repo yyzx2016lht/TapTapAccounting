@@ -22,6 +22,20 @@ internal object AiMultimodalService {
 
     private fun enableThinkingForVision(ctx: Context): Boolean = Prefs.isAiThinkingVisionEnabled(ctx)
 
+    /**
+     * 读取文件并做 Base64 编码。
+     *
+     * 大文件（尤其视频）会同时占用原始字节与编码后的字符串，低内存机型上可能直接 OOM。
+     * 捕获 [OutOfMemoryError] 后转成可展示的 [IllegalStateException]，让界面给出提示而不是进程闪退。
+     * 注意：此时内存已经紧张，只构造短消息，不再拼接文件内容。
+     */
+    private fun encodeFileBase64(file: File): String =
+        try {
+            Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+        } catch (e: OutOfMemoryError) {
+            throw IllegalStateException("设备内存不足，请发送更短的语音或更小的视频", e)
+        }
+
     // ── 语音转写 ──────────────────────────────────────────────
 
     suspend fun speechToText(ctx: Context, audioFile: File): String? {
@@ -79,7 +93,7 @@ internal object AiMultimodalService {
         modelName: String
     ): String? {
         if (audioFile.length() > AiServiceConfig.MAX_AUDIO_INLINE_BYTES) return null
-        val audioBase64 = Base64.encodeToString(audioFile.readBytes(), Base64.NO_WRAP)
+        val audioBase64 = encodeFileBase64(audioFile)
         val requestJson = JsonObject().apply {
             addProperty("model", modelName)
             add("messages", JsonArray().apply {
@@ -764,7 +778,7 @@ internal object AiMultimodalService {
         Logger.d(ctx, AiServiceConfig.LOG_AI_IO, "[聊天语音] USER: [音频输入] file=${audioFile.name}, size=${audioFile.length()}")
 
         val model = AiModelSlots.resolveChatModel(ctx)
-        val audioBase64 = Base64.encodeToString(audioFile.readBytes(), Base64.NO_WRAP)
+        val audioBase64 = encodeFileBase64(audioFile)
         val dataUrl = "data:audio/$audioFormat;base64,$audioBase64"
         val systemPrompt = if (openConversationMode) {
             buildOpenConversationSystemPrompt(ctx)
@@ -815,16 +829,16 @@ internal object AiMultimodalService {
         if (!videoFile.exists() || videoFile.length() == 0L) {
             throw IllegalArgumentException("视频文件无效")
         }
-        val maxVideoBytes = 50L * 1024L * 1024L
+        val maxVideoBytes = AiServiceConfig.MAX_VIDEO_INLINE_BYTES
         if (videoFile.length() > maxVideoBytes) {
-            throw IllegalArgumentException("视频文件过大（>${maxVideoBytes / 1024 / 1024}MB）")
+            throw IllegalArgumentException("视频文件过大（>${maxVideoBytes / 1024 / 1024}MB），请压缩或截取片段后发送")
         }
         val apiKey = Prefs.getAiKey(ctx)
         if (apiKey.isEmpty()) throw IllegalArgumentException("请先在设置中配置 API Key")
         Logger.d(ctx, AiServiceConfig.LOG_AI_IO, "[聊天视频] USER: [视频输入] file=${videoFile.name}, size=${videoFile.length()}")
 
         val model = AiModelSlots.resolveVisionModel(ctx).ifBlank { AiModelSlots.resolveChatModel(ctx) }
-        val videoBase64 = Base64.encodeToString(videoFile.readBytes(), Base64.NO_WRAP)
+        val videoBase64 = encodeFileBase64(videoFile)
         val dataUrl = "data:$videoMime;base64,$videoBase64"
         val systemPrompt = if (openConversationMode) {
             buildOpenConversationSystemPrompt(ctx)

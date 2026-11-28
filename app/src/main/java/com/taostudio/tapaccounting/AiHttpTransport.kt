@@ -4,6 +4,8 @@ import android.content.Context
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
@@ -122,11 +124,11 @@ internal object AiHttpTransport {
         }
     }
 
-    private fun verifyProviderConnection(
+    private suspend fun verifyProviderConnection(
         preset: AiProviderPreset,
         apiKey: String,
         opencodeSessionId: String? = null
-    ) {
+    ) = withContext(Dispatchers.IO) {
         val requestJson = buildTextChatRequest(
             model = preset.defaultTextModel,
             temperature = 0.1,
@@ -163,7 +165,7 @@ internal object AiHttpTransport {
         url: String,
         apiKey: String,
         opencodeSessionId: String? = null
-    ): List<String> {
+    ): List<String> = withContext(Dispatchers.IO) {
         var baseUrl = url
         if (baseUrl.isEmpty()) baseUrl = "https://api.siliconflow.cn/"
         if (!baseUrl.endsWith("/")) baseUrl += "/"
@@ -181,13 +183,13 @@ internal object AiHttpTransport {
         }
         val rawRequest = requestBuilder.get().build()
 
-        val rawResponse = client.newCall(rawRequest).execute()
-        if (!rawResponse.isSuccessful) {
-            throw IllegalStateException("HTTP ${rawResponse.code}: ${rawResponse.message}")
+        val bodyText = client.newCall(rawRequest).execute().use { rawResponse ->
+            if (!rawResponse.isSuccessful) {
+                throw IllegalStateException("HTTP ${rawResponse.code}: ${rawResponse.message}")
+            }
+            rawResponse.body?.string().orEmpty()
         }
-
-        val bodyText = rawResponse.body?.string().orEmpty()
-        return runCatching { parseModelIds(bodyText) }
+        runCatching { parseModelIds(bodyText) }
             .getOrElse { throw IllegalStateException("模型列表解析失败", it) }
     }
 
@@ -226,6 +228,7 @@ internal object AiHttpTransport {
         val contentBuilder = StringBuilder()
         val reasoningBuilder = StringBuilder()
         var lastProgressLen = 0
+        var deltaLogCount = 0
         var sawDone = false
         var parseError: Exception? = null
         var transportError: Exception? = null
@@ -259,7 +262,10 @@ internal object AiHttpTransport {
                         }
                         if (contentDelta.isNotEmpty()) {
                             contentBuilder.append(contentDelta)
-                            Logger.d(ctx, TAG, "SSE delta: len=${contentDelta.length}, total=${contentBuilder.length}")
+                            // 分片可达上百次，逐片写日志会刷屏：每 20 片留一条进度即可。
+                            if (deltaLogCount++ % 20 == 0) {
+                                Logger.d(ctx, TAG, "SSE delta: len=${contentDelta.length}, total=${contentBuilder.length}")
+                            }
                             onContentDelta?.invoke(contentDelta)
                             val currentLen = contentBuilder.length
                             if (onProgressChars != null && currentLen - lastProgressLen >= 120) {

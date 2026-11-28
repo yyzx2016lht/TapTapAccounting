@@ -28,31 +28,6 @@ object BillDeleteHelper {
         ExpenseWidgetUpdater.refreshAllDebounced(ctx)
     }
 
-    private fun billToDeletedBill(bill: Bill): DeletedBill {
-        return DeletedBill(
-            originalBillId = bill.id,
-            type = bill.type,
-            subType = bill.subType,
-            amount = bill.amount,
-            originalAmount = bill.originalAmount,
-            currency = bill.currency,
-            exchangeRate = bill.exchangeRate,
-            categoryId = bill.categoryId,
-            accountId = bill.accountId,
-            toAccountId = bill.toAccountId,
-            categoryName = bill.categoryName,
-            accountName = bill.accountName,
-            toAccountName = bill.toAccountName,
-            time = bill.time,
-            remark = bill.remark,
-            fee = bill.fee,
-            bookName = bill.bookName,
-            relatedBillId = bill.relatedBillId,
-            excludeFromStats = bill.excludeFromStats,
-            deletedAt = System.currentTimeMillis()
-        )
-    }
-
     suspend fun deleteBillAndRevertBalance(db: AppDatabase, bill: Bill) {
         deleteBillAndRevertBalanceInternal(
             db = db,
@@ -223,6 +198,37 @@ object BillDeleteHelper {
             }
         }
     }
+}
+
+/**
+ * `Bill` → 回收站行 `DeletedBill` 的唯一映射实现。
+ *
+ * 抽成顶层纯函数是为了让所有"删除前先入回收站"的调用方（用户删除、共享合并去重等）
+ * 走同一套字段拷贝，避免某个删除路径漏字段导致还原后账目不一致，也便于 JVM 单测覆盖。
+ */
+internal fun billToDeletedBill(bill: Bill, deletedAt: Long = System.currentTimeMillis()): DeletedBill {
+    return DeletedBill(
+        originalBillId = bill.id,
+        type = bill.type,
+        subType = bill.subType,
+        amount = bill.amount,
+        originalAmount = bill.originalAmount,
+        currency = bill.currency,
+        exchangeRate = bill.exchangeRate,
+        categoryId = bill.categoryId,
+        accountId = bill.accountId,
+        toAccountId = bill.toAccountId,
+        categoryName = bill.categoryName,
+        accountName = bill.accountName,
+        toAccountName = bill.toAccountName,
+        time = bill.time,
+        remark = bill.remark,
+        fee = bill.fee,
+        bookName = bill.bookName,
+        relatedBillId = bill.relatedBillId,
+        excludeFromStats = bill.excludeFromStats,
+        deletedAt = deletedAt
+    )
 }
 
 /** 删除失败时展示给用户的原因（区分"缺汇率"和"越权"，其余归为通用失败）。 */

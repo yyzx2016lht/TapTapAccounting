@@ -7,6 +7,11 @@ package com.taostudio.tapaccounting
  */
 internal object AiServiceConfig {
     const val MAX_AUDIO_INLINE_BYTES = 8L * 1024L * 1024L
+    /**
+     * 视频内联上限。Base64 编码后体积约膨胀 1/3，且解码/编码过程会同时驻留原始字节与
+     * 字符串，50MB 源文件在低内存机型上很容易触发 OOM，因此收紧到 12MB。
+     */
+    const val MAX_VIDEO_INLINE_BYTES = 12L * 1024L * 1024L
     const val MAX_ACCOUNTING_INPUT_CHARS = 12000
     const val MAX_ASSISTANT_INPUT_CHARS = 4000
     const val MAX_ASSISTANT_SUMMARY_CHARS = 2500

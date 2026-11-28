@@ -26,6 +26,31 @@ import java.net.HttpURLConnection
 import java.net.URL
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 
+/** WAV 固定头长度；离线识别按 16kHz 单声道 PCM16 处理。 */
+private const val WAV_HEADER_BYTES = 44L
+internal const val ASR_SAMPLE_RATE = 16000
+/** 单次识别最多保留的采样数（16kHz × 10 分钟），避免异常超长文件一次性吃满内存。 */
+internal const val MAX_ASR_SAMPLES = ASR_SAMPLE_RATE * 60 * 10
+
+/**
+ * 把 PCM16LE 字节转换成 [-1, 1] 的 Float 采样，写入调用方提供的数组。
+ *
+ * 纯函数、零装箱：`length` 为实际有效字节数（可小于 `bytes.size`），
+ * 返回写入 `out` 的采样数；尾部凑不满 2 字节的半个采样会被忽略。
+ */
+internal fun pcm16LeToFloatArray(bytes: ByteArray, length: Int, out: FloatArray): Int {
+    val safeLength = length.coerceIn(0, bytes.size)
+    val count = minOf(safeLength / 2, out.size)
+    var i = 0
+    for (index in 0 until count) {
+        val lo = bytes[i].toInt() and 0xFF
+        val hi = bytes[i + 1].toInt() shl 8
+        out[index] = (lo or hi).toShort().toFloat() / 32768.0f
+        i += 2
+    }
+    return count
+}
+
 object LocalAsrService {
     private var sherpaRecognizer: OfflineRecognizer? = null
     private var isDownloading = false
@@ -348,28 +373,40 @@ object LocalAsrService {
             try {
                 val recognizer = sherpaRecognizer ?: return@withContext null
                 val stream = recognizer.createStream()
-
-                val floatList = mutableListOf<Float>()
-                FileInputStream(audioFile).use { fis ->
-                    fis.skip(44)
-                    val buf = ByteArray(4096)
-                    var nbytes: Int
-                    while (fis.read(buf).also { nbytes = it } > 0) {
-                        var i = 0
-                        while (i + 1 < nbytes) {
-                            val sample = (buf[i].toInt() and 0xFF) or (buf[i + 1].toInt() shl 8)
-                            floatList.add(sample.toShort().toFloat() / 32768.0f)
-                            i += 2
+                try {
+                    // 按文件长度一次性预分配采样数组，避免逐采样装箱出上百万个 Float 对象。
+                    // Sherpa-ONNX 的 OfflineStream.acceptWaveform 可以多次追加，但整段一次写入
+                    // 更接近官方离线示例、也少一层分块边界处理的出错面。
+                    val expectedSamples = ((audioFile.length() - WAV_HEADER_BYTES).coerceAtLeast(0L) / 2L)
+                        .coerceAtMost(MAX_ASR_SAMPLES.toLong())
+                        .toInt()
+                    if (expectedSamples <= 0) return@withContext null
+                    val samples = FloatArray(expectedSamples)
+                    var written = 0
+                    FileInputStream(audioFile).use { fis ->
+                        fis.skip(WAV_HEADER_BYTES)
+                        val buf = ByteArray(4096)
+                        val chunk = FloatArray(buf.size / 2)
+                        var nbytes: Int
+                        while (fis.read(buf).also { nbytes = it } > 0) {
+                            val count = pcm16LeToFloatArray(buf, nbytes, chunk)
+                            val copyCount = minOf(count, samples.size - written)
+                            if (copyCount <= 0) break
+                            System.arraycopy(chunk, 0, samples, written, copyCount)
+                            written += copyCount
                         }
                     }
+                    if (written <= 0) return@withContext null
+                    val pcm = if (written == samples.size) samples else samples.copyOf(written)
+                    stream.acceptWaveform(pcm, ASR_SAMPLE_RATE)
+                    recognizer.decode(stream)
+                    val text = recognizer.getResult(stream).text
+
+                    if (text.isNotBlank()) text else null
+                } finally {
+                    // 异常路径也必须释放 native stream，否则会泄漏原生内存
+                    runCatching { stream.release() }
                 }
-
-                stream.acceptWaveform(floatList.toFloatArray(), 16000)
-                recognizer.decode(stream)
-                val text = recognizer.getResult(stream).text
-                stream.release()
-
-                if (text.isNotBlank()) text else null
             } catch (e: Throwable) {
                 Logger.dPriv(
                     ctx,

@@ -30,6 +30,9 @@ import android.widget.TextView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +49,26 @@ import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+/**
+ * 计算 [BitmapFactory.Options.inSampleSize]（必须是 2 的幂）。
+ *
+ * 截屏原图在 2K/4K 屏上很容易超过 18MB；先用 inJustDecodeBounds 读到尺寸，
+ * 再按最大边降到 [maxEdge] 以内解码，既能保住文字清晰度，又避免内存峰值。
+ */
+internal fun calculateScreenCaptureInSampleSize(
+    width: Int,
+    height: Int,
+    maxEdge: Int = OverlayManager.SCREEN_CAPTURE_MAX_EDGE
+): Int {
+    if (width <= 0 || height <= 0 || maxEdge <= 0) return 1
+    var sampleSize = 1
+    while (maxOf(width / sampleSize, height / sampleSize) > maxEdge) {
+        if (sampleSize >= (1 shl 29)) break
+        sampleSize = sampleSize shl 1
+    }
+    return sampleSize
+}
 
 class OverlayManager(private val ctx: Context) {
     companion object {
@@ -66,7 +89,16 @@ class OverlayManager(private val ctx: Context) {
         /** 截完反馈：一道扫光从上到下，节奏从容。 */
         private const val CAPTURE_SCAN_DURATION_MS = 900L
         private const val OVERLAY_OUTSIDE_TOUCH_GRACE_MS = 600L
+        /** 截屏解码的最大边长：超过则按 2 的幂降采样，避免整图占几十 MB。 */
+        internal const val SCREEN_CAPTURE_MAX_EDGE = 2048
     }
+
+    /**
+     * 管理器级协程作用域：所有前台任务（截屏、UI 回调）都挂在它下面，
+     * 只有 [destroy] 时统一取消；[removeOverlay] 不能取消它，
+     * 否则「一键入账」刚落库的后台任务会被一起打断。
+     */
+    private val overlayScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val overlayEnterInterpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
     private val overlayExitInterpolator = PathInterpolator(0.4f, 0f, 1f, 1f)
@@ -245,7 +277,9 @@ class OverlayManager(private val ctx: Context) {
         )
         val assetFeatureEnabled = Prefs.isAssetFeatureEnabled(ctx)
 
-        CoroutineScope(Dispatchers.IO).launch {
+        // 收起悬浮窗后仍要落库：挂到 NonCancellable 上，OverlayService 被回收时也不会写一半。
+        overlayScope.launch(NonCancellable + Dispatchers.IO) {
+            val appContext = ctx.applicationContext
             runCatching {
                 BatchBillInserter.insertBills(
                     ctx = ctx,
@@ -256,7 +290,8 @@ class OverlayManager(private val ctx: Context) {
                 )
             }.onSuccess { savedBills ->
                 withContext(Dispatchers.Main) {
-                    Utils.toast(ctx, ctx.getString(R.string.toast_batch_saved_bills, savedBills.size))
+                    // Toast 用 applicationContext，避免持有已销毁的 Service/Window Context
+                    Utils.toast(appContext, appContext.getString(R.string.toast_batch_saved_bills, savedBills.size))
                     // 只有图片/小票这类「一次付款」的来源才追问合并，文本来源不打扰
                     if (BatchBillInserter.canMergeAsOnePayment(resultJson, savedBills)) {
                         MergePaymentDialog.show(ctx, savedBills) { /* 一键入账本就无界面，收尾即可 */ }
@@ -264,7 +299,7 @@ class OverlayManager(private val ctx: Context) {
                 }
             }.onFailure { error ->
                 withContext(Dispatchers.Main) {
-                    Utils.toast(ctx, error.message ?: "批量入账失败")
+                    Utils.toast(appContext, error.message ?: "批量入账失败")
                 }
             }
         }
@@ -615,7 +650,7 @@ class OverlayManager(private val ctx: Context) {
         setOverlayVisible(false)
 
         screenCaptureJob?.cancel()
-        screenCaptureJob = CoroutineScope(Dispatchers.IO).launch {
+        screenCaptureJob = overlayScope.launch(Dispatchers.IO) {
             val modelToProbe = ensureVisionModelAvailable(screenModel)
             if (modelToProbe == null) {
                 withContext(Dispatchers.Main) {
@@ -717,7 +752,7 @@ class OverlayManager(private val ctx: Context) {
 
     private fun startShizukuScreenCaptureRecognition() {
         screenCaptureJob?.cancel()
-        screenCaptureJob = CoroutineScope(Dispatchers.IO).launch {
+        screenCaptureJob = overlayScope.launch(Dispatchers.IO) {
             try {
                 // 截屏是瞬间事：先清干净画面，再 screencap；识别 loading 交给 AiAssistant。
                 awaitCleanFrameForCapture()
@@ -734,7 +769,16 @@ class OverlayManager(private val ctx: Context) {
                     }
                     return@launch
                 }
-                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                // 先只读尺寸再按需降采样：高分屏整图直接解码会占 18MB+，容易 OOM/抖动。
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                val sampleSize = calculateScreenCaptureInSampleSize(bounds.outWidth, bounds.outHeight)
+                val bitmap = BitmapFactory.decodeByteArray(
+                    bytes,
+                    0,
+                    bytes.size,
+                    BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                )
                 if (bitmap == null) {
                     Logger.d(ctx, "OverlayManager", "Shizuku screencap decode returned null")
                     withContext(Dispatchers.Main) {
@@ -774,13 +818,13 @@ class OverlayManager(private val ctx: Context) {
 
     private fun startAccessibilityScreenCaptureRecognition() {
         screenCaptureJob?.cancel()
-        screenCaptureJob = CoroutineScope(Dispatchers.IO).launch {
+        screenCaptureJob = overlayScope.launch(Dispatchers.IO) {
             try {
                 awaitCleanFrameForCapture()
                 KeepAliveAccessibilityService.takeScreenshotCompat { bitmap ->
                     if (bitmap == null) {
                         Logger.d(ctx, "OverlayManager", "Accessibility screencap returned null")
-                        CoroutineScope(Dispatchers.Main).launch {
+                        overlayScope.launch {
                             Logger.d(ctx, "OverlayManager", "Falling back to Shizuku or MediaProjection capture")
                             if (Prefs.isShizukuModeEnabled(ctx) && ShizukuSafe.isReady(ctx)) {
                                 startShizukuScreenCaptureRecognition()
@@ -797,7 +841,7 @@ class OverlayManager(private val ctx: Context) {
 
                     Logger.d(ctx, "OverlayManager", "Accessibility screencap succeeded. size=${bitmap.width}x${bitmap.height}")
                     val uri = bitmapToTempUri(bitmap)
-                    CoroutineScope(Dispatchers.Main).launch {
+                    overlayScope.launch {
                         finishScreenCaptureFlow(restoreOverlay = false)
                         if (uri != null) {
                             beginScreenCaptureAccounting(uri)
@@ -1326,7 +1370,8 @@ class OverlayManager(private val ctx: Context) {
         val recognizedCurrency = obj.optString("currency", "CNY").ifBlank { "CNY" }
         val fee = obj.optDouble("fee", 0.0).coerceAtLeast(0.0)
 
-        CoroutineScope(Dispatchers.IO).launch {
+        // AI 多单落库同样属于「识别完就该完成」的后台工作，不能被界面销毁打断。
+        overlayScope.launch(NonCancellable + Dispatchers.IO) {
             try {
             val db = AppDatabase.getDatabase(ctx)
             val availableBooks = BookAccountManager.getBookAccounts(ctx)
@@ -1396,6 +1441,8 @@ class OverlayManager(private val ctx: Context) {
         pendingCaptureId = null
         pendingRequestId = null
         aiAssistant.shutdown()
+        // 真正销毁时才取消作用域；已在 NonCancellable 中的落库任务仍会跑完。
+        overlayScope.cancel()
     }
 
     /** 横竖屏切换：表单宽度与贴底距离实时重算，AI 小圆夹回新屏幕内。 */

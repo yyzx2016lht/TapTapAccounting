@@ -58,7 +58,7 @@
                     android:drawablePadding="2dp"
                     android:text="@string/total_expense"
                     android:textColor="@color/stats_header_label"
-                    android:textSize="@dimen/text_size_11" />
+                    android:textSize="@dimen/text_size_12" />
 
                 <TextView
                     android:id="@+id/tv_total_expense"
@@ -100,7 +100,7 @@
                     android:drawablePadding="2dp"
                     android:text="@string/total_income"
                     android:textColor="@color/stats_header_label"
-                    android:textSize="@dimen/text_size_11" />
+                    android:textSize="@dimen/text_size_12" />
 
                 <TextView
                     android:id="@+id/tv_total_income"
@@ -141,7 +141,7 @@
                     android:layout_height="wrap_content"
                     android:text="@string/daily_avg_expense"
                     android:textColor="@color/stats_header_label"
-                    android:textSize="@dimen/text_size_11" />
+                    android:textSize="@dimen/text_size_12" />
 
                 <TextView
                     android:id="@+id/tv_daily_avg"
@@ -164,7 +164,7 @@
             android:gravity="center"
             android:text="已支出按预算口径统计，可能与下方收支统计存在细微差异"
             android:textColor="@color/text_tertiary"
-            android:textSize="@dimen/text_size_11"
+            android:textSize="@dimen/text_size_12"
             android:visibility="gone" />
 
         <LinearLayout
@@ -206,7 +206,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/transfer"
                         android:textColor="@color/stats_header_label"
-                        android:textSize="@dimen/text_size_11" />
+                        android:textSize="@dimen/text_size_12" />
 
                     <TextView
                         android:id="@+id/tv_total_transfer"
@@ -244,7 +244,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/repayment"
                         android:textColor="@color/stats_header_label"
-                        android:textSize="@dimen/text_size_11" />
+                        android:textSize="@dimen/text_size_12" />
 
                     <TextView
                         android:id="@+id/tv_total_repayment"
@@ -282,7 +282,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/refund"
                         android:textColor="@color/stats_header_label"
-                        android:textSize="@dimen/text_size_11" />
+                        android:textSize="@dimen/text_size_12" />
 
                     <TextView
                         android:id="@+id/tv_total_refund"

@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.core.content.ContextCompat
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.taostudio.tapaccounting.AmountFormatHelper
 import com.taostudio.tapaccounting.R
@@ -48,7 +49,7 @@ object InvestmentLotManagerDialog {
             } else {
                 "共 ${activeLots.size} 笔 · 已跟踪 ${CurrencyUtils.formatAmount(tracked, asset.currency)}"
             }
-            setTextColor(Color.parseColor("#667085"))
+            setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
             textSize = 13f
             setPadding(0, 0, 0, dp(activity, 10))
         })
@@ -64,7 +65,7 @@ object InvestmentLotManagerDialog {
             }
             card.addView(TextView(context).apply {
                 text = "第 ${index + 1} 笔 · ${CurrencyUtils.formatAmount(lot.remainingPrincipal, lot.currency)}"
-                setTextColor(Color.parseColor("#1F2A38"))
+                setTextColor(ContextCompat.getColor(context, R.color.text_primary))
                 textSize = 15f
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
             })
@@ -75,7 +76,7 @@ object InvestmentLotManagerDialog {
             }
             card.addView(TextView(context).apply {
                 text = rateText
-                setTextColor(Color.parseColor("#526174"))
+                setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
                 textSize = 13f
                 setPadding(0, dp(activity, 5), 0, 0)
             })
@@ -89,7 +90,7 @@ object InvestmentLotManagerDialog {
             }
             card.addView(TextView(context).apply {
                 text = stateText
-                setTextColor(Color.parseColor(if (lot.status == InvestmentLot.STATUS_PAUSED) "#B54708" else "#8A9099"))
+                setTextColor(ContextCompat.getColor(context, if (lot.status == InvestmentLot.STATUS_PAUSED) R.color.warning_text_strong else R.color.text_tertiary))
                 textSize = 12f
                 setPadding(0, dp(activity, 4), 0, 0)
             })
@@ -145,7 +146,7 @@ object InvestmentLotManagerDialog {
         }
         content.addView(TextView(context).apply {
             text = "年利率（%）"
-            setTextColor(Color.parseColor("#667085"))
+            setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
             textSize = 12f
             setPadding(0, dp(activity, 8), 0, dp(activity, 4))
         })
@@ -160,7 +161,7 @@ object InvestmentLotManagerDialog {
 
         content.addView(TextView(context).apply {
             text = activity.getString(R.string.investment_settlement_cycle)
-            setTextColor(Color.parseColor("#667085"))
+            setTextColor(ContextCompat.getColor(context, R.color.text_secondary))
             textSize = 12f
             setPadding(0, dp(activity, 10), 0, dp(activity, 4))
         })
@@ -183,7 +184,7 @@ object InvestmentLotManagerDialog {
         content.addView(enabledSwitch)
         content.addView(TextView(context).apply {
             text = "修改从今天起生效；此前尚未满一分的收益尾差会保留。"
-            setTextColor(Color.parseColor("#8A9099"))
+            setTextColor(ContextCompat.getColor(context, R.color.text_tertiary))
             textSize = 12f
             setPadding(0, dp(activity, 8), 0, 0)
         })

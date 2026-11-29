@@ -15,8 +15,8 @@
         <shape>
             <solid android:color="@color/surface_card" />
             <corners
-                android:bottomLeftRadius="19dp"
-                android:bottomRightRadius="19dp" />
+                android:bottomLeftRadius="@dimen/radius_20"
+                android:bottomRightRadius="@dimen/radius_20" />
         </shape>
     </item>
 </layer-list>

@@ -408,7 +408,7 @@ class SettingsActivity : AppCompatActivity() {
         )
         wrapper.addView(
             View(this).apply {
-                setBackgroundColor(Color.parseColor("#F9FBFF"))
+                setBackgroundColor(ContextCompat.getColor(this@SettingsActivity, R.color.surface_card))
             },
             FrameLayout.LayoutParams(borderCutWidth, borderCutHeight).apply {
                 gravity = Gravity.TOP or Gravity.START
@@ -728,7 +728,7 @@ class SettingsActivity : AppCompatActivity() {
         }
         val text = TextView(this).apply {
             this.text = message
-            setTextColor(Color.parseColor("#374151"))
+            setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_body))
             textSize = 14f
             setPadding(dp(12), 0, 0, 0)
         }
@@ -766,7 +766,7 @@ class SettingsActivity : AppCompatActivity() {
 
             val previewTitle = TextView(this).apply {
                 text = getString(R.string.related_bills_count_fmt, relatedBills.size)
-                setTextColor(Color.parseColor("#374151"))
+                setTextColor(ContextCompat.getColor(this@SettingsActivity, R.color.text_body))
                 textSize = 12f
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setPadding(0, dp(10), 0, dp(8))
@@ -814,7 +814,7 @@ class SettingsActivity : AppCompatActivity() {
                     amount.setTextColor(
                         when (bill.type) {
                             Bill.TYPE_INCOME -> BillColors.income
-                            Bill.TYPE_TRANSFER -> Color.parseColor("#5B6B80")
+                            Bill.TYPE_TRANSFER -> ContextCompat.getColor(this, R.color.text_secondary)
                             else -> BillColors.expense
                         }
                     )
@@ -942,7 +942,7 @@ class SettingsActivity : AppCompatActivity() {
         val listView = panel.findViewById<ListView>(R.id.lv_option_picker)
         val adapter = OptionActionAdapter(options)
         listView.adapter = adapter
-        listView.divider = android.graphics.drawable.ColorDrawable(Color.parseColor("#12000000"))
+        listView.divider = android.graphics.drawable.ColorDrawable(ContextCompat.getColor(this, R.color.divider_soft))
         listView.dividerHeight = 1
         val maxHeight = (resources.displayMetrics.heightPixels * 0.42f).toInt()
         val estimatedItemHeight = (74 * resources.displayMetrics.density).toInt()

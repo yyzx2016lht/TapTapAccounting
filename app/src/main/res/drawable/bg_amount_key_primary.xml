@@ -5,7 +5,7 @@
     <item>
         <shape>
             <solid android:color="@color/brand_primary" />
-            <corners android:radius="14dp" />
+            <corners android:radius="@dimen/radius_12" />
         </shape>
     </item>
 </ripple>

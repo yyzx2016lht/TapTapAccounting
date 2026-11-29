@@ -6,8 +6,8 @@
         android:endColor="#EEF4FF"
         android:type="linear" />
     <corners
-        android:topLeftRadius="24dp"
-        android:topRightRadius="24dp"
+        android:topLeftRadius="@dimen/radius_20"
+        android:topRightRadius="@dimen/radius_20"
         android:bottomLeftRadius="0dp"
         android:bottomRightRadius="0dp" />
     <stroke

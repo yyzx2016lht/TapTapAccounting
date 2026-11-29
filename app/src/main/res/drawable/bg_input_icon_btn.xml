@@ -5,7 +5,7 @@
         <selector>
             <item android:state_pressed="true">
                 <shape android:shape="oval">
-                    <solid android:color="#E5E7EB" />
+                    <solid android:color="@color/surface_slot" />
                 </shape>
             </item>
             <item>

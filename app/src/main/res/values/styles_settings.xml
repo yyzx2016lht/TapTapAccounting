@@ -155,7 +155,7 @@
     <style name="AiSubRowDesc" parent="AiRowDesc">
         <item name="android:layout_marginTop">2dp</item>
         <item name="android:textColor">@color/text_tertiary</item>
-        <item name="android:textSize">@dimen/text_size_11</item>
+        <item name="android:textSize">@dimen/text_size_12</item>
     </style>
 
     <style name="AiDivider">

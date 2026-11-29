@@ -710,7 +710,7 @@
                         android:fontFeatureSettings="tnum"
                         android:maxLines="1"
                         android:textColor="@color/text_secondary"
-                        android:textSize="13.5sp"
+                        android:textSize="@dimen/text_size_14"
                         tools:text="02-07 12:00" />
 
                     <LinearLayout
@@ -733,7 +733,7 @@
                             android:paddingEnd="10dp"
                             android:text="今天"
                             android:textColor="@color/on_brand_primary"
-                            android:textSize="11.5sp"
+                            android:textSize="@dimen/text_size_12"
                             android:textStyle="bold" />
 
                         <TextView
@@ -748,7 +748,7 @@
                             android:paddingEnd="10dp"
                             android:text="昨天"
                             android:textColor="@color/text_secondary"
-                            android:textSize="11.5sp" />
+                            android:textSize="@dimen/text_size_12" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -815,7 +815,7 @@
                         android:layout_weight="1"
                         android:text="按备注拆为多条明细"
                         android:textColor="@color/text_tertiary"
-                        android:textSize="11.5sp" />
+                        android:textSize="@dimen/text_size_12" />
 
                     <TextView
                         android:id="@+id/btn_split_preview"

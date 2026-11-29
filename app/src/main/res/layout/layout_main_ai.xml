@@ -408,7 +408,7 @@
                 android:lineSpacingExtra="2dp"
                 android:text="@string/ai_cfg_thinking_footnote"
                 android:textColor="@color/text_tertiary"
-                android:textSize="@dimen/text_size_11" />
+                android:textSize="@dimen/text_size_12" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

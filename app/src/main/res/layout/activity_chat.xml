@@ -200,7 +200,7 @@
                     android:paddingBottom="10dp"
                     android:text="午饭吃了 28 元"
                     android:textColor="@color/brand_primary"
-                    android:textSize="13.5sp"
+                    android:textSize="@dimen/text_size_14"
                     android:textStyle="bold" />
 
                 <TextView
@@ -217,7 +217,7 @@
                     android:paddingBottom="10dp"
                     android:text="打车回家花了 35"
                     android:textColor="@color/brand_primary"
-                    android:textSize="13.5sp"
+                    android:textSize="@dimen/text_size_14"
                     android:textStyle="bold" />
 
                 <TextView
@@ -234,7 +234,7 @@
                     android:paddingBottom="10dp"
                     android:text="查一下本周餐饮支出"
                     android:textColor="@color/brand_primary"
-                    android:textSize="13.5sp"
+                    android:textSize="@dimen/text_size_14"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>

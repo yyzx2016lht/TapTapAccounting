@@ -35,7 +35,7 @@
         android:gravity="center"
         android:lineSpacingExtra="3dp"
         android:textColor="@color/text_secondary"
-        android:textSize="13.5sp" />
+        android:textSize="@dimen/text_size_14" />
 
     <TextView
         android:id="@+id/btn_merge_payment_ok"

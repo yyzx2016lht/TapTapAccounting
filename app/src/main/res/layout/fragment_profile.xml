@@ -108,7 +108,7 @@
                             android:maxLines="2"
                             android:text="@string/profile_edit_hint"
                             android:textColor="@color/text_secondary"
-                            android:textSize="12.5sp" />
+                            android:textSize="@dimen/text_size_12" />
                     </LinearLayout>
 
                     <ImageView style="@style/SettingsChevron" />
@@ -214,7 +214,7 @@
                             android:layout_marginTop="2dp"
                             android:text="@string/gesture_setup_hint"
                             android:textColor="@color/text_secondary"
-                            android:textSize="11.5sp" />
+                            android:textSize="@dimen/text_size_12" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
@@ -228,7 +228,7 @@
                         android:paddingEnd="12dp"
                         android:text="@string/enable_now"
                         android:textColor="@color/on_brand_primary"
-                        android:textSize="11.5sp"
+                        android:textSize="@dimen/text_size_12"
                         android:textStyle="bold"
                         app:backgroundTint="@color/brand_primary"
                         app:cornerRadius="999dp" />
@@ -246,7 +246,7 @@
                         android:paddingEnd="10dp"
                         android:text="@string/show_floating_window"
                         android:textColor="@color/text_primary"
-                        android:textSize="11.5sp"
+                        android:textSize="@dimen/text_size_12"
                         android:visibility="gone"
                         app:cornerRadius="999dp"
                         app:strokeColor="@color/divider_soft" />

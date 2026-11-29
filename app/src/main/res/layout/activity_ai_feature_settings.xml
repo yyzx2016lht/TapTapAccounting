@@ -114,7 +114,7 @@
                                 android:paddingBottom="2dp"
                                 android:text="@string/ai_page_badge_unconfigured"
                                 android:textColor="@color/warning_color"
-                                android:textSize="@dimen/text_size_11"
+                                android:textSize="@dimen/text_size_12"
                                 android:textStyle="bold" />
 
                             <Space

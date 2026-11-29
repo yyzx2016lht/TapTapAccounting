@@ -9,7 +9,7 @@
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@color/brand_primary_soft" />
-            <corners android:radius="10dp" />
+            <corners android:radius="@dimen/radius_10" />
         </shape>
     </item>
 </ripple>

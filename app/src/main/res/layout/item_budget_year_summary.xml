@@ -39,7 +39,7 @@
                 android:paddingEnd="8dp"
                 android:paddingTop="2dp"
                 android:paddingBottom="2dp"
-                android:textSize="@dimen/text_size_11"
+                android:textSize="@dimen/text_size_12"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -64,7 +64,7 @@
                     android:layout_height="wrap_content"
                     android:text="@string/budget_amount_short"
                     android:textColor="@color/stats_header_label"
-                    android:textSize="@dimen/text_size_11" />
+                    android:textSize="@dimen/text_size_12" />
 
                 <TextView
                     android:id="@+id/tv_year_budget"
@@ -94,7 +94,7 @@
                     android:layout_height="wrap_content"
                     android:text="@string/budget_same_period_spent_short"
                     android:textColor="@color/stats_header_label"
-                    android:textSize="@dimen/text_size_11" />
+                    android:textSize="@dimen/text_size_12" />
 
                 <TextView
                     android:id="@+id/tv_year_spent"
@@ -125,7 +125,7 @@
                     android:layout_height="wrap_content"
                     android:text="@string/budget_surplus_short"
                     android:textColor="@color/stats_header_label"
-                    android:textSize="@dimen/text_size_11" />
+                    android:textSize="@dimen/text_size_12" />
 
                 <TextView
                     android:id="@+id/tv_year_remaining"

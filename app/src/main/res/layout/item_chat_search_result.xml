@@ -44,6 +44,6 @@
         android:lineSpacingExtra="1dp"
         android:maxLines="2"
         android:textColor="@color/text_primary"
-        android:textSize="13.5sp" />
+        android:textSize="@dimen/text_size_14" />
 
 </LinearLayout>

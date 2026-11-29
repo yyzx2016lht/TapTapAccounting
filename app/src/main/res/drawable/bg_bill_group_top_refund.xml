@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="#F5F6F8" />
+    <solid android:color="@color/surface_slot" />
     <corners
-        android:topLeftRadius="12dp"
-        android:topRightRadius="12dp"
+        android:topLeftRadius="@dimen/radius_12"
+        android:topRightRadius="@dimen/radius_12"
         android:bottomLeftRadius="0dp"
         android:bottomRightRadius="0dp" />
     <stroke
         android:width="0.5dp"
-        android:color="#F3F5F8" />
+        android:color="@color/surface_slot" />
 </shape>

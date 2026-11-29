@@ -4,7 +4,7 @@
     <item>
         <shape android:shape="rectangle">
             <solid android:color="#F6F7F9" />
-            <corners android:radius="14dp" />
+            <corners android:radius="@dimen/radius_16" />
         </shape>
     </item>
 </ripple>

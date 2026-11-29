@@ -73,7 +73,7 @@
                     android:layout_marginTop="2dp"
                     android:text="@string/home_chart_cross_month"
                     android:textColor="@color/text_tertiary"
-                    android:textSize="@dimen/text_size_11"
+                    android:textSize="@dimen/text_size_12"
                     android:visibility="gone" />
             </LinearLayout>
 

@@ -2,7 +2,7 @@
 <!-- 统一选中态：鼠尾草细环 + 柔和浅底，替代 2dp 纯黑硬选环 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android">
     <solid android:color="@color/ai_accent_soft" />
-    <corners android:radius="14dp" />
+    <corners android:radius="@dimen/radius_12" />
     <stroke
         android:width="1.5dp"
         android:color="@color/ai_accent" />

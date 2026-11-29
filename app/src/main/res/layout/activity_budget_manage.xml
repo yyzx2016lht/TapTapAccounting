@@ -69,7 +69,7 @@
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:textColor="@color/text_secondary"
-                        android:textSize="@dimen/text_size_11" />
+                        android:textSize="@dimen/text_size_12" />
                 </LinearLayout>
 
                 <ImageView
@@ -162,7 +162,7 @@
                             android:paddingEnd="8dp"
                             android:paddingTop="2dp"
                             android:paddingBottom="2dp"
-                            android:textSize="@dimen/text_size_11"
+                            android:textSize="@dimen/text_size_12"
                             android:textStyle="bold" />
                     </LinearLayout>
 
@@ -192,7 +192,7 @@
                                     android:layout_height="wrap_content"
                                     android:text="@string/budget_amount_short"
                                     android:textColor="@color/stats_header_label"
-                                    android:textSize="@dimen/text_size_11" />
+                                    android:textSize="@dimen/text_size_12" />
 
                                 <TextView
                                     android:id="@+id/tv_budget_summary_amount"
@@ -223,7 +223,7 @@
                                     android:layout_height="wrap_content"
                                     android:text="@string/budget_spent_short"
                                     android:textColor="@color/stats_header_label"
-                                    android:textSize="@dimen/text_size_11" />
+                                    android:textSize="@dimen/text_size_12" />
 
                                 <TextView
                                     android:id="@+id/tv_budget_summary_used"
@@ -255,7 +255,7 @@
                                     android:layout_height="wrap_content"
                                     android:text="@string/budget_remaining_short"
                                     android:textColor="@color/stats_header_label"
-                                    android:textSize="@dimen/text_size_11" />
+                                    android:textSize="@dimen/text_size_12" />
 
                                 <TextView
                                     android:id="@+id/tv_budget_summary_remaining"
@@ -459,7 +459,7 @@
                                 android:layout_marginTop="2dp"
                                 android:text="@string/budget_tool_copy_desc"
                                 android:textColor="@color/stats_header_label"
-                                android:textSize="@dimen/text_size_11" />
+                                android:textSize="@dimen/text_size_12" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -492,7 +492,7 @@
                                 android:layout_marginTop="2dp"
                                 android:text="@string/budget_tool_suggest_desc"
                                 android:textColor="@color/stats_header_label"
-                                android:textSize="@dimen/text_size_11" />
+                                android:textSize="@dimen/text_size_12" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -521,7 +521,7 @@
                                 android:layout_marginTop="2dp"
                                 android:text="@string/budget_tool_ai_desc"
                                 android:textColor="@color/stats_header_label"
-                                android:textSize="@dimen/text_size_11" />
+                                android:textSize="@dimen/text_size_12" />
                         </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>

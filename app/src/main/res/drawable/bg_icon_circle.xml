@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
     <!-- 使用很浅的灰色，这样白色图标也能显现出来 -->
-    <solid android:color="#F0F0F0" />
+    <solid android:color="@color/surface_slot" />
 </shape>

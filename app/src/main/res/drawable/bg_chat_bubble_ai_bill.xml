@@ -5,9 +5,9 @@
     <solid android:color="#FFFFFF" />
     <corners
         android:topLeftRadius="4dp"
-        android:topRightRadius="16dp"
-        android:bottomLeftRadius="16dp"
-        android:bottomRightRadius="16dp" />
+        android:topRightRadius="@dimen/radius_16"
+        android:bottomLeftRadius="@dimen/radius_16"
+        android:bottomRightRadius="@dimen/radius_16" />
     <stroke
         android:width="0.5dp"
         android:color="#E1E8F0" />

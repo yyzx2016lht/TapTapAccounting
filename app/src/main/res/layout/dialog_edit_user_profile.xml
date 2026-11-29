@@ -37,7 +37,7 @@
         android:layout_gravity="center_horizontal"
         android:layout_marginBottom="20dp"
         android:text="@string/tap_avatar_change"
-        android:textColor="#999999"
+        android:textColor="@color/text_tertiary"
         android:textSize="12sp" />
 
     <TextView

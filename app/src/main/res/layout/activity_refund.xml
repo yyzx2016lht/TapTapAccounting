@@ -57,7 +57,7 @@
             android:paddingEnd="14dp"
             android:text="@string/save"
             android:textColor="@color/on_brand_primary"
-            android:textSize="13.5sp"
+            android:textSize="@dimen/text_size_14"
             android:textStyle="bold"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"

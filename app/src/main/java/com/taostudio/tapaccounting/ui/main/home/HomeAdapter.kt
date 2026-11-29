@@ -72,24 +72,10 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         const val PAYLOAD_MODE_CHANGE = "PAYLOAD_MODE_CHANGE"
         const val PAYLOAD_SELECTION_CHANGE = "PAYLOAD_SELECTION_CHANGE"
         const val PAYLOAD_HEADER_SELECTION_CHANGE = "PAYLOAD_HEADER_SELECTION_CHANGE"
-        private const val COLOR_TEXT_REFUND = "#8E98A3"
-        private const val COLOR_TEXT_DETAIL_REFUND = "#A1A8AF"
-        private const val COLOR_TEXT_NORMAL = "#333333"
-        private const val COLOR_TEXT_DETAIL_NORMAL = "#999999"
-        private const val COLOR_AMOUNT_REFUND = "#9AA1AA"
-        private const val COLOR_AMOUNT_OTHER = "#757575"
-        private const val COLOR_ICON_OTHER = "#9E9E9E"
     }
 
-    private val textColorRefund = Color.parseColor(COLOR_TEXT_REFUND)
-    private val textColorDetailRefund = Color.parseColor(COLOR_TEXT_DETAIL_REFUND)
-    private val textColorNormal = Color.parseColor(COLOR_TEXT_NORMAL)
-    private val textColorDetailNormal = Color.parseColor(COLOR_TEXT_DETAIL_NORMAL)
     private val amountColorExpense = BillColors.expense
     private val amountColorIncome = BillColors.income
-    private val amountColorRefund = Color.parseColor(COLOR_AMOUNT_REFUND)
-    private val amountColorOther = Color.parseColor(COLOR_AMOUNT_OTHER)
-    private val iconColorOther = Color.parseColor(COLOR_ICON_OTHER)
 
     enum class GroupMode { DAY, MONTH, NONE }
 
@@ -1004,25 +990,19 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             val mutedTextColor = ctx.getColor(R.color.text_tertiary)
             tvCategory.setTextColor(
                 when {
-                    isDeprecated -> textColorRefund
-                    isRefund -> textColorRefund
+                    isDeprecated -> mutedTextColor
+                    isRefund -> mutedTextColor
                     else -> normalTextColor
                 }
             )
             tvDetail.setTextColor(
                 when {
-                    isDeprecated -> textColorRefund
-                    isRefund -> textColorDetailRefund
+                    isDeprecated -> mutedTextColor
+                    isRefund -> mutedTextColor
                     else -> detailTextColor
                 }
             )
-            tvAsset.setTextColor(
-                when {
-                    isDeprecated -> textColorRefund
-                    isRefund -> textColorDetailRefund
-                    else -> mutedTextColor
-                }
-            )
+            tvAsset.setTextColor(mutedTextColor)
 
             val categoryText = when {
                 isRepayment -> "\u8FD8\u6B3E"
@@ -1047,11 +1027,11 @@ class HomeAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             }
 
             if (isDeprecated) {
-                tvAmount.setTextColor(amountColorRefund)
+                tvAmount.setTextColor(mutedTextColor)
             } else if (bill.excludeFromStats) {
-                tvAmount.setTextColor(amountColorRefund)
+                tvAmount.setTextColor(mutedTextColor)
             } else if (isRefund) {
-                tvAmount.setTextColor(amountColorRefund)
+                tvAmount.setTextColor(mutedTextColor)
             } else if (bill.type == Bill.TYPE_EXPENSE) {
                 tvAmount.setTextColor(amountColorExpense)
             } else if (bill.type == Bill.TYPE_INCOME) {

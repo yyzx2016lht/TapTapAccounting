@@ -83,7 +83,7 @@
             android:fontFeatureSettings="tnum"
             android:text="2026-02-15 14:30"
             android:textColor="@color/text_tertiary"
-            android:textSize="@dimen/text_size_11"
+            android:textSize="@dimen/text_size_12"
             android:visibility="gone" />
     </LinearLayout>
 
@@ -116,7 +116,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="4dp"
                 android:textColor="@color/text_tertiary"
-                android:textSize="@dimen/text_size_11"
+                android:textSize="@dimen/text_size_12"
                 android:visibility="gone"
                 tools:text="成员1" />
 
@@ -127,7 +127,7 @@
                 android:layout_marginEnd="4dp"
                 android:text="@string/exclude_from_stats_short"
                 android:textColor="@color/text_tertiary"
-                android:textSize="@dimen/text_size_11"
+                android:textSize="@dimen/text_size_12"
                 android:visibility="gone"
                 tools:visibility="visible" />
 

@@ -42,7 +42,7 @@
         android:gravity="center"
         android:lineSpacingExtra="3dp"
         android:textColor="@color/dialog_subtitle"
-        android:textSize="13.5sp" />
+        android:textSize="@dimen/text_size_14" />
 
     <TextView
         android:id="@+id/btn_followup_confirm_ok"

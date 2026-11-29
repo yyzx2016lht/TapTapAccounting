@@ -73,7 +73,7 @@
             android:paddingEnd="10dp"
             android:text="清空"
             android:textColor="@color/text_secondary"
-            android:textSize="13.5sp" />
+            android:textSize="@dimen/text_size_14" />
 
         <View
             android:layout_width="0dp"
@@ -92,7 +92,7 @@
             android:paddingEnd="18dp"
             android:text="@string/cancel"
             android:textColor="@color/text_primary"
-            android:textSize="13.5sp"
+            android:textSize="@dimen/text_size_14"
             android:textStyle="bold" />
 
         <TextView
@@ -108,7 +108,7 @@
             android:paddingEnd="20dp"
             android:text="完成"
             android:textColor="@color/on_brand_primary"
-            android:textSize="13.5sp"
+            android:textSize="@dimen/text_size_14"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

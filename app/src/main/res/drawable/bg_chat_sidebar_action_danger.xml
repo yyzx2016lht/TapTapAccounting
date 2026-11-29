@@ -3,7 +3,7 @@
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
             <solid android:color="@color/chat_bill_action_danger_pressed" />
-            <corners android:radius="12dp" />
+            <corners android:radius="@dimen/radius_12" />
             <stroke
                 android:width="0.5dp"
                 android:color="@color/chat_bill_action_danger_stroke" />
@@ -12,7 +12,7 @@
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@color/chat_bill_action_danger_bg" />
-            <corners android:radius="12dp" />
+            <corners android:radius="@dimen/radius_12" />
             <stroke
                 android:width="0.5dp"
                 android:color="@color/chat_bill_action_danger_stroke" />

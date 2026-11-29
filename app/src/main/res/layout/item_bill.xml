@@ -58,7 +58,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="Account | Remark"
-            android:textColor="#999999"
+            android:textColor="@color/text_secondary"
             android:textSize="@dimen/text_size_12" />
 
         <TextView
@@ -67,7 +67,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="2026-02-15 14:30"
-            android:textColor="#999999"
+            android:textColor="@color/text_tertiary"
             android:textSize="@dimen/text_size_12" />
     </LinearLayout>
 

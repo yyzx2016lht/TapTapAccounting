@@ -15,6 +15,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.view.ContextThemeWrapper
+import androidx.core.content.ContextCompat
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -396,12 +397,12 @@ object RuleDialogHelper {
             text = "处理这笔分类"
             textSize = 17f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
-            setTextColor(Color.parseColor("#24344A"))
+            setTextColor(ContextCompat.getColor(themeCtx, R.color.text_primary))
         })
         container.addView(TextView(themeCtx).apply {
             text = message
             textSize = 13f
-            setTextColor(Color.parseColor("#6B7684"))
+            setTextColor(ContextCompat.getColor(themeCtx, R.color.text_secondary))
             setLineSpacing(0f, 1.25f)
             setPadding(0, dp(8), 0, dp(10))
         })
@@ -414,8 +415,8 @@ object RuleDialogHelper {
                 gravity = Gravity.CENTER_VERTICAL
                 setTextColor(
                     if (label == "删除旧规则" || label == "撤销这次自动分类")
-                        Color.parseColor("#D14343")
-                    else Color.parseColor("#24344A")
+                        ContextCompat.getColor(themeCtx, R.color.danger_color)
+                    else ContextCompat.getColor(themeCtx, R.color.text_primary)
                 )
                 setPadding(dp(4), dp(14), dp(4), dp(14))
                 setBackgroundResource(selectable)
@@ -435,7 +436,7 @@ object RuleDialogHelper {
             text = "取消"
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#8A94A6"))
+            setTextColor(ContextCompat.getColor(themeCtx, R.color.text_tertiary))
             setPadding(dp(4), dp(12), dp(4), dp(12))
             setBackgroundResource(selectable)
             isClickable = true

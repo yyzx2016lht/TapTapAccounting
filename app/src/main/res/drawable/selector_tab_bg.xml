@@ -3,7 +3,7 @@
     <item android:state_checked="true">
         <shape android:shape="rectangle">
             <solid android:color="@color/ai_accent_soft" />
-            <corners android:radius="10dp" />
+            <corners android:radius="@dimen/radius_10" />
             <stroke
                 android:width="1.5dp"
                 android:color="@color/ai_accent" />

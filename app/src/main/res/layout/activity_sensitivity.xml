@@ -105,7 +105,7 @@
                                     android:layout_marginTop="2dp"
                                     android:text="@string/tap_back_desc"
                                     android:textColor="@color/text_tertiary"
-                                    android:textSize="@dimen/text_size_11" />
+                                    android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
                             <com.google.android.material.switchmaterial.SwitchMaterial
@@ -156,7 +156,7 @@
                                     android:layout_marginTop="2dp"
                                     android:text="@string/flip_phone_desc"
                                     android:textColor="@color/text_tertiary"
-                                    android:textSize="@dimen/text_size_11" />
+                                    android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
                             <com.google.android.material.switchmaterial.SwitchMaterial
@@ -209,7 +209,7 @@
                                     android:layout_marginTop="2dp"
                                     android:text="@string/landscape_hint"
                                     android:textColor="@color/text_tertiary"
-                                    android:textSize="@dimen/text_size_11" />
+                                    android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
                             <com.google.android.material.switchmaterial.SwitchMaterial
@@ -262,7 +262,7 @@
                                     android:layout_marginTop="2dp"
                                     android:text="@string/hide_bg_card_hint"
                                     android:textColor="@color/text_tertiary"
-                                    android:textSize="@dimen/text_size_11" />
+                                    android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
                             <com.google.android.material.switchmaterial.SwitchMaterial
@@ -315,7 +315,7 @@
                                     android:layout_marginTop="2dp"
                                     android:text="@string/popup_vibration_desc"
                                     android:textColor="@color/text_tertiary"
-                                    android:textSize="@dimen/text_size_11" />
+                                    android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
                             <com.google.android.material.switchmaterial.SwitchMaterial
@@ -368,7 +368,7 @@
                                     android:layout_marginTop="2dp"
                                     android:text="@string/accounting_vibration_desc"
                                     android:textColor="@color/text_tertiary"
-                                    android:textSize="@dimen/text_size_11" />
+                                    android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
                             <com.google.android.material.switchmaterial.SwitchMaterial
@@ -424,7 +424,7 @@
                                     android:layout_marginTop="2dp"
                                     android:text="@string/whitelist_desc"
                                     android:textColor="@color/text_tertiary"
-                                    android:textSize="@dimen/text_size_11" />
+                                    android:textSize="@dimen/text_size_12" />
                             </LinearLayout>
 
                             <com.google.android.material.switchmaterial.SwitchMaterial
@@ -536,7 +536,7 @@
                             android:singleLine="true"
                             android:text="@string/hardest_trigger"
                             android:textColor="@color/text_tertiary"
-                            android:textSize="@dimen/text_size_11" />
+                            android:textSize="@dimen/text_size_12" />
                         <SeekBar
                             android:id="@+id/seekBarTapSensitivity"
                             android:layout_width="0dp"
@@ -555,7 +555,7 @@
                             android:singleLine="true"
                             android:text="@string/easiest_trigger"
                             android:textColor="@color/text_tertiary"
-                            android:textSize="@dimen/text_size_11" />
+                            android:textSize="@dimen/text_size_12" />
                     </LinearLayout>
 
                     <!-- 描述 -->
@@ -1083,7 +1083,7 @@
                             android:singleLine="true"
                             android:text="@string/more_stable"
                             android:textColor="@color/text_tertiary"
-                            android:textSize="@dimen/text_size_11" />
+                            android:textSize="@dimen/text_size_12" />
                         <SeekBar
                             android:id="@+id/seekBarFlipSensitivity"
                             android:layout_width="0dp"
@@ -1102,7 +1102,7 @@
                             android:singleLine="true"
                             android:text="@string/more_sensitive"
                             android:textColor="@color/text_tertiary"
-                            android:textSize="@dimen/text_size_11" />
+                            android:textSize="@dimen/text_size_12" />
                     </LinearLayout>
 
                     <TextView

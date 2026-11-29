@@ -109,7 +109,7 @@
                         android:layout_marginBottom="8dp"
                         android:text="只影响支出；预算和剩余始终按本月计算"
                         android:textColor="@color/settings_item_subtitle"
-                        android:textSize="@dimen/text_size_11" />
+                        android:textSize="@dimen/text_size_12" />
                     <RadioGroup
                         android:id="@+id/rg_widget_period"
                         android:layout_width="match_parent"

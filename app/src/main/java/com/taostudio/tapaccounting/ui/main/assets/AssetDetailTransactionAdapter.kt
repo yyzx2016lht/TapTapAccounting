@@ -10,6 +10,7 @@ import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.lifecycle.lifecycleScope
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
@@ -775,7 +776,7 @@ internal class AssetDetailTransactionAdapter(
                 remarkPriority = remarkPriority
             )
             tvCategory.text = primaryText
-            tvCategory.setTextColor(if (isRefund) Color.parseColor("#8E98A3") else Color.parseColor("#333333"))
+            tvCategory.setTextColor(if (isRefund) ContextCompat.getColor(itemView.context, R.color.text_tertiary) else ContextCompat.getColor(itemView.context, R.color.text_primary))
 
             val refundAmount = refundedAmountInBillCurrency(bill)
             tvAmount.text = if (!isRefund && bill.type == Bill.TYPE_EXPENSE && refundAmount > 0.0) {
@@ -791,19 +792,19 @@ internal class AssetDetailTransactionAdapter(
             }
             tvAmount.setTextColor(
                 when {
-                    bill.excludeFromStats -> Color.parseColor("#9AA1AA")
-                    isRefund -> Color.parseColor("#9AA1AA")
+                    bill.excludeFromStats -> ContextCompat.getColor(itemView.context, R.color.text_tertiary)
+                    isRefund -> ContextCompat.getColor(itemView.context, R.color.text_tertiary)
                     bill.type == Bill.TYPE_EXPENSE -> BillColors.expense
                     bill.type == Bill.TYPE_INCOME -> BillColors.income
-                    else -> Color.parseColor("#757575")
+                    else -> ContextCompat.getColor(itemView.context, R.color.text_secondary)
                 }
             )
 
             tvTime.visibility = View.GONE
             tvDetail.text = secondaryText.ifBlank { dateFormat.format(Date(bill.time)) }
             tvDetail.visibility = View.VISIBLE
-            tvDetail.setTextColor(if (isRefund) Color.parseColor("#A1A8AF") else Color.parseColor("#999999"))
-            tvAsset.setTextColor(if (isRefund) Color.parseColor("#A1A8AF") else Color.parseColor("#999999"))
+            tvDetail.setTextColor(if (isRefund) ContextCompat.getColor(itemView.context, R.color.text_tertiary) else ContextCompat.getColor(itemView.context, R.color.text_secondary))
+            tvAsset.setTextColor(if (isRefund) ContextCompat.getColor(itemView.context, R.color.text_tertiary) else ContextCompat.getColor(itemView.context, R.color.text_secondary))
 
             updateBalanceAfter(bill)
 
@@ -844,10 +845,10 @@ internal class AssetDetailTransactionAdapter(
                     ivIcon.imageTintList = null
                 }
                 val iconTint = when {
-                    isRefund -> Color.parseColor("#8E98A3")
+                    isRefund -> ContextCompat.getColor(itemView.context, R.color.text_tertiary)
                     bill.type == Bill.TYPE_EXPENSE -> BillColors.expense
                     bill.type == Bill.TYPE_INCOME -> BillColors.income
-                    else -> Color.parseColor("#9E9E9E")
+                    else -> ContextCompat.getColor(itemView.context, R.color.text_tertiary)
                 }
                 ivIcon.setColorFilter(iconTint)
                 ivIcon.layoutParams = ivIcon.layoutParams.apply {
@@ -977,7 +978,7 @@ internal class AssetDetailTransactionAdapter(
                 .filter { it.isNotBlank() }
                 .distinct()
             tvCategory.text = categories.take(3).joinToString("、") + if (categories.size > 3) "等" else ""
-            tvCategory.setTextColor(Color.parseColor("#333333"))
+            tvCategory.setTextColor(ContextCompat.getColor(itemView.context, R.color.text_primary))
 
             val expanded = row.groupId in expandedGroupIds
             tvDetail.text = getString(

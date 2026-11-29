@@ -6,13 +6,13 @@
             <stroke
                 android:width="1.5dp"
                 android:color="@color/brand_primary" />
-            <corners android:radius="10dp" />
+            <corners android:radius="@dimen/radius_10" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@color/page_background" />
-            <corners android:radius="10dp" />
+            <corners android:radius="@dimen/radius_10" />
         </shape>
     </item>
 </selector>

@@ -67,7 +67,7 @@
                             android:paddingBottom="2dp"
                             android:text="@string/backup_encrypted_badge"
                             android:textColor="@color/success_color"
-                            android:textSize="@dimen/text_size_11"
+                            android:textSize="@dimen/text_size_12"
                             android:textStyle="bold" />
                     </LinearLayout>
 
@@ -1132,7 +1132,7 @@
                             android:letterSpacing="0"
                             android:text="@string/export_csv"
                             android:textColor="@color/text_primary"
-                            android:textSize="13.5sp"
+                            android:textSize="@dimen/text_size_14"
                             app:backgroundTint="@color/surface_slot"
                             app:cornerRadius="@dimen/radius_pill"
                             app:icon="@drawable/ic_csv_export_action"
@@ -1154,7 +1154,7 @@
                             android:letterSpacing="0"
                             android:text="@string/import_bills"
                             android:textColor="@color/text_primary"
-                            android:textSize="13.5sp"
+                            android:textSize="@dimen/text_size_14"
                             app:backgroundTint="@color/surface_slot"
                             app:cornerRadius="@dimen/radius_pill"
                             app:icon="@drawable/ic_csv_import_action"

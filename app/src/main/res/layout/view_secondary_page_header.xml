@@ -85,7 +85,7 @@
                         android:gravity="center"
                         android:text="@string/month_label"
                         android:textColor="@color/text_primary"
-                        android:textSize="12.5sp"
+                        android:textSize="@dimen/text_size_12"
                         android:textStyle="bold" />
 
                     <TextView
@@ -96,7 +96,7 @@
                         android:gravity="center"
                         android:text="@string/year_label"
                         android:textColor="@color/text_secondary"
-                        android:textSize="12.5sp" />
+                        android:textSize="@dimen/text_size_12" />
                 </LinearLayout>
 
                 <TextView
@@ -110,7 +110,7 @@
                     android:paddingStart="12dp"
                     android:paddingEnd="12dp"
                     android:textColor="@color/brand_primary"
-                    android:textSize="14sp"
+                    android:textSize="@dimen/text_size_14"
                     android:textStyle="bold"
                     android:visibility="gone" />
 

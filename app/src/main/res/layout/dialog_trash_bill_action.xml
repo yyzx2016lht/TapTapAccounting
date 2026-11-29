@@ -58,7 +58,7 @@
                 android:ellipsize="end"
                 android:singleLine="true"
                 android:textColor="@color/text_primary"
-                android:textSize="14.5sp"
+                android:textSize="@dimen/text_size_14"
                 android:textStyle="bold" />
 
             <TextView
@@ -69,7 +69,7 @@
                 android:ellipsize="end"
                 android:singleLine="true"
                 android:textColor="@color/text_secondary"
-                android:textSize="11.5sp" />
+                android:textSize="@dimen/text_size_12" />
         </LinearLayout>
 
         <TextView
@@ -79,7 +79,7 @@
             android:layout_marginStart="8dp"
             android:fontFeatureSettings="tnum"
             android:textColor="@color/text_primary"
-            android:textSize="15.5sp"
+            android:textSize="@dimen/text_size_16"
             android:textStyle="bold" />
     </LinearLayout>
 

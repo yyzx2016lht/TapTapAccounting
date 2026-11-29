@@ -99,7 +99,7 @@
                                 android:maxLines="1"
                                 android:text="@string/sample_remark"
                                 android:textColor="@color/text_secondary"
-                                android:textSize="@dimen/text_size_11" />
+                                android:textSize="@dimen/text_size_12" />
                         </LinearLayout>
 
                         <TextView
@@ -110,7 +110,7 @@
                             android:maxLines="1"
                             android:text="-¥12.00"
                             android:textColor="@color/expense_color"
-                            android:textSize="@dimen/text_size_17" />
+                            android:textSize="@dimen/text_size_16" />
                     </LinearLayout>
 
                     <View
@@ -172,7 +172,7 @@
                                 android:maxLines="1"
                                 android:text="加班打车回家"
                                 android:textColor="@color/text_secondary"
-                                android:textSize="@dimen/text_size_11" />
+                                android:textSize="@dimen/text_size_12" />
                         </LinearLayout>
 
                         <TextView
@@ -183,7 +183,7 @@
                             android:maxLines="1"
                             android:text="-¥24.00"
                             android:textColor="@color/expense_color"
-                            android:textSize="@dimen/text_size_17" />
+                            android:textSize="@dimen/text_size_16" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -234,7 +234,7 @@
                                 android:layout_marginTop="2dp"
                                 android:text="在账单列表中显示分类图标与色块"
                                 android:textColor="@color/text_tertiary"
-                                android:textSize="@dimen/text_size_11" />
+                                android:textSize="@dimen/text_size_12" />
                         </LinearLayout>
 
                         <com.google.android.material.switchmaterial.SwitchMaterial
@@ -276,7 +276,7 @@
                             android:layout_marginTop="2dp"
                             android:text="统一红支绿收，或按餐饮、交通等大类柔和分色"
                             android:textColor="@color/text_tertiary"
-                            android:textSize="@dimen/text_size_11" />
+                            android:textSize="@dimen/text_size_12" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -353,7 +353,7 @@
                                 android:layout_marginTop="2dp"
                                 android:text="同时显示一级和二级分类（如：三餐-晚餐）"
                                 android:textColor="@color/text_tertiary"
-                                android:textSize="@dimen/text_size_11" />
+                                android:textSize="@dimen/text_size_12" />
                         </LinearLayout>
 
                         <com.google.android.material.switchmaterial.SwitchMaterial
@@ -406,7 +406,7 @@
                                 android:layout_marginTop="2dp"
                                 android:text="有备注时优先将备注作为账单主标题展示"
                                 android:textColor="@color/text_tertiary"
-                                android:textSize="@dimen/text_size_11" />
+                                android:textSize="@dimen/text_size_12" />
                         </LinearLayout>
 
                         <com.google.android.material.switchmaterial.SwitchMaterial
@@ -459,7 +459,7 @@
                                 android:layout_marginTop="2dp"
                                 android:text="@string/standalone_detail_hint"
                                 android:textColor="@color/text_tertiary"
-                                android:textSize="@dimen/text_size_11" />
+                                android:textSize="@dimen/text_size_12" />
                         </LinearLayout>
 
                         <com.google.android.material.switchmaterial.SwitchMaterial

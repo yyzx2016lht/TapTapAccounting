@@ -12,6 +12,17 @@ package com.taostudio.tapaccounting.capture.ingest
  */
 internal object RawAmountDetector {
 
+    private val CURRENCY_WORDS = listOf(
+        "人民币", "美元", "美金", "港币", "港元", "欧元", "英镑", "日元", "韩元",
+        "新台币", "台币", "澳元", "加元", "新加坡元", "新元", "瑞士法郎", "瑞郎",
+        "泰铢", "波兰兹罗提", "兹罗提", "俄罗斯卢布", "卢布", "林吉特", "马币",
+        "越南盾", "卢比", "迪拉姆", "比索", "里亚尔", "克朗", "法郎", "澳门币",
+        "新西兰元", "纽元", "印尼盾", "里拉",
+    ).joinToString("|")
+
+    private val CURRENCY_CODES =
+        "USD|CNY|RMB|HKD|EUR|GBP|JPY|KRW|SGD|AUD|CAD|TWD|MOP|PLN|CHF|THB|MYR|NZD|RUB|INR|AED|VND|PHP|IDR"
+
     private val PATTERNS = listOf(
         // ￥12.34 / ¥12
         Regex("""[￥¥]\s*\d+(?:,\d{3})*(?:\.\d{1,2})?"""),
@@ -22,6 +33,20 @@ internal object RawAmountDetector {
             """(?:金额|money|amount(?:Cents)?|amt)\s*["']?\s*(?:[:：=]\s*)?[￥¥]?\s*\d+(?:,\d{3})*(?:\.\d{1,2})?""",
             RegexOption.IGNORE_CASE,
         ),
+        // 中文币种词 + 数字：人民币141.02 / 人民币 13.00 / 美元21.19 / 港币100
+        Regex("""(?:$CURRENCY_WORDS)\s*[:：]?\s*\d+(?:,\d{3})*(?:\.\d{1,2})?(?![\d.])"""),
+        // ISO 币种代码/常见简称 + 数字（词边界防误伤英文单词）：USD21.19 / USD 21.19 / RMB141.02
+        Regex(
+            """(?<![A-Za-z])(?:$CURRENCY_CODES)\s*[:：]?\s*\d+(?:,\d{3})*(?:\.\d{1,2})?(?![\d.])""",
+            RegexOption.IGNORE_CASE,
+        ),
+        // 数字 + ISO 币种代码：21.19 USD / 100HKD
+        Regex(
+            """(?<![\d.])\d+(?:,\d{3})*(?:\.\d{1,2})?\s*(?:$CURRENCY_CODES)(?![A-Za-z])""",
+            RegexOption.IGNORE_CASE,
+        ),
+        // 外币符号 + 数字（防误匹配 shell 变量或纯符号）：$21.19 / US$21.19 / €9.99 / £10.00
+        Regex("""(?<![A-Za-z0-9_])(?:(?:US|HK|NT|CA|AU|SG|NZ)?[$€£₩₽₹฿])\s*\d+(?:,\d{3})*(?:\.\d{1,2})?(?![\d.])"""),
     )
 
     fun hasAmount(raw: String?): Boolean {

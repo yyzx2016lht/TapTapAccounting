@@ -21,6 +21,9 @@ interface BookDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(book: Book): Long
 
+    @Query("DELETE FROM books WHERE name = :name")
+    suspend fun deleteByName(name: String): Int
+
     @Transaction
     suspend fun resolveOrCreateId(bookName: String): Long {
         if (bookName.isBlank()) return ALL_BOOKS_ID

@@ -49,6 +49,7 @@
     <!-- 待记 UI 是纯平台 Activity（不继承 AppCompat），统一给系统控件一套强调色，
          否则 Switch / CheckBox / AlertDialog 会回到平台默认蓝。 -->
     <style name="CaptureTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowAnimationStyle">@style/Animation_TapAccounting_Activity</item>
         <item name="android:colorPrimary">@color/brand_primary</item>
         <item name="android:colorPrimaryDark">@color/brand_primary_dark</item>
         <item name="android:colorAccent">@color/brand_primary</item>

@@ -875,6 +875,10 @@ internal fun HomeBookDrawerController.confirmExitShared(
                     val fallback = getAvailableBookNames().firstOrNull { it != BookAccountManager.ALL_BOOK && it != bookName }
                     BookAccountManager.removeBookAccount(fragment.requireContext(), bookName, fallback)
                     if (getSelectedBookName() == bookName) setSelectedBookName(fallback ?: BookAccountManager.getDefaultBook(fragment.requireContext()))
+                    withContext(Dispatchers.IO) {
+                        val ctx = fragment.requireContext().applicationContext
+                        cleanupDeletedBookRows(AppDatabase.getDatabase(ctx), bookName)
+                    }
                 }
                 refreshBookAccounts(reloadTransactions = true)
                 Toast.makeText(

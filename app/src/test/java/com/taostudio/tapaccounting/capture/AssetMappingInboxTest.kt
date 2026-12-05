@@ -6,6 +6,8 @@ import com.taostudio.tapaccounting.capture.data.AssetMappingRule
 import com.taostudio.tapaccounting.capture.data.CaptureRepository
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import com.taostudio.tapaccounting.capture.data.PaymentCaptureDao
+import com.taostudio.tapaccounting.capturebridge.AssetMappingLearning
+import com.taostudio.tapaccounting.capturebridge.AssetMappingLearningAction
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -318,5 +320,51 @@ class AssetMappingInboxTest {
         assertEquals("交通", sorted[1].name)
         assertEquals("其他支出", sorted[2].name)
         assertEquals("其他", sorted[3].name)
+    }
+
+    @Test
+    fun testAssetMappingLearning_decisions() {
+        val raw = "中国农业银行借记卡(3077)"
+        val asset = "农业银行"
+
+        // 原始渠道名 + 解析出真实资产 -> 新增映射
+        assertEquals(
+            AssetMappingLearningAction.CREATE,
+            AssetMappingLearning.decide(raw, asset, null, false, false),
+        )
+        // 已经是真实资产名 -> 不重复学
+        assertEquals(
+            AssetMappingLearningAction.NONE,
+            AssetMappingLearning.decide(asset, asset, null, false, false),
+        )
+        // 通用词 -> 不学
+        assertEquals(
+            AssetMappingLearningAction.NONE,
+            AssetMappingLearning.decide(raw, asset, null, false, true),
+        )
+        // 已有正则规则 -> 不覆盖
+        assertEquals(
+            AssetMappingLearningAction.NONE,
+            AssetMappingLearning.decide(raw, asset, null, true, false),
+        )
+        // 已有同目标规则 -> 保持
+        assertEquals(
+            AssetMappingLearningAction.KEEP,
+            AssetMappingLearning.decide(raw, asset, asset, false, false),
+        )
+        // 已有人工规则指向其它资产 -> 不覆盖
+        assertEquals(
+            AssetMappingLearningAction.NONE,
+            AssetMappingLearning.decide(raw, asset, "招商银行", false, false),
+        )
+        // 空入参 -> 什么都不做
+        assertEquals(
+            AssetMappingLearningAction.NONE,
+            AssetMappingLearning.decide("", asset, null, false, false),
+        )
+        assertEquals(
+            AssetMappingLearningAction.NONE,
+            AssetMappingLearning.decide(raw, "", null, false, false),
+        )
     }
 }

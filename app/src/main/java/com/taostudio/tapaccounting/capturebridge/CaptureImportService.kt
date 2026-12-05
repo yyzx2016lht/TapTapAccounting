@@ -14,8 +14,10 @@ import com.taostudio.tapaccounting.capture.bridge.RuleLearningManager
 import com.taostudio.tapaccounting.capture.contract.ImportBill
 import com.taostudio.tapaccounting.capture.contract.ImportItemStatus
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
+import com.taostudio.tapaccounting.capture.data.AssetMappingRule
 import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
+import com.taostudio.tapaccounting.capture.parse.CaptureRuleMatcher
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Asset
 import com.taostudio.tapaccounting.data.local.entity.Bill
@@ -34,6 +36,39 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
+
+/** 导入解析出真实资产后，对「原始渠道 → 资产」映射的处理动作。 */
+internal enum class AssetMappingLearningAction { CREATE, KEEP, NONE }
+
+/**
+ * 保存/导入时资产映射学习决策（纯 Kotlin，便于 JVM 单测）：
+ * - 只有入参是原始渠道名（与解析出的资产名不同）才值得学习；
+ * - 通用词（银行卡/信用卡等）、已有正则规则、已有指向其它资产的人工规则都不覆盖；
+ * - 已有同目标规则保持现状，不重复写。
+ */
+internal object AssetMappingLearning {
+    fun decide(
+        requestedName: String?,
+        resolvedAssetName: String?,
+        existingTarget: String?,
+        existingIsRegex: Boolean,
+        isGenericChannel: Boolean,
+    ): AssetMappingLearningAction {
+        val requested = requestedName?.trim().orEmpty()
+        val resolved = resolvedAssetName?.trim().orEmpty()
+        if (requested.isEmpty() || resolved.isEmpty()) return AssetMappingLearningAction.NONE
+        // 已经是真实资产名（用户选择的或现有映射解析后的），不需要再学一条。
+        if (requested.equals(resolved, ignoreCase = true)) return AssetMappingLearningAction.NONE
+        if (isGenericChannel) return AssetMappingLearningAction.NONE
+        if (existingIsRegex) return AssetMappingLearningAction.NONE
+        if (existingTarget.isNullOrBlank()) return AssetMappingLearningAction.CREATE
+        return if (existingTarget.trim().equals(resolved, ignoreCase = true)) {
+            AssetMappingLearningAction.KEEP
+        } else {
+            AssetMappingLearningAction.NONE
+        }
+    }
+}
 
 /**
  * 待记 → 账单的唯一写入/分类实现。
@@ -392,6 +427,12 @@ internal object CaptureImportService {
             captureId = import.captureId,
             requestId = requestId,
         )
+        persistAssetMappingFromImport(
+            db = db,
+            captureId = import.captureId,
+            requestedName = import.assetName,
+            resolvedAsset = asset,
+        )
         try {
             val capture = db.paymentCaptureDao().findById(import.captureId)
             val provSource = capture?.categorySource ?: com.taostudio.tapaccounting.data.local.entity.BillRuleProvenance.Source.MANUAL
@@ -457,12 +498,20 @@ internal object CaptureImportService {
                 targetBookName = refundBook,
             )
             runCatching {
+                val now = System.currentTimeMillis()
                 db.paymentCaptureDao().updateRefundSourceBillId(
                     id = import.captureId,
                     billId = original.id,
                     needsLink = false,
-                    updatedAt = System.currentTimeMillis(),
+                    updatedAt = now,
                 )
+                refund.accountName.takeIf { it.isNotBlank() }?.let { refundAsset ->
+                    db.paymentCaptureDao().updateAssetName(
+                        id = import.captureId,
+                        assetName = refundAsset,
+                        updatedAt = now,
+                    )
+                }
             }
 
             val inserted = db.externalImportDao().insertIgnore(
@@ -498,6 +547,59 @@ internal object CaptureImportService {
         if (trimmed.isEmpty()) return null
         return AssetNameResolver.resolve(db.assetDao().getAllAssetsList(), trimmed)
             ?: throw IllegalArgumentException("asset_not_found:$trimmed")
+    }
+
+    /**
+     * 导入成功后把「实际使用的资产」沉淀回待记与映射表：
+     * - 待记的 assetName 始终同步为账单真正使用的资产；
+     * - 入参是原始渠道名（如“中国农业银行借记卡(3077)”）时补一条精确映射，
+     *   下一次同渠道待记入库即可直接命中；
+     * - 已有用户规则（正则或指向其它资产）不覆盖，避免把人工配置改坏。
+     */
+    private suspend fun persistAssetMappingFromImport(
+        db: AppDatabase,
+        captureId: String,
+        requestedName: String?,
+        resolvedAsset: Asset?,
+    ) {
+        val asset = resolvedAsset ?: return
+        val now = System.currentTimeMillis()
+        runCatching {
+            db.paymentCaptureDao().updateAssetName(captureId, asset.name, now)
+        }
+        val requested = requestedName?.trim().orEmpty()
+        if (requested.isEmpty()) return
+        // 入参已经是真实资产名（含归档资产）时不再学渠道映射，避免把资产名当渠道。
+        val requestedIsAsset = runCatching {
+            db.assetDao().getAssetByName(requested) != null
+        }.getOrDefault(false)
+        if (requestedIsAsset) return
+        val pattern = CaptureRuleMatcher.normalizePaymentChannel(requested)
+        if (pattern.isEmpty()) return
+        val existing = runCatching {
+            db.assetMappingDao().findByPattern(pattern)
+                ?: db.assetMappingDao().findByPattern(requested)
+        }.getOrNull()
+        val action = AssetMappingLearning.decide(
+            requestedName = requested,
+            resolvedAssetName = asset.name,
+            existingTarget = existing?.targetAssetName,
+            existingIsRegex = existing?.isRegex == true,
+            isGenericChannel = CaptureRuleMatcher.isGenericCardChannel(pattern),
+        )
+        if (action != AssetMappingLearningAction.CREATE) return
+        runCatching {
+            db.assetMappingDao().upsert(
+                AssetMappingRule(
+                    pattern = pattern,
+                    targetAssetName = asset.name,
+                    isRegex = false,
+                    sort = 0,
+                    enabled = true,
+                    createdAt = now,
+                )
+            )
+        }
     }
 
     /**
@@ -657,16 +759,27 @@ internal object CaptureImportService {
             return errorJson("split_ai_failed", t.message ?: "AI 拆分失败，请改备注")
         }
 
-        return when (val outcome = SplitAmounts.validate(totalCents, rawItems)) {
+        return when (
+            val outcome = SplitAmounts.validate(
+                totalCents = totalCents,
+                rawItems = rawItems,
+                allowExceedsTotal = true,
+                allowUnresolvedAmounts = true,
+            )
+        ) {
             is SplitAmounts.Outcome.Ok -> {
                 val db = AppDatabase.getDatabase(ctx)
                 val fallbackCategory = resolveFallbackCategory(db, billType)
                 val items = JSONArray()
                 outcome.items.forEach { item ->
-                    val resolvedCat = runCatching {
-                        com.taostudio.tapaccounting.capture.parse.CaptureRuleMatcher.resolveNoteCategory(ctx, item.name)
-                    }.getOrNull()?.takeIf { it.isNotBlank() }
-                        ?: fallbackCategory
+                    val resolvedCat = if (item.amountCents > 0L) {
+                        runCatching {
+                            com.taostudio.tapaccounting.capture.parse.CaptureRuleMatcher.resolveNoteCategory(ctx, item.name)
+                        }.getOrNull()?.takeIf { it.isNotBlank() }
+                            ?: fallbackCategory
+                    } else {
+                        null
+                    }
                     items.put(
                         JSONObject()
                             .put("name", item.name)
@@ -763,12 +876,23 @@ internal object CaptureImportService {
         }
 
         val splitAmountsItems = rawItems.map { SplitAmounts.RawItem(it.name, it.amountCents) }
-        return when (val outcome = SplitAmounts.validate(totalCents, splitAmountsItems)) {
+        return when (
+            val outcome = SplitAmounts.validate(
+                totalCents = totalCents,
+                rawItems = splitAmountsItems,
+                allowExceedsTotal = true,
+                allowUnresolvedAmounts = true,
+            )
+        ) {
             is SplitAmounts.Outcome.Ok -> {
                 val items = JSONArray()
                 outcome.items.forEachIndexed { index, item ->
-                    val resolvedCat = rawItems.getOrNull(index)?.category?.let { catName ->
-                        CategoryNameResolver.resolve(allCategories, catName, billType)?.name ?: catName
+                    val resolvedCat = if (item.amountCents > 0L) {
+                        rawItems.getOrNull(index)?.category?.let { catName ->
+                            CategoryNameResolver.resolve(allCategories, catName, billType)?.name ?: catName
+                        }
+                    } else {
+                        null
                     }
                     items.put(
                         JSONObject()
@@ -908,6 +1032,12 @@ internal object CaptureImportService {
                         throw IllegalArgumentException(it)
                     }
                 }
+                persistAssetMappingFromImport(
+                    db = db,
+                    captureId = captureId,
+                    requestedName = assetName,
+                    resolvedAsset = asset,
+                )
                 val categories = db.categoryDao().getAllCategoriesList()
                 val groupId = PaymentGroups.newGroupId()
                 val billIds = ArrayList<Long>(items.size)

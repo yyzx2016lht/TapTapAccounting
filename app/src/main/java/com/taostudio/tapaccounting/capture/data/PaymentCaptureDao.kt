@@ -4,7 +4,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
+import com.taostudio.tapaccounting.capture.contract.CaptureStatus
 
 @Dao
 interface PaymentCaptureDao {
@@ -134,6 +136,78 @@ interface PaymentCaptureDao {
 
     @Query("UPDATE payment_captures SET status = :status, groupId = NULL, updatedAt = :updatedAt WHERE id = :id")
     suspend fun unmerge(id: String, status: String, updatedAt: Long): Int
+
+    @Transaction
+    suspend fun mergeManualTransferTransaction(
+        syntheticTransfer: PaymentCapture,
+        expenseId: String,
+        incomeId: String,
+        updatedAt: Long,
+    ): Boolean {
+        val expense = findById(expenseId) ?: return false
+        val income = findById(incomeId) ?: return false
+        if (expense.status !in CaptureStatus.PENDING_COUNT_STATUSES ||
+            income.status !in CaptureStatus.PENDING_COUNT_STATUSES
+        ) {
+            return false
+        }
+        if (insert(syntheticTransfer) == -1L) return false
+        update(
+            expense.copy(
+                status = CaptureStatus.DUPLICATE,
+                groupId = syntheticTransfer.id,
+                updatedAt = updatedAt,
+            )
+        )
+        update(
+            income.copy(
+                status = CaptureStatus.DUPLICATE,
+                groupId = syntheticTransfer.id,
+                updatedAt = updatedAt,
+            )
+        )
+        return true
+    }
+
+    @Transaction
+    suspend fun unmergeAllAndDeleteParentTransaction(
+        parentId: String,
+        updatedAt: Long,
+        extraChildId: String? = null,
+    ): Int {
+        val restoredIds = listMergedChildren(parentId).mapTo(linkedSetOf()) { it.id }
+        if (!extraChildId.isNullOrBlank()) {
+            restoredIds.add(extraChildId)
+        }
+        for (id in restoredIds) {
+            unmerge(id, CaptureStatus.PENDING, updatedAt)
+        }
+        deleteById(parentId)
+        return restoredIds.size
+    }
+
+    @Transaction
+    suspend fun splitAutoMergedTransferTransaction(
+        updatedParent: PaymentCapture,
+        childIds: List<String>,
+        updatedAt: Long,
+    ): Int {
+        for (childId in childIds) {
+            unmerge(childId, CaptureStatus.PENDING, updatedAt)
+        }
+        update(updatedParent)
+        return childIds.size
+    }
+
+    @Transaction
+    suspend fun splitSingleTransferToExpenseAndIncomeTransaction(
+        updatedExpense: PaymentCapture,
+        newIncome: PaymentCapture,
+    ): Boolean {
+        if (update(updatedExpense) <= 0) return false
+        if (insert(newIncome) == -1L) return false
+        return true
+    }
 
     @Query("DELETE FROM payment_captures WHERE id = :id")
     suspend fun deleteById(id: String): Int

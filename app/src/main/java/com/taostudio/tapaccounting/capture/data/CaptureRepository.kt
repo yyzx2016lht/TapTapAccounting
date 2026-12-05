@@ -8,6 +8,7 @@ import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.dedup.DuplicateDetector
 import com.taostudio.tapaccounting.capture.parse.CaptureRuleMatcher
 import com.taostudio.tapaccounting.data.local.entity.AccountingRule
+import java.util.UUID
 import kotlin.math.abs
 
 /**
@@ -18,6 +19,13 @@ data class InsertOutcome(
     val capture: PaymentCapture,
     val inserted: Boolean,
     val mergedIntoRecorded: Boolean = false,
+)
+
+data class SplitTransferOutcome(
+    val transferId: String,
+    val wasManualMerge: Boolean,
+    val restoredChildren: List<PaymentCapture>,
+    val updatedParent: PaymentCapture?,
 )
 
 class CaptureRepository(private val dao: PaymentCaptureDao) {
@@ -516,7 +524,8 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
                 resolvedCategorySource = CategorySource.MANUAL
                 resolvedRuleId = existing.categoryRuleId
             }
-            noteChanged -> {
+            noteChanged &&
+                CaptureTypeRules.canReclassifyByNote(existing.billType, existing.subType, existing.needsRefundLink) -> {
                 val matched = com.taostudio.tapaccounting.capture.rules.AccountingRuleEngine.matchNote(context, cleanNote)
                 resolvedCategory = matched?.categoryName
                 resolvedCategorySource = if (matched != null) CategorySource.RULE else null
@@ -660,8 +669,16 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
         val child = dao.findById(childId) ?: return false
         val parentId = child.groupId ?: return false
         val parent = dao.findById(parentId)
+        val now = System.currentTimeMillis()
+        if (parent != null && PendingTransferPairer.isManualTransferMerge(parent)) {
+            return dao.unmergeAllAndDeleteParentTransaction(
+                parentId = parentId,
+                updatedAt = now,
+                extraChildId = childId,
+            ) > 0
+        }
 
-        val updated = dao.unmerge(childId, CaptureStatus.PENDING, System.currentTimeMillis()) > 0
+        val updated = dao.unmerge(childId, CaptureStatus.PENDING, now) > 0
         if (updated && parent != null) {
             val remainingChildren = dao.listMergedChildren(parentId).filter { it.id != childId }
             val remainingChannels = mutableListOf<String>()
@@ -688,9 +705,182 @@ class CaptureRepository(private val dao: PaymentCaptureDao) {
                 addChan(c.channel, c.source)
             }
             val newChannel = remainingChannels.joinToString(" + ")
-            dao.update(parent.copy(channel = newChannel, updatedAt = System.currentTimeMillis()))
+            dao.update(parent.copy(channel = newChannel, updatedAt = now))
         }
         return updated
+    }
+
+    /**
+     * 手动将一笔待记普通支出与一笔待记普通收入合为一张转账/还款父单，
+     * 两条原记录保留所有原始字段并标为 DUPLICATE（groupId 指向新转账）。
+     */
+    suspend fun mergeExpenseAndIncomeAsTransfer(
+        firstId: String,
+        secondId: String,
+        creditCardNames: Collection<String> = emptyList(),
+    ): PaymentCapture? {
+        if (firstId == secondId) return null
+        val first = dao.findById(firstId) ?: return null
+        val second = dao.findById(secondId) ?: return null
+        if (first.status !in CaptureStatus.PENDING_COUNT_STATUSES ||
+            second.status !in CaptureStatus.PENDING_COUNT_STATUSES
+        ) {
+            return null
+        }
+        val (expense, income) = when {
+            PendingTransferPairer.isPlainExpense(first) && PendingTransferPairer.isPlainIncome(second) ->
+                first to second
+            PendingTransferPairer.isPlainIncome(first) && PendingTransferPairer.isPlainExpense(second) ->
+                second to first
+            else -> return null
+        }
+        if (!PendingTransferPairer.canPairAsTransfer(expense, income)) return null
+
+        val now = System.currentTimeMillis()
+        val syntheticTransfer = PendingTransferPairer.buildSyntheticTransfer(
+            expense = expense,
+            income = income,
+            creditCardNames = creditCardNames,
+            now = now,
+        )
+        val ok = dao.mergeManualTransferTransaction(
+            syntheticTransfer = syntheticTransfer,
+            expenseId = expense.id,
+            incomeId = income.id,
+            updatedAt = now,
+        )
+        return if (ok) syntheticTransfer else null
+    }
+
+    /**
+     * 拆开已合并的转账（支持手动合成转账与系统自动合并转账）。
+     */
+    suspend fun splitMergedTransfer(transferId: String): SplitTransferOutcome? {
+        val parent = dao.findById(transferId) ?: return null
+        if (!CaptureTypeRules.isTransferLike(parent.billType, parent.subType)) return null
+        val children = dao.listMergedChildren(transferId)
+        if (children.isEmpty()) return null
+
+        val now = System.currentTimeMillis()
+        if (PendingTransferPairer.isManualTransferMerge(parent)) {
+            dao.unmergeAllAndDeleteParentTransaction(transferId, now)
+            return SplitTransferOutcome(
+                transferId = transferId,
+                wasManualMerge = true,
+                restoredChildren = children.map {
+                    it.copy(status = CaptureStatus.PENDING, groupId = null, updatedAt = now)
+                },
+                updatedParent = null,
+            )
+        }
+
+        val updatedParent = PendingTransferPairer.buildRestoredAutoMergedParent(parent, children, now)
+        dao.splitAutoMergedTransferTransaction(
+            updatedParent = updatedParent,
+            childIds = children.map { it.id },
+            updatedAt = now,
+        )
+        return SplitTransferOutcome(
+            transferId = transferId,
+            wasManualMerge = false,
+            restoredChildren = children.map {
+                it.copy(status = CaptureStatus.PENDING, groupId = null, updatedAt = now)
+            },
+            updatedParent = updatedParent,
+        )
+    }
+
+    /** 单条转账拆成 1 笔支出（原记录保留转出账户）+ 1 笔收入（新增记录使用转入账户）。 */
+    suspend fun splitSingleTransferToExpenseAndIncome(
+        transferId: String,
+    ): Pair<PaymentCapture, PaymentCapture>? {
+        val transfer = dao.findById(transferId) ?: return null
+        if (!CaptureTypeRules.isTransferLike(transfer.billType, transfer.subType)) return null
+
+        val now = System.currentTimeMillis()
+        val updatedExpense = transfer.copy(
+            billType = LocalBillType.TYPE_EXPENSE,
+            subType = LocalBillType.SUBTYPE_NORMAL,
+            toAssetName = null,
+            categoryName = null,
+            categorySource = null,
+            categoryRuleId = null,
+            updatedAt = now,
+        )
+        val incomeAsset = transfer.toAssetName?.takeIf { it.isNotBlank() }
+        val newIncome = PaymentCapture(
+            id = UUID.randomUUID().toString(),
+            source = transfer.source,
+            sourceTxnId = null,
+            amountCents = transfer.amountCents,
+            currency = transfer.currency,
+            merchant = CaptureMerchant.preferred(transfer) ?: transfer.merchant,
+            categoryName = null,
+            categorySource = null,
+            categoryRuleId = null,
+            paymentMethodRaw = incomeAsset,
+            assetId = null,
+            assetName = incomeAsset,
+            toAssetName = null,
+            paidAt = transfer.paidAt,
+            capturedAt = transfer.capturedAt,
+            bookName = transfer.bookName,
+            note = transfer.note,
+            billType = LocalBillType.TYPE_INCOME,
+            subType = LocalBillType.SUBTYPE_NORMAL,
+            needsRefundLink = false,
+            refundSourceBillId = null,
+            status = CaptureStatus.PENDING,
+            splitRequested = false,
+            excludeFromStats = transfer.excludeFromStats,
+            needsAmount = transfer.needsAmount,
+            rawJson = null,
+            ruleVersion = transfer.ruleVersion,
+            ruleName = null,
+            sourceAppVersion = transfer.sourceAppVersion,
+            groupId = null,
+            channel = transfer.channel,
+            createdAt = now,
+            updatedAt = now,
+        )
+        val ok = dao.splitSingleTransferToExpenseAndIncomeTransaction(updatedExpense, newIncome)
+        return if (ok) (updatedExpense to newIncome) else null
+    }
+
+    /** 单条转账直接改为普通支出（保留转出账户，清空转入账户与分类）。 */
+    suspend fun convertTransferToExpense(transferId: String): PaymentCapture? {
+        val transfer = dao.findById(transferId) ?: return null
+        if (!CaptureTypeRules.isTransferLike(transfer.billType, transfer.subType)) return null
+        val updated = transfer.copy(
+            billType = LocalBillType.TYPE_EXPENSE,
+            subType = LocalBillType.SUBTYPE_NORMAL,
+            toAssetName = null,
+            categoryName = null,
+            categorySource = null,
+            categoryRuleId = null,
+            updatedAt = System.currentTimeMillis(),
+        )
+        return if (dao.update(updated) > 0) updated else null
+    }
+
+    /** 单条转账直接改为普通收入（优先使用转入账户作为资产，清空转入账户与分类）。 */
+    suspend fun convertTransferToIncome(transferId: String): PaymentCapture? {
+        val transfer = dao.findById(transferId) ?: return null
+        if (!CaptureTypeRules.isTransferLike(transfer.billType, transfer.subType)) return null
+        val resolvedAsset = transfer.toAssetName?.takeIf { it.isNotBlank() } ?: transfer.assetName
+        val resolvedRaw = transfer.toAssetName?.takeIf { it.isNotBlank() } ?: transfer.paymentMethodRaw
+        val updated = transfer.copy(
+            billType = LocalBillType.TYPE_INCOME,
+            subType = LocalBillType.SUBTYPE_NORMAL,
+            assetName = resolvedAsset,
+            paymentMethodRaw = resolvedRaw,
+            toAssetName = null,
+            categoryName = null,
+            categorySource = null,
+            categoryRuleId = null,
+            updatedAt = System.currentTimeMillis(),
+        )
+        return if (dao.update(updated) > 0) updated else null
     }
 
     suspend fun deduplicatePendingItems(): Int {

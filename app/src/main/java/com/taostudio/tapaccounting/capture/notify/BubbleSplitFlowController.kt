@@ -100,6 +100,7 @@ internal fun BubbleCardUi.showSplitConfirm(base: PaymentCapture, preview: Captur
     if (preview.items.isNotEmpty()) {
         SplitDraftStore.saveDirect(app, base.id, preview.items)
     }
+    session.inputStatusOverride = null
     runtime.cancelAutoDismiss()
     session.state = BubbleState.SPLIT
     session.root.removeAllViews()
@@ -135,6 +136,12 @@ internal fun BubbleCardUi.showSplitConfirm(base: PaymentCapture, preview: Captur
             },
         )
     )
+    if (runtime.isPeeking) {
+        session.backgroundStatus = PeekBgStatus.READY
+        runtime.extendPeekDeadline()
+        runtime.updatePeekBadge(session)
+        runtime.pulsePeek(app)
+    }
 }
 
 /**
@@ -156,14 +163,13 @@ internal suspend fun BubbleCardUi.previewSplitThenConfirm(base: PaymentCapture) 
         billType = billType,
     )
     if (!preview.ok) {
+        val errText = "拆分未完成：${humanizeSplitError(preview.error, preview.message)}"
         if (isActive()) {
-            setStatus(
-                "拆分未完成：${humanizeSplitError(preview.error, preview.message)}",
-                ContextCompat.getColor(app, R.color.danger_color),
-            )
+            session.inputStatusOverride = errText
             session.backgroundStatus = PeekBgStatus.ERROR
             applyState(BubbleState.INPUT)
         }
+        toast(errText)
         return
     }
     showSplitConfirm(base, preview)
@@ -191,25 +197,23 @@ internal suspend fun BubbleCardUi.previewImageSplitThenConfirm(base: PaymentCapt
         )
     }
     if (preview == null) {
+        val timeoutText = "图片拆单超时，备注已保留，可重试或先「保存备注」"
         if (isActive()) {
-            setStatus(
-                "图片拆单超时，备注已保留，可重试或先「保存备注」",
-                Color.parseColor(BubbleStyle.CARD_TEXT_WARN),
-            )
+            session.inputStatusOverride = timeoutText
             session.backgroundStatus = PeekBgStatus.ERROR
             applyState(BubbleState.INPUT)
         }
+        toast(timeoutText)
         return
     }
     if (!preview.ok) {
+        val errText = "拆分未完成：${humanizeSplitError(preview.error, preview.message)}"
         if (isActive()) {
-            setStatus(
-                "拆分未完成：${humanizeSplitError(preview.error, preview.message)}",
-                ContextCompat.getColor(app, R.color.danger_color),
-            )
+            session.inputStatusOverride = errText
             session.backgroundStatus = PeekBgStatus.ERROR
             applyState(BubbleState.INPUT)
         }
+        toast(errText)
         return
     }
     showSplitConfirm(base, preview)

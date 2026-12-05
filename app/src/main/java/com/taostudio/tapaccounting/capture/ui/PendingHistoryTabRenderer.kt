@@ -1,7 +1,7 @@
 package com.taostudio.tapaccounting.capture.ui
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -27,7 +27,11 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.view.ContextThemeWrapper
 import com.taostudio.tapaccounting.ImagePickerActivity
+import com.taostudio.tapaccounting.ui.activity.RefundActivity
+import com.taostudio.tapaccounting.ui.billdetail.BillDetailSheetActions
+import com.taostudio.tapaccounting.ui.billdetail.BillDetailSheetRequest
 import com.taostudio.tapaccounting.ui.common.BillUndoController
 import com.taostudio.tapaccounting.capture.CaptureApp
 import com.taostudio.tapaccounting.capture.CaptureInboxEvents
@@ -120,8 +124,7 @@ internal fun PendingListActivity.buildHistoryTab(snapshot: Snapshot): View {
         setPadding(0, dp(6), 0, 0)
     })
     header.addView(TextView(this).apply {
-        text = "原始数据 ${snapshot.eventCount} 条。待记和失败不会自动进历史；" +
-            "历史默认保留最近一年，可在这里手动清理。"
+        text = "已保留 ${snapshot.eventCount} 条原始报文 · 历史默认保存 1 年"
         textSize = 11.5f
         setTextColor(CaptureUi.textMuted(uiCtx))
         setPadding(0, dp(6), 0, 0)
@@ -171,9 +174,51 @@ internal fun PendingListActivity.buildHistoryTab(snapshot: Snapshot): View {
     header.addView(bulkRow)
     root.addView(header)
 
+    val listHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+    fun renderHistoryList(animate: Boolean) {
+        listHost.removeAllViews()
+        val items = snapshot.historyItems.filter { item ->
+            historyFilter == null || item.status == historyFilter
+        }
+        if (items.isEmpty()) {
+            val empty = CaptureUi.card(this)
+            empty.addView(TextView(this).apply {
+                text = if (snapshot.historyCount == 0) {
+                    "暂无历史记录"
+                } else {
+                    "当前筛选没有记录。"
+                }
+                textSize = 13f
+                setTextColor(CaptureUi.textMuted(uiCtx))
+                gravity = Gravity.CENTER
+                setPadding(0, dp(18), 0, dp(18))
+            })
+            listHost.addView(empty)
+        } else {
+            items.forEach { item ->
+                listHost.addView(buildHistoryCard(item))
+            }
+        }
+        if (animate) {
+            CaptureUi.animateFadeSlideIn(listHost)
+        }
+    }
+
     val filterRow = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        setPadding(0, dp(12), 0, dp(4))
+        setPadding(0, dp(12), 0, dp(8))
+    }
+    val filterViews = mutableListOf<Pair<String?, TextView>>()
+    fun updateFilterSelection() {
+        filterViews.forEach { (status, tv) ->
+            val selected = historyFilter == status
+            tv.setTextColor(if (selected) CaptureUi.onBrand(uiCtx) else CaptureUi.textSecondary(uiCtx))
+            tv.background = CaptureUi.rippleBg(
+                if (selected) CaptureUi.brand(uiCtx) else CaptureUi.bgSegment(uiCtx),
+                dp(9),
+            )
+        }
     }
     listOf(
         null to "全部",
@@ -182,15 +227,20 @@ internal fun PendingListActivity.buildHistoryTab(snapshot: Snapshot): View {
         CaptureStatus.DUPLICATE to "重复",
     ).forEach { (status, label) ->
         val selected = historyFilter == status
-        filterRow.addView(
-            historyAction(
-                text = label,
-                textColor = if (selected) CaptureUi.onBrand(uiCtx) else CaptureUi.textSecondary(uiCtx),
-                bgColor = if (selected) CaptureUi.brand(uiCtx) else CaptureUi.bgSegment(uiCtx),
-            ) {
+        val chip = historyAction(
+            text = label,
+            textColor = if (selected) CaptureUi.onBrand(uiCtx) else CaptureUi.textSecondary(uiCtx),
+            bgColor = if (selected) CaptureUi.brand(uiCtx) else CaptureUi.bgSegment(uiCtx),
+        ) {
+            if (historyFilter != status) {
                 historyFilter = status
-                latestSnapshot?.let { renderCurrentTab(it) }
-            },
+                updateFilterSelection()
+                renderHistoryList(animate = true)
+            }
+        }
+        filterViews.add(status to chip)
+        filterRow.addView(
+            chip,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -198,29 +248,8 @@ internal fun PendingListActivity.buildHistoryTab(snapshot: Snapshot): View {
         )
     }
     root.addView(filterRow)
-
-    val items = snapshot.historyItems.filter { item ->
-        historyFilter == null || item.status == historyFilter
-    }
-    if (items.isEmpty()) {
-        val empty = CaptureUi.card(this)
-        empty.addView(TextView(this).apply {
-            text = if (snapshot.historyCount == 0) {
-                "还没有历史记录。\n入账、跳过或去重后的待记会出现在这里。"
-            } else {
-                "当前筛选没有记录。"
-            }
-            textSize = 13f
-            setTextColor(CaptureUi.textMuted(uiCtx))
-            gravity = Gravity.CENTER
-            setPadding(0, dp(18), 0, dp(18))
-        })
-        root.addView(empty)
-    } else {
-        items.forEach { item ->
-            root.addView(buildHistoryCard(item))
-        }
-    }
+    root.addView(listHost)
+    renderHistoryList(animate = false)
 
     scroll.addView(root)
     return scroll
@@ -247,21 +276,15 @@ internal fun PendingListActivity.buildHistoryCard(item: PaymentCapture): View {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    val isAlipay = item.source == CaptureSource.ALIPAY
     top.addView(TextView(this).apply {
-        text = sourceLabel(item.source)
         textSize = 10.5f
         setTypeface(typeface, Typeface.BOLD)
-        setTextColor(if (isAlipay) CaptureUi.alipay(uiCtx) else CaptureUi.wechat(uiCtx))
-        setPadding(dp(6), dp(2), dp(6), dp(2))
-        background = CaptureUi.roundedBg(
-            if (isAlipay) CaptureUi.alipaySoft(uiCtx) else CaptureUi.wechatSoft(uiCtx),
-            dp(6),
-        )
+        setPadding(dp(7), dp(2), dp(7), dp(2))
+        CaptureUi.styleSourceBadge(this, uiCtx, item.source)
     })
     top.addView(TextView(this).apply {
         text = CaptureMerchant.preferred(item)?.takeIf { it.isNotBlank() } ?: "未知商户"
-        textSize = 13f
+        textSize = 13.5f
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
         setTextColor(CaptureUi.textPrimary(uiCtx))
@@ -271,8 +294,9 @@ internal fun PendingListActivity.buildHistoryCard(item: PaymentCapture): View {
     })
     top.addView(TextView(this).apply {
         text = formatAmount(item.amountCents)
-        textSize = 15f
+        textSize = 15.5f
         setTypeface(typeface, Typeface.BOLD)
+        fontFeatureSettings = "tnum"
         setTextColor(
             if (item.billType == LocalBillType.TYPE_INCOME) CaptureUi.success(uiCtx) else CaptureUi.textPrimary(uiCtx)
         )
@@ -284,11 +308,6 @@ internal fun PendingListActivity.buildHistoryCard(item: PaymentCapture): View {
         historyStatusLabel(item.status),
         item.categoryName?.takeIf { it.isNotBlank() }?.let { "分类 $it" },
         item.note?.takeIf { it.isNotBlank() }?.let { "备注 $it" },
-        when (item.status) {
-            CaptureStatus.RECORDED -> "点击查看账单"
-            CaptureStatus.IGNORED, CaptureStatus.DUPLICATE -> "点击操作"
-            else -> null
-        },
     ).joinToString(" · ")
     card.addView(TextView(this).apply {
         text = detail
@@ -304,7 +323,24 @@ internal fun PendingListActivity.buildHistoryCard(item: PaymentCapture): View {
     if (item.status == CaptureStatus.IGNORED || item.status == CaptureStatus.DUPLICATE) {
         actions.addView(
             historyAction("恢复待记", CaptureUi.brand(uiCtx), CaptureUi.brandSoft(uiCtx)) {
-                mutate { repo -> repo.updateStatus(item.id, CaptureStatus.PENDING) }
+                mutate { repo ->
+                    if (item.status == CaptureStatus.DUPLICATE && !item.groupId.isNullOrBlank()) {
+                        repo.unmerge(item.id)
+                    } else {
+                        repo.updateStatus(item.id, CaptureStatus.PENDING)
+                    }
+                }
+            },
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { marginEnd = dp(8) },
+        )
+    }
+    if (item.status == CaptureStatus.RECORDED && !item.rawJson.isNullOrBlank()) {
+        actions.addView(
+            historyAction("原文", CaptureUi.textSecondary(uiCtx), CaptureUi.bgSubtle(uiCtx)) {
+                showRawPayload(item)
             },
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -343,7 +379,7 @@ internal fun PendingListActivity.historyAction(
 
 /**
  * 历史卡片点击的主操作：
- * - 已记：直接打开关联账单详情（没有关联账单时才降级到操作菜单）；
+ * - 已记：打开底部账单详情弹层（尊重独立详情页开关；没有关联账单时降级到操作菜单）；
  * - 已不计/重复：弹出恢复/删除/原始报文操作。
  */
 internal fun PendingListActivity.openHistoryItem(item: PaymentCapture) {
@@ -354,62 +390,211 @@ internal fun PendingListActivity.openHistoryItem(item: PaymentCapture) {
     }
     scope.launch {
         val app = CaptureApp.from(self)
-        val billId = withContext(Dispatchers.IO) {
+        val bill = withContext(Dispatchers.IO) {
             val link = app.database.externalImportDao().getByCaptureId(item.id) ?: return@withContext null
-            if (app.database.billDao().getBillById(link.billId) != null) link.billId else null
+            app.database.billDao().getBillById(link.billId)
         }
-        if (billId != null) {
-            com.taostudio.tapaccounting.ui.activity.BillDetailActivity.start(
-                self,
-                billId,
-            )
+        if (self.isFinishing || self.isDestroyed) return@launch
+        if (bill != null) {
+            showHistoryBillDetailSheet(bill)
         } else {
             showHistoryActions(item)
         }
     }
 }
 
+internal fun PendingListActivity.showHistoryBillDetailSheet(bill: Bill) {
+    val self = this
+    val sheetContext = ContextThemeWrapper(self, R.style.Theme_TapAccounting)
+    billDetailSheetController.show(
+        request = BillDetailSheetRequest(bill = bill),
+        actions = object : BillDetailSheetActions(
+            context = sheetContext,
+            scope = self.scope,
+            onDataChanged = { load() },
+            undoAnchor = { self.findViewById(android.R.id.content) },
+        ) {
+            override fun onRefund(bill: Bill) {
+                RefundActivity.start(self, bill.id)
+            }
+
+            override fun onEditRefund(originalBill: Bill, refundBill: Bill) {
+                RefundActivity.start(self, originalBill.id, refundBill.id)
+            }
+
+            override fun onLinkedBillClick(bill: Bill) {
+                showHistoryBillDetailSheet(bill)
+            }
+        },
+    )
+}
+
 internal fun PendingListActivity.showHistoryActions(item: PaymentCapture) {
-    val actions = mutableListOf<String>()
+    var sheetDialog: Dialog? = null
+    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val headerBox = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(4), dp(18), dp(10))
+    }
+    headerBox.addView(CaptureUi.sheetHandle(this))
+    headerBox.addView(
+        CaptureUi.sheetHeader(
+            activity = this,
+            title = item.merchant?.takeIf { it.isNotBlank() } ?: "历史记录",
+            subtitle = "${CaptureUi.friendlySourceLabel(item.source)} · ${formatAmount(item.amountCents)} · ${historyStatusLabel(item.status)}",
+        ) { sheetDialog?.dismiss() },
+    )
+    root.addView(headerBox)
+
+    val list = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(2), dp(18), dp(14))
+    }
     if (item.status == CaptureStatus.IGNORED || item.status == CaptureStatus.DUPLICATE) {
-        actions.add("恢复为待记")
+        list.addView(
+            CaptureUi.button(
+                activity = this,
+                text = "恢复为待记",
+                textColor = CaptureUi.brand(uiCtx),
+                bgColor = CaptureUi.brandSoft(uiCtx),
+                strokeColor = CaptureUi.brandBorder(uiCtx),
+                radiusDp = 11,
+                paddingV = 11,
+                textSizeSp = 13.5f,
+            ) {
+                sheetDialog?.dismiss()
+                mutate { repo ->
+                    if (item.status == CaptureStatus.DUPLICATE && !item.groupId.isNullOrBlank()) {
+                        repo.unmerge(item.id)
+                    } else {
+                        repo.updateStatus(item.id, CaptureStatus.PENDING)
+                    }
+                }
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(8) }
+            },
+        )
     }
     if (!item.rawJson.isNullOrBlank()) {
-        actions.add("查看原始数据")
+        list.addView(
+            CaptureUi.button(
+                activity = this,
+                text = "查看原始数据",
+                textColor = CaptureUi.textPrimary(uiCtx),
+                bgColor = CaptureUi.bgSubtle(uiCtx),
+                strokeColor = CaptureUi.border(uiCtx),
+                radiusDp = 11,
+                paddingV = 11,
+                textSizeSp = 13.5f,
+            ) {
+                sheetDialog?.dismiss()
+                showRawPayload(item)
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { bottomMargin = dp(8) }
+            },
+        )
     }
-    actions.add("删除这条历史")
-
-    AlertDialog.Builder(this)
-        .setTitle("${item.merchant?.takeIf { it.isNotBlank() } ?: "历史记录"} · ${formatAmount(item.amountCents)}")
-        .setItems(actions.toTypedArray()) { _, which ->
-            when (actions[which]) {
-                "恢复为待记" -> mutate { repo ->
-                    repo.updateStatus(item.id, CaptureStatus.PENDING)
-                }
-
-                "查看原始数据" -> showRawPayload(item)
-
-                "删除这条历史" -> confirmDeleteHistory(item)
-            }
-        }
-        .setNegativeButton("关闭", null)
-        .show()
+    list.addView(
+        CaptureUi.button(
+            activity = this,
+            text = "删除这条历史",
+            textColor = CaptureUi.danger(uiCtx),
+            bgColor = CaptureUi.dangerSoft(uiCtx),
+            strokeColor = CaptureUi.dangerBorder(uiCtx),
+            radiusDp = 11,
+            paddingV = 11,
+            textSizeSp = 13.5f,
+        ) {
+            sheetDialog?.dismiss()
+            confirmDeleteHistory(item)
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(8) }
+        },
+    )
+    list.addView(
+        CaptureUi.button(
+            activity = this,
+            text = "关闭",
+            textColor = CaptureUi.textSecondary(uiCtx),
+            bgColor = CaptureUi.bgSubtle(uiCtx),
+            strokeColor = CaptureUi.border(uiCtx),
+            radiusDp = 11,
+            paddingV = 10,
+            textSizeSp = 13f,
+            bold = false,
+        ) { sheetDialog?.dismiss() },
+        LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+    )
+    root.addView(list)
+    sheetDialog = CaptureUi.showBottomSheet(this, root, cancelable = true)
 }
 
 internal fun PendingListActivity.showRawPayload(item: PaymentCapture) {
+    var sheetDialog: Dialog? = null
+    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    val headerBox = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(4), dp(18), dp(10))
+    }
+    headerBox.addView(CaptureUi.sheetHandle(this))
+    headerBox.addView(
+        CaptureUi.sheetHeader(
+            activity = this,
+            title = "原始数据",
+            subtitle = CaptureUi.friendlySourceLabel(item.source),
+        ) { sheetDialog?.dismiss() },
+    )
+    root.addView(headerBox)
+
     val text = TextView(this).apply {
         this.text = item.rawJson.orEmpty()
-        textSize = 11f
+        textSize = 11.5f
+        typeface = Typeface.MONOSPACE
         setTextColor(CaptureUi.textSecondary(uiCtx))
         setTextIsSelectable(true)
-        setPadding(dp(16), dp(12), dp(16), dp(12))
+        setLineSpacing(0f, 1.25f)
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        background = CaptureUi.roundedBg(CaptureUi.bgSubtle(uiCtx), dp(10), dp(1), CaptureUi.border(uiCtx))
     }
-    val scroll = ScrollView(this).apply { addView(text) }
-    AlertDialog.Builder(this)
-        .setTitle("原始数据")
-        .setView(scroll)
-        .setPositiveButton("关闭", null)
-        .show()
+    val scrollWrap = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(2), dp(18), dp(12))
+        addView(text)
+    }
+    root.addView(
+        ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            addView(scrollWrap)
+        },
+    )
+    val footer = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(18), dp(8), dp(18), dp(14))
+        addView(
+            CaptureUi.button(
+                activity = this@showRawPayload,
+                text = "关闭",
+                textColor = CaptureUi.textSecondary(uiCtx),
+                bgColor = CaptureUi.bgSubtle(uiCtx),
+                strokeColor = CaptureUi.border(uiCtx),
+                radiusDp = 11,
+                paddingV = 10,
+                textSizeSp = 13f,
+            ) { sheetDialog?.dismiss() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
+    }
+    root.addView(footer)
+    sheetDialog = CaptureUi.showBottomSheet(this, root, cancelable = true)
 }
 
 internal fun PendingListActivity.historyStatusLabel(status: String): String = when (status) {
@@ -420,69 +605,77 @@ internal fun PendingListActivity.historyStatusLabel(status: String): String = wh
 }
 
 internal fun PendingListActivity.confirmDeleteHistory(item: PaymentCapture) {
-    AlertDialog.Builder(this)
-        .setTitle("删除历史记录")
-        .setMessage("只删除这条待记历史，不影响已经写入的账单。")
-        .setNegativeButton("取消", null)
-        .setPositiveButton("删除") { _, _ ->
-            mutate { repo -> repo.deleteById(item.id) }
-        }
-        .show()
+    CaptureUi.showConfirmDialog(
+        activity = this,
+        title = "删除历史记录",
+        message = "只删除这条待记历史，不影响已经写入的账单。",
+        positiveText = "删除",
+        positiveDanger = true,
+        negativeText = "取消",
+    ) {
+        mutate { repo -> repo.deleteById(item.id) }
+    }
 }
 
 internal fun PendingListActivity.confirmClearHistoryOlderThan() {
     val self = this
     val cutoff = System.currentTimeMillis() - 365L * 24 * 60 * 60 * 1000
-    AlertDialog.Builder(this)
-        .setTitle("清理历史")
-        .setMessage("删除 1 年前已入账、已跳过和重复的待记历史；账单本身不受影响。")
-        .setNegativeButton("取消", null)
-        .setPositiveButton("清理") { _, _ ->
-            scope.launch {
-                val count = withContext(Dispatchers.IO) {
-                    CaptureApp.from(self).repository
-                        .deleteHistoryOlderThan(cutoff)
-                }
-                toast("已清理 $count 条历史")
-                load()
+    CaptureUi.showConfirmDialog(
+        activity = this,
+        title = "清理历史",
+        message = "删除 1 年前已入账、已跳过和重复的待记历史；账单本身不受影响。",
+        positiveText = "清理",
+        positiveDanger = true,
+        negativeText = "取消",
+    ) {
+        scope.launch {
+            val count = withContext(Dispatchers.IO) {
+                CaptureApp.from(self).repository
+                    .deleteHistoryOlderThan(cutoff)
             }
+            toast("已清理 $count 条历史")
+            load()
         }
-        .show()
+    }
 }
 
 internal fun PendingListActivity.confirmClearHistory() {
     val self = this
-    AlertDialog.Builder(this)
-        .setTitle("清空历史")
-        .setMessage("删除全部已入账、已跳过和重复的待记历史；账单本身不受影响。")
-        .setNegativeButton("取消", null)
-        .setPositiveButton("清空") { _, _ ->
-            scope.launch {
-                val count = withContext(Dispatchers.IO) {
-                    CaptureApp.from(self).repository.clearHistory()
-                }
-                toast("已清空 $count 条历史")
-                load()
+    CaptureUi.showConfirmDialog(
+        activity = this,
+        title = "清空历史",
+        message = "删除全部已入账、已跳过和重复的待记历史；账单本身不受影响。",
+        positiveText = "清空",
+        positiveDanger = true,
+        negativeText = "取消",
+    ) {
+        scope.launch {
+            val count = withContext(Dispatchers.IO) {
+                CaptureApp.from(self).repository.clearHistory()
             }
+            toast("已清空 $count 条历史")
+            load()
         }
-        .show()
+    }
 }
 
 internal fun PendingListActivity.confirmTrimEvents() {
     val self = this
-    AlertDialog.Builder(this)
-        .setTitle("清理旧数据")
-        .setMessage("原始数据仅用于排查问题，只保留最近 2000 条，删除更早的记录。")
-        .setNegativeButton("取消", null)
-        .setPositiveButton("清理") { _, _ ->
-            scope.launch {
-                val count = withContext(Dispatchers.IO) {
-                    CaptureApp.from(self).eventRepository.trimToLatest(2000)
-                }
-                toast("已清理 $count 条旧数据")
-                load()
+    CaptureUi.showConfirmDialog(
+        activity = this,
+        title = "清理旧数据",
+        message = "原始数据仅用于排查问题，只保留最近 2000 条，删除更早的记录。",
+        positiveText = "清理",
+        positiveDanger = true,
+        negativeText = "取消",
+    ) {
+        scope.launch {
+            val count = withContext(Dispatchers.IO) {
+                CaptureApp.from(self).eventRepository.trimToLatest(2000)
             }
+            toast("已清理 $count 条旧数据")
+            load()
         }
-        .show()
+    }
 }
 

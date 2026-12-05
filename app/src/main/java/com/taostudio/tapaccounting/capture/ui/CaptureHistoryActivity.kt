@@ -1,33 +1,32 @@
 package com.taostudio.tapaccounting.capture.ui
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.Window
-import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.taostudio.tapaccounting.BuildConfig
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.capture.CaptureApp
-import com.taostudio.tapaccounting.capture.contract.CaptureSource
-import com.taostudio.tapaccounting.capture.contract.CaptureSources
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
+import com.taostudio.tapaccounting.capture.data.AllowlistRule
 import com.taostudio.tapaccounting.capture.data.CaptureEvent
+import com.taostudio.tapaccounting.capture.data.FilteredCaptureRecord
+import com.taostudio.tapaccounting.capture.data.FilteredCaptureStore
 import com.taostudio.tapaccounting.capture.data.RuleBundleStore
 import com.taostudio.tapaccounting.capture.history.AutoAccountingHistoryImporter
 import com.taostudio.tapaccounting.capture.ingest.CaptureIngestCoordinator
@@ -62,6 +61,7 @@ class CaptureHistoryActivity : Activity() {
     private lateinit var summaryCaption: TextView
     private lateinit var list: LinearLayout
     private lateinit var importButton: TextView
+    private lateinit var allowlistButton: TextView
 
     private val dataRuleViews by lazy {
         DataRuleViews(
@@ -74,8 +74,15 @@ class CaptureHistoryActivity : Activity() {
     private var filterTabs: List<TextView> = emptyList()
     private var filter = FILTER_ALL
     private var loadedEvents: List<CaptureEvent> = emptyList()
+    private var loadedFilteredRecords: List<FilteredCaptureRecord> = emptyList()
+    private var loadedAllowlist: List<AllowlistRule> = emptyList()
     private var totalCount = 0
     private var matchedCount = 0
+
+    internal val uiScope: CoroutineScope get() = scope
+    internal val listContainer: LinearLayout get() = list
+    internal val filteredRecordsSnapshot: List<FilteredCaptureRecord> get() = loadedFilteredRecords
+    internal val allowlistSnapshot: List<AllowlistRule> get() = loadedAllowlist
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -129,7 +136,7 @@ class CaptureHistoryActivity : Activity() {
             setTextColor(CaptureUi.textPrimary(uiCtx))
         })
         titleBlock.addView(TextView(this).apply {
-            text = "付款记录 · 规则匹配与重跑"
+            text = "捕获报文与规则匹配"
             textSize = 11f
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -212,12 +219,14 @@ class CaptureHistoryActivity : Activity() {
         fun addMetric(label: String, valueColor: Int): TextView {
             val column = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             val value = TextView(this).apply {
                 text = "—"
-                textSize = 18f
+                textSize = 18.5f
                 setTypeface(typeface, Typeface.BOLD)
+                fontFeatureSettings = "tnum"
                 setTextColor(valueColor)
             }
             column.addView(value)
@@ -231,21 +240,40 @@ class CaptureHistoryActivity : Activity() {
             return value
         }
 
+        fun addMetricDivider() {
+            row.addView(
+                View(this).apply {
+                    setBackgroundColor(CaptureUi.divider(uiCtx))
+                    layoutParams = LinearLayout.LayoutParams(dp(1), dp(26))
+                },
+            )
+        }
+
         summaryTotal = addMetric("事件总数", CaptureUi.textPrimary(uiCtx))
+        addMetricDivider()
         summaryMatched = addMetric("规则命中", CaptureUi.success(uiCtx))
+        addMetricDivider()
         summaryToday = addMetric("今天新增", CaptureUi.brand(uiCtx))
         card.addView(row)
 
         summaryCaption = TextView(this).apply {
-            text = "最近显示 0 条 · 点击事件查看原始数据"
+            text = "暂无捕获报文"
             textSize = 11f
             setTextColor(CaptureUi.textMuted(uiCtx))
             setPadding(0, dp(10), 0, 0)
         }
         card.addView(summaryCaption)
 
-        // 「重跑未匹配」从拥挤的顶栏挪到汇总卡里，顶栏只留导入/刷新，副标题不再被挤断。
-        card.addView(
+        // 「重跑未匹配」「粘贴样本」「放行白名单」等宽三列齐平排布，视觉克制统一。
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(10) }
+        }
+        actionRow.addView(
             CaptureUi.button(
                 activity = this,
                 text = "重跑未匹配",
@@ -253,16 +281,42 @@ class CaptureHistoryActivity : Activity() {
                 bgColor = CaptureUi.brandSoft(uiCtx),
                 strokeColor = CaptureUi.brandBorder(uiCtx),
                 radiusDp = 10,
-                paddingH = 12,
-                paddingV = 7,
+                paddingH = 6,
+                paddingV = 8,
                 textSizeSp = 12f,
-            ) { rematchUnmatchedEvents() }.apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(8) }
-            },
+            ) { rematchUnmatchedEvents() },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) },
         )
+        actionRow.addView(
+            CaptureUi.button(
+                activity = this,
+                text = "粘贴样本",
+                textColor = CaptureUi.aiTeal(uiCtx),
+                bgColor = CaptureUi.aiTealSoft(uiCtx),
+                strokeColor = CaptureUi.aiTealBorder(uiCtx),
+                radiusDp = 10,
+                paddingH = 6,
+                paddingV = 8,
+                textSizeSp = 12f,
+            ) { showPasteSampleDialog() },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) },
+        )
+        allowlistButton = CaptureUi.button(
+            activity = this,
+            text = "放行白名单",
+            textColor = CaptureUi.textPrimary(uiCtx),
+            bgColor = CaptureUi.bgSubtle(uiCtx),
+            strokeColor = CaptureUi.border(uiCtx),
+            radiusDp = 10,
+            paddingH = 6,
+            paddingV = 8,
+            textSizeSp = 12f,
+        ) { showAllowlistManagerDialog() }
+        actionRow.addView(
+            allowlistButton,
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.12f),
+        )
+        card.addView(actionRow)
         return card
     }
 
@@ -281,6 +335,7 @@ class CaptureHistoryActivity : Activity() {
             "全部" to FILTER_ALL,
             "已命中" to FILTER_MATCHED,
             "未命中" to FILTER_UNMATCHED,
+            "已筛除" to FILTER_FILTERED,
         ).map { (label, value) ->
             TextView(this).apply {
                 text = label
@@ -296,7 +351,7 @@ class CaptureHistoryActivity : Activity() {
                     if (filter != value) {
                         filter = value
                         updateFilterTabs()
-                        renderFiltered()
+                        renderFiltered(animate = true)
                     }
                 }
             }.also { track.addView(it) }
@@ -325,8 +380,16 @@ class CaptureHistoryActivity : Activity() {
             val events = withContext(Dispatchers.IO) { app.eventRepository.listRecent(500) }
             val total = withContext(Dispatchers.IO) { app.eventRepository.count() }
             val matched = withContext(Dispatchers.IO) { app.eventRepository.countMatched() }
+            val filteredRecords = withContext(Dispatchers.IO) {
+                FilteredCaptureStore.list(this@CaptureHistoryActivity)
+            }
+            val allowlist = withContext(Dispatchers.IO) {
+                FilteredCaptureStore.listAllowlist(this@CaptureHistoryActivity)
+            }
             totalCount = total
             matchedCount = matched
+            loadedFilteredRecords = filteredRecords
+            loadedAllowlist = allowlist
             render(events)
         }
     }
@@ -347,15 +410,30 @@ class CaptureHistoryActivity : Activity() {
         )
         summaryToday.text = todayCount.toString()
         summaryCaption.text = if (events.isEmpty()) {
-            "还没有历史事件"
+            "暂无捕获报文"
         } else {
-            "最近显示 ${events.size} 条 · 点击事件查看原始 JSON"
+            "最近 ${events.size} 条"
         }
-        renderFiltered()
+        allowlistButton.text = if (loadedAllowlist.isNotEmpty()) {
+            "白名单 (${loadedAllowlist.size})"
+        } else {
+            "放行白名单"
+        }
+        filterTabs.getOrNull(FILTER_FILTERED)?.text = if (loadedFilteredRecords.isNotEmpty()) {
+            "已筛除 ${loadedFilteredRecords.size}"
+        } else {
+            "已筛除"
+        }
+        renderFiltered(animate = false)
     }
 
-    private fun renderFiltered() {
+    private fun renderFiltered(animate: Boolean = false) {
         list.removeAllViews()
+        if (filter == FILTER_FILTERED) {
+            renderFilteredTabContent()
+            if (animate) CaptureUi.animateFadeSlideIn(list)
+            return
+        }
         val filtered = when (filter) {
             FILTER_MATCHED -> loadedEvents.filter { it.matched }
             FILTER_UNMATCHED -> loadedEvents.filterNot { it.matched }
@@ -366,24 +444,25 @@ class CaptureHistoryActivity : Activity() {
             val noEvents = loadedEvents.isEmpty()
             list.addView(
                 buildEmptyCard(
-                    title = if (noEvents) "还没有历史事件" else "没有符合筛选的事件",
+                    title = if (noEvents) "暂无捕获记录" else "没有符合筛选的事件",
                     desc = if (noEvents) {
-                        "微信/支付宝付款后会自动留底到这里；\n也可以点右上角「导入」从自动记账导入。"
+                        "暂无捕获报文，付款或通知捕获后会显示在这里"
                     } else {
                         "切换到「全部」查看最近捕获的事件。"
                     },
-                    actionText = if (noEvents) "导入自动记账历史" else "查看全部",
+                    actionText = if (noEvents) "导入历史数据" else "查看全部",
                     action = if (noEvents) {
                         { importHistory() }
                     } else {
                         {
                             filter = FILTER_ALL
                             updateFilterTabs()
-                            renderFiltered()
+                            renderFiltered(animate = true)
                         }
                     },
                 ),
             )
+            if (animate) CaptureUi.animateFadeSlideIn(list)
             return
         }
 
@@ -399,6 +478,9 @@ class CaptureHistoryActivity : Activity() {
                 list.addView(dayHeader(label, dayEvents.size))
                 dayEvents.forEach { event -> list.addView(renderEvent(event)) }
             }
+        if (animate) {
+            CaptureUi.animateFadeSlideIn(list)
+        }
     }
 
     private fun dayHeader(label: String, count: Int): View = LinearLayout(this).apply {
@@ -422,8 +504,8 @@ class CaptureHistoryActivity : Activity() {
     private fun renderEvent(event: CaptureEvent): View {
         val card = CaptureUi.card(
             activity = this,
-            paddingH = 13,
-            paddingV = 11,
+            paddingH = 14,
+            paddingV = 12,
             radiusDp = 14,
         ).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -444,37 +526,20 @@ class CaptureHistoryActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val isWechat = event.source == CaptureSource.WECHAT
-        val isAlipay = event.source == CaptureSource.ALIPAY
         topRow.addView(TextView(this).apply {
-            text = sourceLabel(event.source)
             textSize = 10.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(
-                when {
-                    isWechat -> CaptureUi.wechat(uiCtx)
-                    isAlipay -> CaptureUi.alipay(uiCtx)
-                    else -> CaptureUi.textSecondary(uiCtx)
-                }
-            )
             setPadding(dp(7), dp(2), dp(7), dp(2))
-            background = CaptureUi.roundedBg(
-                when {
-                    isWechat -> CaptureUi.wechatSoft(uiCtx)
-                    isAlipay -> CaptureUi.alipaySoft(uiCtx)
-                    else -> CaptureUi.bgSubtle(uiCtx)
-                },
-                dp(6),
-            )
+            CaptureUi.styleSourceBadge(this, uiCtx, event.source)
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { marginEnd = dp(7) }
+            ).apply { marginEnd = dp(8) }
         })
 
         topRow.addView(TextView(this).apply {
-            text = event.merchant?.takeIf { it.isNotBlank() } ?: typeLabel(event)
-            textSize = 14f
+            text = CaptureDisplayFormatter.extractEventTitle(event.source, event.merchant, event.rawJson)
+            textSize = 14.5f
             setTypeface(typeface, Typeface.BOLD)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -497,25 +562,43 @@ class CaptureHistoryActivity : Activity() {
             text = amount?.let { "$prefix${formatAmount(it)}" } ?: "—"
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
+            fontFeatureSettings = "tnum"
             setTextColor(
                 when {
                     isIncome || isRefund -> CaptureUi.success(uiCtx)
                     amount == null -> CaptureUi.textMuted(uiCtx)
                     else -> CaptureUi.textPrimary(uiCtx)
-                }
+                },
             )
         })
         card.addView(topRow)
 
+        val snippet = CaptureDisplayFormatter.extractEventSnippet(event.rawJson)
+        if (snippet.isNotBlank()) {
+            card.addView(TextView(this).apply {
+                text = snippet
+                textSize = 12f
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                setTextColor(CaptureUi.textSecondary(uiCtx))
+                setLineSpacing(0f, 1.25f)
+                setPadding(0, dp(6), 0, 0)
+            })
+        }
+
         val metaRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(6), 0, 0)
+            setPadding(0, dp(7), 0, 0)
         }
         val meta = buildString {
             append(timeFormat.format(Date(event.receivedAt)))
-            append(" · ").append(typeLabel(event))
-            event.channel?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+            if (event.localType != null) {
+                append(" · ").append(typeLabel(event))
+            }
+            event.categoryName?.takeIf { it.isNotBlank() }?.let {
+                append(" · ").append(it)
+            }
         }
         metaRow.addView(TextView(this).apply {
             text = meta
@@ -524,38 +607,32 @@ class CaptureHistoryActivity : Activity() {
             ellipsize = TextUtils.TruncateAt.END
             setTextColor(CaptureUi.textMuted(uiCtx))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(6)
+                marginEnd = dp(8)
             }
         })
-        // 只强调「已命中」；未命中不再逐行挂一枚灰色标签，减少视觉噪音。
         if (event.matched) {
+            val hitText = event.ruleName?.takeIf { it.isNotBlank() }?.let { "命中 · $it" } ?: "已命中"
             metaRow.addView(TextView(this).apply {
-                text = "已命中"
+                text = hitText
                 textSize = 10.5f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                maxWidth = dp(170)
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(CaptureUi.success(uiCtx))
-                setPadding(dp(6), dp(2), dp(6), dp(2))
+                setPadding(dp(7), dp(2), dp(7), dp(2))
                 background = CaptureUi.roundedBg(
                     CaptureUi.successSoft(uiCtx), dp(6), dp(1), CaptureUi.successBorder(uiCtx),
                 )
             })
+        } else {
+            metaRow.addView(TextView(this).apply {
+                text = "点开可 AI 写规则"
+                textSize = 11f
+                setTextColor(CaptureUi.textMuted(uiCtx))
+            })
         }
         card.addView(metaRow)
-
-        val ruleLine = buildString {
-            append("规则：").append(event.ruleName?.takeIf { it.isNotBlank() } ?: "—")
-            event.categoryName?.takeIf { it.isNotBlank() }?.let {
-                append(" · 分类：").append(it)
-            }
-        }
-        card.addView(TextView(this).apply {
-            text = ruleLine
-            textSize = 11f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setTextColor(CaptureUi.textMuted(uiCtx))
-            setPadding(0, dp(5), 0, 0)
-        })
         return card
     }
 
@@ -627,86 +704,228 @@ class CaptureHistoryActivity : Activity() {
 
     private fun showRaw(event: CaptureEvent) {
         var dialog: Dialog? = null
-
-        val content = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(10), dp(18), dp(16))
-            background = CaptureUi.roundedBg(CaptureUi.bgSurface(uiCtx), dp(20), dp(1), CaptureUi.border(uiCtx))
         }
-        content.addView(View(this).apply {
-            setBackgroundColor(CaptureUi.border(uiCtx))
-            layoutParams = LinearLayout.LayoutParams(dp(38), dp(4)).apply {
-                gravity = Gravity.CENTER_HORIZONTAL
-                topMargin = dp(2)
-                bottomMargin = dp(12)
-            }
-        })
 
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val titleBlock = LinearLayout(this).apply {
+        val headerBox = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            setPadding(dp(18), dp(4), dp(18), dp(10))
         }
-        titleBlock.addView(TextView(this).apply {
-            text = "事件详情"
-            textSize = 17f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(CaptureUi.textPrimary(uiCtx))
-        })
-        titleBlock.addView(TextView(this).apply {
-            text = buildString {
-                append(sourceLabel(event.source))
-                append(" · ").append(timeFormat.format(Date(event.receivedAt)))
-                if (event.matched) append(" · 已命中")
-            }
-            textSize = 11.5f
-            setTextColor(CaptureUi.textMuted(uiCtx))
-            setPadding(0, dp(2), 0, 0)
-        })
-        header.addView(titleBlock)
-        header.addView(
-            CaptureUi.iconButton(
-                context = this,
-                res = R.drawable.ic_close,
-                tint = CaptureUi.textMuted(uiCtx),
-                sizeDp = 36,
-                iconDp = 18,
-                contentDescription = "关闭",
+        headerBox.addView(CaptureUi.sheetHandle(this))
+        val eventTitle = CaptureDisplayFormatter.extractEventTitle(event.source, event.merchant, event.rawJson)
+        val statusLabel = if (event.matched) {
+            event.ruleName?.takeIf { it.isNotBlank() }?.let { "命中 · $it" } ?: "已命中"
+        } else {
+            "未命中规则"
+        }
+        headerBox.addView(
+            CaptureUi.sheetHeader(
+                activity = this,
+                title = eventTitle,
+                subtitle = "${CaptureUi.friendlySourceLabel(event.source)} · ${timeFormat.format(Date(event.receivedAt))} · $statusLabel",
             ) { dialog?.dismiss() },
         )
-        content.addView(header)
+        root.addView(headerBox)
 
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(2), dp(18), dp(12))
+        }
+        val scroll = ScrollView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            )
+            addView(body)
+        }
+
+        // 1. 可读正文 + 关键信息摘要卡
+        val summaryCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(13), dp(11), dp(13), dp(11))
+            background = CaptureUi.roundedBg(
+                CaptureUi.bgSubtle(uiCtx),
+                dp(12),
+                dp(1),
+                CaptureUi.border(uiCtx),
+            )
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { bottomMargin = dp(10) }
+        }
+        val snippet = CaptureDisplayFormatter.extractEventSnippet(event.rawJson)
+        summaryCard.addView(TextView(this).apply {
+            text = snippet.ifBlank { "（无可读正文）" }
+            textSize = 13.5f
+            setTextColor(CaptureUi.textPrimary(uiCtx))
+            setTextIsSelectable(true)
+            setLineSpacing(0f, 1.35f)
+        })
+
+        val summaryMeta = buildList {
+            event.amountCents?.let { cents ->
+                val isRefund = event.localSubType == LocalBillType.SUBTYPE_REFUND
+                val isIncome = event.localType == LocalBillType.TYPE_INCOME
+                val isTransfer = event.localType == LocalBillType.TYPE_TRANSFER
+                val prefix = when {
+                    isIncome || isRefund -> "+"
+                    isTransfer || event.localType == null -> ""
+                    else -> "-"
+                }
+                add("金额" to "$prefix${formatAmount(cents)}")
+            }
+            if (event.localType != null) {
+                add("类型" to typeLabel(event))
+            }
+            event.ruleName?.takeIf { it.isNotBlank() }?.let { add("规则" to it) }
+            event.categoryName?.takeIf { it.isNotBlank() }?.let { add("分类" to it) }
+            event.channel?.takeIf { it.isNotBlank() }?.let { add("渠道" to it) }
+        }
+        if (summaryMeta.isNotEmpty()) {
+            summaryCard.addView(View(this).apply {
+                setBackgroundColor(CaptureUi.divider(uiCtx))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                    topMargin = dp(10)
+                    bottomMargin = dp(8)
+                }
+            })
+            summaryMeta.chunked(2).forEachIndexed { idx, pair ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ).apply { if (idx > 0) topMargin = dp(6) }
+                }
+                pair.forEachIndexed { colIdx, (k, v) ->
+                    val cell = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                            if (colIdx == 0 && pair.size > 1) marginEnd = dp(8)
+                        }
+                    }
+                    cell.addView(TextView(this).apply {
+                        text = k
+                        textSize = 10.5f
+                        setTextColor(CaptureUi.textMuted(uiCtx))
+                    })
+                    cell.addView(TextView(this).apply {
+                        text = v
+                        textSize = 12.5f
+                        setTypeface(typeface, Typeface.BOLD)
+                        if (k == "金额") fontFeatureSettings = "tnum"
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        setTextColor(CaptureUi.textPrimary(uiCtx))
+                        setPadding(0, dp(1), 0, 0)
+                    })
+                    row.addView(cell)
+                }
+                if (pair.size == 1) {
+                    row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+                }
+                summaryCard.addView(row)
+            }
+        }
+        body.addView(summaryCard)
+
+        // 2. 原始 JSON 可折叠区（默认收起 + 一键复制）
         val raw = event.rawJson
         val shown = if (raw.length <= MAX_RAW_CHARS) {
             raw
         } else {
             raw.take(MAX_RAW_CHARS) + "\n…（已截断，复制会得到完整 JSON）"
         }
-        val scroll = ScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                (resources.displayMetrics.heightPixels * 0.35f).toInt(),
+        var rawExpanded = false
+        val rawToggle = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(9), dp(10), dp(9))
+            background = CaptureUi.rippleBg(
+                CaptureUi.bgSubtle(uiCtx),
+                dp(10),
+                dp(1),
+                CaptureUi.border(uiCtx),
             )
-            isFillViewport = false
-            setPadding(0, dp(8), 0, 0)
         }
-        scroll.addView(TextView(this).apply {
+        rawToggle.addView(TextView(this).apply {
+            text = "查看原始 JSON"
+            textSize = 12.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(CaptureUi.textSecondary(uiCtx))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        rawToggle.addView(
+            CaptureUi.chip(
+                activity = this,
+                text = "复制",
+                textColor = CaptureUi.brand(uiCtx),
+                bgColor = CaptureUi.brandSoft(uiCtx),
+                strokeColor = CaptureUi.brandBorder(uiCtx),
+            ) { copyJson(raw) }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { marginEnd = dp(8) }
+            },
+        )
+        val rawChevron = CaptureUi.icon(
+            context = this,
+            res = R.drawable.ic_chevron_down,
+            sizeDp = 16,
+            tint = CaptureUi.textSecondary(uiCtx),
+        )
+        rawToggle.addView(rawChevron)
+        body.addView(rawToggle)
+
+        val rawJsonCard = TextView(this).apply {
             text = shown
-            textSize = 11.5f
+            textSize = 11f
             typeface = Typeface.MONOSPACE
             setTextColor(CaptureUi.textSecondary(uiCtx))
             setTextIsSelectable(true)
             setLineSpacing(0f, 1.25f)
-            setPadding(dp(2), 0, dp(2), 0)
-        })
-        content.addView(scroll)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = CaptureUi.roundedBg(
+                CaptureUi.bgSubtle(uiCtx),
+                dp(10),
+                dp(1),
+                CaptureUi.border(uiCtx),
+            )
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ).apply { topMargin = dp(8) }
+        }
+        body.addView(rawJsonCard)
 
+        rawToggle.setOnClickListener {
+            rawExpanded = !rawExpanded
+            rawJsonCard.visibility = if (rawExpanded) View.VISIBLE else View.GONE
+            rawChevron.setImageDrawable(
+                CaptureUi.tintedDrawable(
+                    this,
+                    if (rawExpanded) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down,
+                    CaptureUi.textSecondary(uiCtx),
+                ),
+            )
+            if (rawExpanded) CaptureUi.animateFadeSlideIn(rawJsonCard, durationMs = 150L)
+        }
+
+        root.addView(scroll)
+
+        // 3. 底部操作区（克制清晰，无 emoji）
+        root.addView(View(this).apply {
+            setBackgroundColor(CaptureUi.divider(uiCtx))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+        })
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(12), 0, 0)
+            setPadding(dp(18), dp(10), dp(18), dp(14))
         }
 
         val primaryRow = LinearLayout(this).apply {
@@ -719,14 +938,11 @@ class CaptureHistoryActivity : Activity() {
                     text = "AI 写规则",
                     textColor = CaptureUi.onBrand(uiCtx),
                     bgColor = CaptureUi.brand(uiCtx),
-                    strokeColor = Color.TRANSPARENT,
-                    radiusDp = 10,
-                    paddingV = 9,
-                    textSizeSp = 13f,
-                ) {
-                    generateRuleForEventWithAi(event, dialog)
-                },
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    radiusDp = 11,
+                    paddingV = 10,
+                    textSizeSp = 13.5f,
+                ) { generateRuleForEventWithAi(event, dialog) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f).apply {
                     marginEnd = dp(8)
                 },
             )
@@ -737,12 +953,10 @@ class CaptureHistoryActivity : Activity() {
                     textColor = CaptureUi.textPrimary(uiCtx),
                     bgColor = CaptureUi.bgSubtle(uiCtx),
                     strokeColor = CaptureUi.border(uiCtx),
-                    radiusDp = 10,
-                    paddingV = 9,
-                    textSizeSp = 13f,
-                ) {
-                    writeRuleForEvent(event, dialog)
-                },
+                    radiusDp = 11,
+                    paddingV = 10,
+                    textSizeSp = 13.5f,
+                ) { writeRuleForEvent(event, dialog) },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
         } else {
@@ -753,12 +967,10 @@ class CaptureHistoryActivity : Activity() {
                     textColor = CaptureUi.brand(uiCtx),
                     bgColor = CaptureUi.brandSoft(uiCtx),
                     strokeColor = CaptureUi.brandBorder(uiCtx),
-                    radiusDp = 10,
-                    paddingV = 9,
+                    radiusDp = 11,
+                    paddingV = 10,
                     textSizeSp = 13f,
-                ) {
-                    testEventRule(event, dialog)
-                },
+                ) { testEventRule(event, dialog) },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     marginEnd = dp(8)
                 },
@@ -766,63 +978,42 @@ class CaptureHistoryActivity : Activity() {
             primaryRow.addView(
                 CaptureUi.button(
                     activity = this,
-                    text = "⚡ 重新生成待记",
+                    text = "重新生成待记",
                     textColor = CaptureUi.onBrand(uiCtx),
                     bgColor = CaptureUi.brand(uiCtx),
-                    strokeColor = Color.TRANSPARENT,
-                    radiusDp = 10,
-                    paddingV = 9,
-                    textSizeSp = 13f,
+                    radiusDp = 11,
+                    paddingV = 10,
+                    textSizeSp = 13.5f,
                 ) {
                     dialog?.dismiss()
                     reIngestEvent(event)
                 },
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.25f),
             )
         }
         actions.addView(primaryRow)
 
+        val secondaryRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
         if (event.matched) {
-            actions.addView(
+            secondaryRow.addView(
                 CaptureUi.button(
                     activity = this,
                     text = "编辑匹配规则",
                     textColor = CaptureUi.textPrimary(uiCtx),
                     bgColor = CaptureUi.bgSubtle(uiCtx),
                     strokeColor = CaptureUi.border(uiCtx),
-                    radiusDp = 10,
+                    radiusDp = 11,
                     paddingV = 9,
                     textSizeSp = 12.5f,
-                ) {
-                    editMatchedRule(event, dialog)
-                }.apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ).apply { topMargin = dp(8) }
+                ) { editMatchedRule(event, dialog) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f).apply {
+                    marginEnd = dp(8)
                 },
             )
         }
-
-        val secondaryRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(8), 0, 0)
-        }
-        secondaryRow.addView(
-            CaptureUi.button(
-                activity = this,
-                text = "复制原始数据",
-                textColor = CaptureUi.textPrimary(uiCtx),
-                bgColor = CaptureUi.bgSubtle(uiCtx),
-                strokeColor = CaptureUi.border(uiCtx),
-                radiusDp = 10,
-                paddingV = 9,
-                textSizeSp = 12.5f,
-            ) { copyJson(raw) },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                marginEnd = dp(8)
-            },
-        )
         secondaryRow.addView(
             CaptureUi.button(
                 activity = this,
@@ -830,48 +1021,17 @@ class CaptureHistoryActivity : Activity() {
                 textColor = CaptureUi.textSecondary(uiCtx),
                 bgColor = CaptureUi.bgSubtle(uiCtx),
                 strokeColor = CaptureUi.border(uiCtx),
-                radiusDp = 10,
+                radiusDp = 11,
                 paddingV = 9,
                 textSizeSp = 12.5f,
+                bold = false,
             ) { dialog?.dismiss() },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         actions.addView(secondaryRow)
+        root.addView(actions)
 
-        content.addView(actions)
-
-        val container = FrameLayout(this).apply {
-            setBackgroundColor(Color.TRANSPARENT)
-            setOnClickListener { dialog?.dismiss() }
-        }
-        container.addView(
-            content,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM,
-            ).apply {
-                leftMargin = dp(10)
-                rightMargin = dp(10)
-                bottomMargin = dp(10)
-            },
-        )
-        content.setOnClickListener { }
-
-        val sheet = Dialog(this, android.R.style.Theme_Material_Light_NoActionBar).apply {
-            requestWindowFeature(Window.FEATURE_NO_TITLE)
-            setContentView(container)
-            setCanceledOnTouchOutside(true)
-        }
-        dialog = sheet
-        sheet.show()
-        sheet.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            setGravity(Gravity.BOTTOM)
-            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setDimAmount(0.42f)
-        }
+        dialog = CaptureUi.showBottomSheet(this, root, cancelable = true)
     }
 
     private fun generateRuleForEventWithAi(event: CaptureEvent, dialog: Dialog? = null) {
@@ -899,16 +1059,17 @@ class CaptureHistoryActivity : Activity() {
                     (expectedApp == null || rule.app.equals(expectedApp, ignoreCase = true))
             } ?: bundle.rules.firstOrNull { it.name == event.ruleName }
             if (matched == null) {
-                AlertDialog.Builder(this@CaptureHistoryActivity)
-                    .setTitle("没有找到对应规则")
-                    .setMessage(
-                        "事件命中的规则是「${event.ruleName ?: "未知"}」，但当前规则包里没有同名规则。" +
-                            "它可能来自 AI 识别、已被删除，或规则包刚被同步覆盖。\n\n" +
-                            "可以直接用这条真实事件让 AI 生成一条新规则。",
-                    )
-                    .setPositiveButton("AI 写规则") { _, _ -> generateRuleForEventWithAi(event) }
-                    .setNegativeButton("取消", null)
-                    .show()
+                CaptureUi.showConfirmDialog(
+                    activity = this@CaptureHistoryActivity,
+                    title = "没有找到对应规则",
+                    message = "事件命中的规则是「${event.ruleName ?: "未知"}」，但当前规则包里没有同名规则。" +
+                        "它可能来自 AI 识别、已被删除，或规则包刚被同步覆盖。\n\n" +
+                        "可以直接用这条真实事件让 AI 生成一条新规则。",
+                    positiveText = "AI 写规则",
+                    negativeText = "取消",
+                ) {
+                    generateRuleForEventWithAi(event)
+                }
                 return@launch
             }
             if (matched.isUser) {
@@ -944,20 +1105,44 @@ class CaptureHistoryActivity : Activity() {
         }.getOrNull()
     }
 
+    private fun showLoadingDialog(title: String, message: String): Dialog {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(22), dp(22), dp(20))
+        }
+        box.addView(
+            ProgressBar(this).apply {
+                isIndeterminate = true
+                indeterminateTintList = ColorStateList.valueOf(CaptureUi.brand(uiCtx))
+                layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { bottomMargin = dp(12) }
+            },
+        )
+        box.addView(TextView(this).apply {
+            text = title
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(CaptureUi.textPrimary(uiCtx))
+        })
+        box.addView(TextView(this).apply {
+            text = message
+            textSize = 12.5f
+            gravity = Gravity.CENTER
+            setTextColor(CaptureUi.textSecondary(uiCtx))
+            setPadding(0, dp(6), 0, 0)
+        })
+        return CaptureUi.showSoftDialog(this, box, cancelable = false)
+    }
+
     private fun testEventRule(event: CaptureEvent, dialog: Dialog? = null) {
         dialog?.dismiss()
-        val progress = AlertDialog.Builder(this)
-            .setTitle("正在测试规则")
-            .setMessage("正在用最新规则库运行 QuickJS 解析…")
-            .setCancelable(false)
-            .create()
-        progress.show()
+        val progress = showLoadingDialog("正在测试规则", "正在用最新规则库运行 QuickJS 解析…")
 
         scope.launch {
             val outcome = withContext(Dispatchers.IO) {
                 AutoAccountingRuleEngine.parse(event.source, event.rawType, event.rawJson)
             }
-            progress.dismiss()
+            if (progress.isShowing) progress.dismiss()
 
             when (outcome) {
                 is AutoAccountingRuleEngine.ParseOutcome.Matched -> {
@@ -982,43 +1167,44 @@ class CaptureHistoryActivity : Activity() {
                     }
 
                     val content = buildString {
-                        append("【✓ 命中规则】：").append(r.ruleName).append("\n\n")
+                        append("命中规则：").append(r.ruleName).append("\n\n")
                         append("· 账单类型：").append(r.type)
                         if (r.localType != null) {
-                            append(" (本地映射: ").append(localTypeLabel(r.localType, r.localSubType)).append(")")
+                            append("（").append(localTypeLabel(r.localType, r.localSubType)).append("）")
                         }
                         append("\n")
                         append("· 金额：").append(formatAmount(r.amountCents)).append("\n")
-                        append("· 对方户名/商户：").append(r.merchant ?: "—").append("\n")
-                        r.shopItem?.let { append("· 商品说明：").append(it).append("\n") }
-                        r.accountNameFrom?.let { append("· 转出账户：").append(it).append("\n") }
-                        r.accountNameTo?.let { append("· 转入账户：").append(it).append("\n") }
-                        r.channel?.let { append("· 支付方式/渠道：").append(it).append("\n") }
+                        append("· 商户：").append(r.merchant ?: "—").append("\n")
+                        r.shopItem?.let { append("· 商品：").append(it).append("\n") }
+                        r.accountNameFrom?.let { append("· 转出：").append(it).append("\n") }
+                        r.accountNameTo?.let { append("· 转入：").append(it).append("\n") }
+                        r.channel?.let { append("· 渠道：").append(it).append("\n") }
                         append("· 时间戳：").append(r.paidAt)
                     }
 
-                    AlertDialog.Builder(this@CaptureHistoryActivity)
-                        .setTitle("规则测试成功")
-                        .setMessage(content)
-                        .setPositiveButton("知道了", null)
-                        .setNeutralButton("⚡ 重新生成待记") { _, _ ->
-                            reIngestEvent(event)
-                        }
-                        .show()
+                    CaptureUi.showConfirmDialog(
+                        activity = this@CaptureHistoryActivity,
+                        title = "规则测试成功",
+                        message = content,
+                        positiveText = "知道了",
+                        negativeText = null,
+                        neutralText = "重新生成待记",
+                        onNeutral = { reIngestEvent(event) },
+                    )
                 }
 
                 is AutoAccountingRuleEngine.ParseOutcome.NoMatch -> {
-                    AlertDialog.Builder(this@CaptureHistoryActivity)
-                        .setTitle("⚠️ 未命中任何规则")
-                        .setMessage("当前规则库中暂无匹配此事件的规则，或规则在解析时返回 null / 异常。\n\n可以让 AI 自动分析生成规则，或手动编写。")
-                        .setPositiveButton("AI 写规则") { _, _ ->
-                            generateRuleForEventWithAi(event)
-                        }
-                        .setNeutralButton("手写规则") { _, _ ->
-                            writeRuleForEvent(event)
-                        }
-                        .setNegativeButton("取消", null)
-                        .show()
+                    CaptureUi.showConfirmDialog(
+                        activity = this@CaptureHistoryActivity,
+                        title = "未命中任何规则",
+                        message = "当前规则库中暂无匹配此事件的规则，或规则在解析时返回 null / 异常。\n\n可以让 AI 自动分析生成规则，或手动编写。",
+                        positiveText = "AI 写规则",
+                        negativeText = "取消",
+                        neutralText = "手写规则",
+                        onNeutral = { writeRuleForEvent(event) },
+                    ) {
+                        generateRuleForEventWithAi(event)
+                    }
                 }
             }
         }
@@ -1052,12 +1238,7 @@ class CaptureHistoryActivity : Activity() {
     }
 
     private fun rematchUnmatchedEvents() {
-        val progress = AlertDialog.Builder(this)
-            .setTitle("正在重跑规则")
-            .setMessage("正在用最新规则库重新匹配历史未匹配事件…")
-            .setCancelable(false)
-            .create()
-        progress.show()
+        val progress = showLoadingDialog("正在重跑规则", "正在用最新规则库重新匹配历史未匹配事件…")
 
         scope.launch {
             val app = CaptureApp.from(this@CaptureHistoryActivity)
@@ -1065,7 +1246,7 @@ class CaptureHistoryActivity : Activity() {
                 app.eventRepository.listUnmatched(500)
             }
             if (unmatched.isEmpty()) {
-                progress.dismiss()
+                if (progress.isShowing) progress.dismiss()
                 Toast.makeText(this@CaptureHistoryActivity, "没有未匹配的事件需要重跑", Toast.LENGTH_SHORT).show()
                 return@launch
             }
@@ -1094,18 +1275,19 @@ class CaptureHistoryActivity : Activity() {
                     }
                 }
             }
-            progress.dismiss()
+            if (progress.isShowing) progress.dismiss()
             load()
 
             if (newlyMatched > 0) {
-                AlertDialog.Builder(this@CaptureHistoryActivity)
-                    .setTitle("重跑完成")
-                    .setMessage("共扫描 ${unmatched.size} 条历史未匹配记录，成功匹配到 $newlyMatched 条！\n\n卡片已全部更新为「已命中」。是否现在将这 $newlyMatched 条账单推送到待记列表中？")
-                    .setPositiveButton("全部推送待记") { _, _ ->
-                        batchReIngest(matchedEvents)
-                    }
-                    .setNegativeButton("仅更新历史状态", null)
-                    .show()
+                CaptureUi.showConfirmDialog(
+                    activity = this@CaptureHistoryActivity,
+                    title = "重跑完成",
+                    message = "共扫描 ${unmatched.size} 条历史未匹配记录，成功匹配到 $newlyMatched 条！\n\n卡片已全部更新为「已命中」。是否现在将这 $newlyMatched 条账单推送到待记列表中？",
+                    positiveText = "全部推送待记",
+                    negativeText = "仅更新历史状态",
+                ) {
+                    batchReIngest(matchedEvents)
+                }
             } else {
                 Toast.makeText(this@CaptureHistoryActivity, "扫描了 ${unmatched.size} 条记录，暂无新匹配", Toast.LENGTH_SHORT).show()
             }
@@ -1113,12 +1295,7 @@ class CaptureHistoryActivity : Activity() {
     }
 
     private fun batchReIngest(events: List<CaptureEvent>) {
-        val progress = AlertDialog.Builder(this)
-            .setTitle("正在生成待记账单")
-            .setMessage("正在推送…")
-            .setCancelable(false)
-            .create()
-        progress.show()
+        val progress = showLoadingDialog("正在生成待记账单", "正在推送…")
 
         scope.launch {
             var successCount = 0
@@ -1177,7 +1354,36 @@ class CaptureHistoryActivity : Activity() {
     private fun isToday(timestamp: Long): Boolean =
         dayKeyFormat.format(Date(timestamp)) == dayKeyFormat.format(Date())
 
-    private fun sourceLabel(source: String): String = CaptureSources.displayName(source)
+    internal fun sourceLabel(source: String): String = CaptureUi.friendlySourceLabel(source)
+
+    internal fun reloadHistory() = load()
+
+    internal fun dpPx(value: Int): Int = dp(value)
+
+    internal fun formatTime(timestamp: Long): String = timeFormat.format(Date(timestamp))
+
+    internal fun dayKey(timestamp: Long): String = dayKeyFormat.format(Date(timestamp))
+
+    internal fun dayLabel(timestamp: Long): String = dayLabelFormat.format(Date(timestamp))
+
+    internal fun addDayHeader(label: String, count: Int): View = dayHeader(label, count)
+
+    internal fun buildEmptyStateCard(
+        title: String,
+        desc: String,
+        actionText: String?,
+        action: (() -> Unit)?,
+    ): View = buildEmptyCard(title, desc, actionText, action)
+
+    internal fun generateRuleWithAiForEvent(event: CaptureEvent) {
+        generateRuleForEventWithAi(event, null)
+    }
+
+    internal fun writeRuleManuallyForEvent(event: CaptureEvent) {
+        writeRuleForEvent(event, null)
+    }
+
+    internal fun copyRawText(raw: String) = copyJson(raw)
 
     private fun typeLabel(event: CaptureEvent): String = localTypeLabel(event.localType, event.localSubType)
 
@@ -1202,6 +1408,7 @@ class CaptureHistoryActivity : Activity() {
         const val FILTER_ALL = 0
         const val FILTER_MATCHED = 1
         const val FILTER_UNMATCHED = 2
+        const val FILTER_FILTERED = 3
         const val DAY_MILLIS = 24L * 60L * 60L * 1000L
         const val MAX_RAW_CHARS = 6000
     }

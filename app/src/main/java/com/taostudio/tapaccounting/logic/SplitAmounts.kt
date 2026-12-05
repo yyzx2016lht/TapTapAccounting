@@ -28,7 +28,7 @@ object SplitAmounts {
         data class Ok(
             val items: List<Item>,
             val sumCents: Long,
-            /** 付款 - 明细合计；0 表示正好，正数表示还差多少。 */
+            /** 付款 - 明细合计；0 表示正好，正数表示还差多少，负数表示超出多少。 */
             val diffCents: Long,
         ) : Outcome
 
@@ -53,7 +53,12 @@ object SplitAmounts {
         return items.map { it.copy(amountCents = (it.amountCents ?: 0L) * 100L) }
     }
 
-    fun validate(totalCents: Long, rawItems: List<RawItem>): Outcome {
+    fun validate(
+        totalCents: Long,
+        rawItems: List<RawItem>,
+        allowExceedsTotal: Boolean = false,
+        allowUnresolvedAmounts: Boolean = false,
+    ): Outcome {
         if (totalCents <= 0L) {
             return Outcome.Error("invalid_total", "付款金额无效，无法拆分")
         }
@@ -72,6 +77,38 @@ object SplitAmounts {
             return Outcome.Error("split_too_many_items", "一次最多拆 $MAX_ITEMS 项，请合并备注")
         }
 
+        val knownSum = cleaned.sumOf { it.amountCents ?: 0L }
+        if (allowUnresolvedAmounts) {
+            if (knownSum > totalCents && !allowExceedsTotal) {
+                return Outcome.Error(
+                    "split_total_exceeds",
+                    "明细合计超出付款（明细 ${formatCents(knownSum)} / 付款 ${formatCents(totalCents)}），请改备注",
+                )
+            }
+            // 预览模式：明确为 0 的条目（如配送费 ¥0）原样保留为 0；
+            // 仅在恰好只有 1 项为 null 且付款还有正余量时按差额推算，其余一律列出交给用户确认。
+            val nullCount = cleaned.count { it.amountCents == null }
+            val diff = totalCents - knownSum
+            if (nullCount == 1 && diff > 0L) {
+                val items = cleaned.map {
+                    if (it.amountCents == null) {
+                        Item(name = it.name, amountCents = diff, inferred = true)
+                    } else {
+                        Item(name = it.name, amountCents = it.amountCents, inferred = false)
+                    }
+                }
+                return Outcome.Ok(items = items, sumCents = totalCents, diffCents = 0L)
+            }
+            val items = cleaned.map {
+                Item(name = it.name, amountCents = it.amountCents ?: 0L, inferred = false)
+            }
+            return Outcome.Ok(
+                items = items,
+                sumCents = knownSum,
+                diffCents = totalCents - knownSum,
+            )
+        }
+
         val missingCount = cleaned.count { it.amountCents == null || it.amountCents == 0L }
         if (missingCount > 1) {
             return Outcome.Error(
@@ -80,8 +117,7 @@ object SplitAmounts {
             )
         }
 
-        val knownSum = cleaned.sumOf { it.amountCents ?: 0L }
-        if (knownSum > totalCents) {
+        if (knownSum > totalCents && !allowExceedsTotal) {
             return Outcome.Error(
                 "split_total_exceeds",
                 "明细合计超出付款（明细 ${formatCents(knownSum)} / 付款 ${formatCents(totalCents)}），请改备注",
@@ -93,7 +129,11 @@ object SplitAmounts {
             if (diff <= 0L) {
                 return Outcome.Error(
                     "split_amount_missing",
-                    "只剩一项缺金额，但已知合计已等于付款，无法推算；请补金额或改备注",
+                    if (diff == 0L) {
+                        "只剩一项缺金额，但已知合计已等于付款，无法推算；请补金额或改备注"
+                    } else {
+                        "只剩一项缺金额，但已知合计已超出付款，无法推算；请补金额或改备注"
+                    },
                 )
             }
             val items = cleaned.map {
@@ -114,6 +154,93 @@ object SplitAmounts {
             sumCents = knownSum,
             diffCents = totalCents - knownSum,
         )
+    }
+
+    /**
+     * 明细合计大于 [targetTotalCents] 时，使用最大余数法（Hamilton apportionment）
+     * 按各明细金额占比分摊优惠券/满减金额，保证结果精确配平到分且每项至少 1 分、不高于原价。
+     */
+    fun applyDiscountProportionally(
+        items: List<Item>,
+        targetTotalCents: Long,
+    ): List<Item>? {
+        if (items.isEmpty() || targetTotalCents <= 0L) return null
+        if (items.any { it.amountCents <= 0L }) return null
+        val currentSum = items.sumOf { it.amountCents }
+        if (currentSum <= targetTotalCents) return null
+        if (targetTotalCents < items.size.toLong()) return null
+
+        val exact = DoubleArray(items.size) { i ->
+            items[i].amountCents.toDouble() * targetTotalCents.toDouble() / currentSum.toDouble()
+        }
+        val bases = LongArray(items.size) { i ->
+            maxOf(1L, kotlin.math.floor(exact[i]).toLong()).coerceAtMost(items[i].amountCents)
+        }
+
+        var delta = targetTotalCents - bases.sum()
+        if (delta > 0L) {
+            val order = items.indices.sortedWith(
+                compareByDescending<Int> { exact[it] - bases[it].toDouble() }
+                    .thenByDescending { items[it].amountCents }
+                    .thenBy { it }
+            )
+            while (delta > 0L) {
+                var progressed = false
+                for (i in order) {
+                    if (delta == 0L) break
+                    if (bases[i] < items[i].amountCents) {
+                        bases[i] += 1L
+                        delta -= 1L
+                        progressed = true
+                    }
+                }
+                if (!progressed) break
+            }
+        } else if (delta < 0L) {
+            val order = items.indices.sortedWith(
+                compareBy<Int> { exact[it] - bases[it].toDouble() }
+                    .thenByDescending { bases[it] }
+                    .thenBy { it }
+            )
+            while (delta < 0L) {
+                var progressed = false
+                for (i in order) {
+                    if (delta == 0L) break
+                    if (bases[i] > 1L) {
+                        bases[i] -= 1L
+                        delta += 1L
+                        progressed = true
+                    }
+                }
+                if (!progressed) break
+            }
+        }
+
+        if (delta != 0L) return null
+        return items.mapIndexed { index, item ->
+            item.copy(amountCents = bases[index])
+        }
+    }
+
+    /**
+     * 按比例分摊优惠，自动跳过金额为 0 的条目（保留其 0 元，仅对金额 > 0 的条目按占比分摊至 [targetTotalCents]）。
+     */
+    fun applyDiscountProportionallyIgnoringZero(
+        items: List<Item>,
+        targetTotalCents: Long,
+    ): List<Item>? {
+        if (items.any { it.amountCents < 0L }) return null
+        val positiveIndices = items.indices.filter { items[it].amountCents > 0L }
+        if (positiveIndices.isEmpty()) return null
+        val adjustedPositive = applyDiscountProportionally(
+            items = positiveIndices.map { items[it] },
+            targetTotalCents = targetTotalCents,
+        ) ?: return null
+        val result = items.toMutableList()
+        positiveIndices.forEachIndexed { posIdx, originalIdx ->
+            result[originalIdx] = adjustedPositive[posIdx]
+        }
+        return result
     }
 
     /** 合计小于付款时，补一笔“其他”把差额补齐；金额由调用方保证为正。 */

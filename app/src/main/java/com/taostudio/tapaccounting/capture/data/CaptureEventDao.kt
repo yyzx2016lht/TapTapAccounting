@@ -60,6 +60,9 @@ interface CaptureEventDao {
         channel: String?,
     )
 
+    @Query("SELECT * FROM capture_events WHERE rawHash = :rawHash LIMIT 1")
+    suspend fun findByHash(rawHash: String): CaptureEvent?
+
     @Query("SELECT * FROM capture_events ORDER BY receivedAt DESC, id DESC LIMIT :limit")
     suspend fun listRecent(limit: Int): List<CaptureEvent>
 

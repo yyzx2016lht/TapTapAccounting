@@ -156,4 +156,18 @@ object BatchImportOrchestrator {
      */
     fun shouldBlockUnlinkedRefundImport(item: PaymentCapture, asNormalIncome: Boolean): Boolean =
         RefundLinkController.shouldBlockUnlinkedRefundImport(item, asNormalIncome)
+
+    /**
+     * 待记页转账/还款「直接入账」是否跳过二次确认弹层：
+     * 转出账户与转入账户都非空、金额 > 0，且经 [CaptureTypeRules.normalizeAssetKey]
+     * 归一化后不是同一账户时直接落账；缺转出、缺转入或同一账户仍需弹确认/补选面板。
+     */
+    fun shouldSkipTransferConfirmBeforeDirectImport(item: PaymentCapture): Boolean {
+        val from = item.assetName?.takeIf { it.isNotBlank() } ?: item.paymentMethodRaw
+        val to = item.toAssetName
+        if (!PendingImportPlanner.isTransferBatchReady(item.amountCents, from, to)) return false
+        val fromKey = CaptureTypeRules.normalizeAssetKey(from)
+        val toKey = CaptureTypeRules.normalizeAssetKey(to)
+        return fromKey.isNotEmpty() && toKey.isNotEmpty() && fromKey != toKey
+    }
 }

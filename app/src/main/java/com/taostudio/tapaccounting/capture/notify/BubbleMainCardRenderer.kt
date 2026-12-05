@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.text.InputType
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
@@ -26,13 +27,16 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.taostudio.tapaccounting.BookAccountManager
+import com.taostudio.tapaccounting.Prefs
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.capture.CaptureApp
 import com.taostudio.tapaccounting.capture.contract.CaptureSource
 import com.taostudio.tapaccounting.capture.contract.CaptureSources
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
+import com.taostudio.tapaccounting.capture.data.CategorySource
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
+import com.taostudio.tapaccounting.capture.ui.ChipsFlowLayout
 import com.taostudio.tapaccounting.capture.ui.TransferConfirmSheet
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
@@ -62,10 +66,11 @@ internal class BubbleCardViews(
     val inputActions: LinearLayout,
     val resultActions: LinearLayout,
     val classifyingActions: LinearLayout,
-    val bookRow: LinearLayout,
+    val bookRow: ViewGroup,
     val grabber: FrameLayout,
     val btnClose: FrameLayout,
     val chipBook: TextView,
+    val chipCategory: TextView,
     val chipSplit: TextView,
     val chipImage: TextView,
     val chipRefund: TextView,
@@ -236,18 +241,29 @@ internal object BubbleMainCardRenderer {
             capture.bookName,
             preferDefaultBook = CaptureTypeRules.isRepayment(capture.billType, capture.subType),
         )
-        val bookRow = LinearLayout(app).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        val bookRow = ChipsFlowLayout(app, horizontalSpacing = dp(8), verticalSpacing = dp(6)).apply {
             setPadding(0, dp(8), 0, 0)
         }
         val chipBook = TextView(app).apply {
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 1
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+        }
+        val chipCategory = TextView(app).apply {
+            textSize = 12f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 1
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
             setPadding(dp(12), dp(6), dp(12), dp(6))
         }
         bookRow.addView(chipBook)
+        bookRow.addView(chipCategory)
         root.addView(bookRow)
 
         val noteRow = LinearLayout(app).apply {
@@ -480,6 +496,7 @@ internal object BubbleMainCardRenderer {
             grabber = grabber,
             btnClose = btnClose,
             chipBook = chipBook,
+            chipCategory = chipCategory,
             chipSplit = chipSplit,
             chipImage = chipImage,
             chipRefund = chipRefund,
@@ -550,6 +567,7 @@ internal class BubbleCardUi(
 
     init {
         styleBookChip(currentBook)
+        styleCategoryChip()
 
         views.chipBook.setOnClickListener {
             val books = runCatching {
@@ -564,7 +582,7 @@ internal class BubbleCardUi(
                 currentBook = BookAccountManager.resolveImportBook(app, chosen)
                 session.capture = session.capture.copy(bookName = currentBook)
                 styleBookChip(currentBook)
-                runtime.scope.launch {
+                session.draftUpdateJob = runtime.scope.launch {
                     withContext(Dispatchers.IO) {
                         runCatching {
                             CaptureApp.from(app).repository
@@ -574,6 +592,58 @@ internal class BubbleCardUi(
                     CaptureNotifier.refreshAllAsync(app)
                 }
                 toast("账本已切换：$currentBook")
+            }
+        }
+
+        views.chipCategory.setOnClickListener {
+            if (session.busy) return@setOnClickListener
+            val current = session.capture
+            val pickerType = if (current.billType == LocalBillType.TYPE_INCOME) {
+                Prefs.TYPE_INCOME
+            } else {
+                Prefs.TYPE_EXPENSE
+            }
+            OverlayDialogs.showGridCategoryPicker(
+                ctx = app,
+                currentSelectionText = current.categoryName.orEmpty(),
+                type = pickerType,
+                allowClear = true,
+            ) { chosen ->
+                val normalized = chosen.trim().takeIf { it.isNotEmpty() }
+                val nextSource = if (normalized != null) CategorySource.MANUAL else null
+                session.capture = session.capture.copy(
+                    categoryName = normalized,
+                    categorySource = nextSource,
+                    categoryRuleId = null,
+                )
+                styleCategoryChip()
+                if (session.state == BubbleState.RESULT) {
+                    if (normalized != null) {
+                        setStatus("归类：$normalized")
+                    } else {
+                        setStatus(
+                            BubbleRecordPolicy.Block.MISSING_CATEGORY.message,
+                            Color.parseColor(BubbleStyle.CARD_TEXT_WARN),
+                        )
+                    }
+                    refreshResultConfirmButton()
+                }
+                session.draftUpdateJob = runtime.scope.launch {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            CaptureApp.from(app).repository.updateDraft(
+                                context = app,
+                                id = session.capture.id,
+                                note = session.capture.note,
+                                assetName = session.capture.assetName,
+                                categoryName = chosen,
+                                categorySource = CategorySource.MANUAL,
+                            )
+                        }
+                    }
+                    CaptureNotifier.refreshAllAsync(app)
+                }
+                toast(if (normalized != null) "分类已切换：$normalized" else "已清除分类")
             }
         }
 
@@ -598,6 +668,10 @@ internal class BubbleCardUi(
             (views.sourceBadge.background as? GradientDrawable)?.setColor(badgeColorOf(app, newCapture.source))
             session.splitEnabled = newCapture.splitRequested
             refreshLinkSplitRow()
+            styleCategoryChip()
+            if (session.state == BubbleState.RESULT) {
+                refreshResultConfirmButton()
+            }
         }
 
         wireGrabber()
@@ -650,6 +724,43 @@ internal class BubbleCardUi(
         }
     }
 
+    internal fun styleCategoryChip() {
+        val visible = BubbleRecordPolicy.shouldShowCategoryChip(session.capture, session.splitEnabled)
+        views.chipCategory.visibility = if (visible) View.VISIBLE else View.GONE
+        if (!visible) return
+
+        val category = session.capture.categoryName?.trim()?.takeIf { it.isNotEmpty() }
+        val hasCategory = category != null
+        val textColor = if (hasCategory) BubbleStyle.CHIP_TEXT else BubbleStyle.CHIP_WARN_TEXT
+        val bgColor = if (hasCategory) BubbleStyle.CHIP_BG else BubbleStyle.CHIP_WARN_BG
+        val strokeColor = if (hasCategory) BubbleStyle.CHIP_STROKE else BubbleStyle.CHIP_WARN_STROKE
+        views.chipCategory.text = if (hasCategory) "分类 · $category" else "待选分类"
+        views.chipCategory.setTextColor(Color.parseColor(textColor))
+        views.chipCategory.background = GradientDrawable().apply {
+            setColor(Color.parseColor(bgColor))
+            cornerRadius = dp(10).toFloat()
+            setStroke(dp(1), Color.parseColor(strokeColor))
+        }
+        val icon = ContextCompat.getDrawable(app, R.drawable.ic_chevron_down)?.mutate()?.apply {
+            setTint(Color.parseColor(textColor))
+            val size = dp(10)
+            setBounds(0, 0, size, size)
+        }
+        views.chipCategory.setCompoundDrawables(null, null, icon, null)
+        views.chipCategory.compoundDrawablePadding = dp(4)
+    }
+
+    internal fun refreshResultConfirmButton() {
+        val blockedByMissingCategory =
+            BubbleRecordPolicy.isResultConfirmDisabledForMissingCategory(session.capture)
+        session.resultRecordButton.isEnabled = !session.busy && !blockedByMissingCategory
+        session.resultRecordButton.alpha = when {
+            session.busy -> 0.6f
+            blockedByMissingCategory -> 0.45f
+            else -> 1f
+        }
+    }
+
     internal fun applyState(state: BubbleState) {
         val previous = session.state
         session.state = state
@@ -684,7 +795,11 @@ internal class BubbleCardUi(
                 val override = session.inputStatusOverride
                 setStatus(
                     override ?: "补一句备注，自动归类",
-                    if (override != null) Color.parseColor(BubbleStyle.CARD_TEXT_WARN) else Color.parseColor(BubbleStyle.CARD_TEXT_SECONDARY),
+                    when {
+                        override == null -> Color.parseColor(BubbleStyle.CARD_TEXT_SECONDARY)
+                        session.backgroundStatus == PeekBgStatus.ERROR -> ContextCompat.getColor(app, R.color.danger_color)
+                        else -> Color.parseColor(BubbleStyle.CARD_TEXT_WARN)
+                    },
                 )
                 if (previous != BubbleState.INPUT) runtime.enableWindowFocus(app)
                 refreshLinkSplitRow()
@@ -703,6 +818,8 @@ internal class BubbleCardUi(
 
             BubbleState.RESULT -> {
                 runtime.cancelAutoDismiss()
+                styleCategoryChip()
+                refreshResultConfirmButton()
                 session.backgroundStatus = PeekBgStatus.READY
                 if (runtime.isPeeking) {
                     runtime.extendPeekDeadline()
@@ -893,13 +1010,16 @@ internal class BubbleCardUi(
                 session.busy = false
                 session.workJob = null
                 session.inputRecordButton.alpha = 1f
-                session.resultRecordButton.alpha = 1f
+                session.inputRecordButton.isEnabled = true
                 session.resultAdjustButton.alpha = 1f
+                session.resultAdjustButton.isEnabled = true
+                // 记账键同时受「缺分类」限制，且胶囊态下不会重走 applyState：统一按当前 capture 刷新。
+                refreshResultConfirmButton()
                 if (isActive()) {
                     if (runtime.isPeeking) {
                         // AI 完成后才开始胶囊倒计时，并刷新后台状态文案。
                         session.backgroundStatus = when (session.state) {
-                            BubbleState.RESULT -> PeekBgStatus.READY
+                            BubbleState.RESULT, BubbleState.SPLIT -> PeekBgStatus.READY
                             BubbleState.INPUT -> PeekBgStatus.ERROR
                             else -> PeekBgStatus.IDLE
                         }
@@ -927,7 +1047,7 @@ internal class BubbleCardUi(
     internal fun openBubbleRefundPicker() {
         if (session.busy) return
         runtime.cancelAutoDismiss()
-        val linkedId = session.capture.refundSourceBillId
+        val linkedId = session.capture.refundSourceBillId?.takeIf { it > 0L }
         OverlayDialogs.showRefundBillPickerDialog(
             ctx = app,
             afterTimeMillis = 0L,

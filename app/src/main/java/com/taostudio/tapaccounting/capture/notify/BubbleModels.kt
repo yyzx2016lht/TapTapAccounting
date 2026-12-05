@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -69,7 +70,7 @@ internal class BubbleSession(
     val inputActions: LinearLayout,
     val resultActions: LinearLayout,
     val classifyingActions: LinearLayout,
-    val bookRow: LinearLayout,
+    val bookRow: ViewGroup,
     val inputRecordButton: TextView,
     val resultRecordButton: TextView,
     val resultAdjustButton: TextView,
@@ -82,6 +83,8 @@ internal class BubbleSession(
     var inputStatusOverride: String? = null,
     /** 当前 AI / 拆分任务的 Job：主动取消 / 关闭气泡时必须一起取消。 */
     var workJob: Job? = null,
+    /** 气泡 RESULT 态点选账本/分类后的异步落库 Job：入账前等待其完成，避免读回旧值。 */
+    var draftUpdateJob: Job? = null,
     /** 收起成胶囊后的后台状态，决定圆点颜色与文案。 */
     var backgroundStatus: PeekBgStatus = PeekBgStatus.IDLE,
     /** 连续多笔待记到来时，用它刷新渠道徽标 / 金额 / 商户与账本 chip。 */

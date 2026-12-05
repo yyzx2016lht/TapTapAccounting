@@ -130,6 +130,7 @@ class EditBillActivity : AppCompatActivity() {
                 json.put("exchange_rate", bill.exchangeRate)
                 json.put("fee", bill.fee)
                 json.put("subType", bill.subType)
+                bill.relatedBillId?.takeIf { it > 0L }?.let { json.put("relatedBillId", it) }
                 json.put("bookName", bill.bookName)
                 
                 // 如果有 toAccountId (转账目标)，需要查出对应名字

@@ -95,6 +95,12 @@ class PendingListActivity : Activity() {
     /** 颜色 token 统一从这个入口取，跟随系统深浅色。 */
     internal val uiCtx: Context get() = this
     internal val bridge by lazy { CaptureBridgeClient(this) }
+    internal val billDetailSheetController by lazy(LazyThreadSafetyMode.NONE) {
+        com.taostudio.tapaccounting.ui.billdetail.BillDetailSheetController(
+            androidx.appcompat.view.ContextThemeWrapper(this, R.style.Theme_TapAccounting),
+            scope,
+        )
+    }
     internal val ruleViews by lazy {
         RuleMappingViews(this, scope) { load() }.apply {
             onSyncDataRules = { dataRuleViews.syncFromLocal() }
@@ -132,6 +138,7 @@ class PendingListActivity : Activity() {
     internal var pendingTabNeedsReload = false
     internal var isAiBusy = false
     internal var ignoredExpanded = false
+    internal var hasAnimatedInboxOnce = false
     /** null=全部；否则是 CaptureStatus.RECORDED / IGNORED / DUPLICATE。 */
     internal var historyFilter: String? = null
     internal var pendingExportJson: String? = null
@@ -159,6 +166,7 @@ class PendingListActivity : Activity() {
     internal val pendingCategorySources = mutableMapOf<String, String?>()
     internal val pendingAssetChips = mutableMapOf<String, TextView>()
     internal val pendingBookChips = mutableMapOf<String, TextView>()
+    internal val pendingMergeTransferChips = mutableMapOf<String, TextView>()
     internal var inboxContainer: LinearLayout? = null
     internal var summaryHeroCardView: View? = null
     internal var summaryStatsTitleView: TextView? = null
@@ -464,7 +472,7 @@ class PendingListActivity : Activity() {
         }
     }
 
-    internal fun sourceLabel(source: String): String = CaptureSources.displayName(source)
+    internal fun sourceLabel(source: String): String = CaptureUi.friendlySourceLabel(source)
 
     /** 分转元统一出口：经 [AmountFormatHelper.formatCents]，与旧 `"¥%.2f"` 同口径。 */
     internal fun formatAmount(cents: Long?): String {

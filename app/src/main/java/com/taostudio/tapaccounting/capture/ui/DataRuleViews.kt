@@ -7,6 +7,7 @@ import android.widget.TextView
 import android.widget.Toast
 import com.taostudio.tapaccounting.capture.data.RuleBundleCodec
 import com.taostudio.tapaccounting.capture.data.RuleBundleStore
+import com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine
 import com.taostudio.tapaccounting.capture.parse.RuleJsBuilder
 import kotlinx.coroutines.CoroutineScope
 import org.json.JSONObject
@@ -123,8 +124,9 @@ internal class DataRuleViews(
         targetName: String? = null,
         presetForm: RuleJsBuilder.RuleForm? = null,
         aiNotice: String? = null,
+        testResult: AutoAccountingRuleEngine.RuleTestResult? = null,
         bundle: RuleBundleCodec.Bundle = RuleBundleStore.load(activity),
-    ) = showRuleFormForSampleImpl(sampleJson, targetApp, targetType, targetName, presetForm, aiNotice, bundle)
+    ) = showRuleFormForSampleImpl(sampleJson, targetApp, targetType, targetName, presetForm, aiNotice, testResult, bundle)
 
     internal fun generateRuleWithAi(
         sampleJson: String,

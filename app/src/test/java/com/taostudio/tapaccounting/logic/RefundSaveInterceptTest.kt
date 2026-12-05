@@ -122,4 +122,29 @@ class RefundSaveInterceptTest {
             )
         )
     }
+
+    @Test
+    fun editingExistingRefundWithoutLoadedSource_notIntercepted() {
+        assertFalse(
+            AccountingFormController.shouldInterceptUnlinkedRefund(
+                isRefundMode = true,
+                hasRefundSource = false,
+                editingBillId = 42L,
+            )
+        )
+        assertTrue(
+            AccountingFormController.shouldInterceptUnlinkedRefund(
+                isRefundMode = true,
+                hasRefundSource = false,
+                editingBillId = null,
+            )
+        )
+        assertFalse(
+            AccountingFormController.shouldInterceptUnlinkedRefund(
+                isRefundMode = true,
+                hasRefundSource = true,
+                editingBillId = null,
+            )
+        )
+    }
 }

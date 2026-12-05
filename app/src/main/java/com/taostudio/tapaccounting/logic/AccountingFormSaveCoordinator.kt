@@ -931,16 +931,6 @@ internal fun AccountingFormController.performSaveWithLock() {
                         requestId = requestId
                     )
                 }
-                if (isAssetFeatureEnabled && userPickedAccount1 && asset1 != null) {
-                    runCatching {
-                        CapturePluginClient.updateCaptureDraft(
-                            context = ctx,
-                            captureId = pendingCaptureId,
-                            assetName = asset1.name,
-                            rememberAsset = true,
-                        )
-                    }
-                }
             }
             // 所有新账单/编辑账单都记录分类来源；手动新账默认“用户自选”。
             if (rBill.id > 0L && rBill.type in 0..1 && rBill.categoryName.isNotBlank()) {
@@ -966,6 +956,21 @@ internal fun AccountingFormController.performSaveWithLock() {
             captureId = null
             requestId = null
             userPickedAccount1 = false
+        }
+
+        // 保存/编辑成功后把本次真实使用的资产沉淀下来：
+        // 悬浮窗预填可能已由 AssetNameResolver 解析成真实资产，用户不再手动点选；
+        // 此时也必须写映射并回写待记，否则账单有资产、待记/历史捕获仍是原始渠道名。
+        if (pendingCaptureId != null && isAssetFeatureEnabled && asset1 != null) {
+            runCatching {
+                CapturePluginClient.updateCaptureDraft(
+                    context = ctx,
+                    captureId = pendingCaptureId,
+                    assetName = asset1.name,
+                    // 退款是“退回到哪个账户”，不能把原支付渠道改绑到退款账户。
+                    rememberAsset = !isRefundMode,
+                )
+            }
         }
 
         withContext(Dispatchers.Main) {

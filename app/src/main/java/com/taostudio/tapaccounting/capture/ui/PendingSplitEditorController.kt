@@ -81,6 +81,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
+import com.taostudio.tapaccounting.logic.SplitAmounts
+import kotlin.math.roundToLong
 
 /**
  * 拆分编辑/拆分入账控制模块（自 [PendingListActivity] 原样抽出）：
@@ -100,11 +102,13 @@ internal fun PendingListActivity.splitPrefs() =
     applicationContext.getSharedPreferences(SplitDraftStore.PREFS_NAME, Context.MODE_PRIVATE)
 
 internal fun PendingListActivity.showSplitError(error: String?, message: String?) {
-    softDialog()
-        .setTitle("拆分未完成")
-        .setMessage(humanizeSplitError(error, message))
-        .setPositiveButton("知道了", null)
-        .show()
+    CaptureUi.showConfirmDialog(
+        activity = this,
+        title = "拆分未完成",
+        message = humanizeSplitError(error, message),
+        positiveText = "知道了",
+        negativeText = null,
+    )
 }
 
 internal suspend fun PendingListActivity.performGroupImport(
@@ -222,6 +226,7 @@ internal class PendingSplitWorkArea(
     private val subItemsContainer: LinearLayout
     private val splitActionsRow: LinearLayout
     private var btnAddAdjustment: View? = null
+    private var btnApplyDiscount: TextView? = null
     private lateinit var btnAiSplit: TextView
     private lateinit var btnImageSplit: TextView
 
@@ -263,6 +268,19 @@ internal class PendingSplitWorkArea(
             addAdjustment()
         }.apply { visibility = View.GONE }
         view.addView(btnAddAdjustment)
+
+        btnApplyDiscount = CaptureUi.button(
+            activity = host,
+            text = "按比例分摊优惠",
+            textColor = CaptureUi.warning(host.uiCtx),
+            bgColor = CaptureUi.warningSoft(host.uiCtx),
+            strokeColor = CaptureUi.warningBorder(host.uiCtx),
+            paddingV = 6,
+            textSizeSp = 12f,
+        ) {
+            applyDiscountProportionally()
+        }.apply { visibility = View.GONE }
+        view.addView(btnApplyDiscount)
 
         btnAiSplit = CaptureUi.chip(
             activity = host,
@@ -350,6 +368,43 @@ internal class PendingSplitWorkArea(
                     .apply { marginEnd = host.dp(6) },
             )
 
+            val subCatOk = !subItem.categoryName.isNullOrBlank()
+            val isZeroAmount = subItem.amountCents <= 0L
+            val subCatChip = CaptureUi.chip(
+                activity = host,
+                text = when {
+                    subCatOk -> subItem.categoryName!!
+                    isZeroAmount -> "0元忽略"
+                    else -> "选分类"
+                },
+                textColor = when {
+                    subCatOk -> CaptureUi.success(host.uiCtx)
+                    isZeroAmount -> CaptureUi.textMuted(host.uiCtx)
+                    else -> CaptureUi.warning(host.uiCtx)
+                },
+                bgColor = when {
+                    subCatOk -> CaptureUi.successSoft(host.uiCtx)
+                    isZeroAmount -> CaptureUi.bgSubtle(host.uiCtx)
+                    else -> CaptureUi.warningSoft(host.uiCtx)
+                },
+                trailingIconRes = R.drawable.ic_chevron_down,
+                trailingIconTint = when {
+                    subCatOk -> CaptureUi.success(host.uiCtx)
+                    isZeroAmount -> CaptureUi.textMuted(host.uiCtx)
+                    else -> CaptureUi.warning(host.uiCtx)
+                },
+            ) {
+                host.showCategoryPicker(
+                    item = item.copy(categoryName = subItem.categoryName),
+                    ctx = ctx,
+                    title = "选择「${subItem.name}」的分类",
+                ) { chosenCat ->
+                    if (!chosenCat.isNullOrBlank() && index < items.size) {
+                        items[index] = items[index].copy(categoryName = chosenCat)
+                        render()
+                    }
+                }
+            }
             val etAmount = EditText(host).apply {
                 setText(String.format(Locale.CHINA, "%.2f", subItem.amountCents / 100.0))
                 hint = "金额"
@@ -369,14 +424,23 @@ internal class PendingSplitWorkArea(
                     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
                     override fun afterTextChanged(s: Editable?) {
-                        val cents = (s?.toString()?.toDoubleOrNull()?.times(100.0))?.toLong() ?: 0L
+                        val cents = (s?.toString()?.toDoubleOrNull()?.times(100.0))?.roundToLong() ?: 0L
                         if (index < items.size) {
-                            items[index] = items[index].copy(amountCents = cents)
+                            val current = items[index]
+                            items[index] = current.copy(amountCents = cents)
                             host.splitDraftStore.persist(item.id)
-                            val nowSum = items.sumOf { it.amountCents }
-                            val nowDiff = total - nowSum
-                            splitSummaryText.text = "已拆合计 ¥${String.format(Locale.CHINA, "%.2f", nowSum / 100.0)} / 应付 ¥${String.format(Locale.CHINA, "%.2f", total / 100.0)}${if (nowDiff != 0L) " (差额: ¥${String.format(Locale.CHINA, "%.2f", nowDiff / 100.0)})" else " (已配平)"}"
-                            btnAddAdjustment?.visibility = if (nowDiff > 0L) View.VISIBLE else View.GONE
+                            if (current.categoryName.isNullOrBlank()) {
+                                val nowZero = cents <= 0L
+                                subCatChip.text = if (nowZero) "0元忽略" else "选分类"
+                                subCatChip.setTextColor(
+                                    if (nowZero) CaptureUi.textMuted(host.uiCtx) else CaptureUi.warning(host.uiCtx)
+                                )
+                                subCatChip.background = CaptureUi.roundedBg(
+                                    if (nowZero) CaptureUi.bgSubtle(host.uiCtx) else CaptureUi.warningSoft(host.uiCtx),
+                                    host.dp(10),
+                                )
+                            }
+                            updateSummaryUi()
                         }
                     }
                 })
@@ -386,27 +450,6 @@ internal class PendingSplitWorkArea(
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     .apply { marginEnd = host.dp(6) },
             )
-
-            val subCatOk = !subItem.categoryName.isNullOrBlank()
-            val subCatChip = CaptureUi.chip(
-                activity = host,
-                text = subItem.categoryName?.takeIf { it.isNotBlank() } ?: "选分类",
-                textColor = if (!subItem.categoryName.isNullOrBlank()) CaptureUi.success(host.uiCtx) else CaptureUi.warning(host.uiCtx),
-                bgColor = if (!subItem.categoryName.isNullOrBlank()) CaptureUi.successSoft(host.uiCtx) else CaptureUi.warningSoft(host.uiCtx),
-                trailingIconRes = R.drawable.ic_chevron_down,
-                trailingIconTint = if (subCatOk) CaptureUi.success(host.uiCtx) else CaptureUi.warning(host.uiCtx),
-            ) {
-                host.showCategoryPicker(
-                    item = item.copy(categoryName = subItem.categoryName),
-                    ctx = ctx,
-                    title = "选择「${subItem.name}」的分类",
-                ) { chosenCat ->
-                    if (!chosenCat.isNullOrBlank() && index < items.size) {
-                        items[index] = items[index].copy(categoryName = chosenCat)
-                        render()
-                    }
-                }
-            }
             row.addView(
                 subCatChip,
                 LinearLayout.LayoutParams(
@@ -432,14 +475,10 @@ internal class PendingSplitWorkArea(
             subItemsContainer.addView(row)
         }
 
-        splitSummaryText.text = if (items.isEmpty()) {
-            "还没有明细：按备注自动拆，或手动加一行"
-        } else {
-            "已拆合计 ¥${String.format(Locale.CHINA, "%.2f", currentSum / 100.0)} / 应付 ¥${String.format(Locale.CHINA, "%.2f", total / 100.0)}${if (diff != 0L) " (差额: ¥${String.format(Locale.CHINA, "%.2f", diff / 100.0)})" else " (已配平)"}"
-        }
-        btnAddAdjustment?.visibility = if (diff > 0L && items.isNotEmpty()) View.VISIBLE else View.GONE
+        updateSummaryUi()
         primaryButton()?.let { btn ->
             if (requested) {
+                val activeCount = items.count { it.amountCents > 0L }
                 if (items.isEmpty()) {
                     btn.text = "拆分入账 (0)"
                     btn.isEnabled = false
@@ -452,7 +491,7 @@ internal class PendingSplitWorkArea(
                     )
                 } else {
                     btn.isEnabled = true
-                    btn.text = "确认拆分入账 (${items.size}笔)"
+                    btn.text = "确认拆分入账 (${activeCount}笔)"
                     btn.setTextColor(CaptureUi.onBrand(host.uiCtx))
                     btn.background = CaptureUi.rippleBg(
                         fillColor = CaptureUi.brand(host.uiCtx),
@@ -495,6 +534,71 @@ internal class PendingSplitWorkArea(
                 }
             }
         }
+    }
+
+    private fun updateSummaryUi() {
+        if (items.isEmpty()) {
+            splitSummaryText.text = "还没有明细：按备注自动拆，或手动加一行"
+            splitSummaryText.setTextColor(CaptureUi.textSecondary(host.uiCtx))
+            btnAddAdjustment?.visibility = View.GONE
+            btnApplyDiscount?.visibility = View.GONE
+            return
+        }
+        val activeItems = items.filter { it.amountCents > 0L }
+        val zeroCount = items.size - activeItems.size
+        val zeroSuffix = if (zeroCount > 0) " · 含 ${zeroCount} 项 ¥0.00（入账忽略）" else ""
+        if (requested) {
+            primaryButton()?.text = "确认拆分入账 (${activeItems.size}笔)"
+        }
+        val total = item.amountCents ?: 0L
+        val currentSum = activeItems.sumOf { it.amountCents }
+        val diff = total - currentSum
+        val sumStr = String.format(Locale.CHINA, "%.2f", currentSum / 100.0)
+        val totalStr = String.format(Locale.CHINA, "%.2f", total / 100.0)
+        when {
+            diff == 0L -> {
+                splitSummaryText.text = "已拆合计 ¥$sumStr / 实付 ¥$totalStr（已配平）$zeroSuffix"
+                splitSummaryText.setTextColor(CaptureUi.success(host.uiCtx))
+                btnAddAdjustment?.visibility = View.GONE
+                btnApplyDiscount?.visibility = View.GONE
+            }
+            diff > 0L -> {
+                val diffStr = String.format(Locale.CHINA, "%.2f", diff / 100.0)
+                splitSummaryText.text = "已拆合计 ¥$sumStr / 实付 ¥$totalStr（还差 ¥$diffStr）$zeroSuffix"
+                splitSummaryText.setTextColor(CaptureUi.warning(host.uiCtx))
+                btnAddAdjustment?.visibility = View.VISIBLE
+                btnApplyDiscount?.visibility = View.GONE
+            }
+            else -> {
+                val excessStr = String.format(Locale.CHINA, "%.2f", -diff / 100.0)
+                splitSummaryText.text = "已拆合计 ¥$sumStr / 实付 ¥$totalStr（超出 ¥$excessStr，可手动改价或分摊优惠）$zeroSuffix"
+                splitSummaryText.setTextColor(CaptureUi.danger(host.uiCtx))
+                btnAddAdjustment?.visibility = View.GONE
+                btnApplyDiscount?.text = "按比例分摊优惠 (-¥$excessStr)"
+                btnApplyDiscount?.visibility = if (activeItems.isNotEmpty()) View.VISIBLE else View.GONE
+            }
+        }
+    }
+
+    private fun applyDiscountProportionally() {
+        val total = item.amountCents ?: 0L
+        val currentSum = items.filter { it.amountCents > 0L }.sumOf { it.amountCents }
+        val excess = currentSum - total
+        val adjusted = SplitAmounts.applyDiscountProportionallyIgnoringZero(
+            items = items.map {
+                SplitAmounts.Item(name = it.name, amountCents = it.amountCents, inferred = it.inferred)
+            },
+            targetTotalCents = total,
+        )
+        if (adjusted == null) {
+            host.toast("请先补齐或删减明细金额后再分摊")
+            return
+        }
+        for (i in items.indices) {
+            items[i] = items[i].copy(amountCents = adjusted[i].amountCents)
+        }
+        render()
+        host.toast("已按比例分摊优惠 ¥${String.format(Locale.CHINA, "%.2f", excess / 100.0)}")
     }
 
     private fun addAdjustment() {
@@ -554,7 +658,12 @@ internal class PendingSplitWorkArea(
                             render()
                             delay(120L)
                         }
-                        host.toast("已拆分为 ${newItems.size} 笔明细")
+                        if (preview.diffCents < 0L) {
+                            val excessYuan = String.format(Locale.CHINA, "%.2f", -preview.diffCents / 100.0)
+                            host.toast("已拆出 ${newItems.size} 笔明细，合计超出实付 ¥$excessYuan，可手动调价或一键分摊优惠")
+                        } else {
+                            host.toast("已拆分为 ${newItems.size} 笔明细")
+                        }
                     }
                 } else {
                     host.showSplitError(preview.error, preview.message)
@@ -616,7 +725,12 @@ internal class PendingSplitWorkArea(
                                     render()
                                     delay(120L)
                                 }
-                                host.toast("已拆分为 ${newItems.size} 笔明细")
+                                if (preview.diffCents < 0L) {
+                                    val excessYuan = String.format(Locale.CHINA, "%.2f", -preview.diffCents / 100.0)
+                                    host.toast("已拆出 ${newItems.size} 笔明细，合计超出实付 ¥$excessYuan，可手动调价或一键分摊优惠")
+                                } else {
+                                    host.toast("已拆分为 ${newItems.size} 笔明细")
+                                }
                             }
                         } else {
                             host.showSplitError(preview.error, preview.message)

@@ -19,6 +19,7 @@ import com.taostudio.tapaccounting.Utils
 import com.taostudio.tapaccounting.capture.bridge.CaptureBridgeClient
 import com.taostudio.tapaccounting.capture.bridge.RuleLearningManager
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
+import com.taostudio.tapaccounting.logic.SplitAmounts
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -139,8 +140,15 @@ internal class OverlayPendingEditSheetController(private val host: OverlayPendin
     }
 
     fun onSplitToggleChanged(isChecked: Boolean) {
+        val item = host.currentItem()
+        if (isChecked && item == null) {
+            // 没有绑定待记项时无法拆分：不进入拆分模式，避免保存键被拆分拦截后无事可做。
+            host.isSplitMode = false
+            if (host.switchSplitBill?.isChecked == true) host.switchSplitBill?.isChecked = false
+            return
+        }
         host.isSplitMode = isChecked
-        val item = host.currentItem() ?: return
+        if (item == null) return
         if (isChecked) {
             host.splitItemIds.add(item.id)
         } else {
@@ -176,10 +184,12 @@ internal class OverlayPendingEditSheetController(private val host: OverlayPendin
         if (!host.isSplitMode) return
         val note = host.etRemark?.text?.toString()?.trim().orEmpty()
         if (note.isEmpty()) {
+            host.btnSave?.isEnabled = false
             host.btnSave?.alpha = 0.45f
             host.tvSaveDisabledHint?.visibility = View.VISIBLE
             host.tvSaveDisabledHint?.text = "开启拆分需填写明细备注"
         } else {
+            host.btnSave?.isEnabled = true
             host.btnSave?.alpha = 1.0f
             host.tvSaveDisabledHint?.visibility = View.GONE
         }
@@ -448,6 +458,7 @@ internal class OverlayPendingEditSheetController(private val host: OverlayPendin
             setPadding(0, dp(4), 0, dp(6))
         }
         var btnAddAdjustment: View? = null
+        var btnApplyDiscount: TextView? = null
 
         val footer = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -478,31 +489,38 @@ internal class OverlayPendingEditSheetController(private val host: OverlayPendin
         lateinit var renderItems: () -> Unit
 
         updateSummary = {
-            val curSum = items.sumOf { it.amountCents }
+            val activeItems = items.filter { it.amountCents > 0L }
+            val zeroCount = items.size - activeItems.size
+            val zeroSuffix = if (zeroCount > 0) " · 含 ${zeroCount} 项 ¥0.00（入账忽略）" else ""
+            val curSum = activeItems.sumOf { it.amountCents }
             val diff = totalCents - curSum
             btnAddAdjustment?.visibility = if (diff > 0L) View.VISIBLE else View.GONE
+            btnApplyDiscount?.visibility = if (diff < 0L && activeItems.isNotEmpty()) View.VISIBLE else View.GONE
+            if (diff < 0L) {
+                btnApplyDiscount?.text = String.format(Locale.CHINA, "按比例分摊优惠 (-¥%.2f)", -diff / 100.0)
+            }
             val sumYuan = curSum / 100.0
             val totalYuan = totalCents / 100.0
             val diffYuan = Math.abs(diff) / 100.0
 
             when (OverlaySplitPreviewRules.balance(curSum, totalCents)) {
                 OverlaySplitBalance.BALANCED -> {
-                    summaryText.text = String.format(Locale.CHINA, "已拆合计 ¥%.2f / 付款 ¥%.2f (已配平)", sumYuan, totalYuan)
+                    summaryText.text = String.format(Locale.CHINA, "已拆合计 ¥%.2f / 付款 ¥%.2f (已配平)%s", sumYuan, totalYuan, zeroSuffix)
                     summaryText.setTextColor(ctx.getColor(R.color.income_color))
-                    btnConfirm.alpha = 1.0f
+                    btnConfirm.alpha = if (activeItems.isNotEmpty()) 1.0f else 0.5f
                 }
                 OverlaySplitBalance.SHORT -> {
-                    summaryText.text = String.format(Locale.CHINA, "已拆合计 ¥%.2f / 付款 ¥%.2f (还差 ¥%.2f)", sumYuan, totalYuan, diffYuan)
+                    summaryText.text = String.format(Locale.CHINA, "已拆合计 ¥%.2f / 付款 ¥%.2f (还差 ¥%.2f)%s", sumYuan, totalYuan, diffYuan, zeroSuffix)
                     summaryText.setTextColor(ctx.getColor(R.color.warning_color))
                     btnConfirm.alpha = 0.5f
                 }
                 OverlaySplitBalance.OVER -> {
-                    summaryText.text = String.format(Locale.CHINA, "已拆合计 ¥%.2f / 付款 ¥%.2f (超出 ¥%.2f)", sumYuan, totalYuan, diffYuan)
+                    summaryText.text = String.format(Locale.CHINA, "已拆合计 ¥%.2f / 付款 ¥%.2f (超出 ¥%.2f)%s", sumYuan, totalYuan, diffYuan, zeroSuffix)
                     summaryText.setTextColor(ctx.getColor(R.color.danger_color))
                     btnConfirm.alpha = 0.5f
                 }
             }
-            btnConfirm.text = "确认入账 (${items.size}笔)"
+            btnConfirm.text = "确认入账 (${activeItems.size}笔)"
         }
 
         val btnAddRow = smallChipButton("+ 手动加一项", ctx.getColor(R.color.text_secondary), ctx.getColor(R.color.surface_card)) {
@@ -524,6 +542,27 @@ internal class OverlayPendingEditSheetController(private val host: OverlayPendin
             }
         }
         actionsRow.addView(btnAddAdjustment)
+        btnApplyDiscount = smallChipButton(
+            "按比例分摊优惠",
+            ctx.getColor(R.color.warning_color),
+            ctx.getColor(R.color.warning_soft),
+        ) {
+            val adjusted = SplitAmounts.applyDiscountProportionallyIgnoringZero(
+                items = items.map {
+                    SplitAmounts.Item(name = it.name, amountCents = it.amountCents, inferred = it.inferred)
+                },
+                targetTotalCents = totalCents,
+            )
+            if (adjusted == null) {
+                Utils.toast(ctx, "请先补齐或删减明细金额后再分摊")
+                return@smallChipButton
+            }
+            for (i in items.indices) {
+                items[i].amountCents = adjusted[i].amountCents
+            }
+            renderItems()
+        }.apply { visibility = View.GONE }
+        actionsRow.addView(btnApplyDiscount)
         dialogView.addView(actionsRow, dialogView.indexOfChild(summaryText) + 1)
 
         renderItems = {
@@ -561,6 +600,38 @@ internal class OverlayPendingEditSheetController(private val host: OverlayPendin
                 }
                 row.addView(etName, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f).apply { marginEnd = dp(6) })
 
+                val hasCat = !subItem.categoryName.isNullOrBlank()
+                val isZero = subItem.amountCents <= 0L
+                val catChip = smallChipButton(
+                    text = when {
+                        hasCat -> subItem.categoryName!!
+                        isZero -> "0元忽略"
+                        else -> "选分类"
+                    },
+                    textColor = when {
+                        hasCat -> ctx.getColor(R.color.income_color)
+                        isZero -> ctx.getColor(R.color.text_tertiary)
+                        else -> ctx.getColor(R.color.warning_color)
+                    },
+                    bgColor = when {
+                        hasCat -> ctx.getColor(R.color.capture_wechat_soft)
+                        isZero -> ctx.getColor(R.color.surface_card)
+                        else -> ctx.getColor(R.color.warning_soft)
+                    },
+                ) {
+                    OverlayDialogs.showGridCategoryPicker(
+                        ctx = ctx,
+                        currentSelectionText = subItem.categoryName.orEmpty(),
+                        type = item.billType ?: LocalBillType.TYPE_EXPENSE,
+                        allowClear = false,
+                        onCancel = {},
+                    ) { chosenCat ->
+                        if (chosenCat.isNotBlank() && index < items.size) {
+                            items[index].categoryName = chosenCat
+                            renderItems()
+                        }
+                    }
+                }
                 val etAmt = EditText(ctx).apply {
                     val amtYuan = subItem.amountCents / 100.0
                     if (amtYuan > 0) setText(String.format(Locale.CHINA, "%.2f", amtYuan))
@@ -583,33 +654,25 @@ internal class OverlayPendingEditSheetController(private val host: OverlayPendin
                         override fun afterTextChanged(s: Editable?) {
                             val cents = (s?.toString()?.toDoubleOrNull()?.times(100.0))?.roundToLong() ?: 0L
                             if (index < items.size) {
-                                items[index].amountCents = cents
+                                val current = items[index]
+                                current.amountCents = cents
+                                if (current.categoryName.isNullOrBlank()) {
+                                    val nowZero = cents <= 0L
+                                    catChip.text = if (nowZero) "0元忽略" else "选分类"
+                                    catChip.setTextColor(
+                                        if (nowZero) ctx.getColor(R.color.text_tertiary) else ctx.getColor(R.color.warning_color)
+                                    )
+                                    catChip.background = com.taostudio.tapaccounting.capture.ui.CaptureUi.roundedBg(
+                                        if (nowZero) ctx.getColor(R.color.surface_card) else ctx.getColor(R.color.warning_soft),
+                                        dp(8),
+                                    )
+                                }
                                 updateSummary()
                             }
                         }
                     })
                 }
                 row.addView(etAmt, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 0.9f).apply { marginEnd = dp(6) })
-
-                val hasCat = !subItem.categoryName.isNullOrBlank()
-                val catChip = smallChipButton(
-                    text = subItem.categoryName?.takeIf { it.isNotBlank() } ?: "选分类",
-                    textColor = if (hasCat) ctx.getColor(R.color.income_color) else ctx.getColor(R.color.warning_color),
-                    bgColor = if (hasCat) ctx.getColor(R.color.capture_wechat_soft) else ctx.getColor(R.color.warning_soft),
-                ) {
-                    OverlayDialogs.showGridCategoryPicker(
-                        ctx = ctx,
-                        currentSelectionText = subItem.categoryName.orEmpty(),
-                        type = item.billType ?: LocalBillType.TYPE_EXPENSE,
-                        allowClear = false,
-                        onCancel = {},
-                    ) { chosenCat ->
-                        if (chosenCat.isNotBlank() && index < items.size) {
-                            items[index].categoryName = chosenCat
-                            renderItems()
-                        }
-                    }
-                }
                 row.addView(catChip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(4) })
 
                 val btnDel = TextView(ctx).apply {
@@ -653,7 +716,9 @@ internal class OverlayPendingEditSheetController(private val host: OverlayPendin
         }
 
         btnConfirm.setOnClickListener {
-            val error = OverlaySplitPreviewRules.validateForCommit(items, totalCents)
+            val activeItems = items.filter { it.amountCents > 0L }
+            val toValidate = activeItems.ifEmpty { items }
+            val error = OverlaySplitPreviewRules.validateForCommit(toValidate, totalCents)
             if (error != null) {
                 Utils.toast(ctx, error)
                 return@setOnClickListener
@@ -664,7 +729,7 @@ internal class OverlayPendingEditSheetController(private val host: OverlayPendin
             host.scope.launch {
                 try {
                     val groupItems = JSONArray()
-                    items.forEach { sub ->
+                    activeItems.forEach { sub ->
                         groupItems.put(
                             JSONObject().apply {
                                 put("name", sub.name)
@@ -694,11 +759,11 @@ internal class OverlayPendingEditSheetController(private val host: OverlayPendin
                         val msg = importRes.optString("message", "入账失败")
                         Utils.toast(ctx, "拆分入账失败：${OverlaySplitPreviewRules.humanizeError(err, msg)}")
                         btnConfirm.isEnabled = true
-                        btnConfirm.text = "确认入账 (${items.size}笔)"
+                        btnConfirm.text = "确认入账 (${activeItems.size}笔)"
                         return@launch
                     }
 
-                    val ruleEntries = items.map {
+                    val ruleEntries = activeItems.map {
                         RuleLearningManager.RuleLearnEntry(
                             note = it.name,
                             categoryName = it.categoryName.orEmpty(),
@@ -709,11 +774,11 @@ internal class OverlayPendingEditSheetController(private val host: OverlayPendin
                         .showIfNeeded(ctx, ruleEntries)
                     if (!asked) {
                         RuleLearningManager.scheduleSplit(ctx, item.id, ruleEntries)
-                        showSplitResultCard(items)
+                        showSplitResultCard(activeItems)
                     }
 
                     CapturePluginClient.markCapturesRecorded(ctx, listOf(item.id))
-                    Utils.toast(ctx, "✓ 已拆成 ${items.size} 笔入账成功")
+                    Utils.toast(ctx, "✓ 已拆成 ${activeItems.size} 笔入账成功")
                     dialog.dismiss()
 
                     host.pendingItems.removeAll { it.id == item.id }
@@ -730,7 +795,7 @@ internal class OverlayPendingEditSheetController(private val host: OverlayPendin
                 } catch (e: Exception) {
                     Utils.toast(ctx, "入账异常：${e.message ?: e.javaClass.simpleName}")
                     btnConfirm.isEnabled = true
-                    btnConfirm.text = "确认入账 (${items.size}笔)"
+                    btnConfirm.text = "确认入账 (${activeItems.size}笔)"
                 }
             }
         }

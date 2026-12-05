@@ -31,6 +31,7 @@ import java.util.UUID
  */
 internal suspend fun BubbleCardUi.fineTune(noteText: String?, reason: String?) {
     if (!isActive()) return
+    session.draftUpdateJob?.join()
     val latest = persistNote(noteText) ?: session.capture
     session.capture = latest
     CaptureNotifier.refreshAll(app)
@@ -152,6 +153,7 @@ internal suspend fun BubbleCardUi.classifyThenResult() {
 }
 
 internal suspend fun BubbleCardUi.importFromResult(dismissImmediatelyOnSuccess: Boolean = false) {
+    session.draftUpdateJob?.join()
     val repository = CaptureApp.from(app).repository
     val latest = withContext(Dispatchers.IO) { repository.findById(session.capture.id) } ?: session.capture
     session.capture = latest

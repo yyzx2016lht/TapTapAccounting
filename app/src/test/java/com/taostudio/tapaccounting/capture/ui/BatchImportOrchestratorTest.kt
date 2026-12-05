@@ -296,4 +296,65 @@ class BatchImportOrchestratorTest {
         assertFalse(BatchImportOrchestrator.isEmptyResult(listOf(ready), emptyList(), empty))
         assertFalse(BatchImportOrchestrator.isEmptyResult(emptyList(), emptyList(), nonEmpty))
     }
+
+    // ── shouldSkipTransferConfirmBeforeDirectImport ──
+
+    @Test
+    fun `transfer with distinct non-empty from and to assets skips confirm sheet`() {
+        val transfer = capture(
+            billType = LocalBillType.TYPE_TRANSFER,
+            subType = LocalBillType.SUBTYPE_NORMAL,
+            assetName = "微信零钱",
+            toAssetName = "招商银行",
+            amountCents = 5000L,
+            categoryName = null,
+        )
+        val repayment = capture(
+            billType = LocalBillType.TYPE_TRANSFER,
+            subType = LocalBillType.SUBTYPE_REPAYMENT,
+            assetName = null,
+            paymentMethodRaw = "储蓄卡(1234)",
+            toAssetName = "招商银行信用卡",
+            amountCents = 10000L,
+            categoryName = null,
+        )
+
+        assertTrue(BatchImportOrchestrator.shouldSkipTransferConfirmBeforeDirectImport(transfer))
+        assertTrue(BatchImportOrchestrator.shouldSkipTransferConfirmBeforeDirectImport(repayment))
+    }
+
+    @Test
+    fun `transfer missing from, missing to, same normalized account, or invalid amount still requires confirm sheet`() {
+        val missingFrom = capture(
+            billType = LocalBillType.TYPE_TRANSFER,
+            assetName = null,
+            paymentMethodRaw = null,
+            toAssetName = "招商银行",
+            categoryName = null,
+        )
+        val missingTo = capture(
+            billType = LocalBillType.TYPE_TRANSFER,
+            assetName = "微信零钱",
+            toAssetName = null,
+            categoryName = null,
+        )
+        val sameNormalized = capture(
+            billType = LocalBillType.TYPE_TRANSFER,
+            assetName = "招商银行(1234)",
+            toAssetName = "招商银行",
+            categoryName = null,
+        )
+        val zeroAmount = capture(
+            billType = LocalBillType.TYPE_TRANSFER,
+            assetName = "微信零钱",
+            toAssetName = "招商银行",
+            amountCents = 0L,
+            categoryName = null,
+        )
+
+        assertFalse(BatchImportOrchestrator.shouldSkipTransferConfirmBeforeDirectImport(missingFrom))
+        assertFalse(BatchImportOrchestrator.shouldSkipTransferConfirmBeforeDirectImport(missingTo))
+        assertFalse(BatchImportOrchestrator.shouldSkipTransferConfirmBeforeDirectImport(sameNormalized))
+        assertFalse(BatchImportOrchestrator.shouldSkipTransferConfirmBeforeDirectImport(zeroAmount))
+    }
 }

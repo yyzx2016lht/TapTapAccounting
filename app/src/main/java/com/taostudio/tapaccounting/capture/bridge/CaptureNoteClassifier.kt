@@ -3,6 +3,7 @@ package com.taostudio.tapaccounting.capture.bridge
 import android.content.Context
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
 import com.taostudio.tapaccounting.capture.data.CaptureRepository
+import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
 import com.taostudio.tapaccounting.capture.data.CategorySource
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 
@@ -25,6 +26,8 @@ object CaptureNoteClassifier {
         if (note.isEmpty()) return capture
         if (!capture.categoryName.isNullOrBlank()) return capture
         if (capture.billType != null && capture.billType !in 0..1) return capture
+        // 退款 / 转账 / 还款不参与备注归类，否则退款会被塞进收入分类。
+        if (!CaptureTypeRules.canReclassifyByNote(capture.billType, capture.subType, capture.needsRefundLink)) return capture
 
         val billType = capture.billType ?: LocalBillType.TYPE_EXPENSE
         val result = client.classifyNotes(

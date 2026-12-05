@@ -597,6 +597,30 @@ internal fun AccountingFormController.fillDataToUiImpl(json: JSONObject, showToa
     } else {
         currentCategoryRuleId = null
     }
+    if (json.has("recordTime")) {
+        val idStr = json.optString("recordTime", "")
+        editingBillId = idStr.toLongOrNull()
+    } else {
+        // 未指定编辑目标时必须清空，避免覆盖上一笔编辑的账单
+        editingBillId = null
+    }
+
+    val refundPrefill = json.optBoolean("refund_mode", false) ||
+        json.optInt("subType", 0) == Bill.SUBTYPE_REFUND
+    val refundSourceId = when {
+        json.has("refund_source_bill_id") -> json.optLong("refund_source_bill_id", 0L)
+        json.has("relatedBillId") -> json.optLong("relatedBillId", 0L)
+        else -> 0L
+    }
+    if (refundPrefill) {
+        selectedRefundSourceBill = null
+        tvRefundSourceBill?.text = ctx.getString(R.string.select_refund_bill)
+        tvRefundSourceBill?.setTextColor(ctx.getColor(R.color.text_secondary))
+        enterRefundMode()
+    } else if (isRefundMode) {
+        exitRefundMode()
+    }
+
     updateCategoryBadge()
     updateSaveButtonState()
     suppressRemarkCallback = true
@@ -616,44 +640,25 @@ internal fun AccountingFormController.fillDataToUiImpl(json: JSONObject, showToa
         tvBook.text = selectedFormBook
     }
 
-    if (json.has("recordTime")) {
-        val idStr = json.optString("recordTime", "")
-        editingBillId = idStr.toLongOrNull()
-    } else {
-        // 未指定编辑目标时必须清空，避免覆盖上一笔编辑的账单
-        editingBillId = null
-    }
-
-    val refundPrefill = json.optBoolean("refund_mode", false) ||
-        json.optInt("subType", 0) == Bill.SUBTYPE_REFUND
-    val refundSourceId = when {
-        json.has("refund_source_bill_id") -> json.optLong("refund_source_bill_id", 0L)
-        json.has("relatedBillId") -> json.optLong("relatedBillId", 0L)
-        else -> 0L
-    }
-    if (refundPrefill) {
-        if (refundSourceId > 0L) {
-            scope.launch(Dispatchers.IO) {
-                val bill = AppDatabase.getDatabase(ctx).billDao().getBillById(refundSourceId)
-                withContext(Dispatchers.Main) {
-                    // 表单可能已被后续填充覆盖，过期回调直接丢弃，避免串单。
-                    if (myGeneration != fillGeneration || !isActivityAlive()) return@withContext
-                    if (bill != null) {
-                        applyRefundSource(
-                            bill = bill,
-                            fillAmount = false,
-                            editingExistingRefund = editingBillId != null,
-                        )
-                    } else {
-                        enterRefundMode()
-                    }
+    if (refundPrefill && refundSourceId > 0L) {
+        scope.launch(Dispatchers.IO) {
+            val bill = AppDatabase.getDatabase(ctx).billDao().getBillById(refundSourceId)
+            withContext(Dispatchers.Main) {
+                // 表单可能已被后续填充覆盖，或用户在 IO 期间切离了收入类型，过期回调直接丢弃。
+                if (myGeneration != fillGeneration ||
+                    !isActivityAlive() ||
+                    spType.selectedItemPosition != 1
+                ) return@withContext
+                if (bill != null) {
+                    applyRefundSource(
+                        bill = bill,
+                        fillAmount = false,
+                        editingExistingRefund = editingBillId != null,
+                    )
+                    updateSaveButtonState()
                 }
             }
-        } else {
-            enterRefundMode()
         }
-    } else if (isRefundMode) {
-        exitRefundMode()
     }
 
     enforceTransferAssetConstraintIfNeeded(json, showToast)
@@ -681,7 +686,14 @@ internal fun AccountingFormController.fillDataToUiImpl(json: JSONObject, showToa
     }
 }
 
+/** 仅对非待记的自然语言 AI 预填执行「缺目标资产降级为支出」，避免误伤待记/显式/编辑转账预填。 */
+internal fun shouldAutoDowngradeTransferPrefill(
+    captureId: String?,
+    json: JSONObject,
+): Boolean = captureId == null && json.has("original_text_from_user")
+
 internal fun AccountingFormController.enforceTransferAssetConstraintIfNeeded(json: JSONObject, showToast: Boolean) {
+    if (!shouldAutoDowngradeTransferPrefill(captureId, json)) return
     if (!TransferConstraintGuard.shouldEnforceTransferConstraint(
             isAssetFeatureEnabled,
             json.optInt("type", -1),
@@ -690,6 +702,7 @@ internal fun AccountingFormController.enforceTransferAssetConstraintIfNeeded(jso
     ) return
 
     val (fromName, toName) = TransferConstraintGuard.transferAssetNames(json)
+    val myGeneration = fillGeneration
 
     scope.launch(Dispatchers.IO) {
         val db = AppDatabase.getDatabase(ctx)
@@ -704,6 +717,7 @@ internal fun AccountingFormController.enforceTransferAssetConstraintIfNeeded(jso
         if (validTransfer) return@launch
 
         withContext(Dispatchers.Main) {
+            if (myGeneration != fillGeneration || !isActivityAlive()) return@withContext
             if (spType.selectedItemPosition == 2) {
                 selectType(0)
             }
@@ -714,6 +728,7 @@ internal fun AccountingFormController.enforceTransferAssetConstraintIfNeeded(jso
             if (tvCategory.text.toString().trim() == ctx.getString(R.string.transfer)) {
                 tvCategory.text = ctx.getString(R.string.other_category)
                 refreshCategoryIconForSelection(ctx.getString(R.string.other_category))
+                updateSaveButtonState()
             }
             if (showToast) {
                 Utils.toast(ctx, ctx.getString(R.string.toast_transfer_to_expense))

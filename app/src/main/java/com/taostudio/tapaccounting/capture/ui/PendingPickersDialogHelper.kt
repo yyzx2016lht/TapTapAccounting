@@ -111,23 +111,24 @@ internal fun PendingListActivity.showBookPicker(
     onResult: ((String) -> Unit)? = null,
 ) {
     val self = this
+    val latestItem = resolveLatestPendingItem(item)
     val bookNames = ctx?.books?.map { it.name }?.filter { it.isNotBlank() }.orEmpty()
     val availableBooks = (if (bookNames.isNotEmpty()) bookNames
     else com.taostudio.tapaccounting.BookAccountManager.getBookAccounts(this))
         .filter { it != com.taostudio.tapaccounting.BookAccountManager.ALL_BOOK }
-    val currentBook = resolveCaptureBook(item, ctx)
+    val currentBook = resolveCaptureBook(latestItem, ctx)
 
     OverlayDialogs.showBookPickerDialog(
         ctx = this,
         books = availableBooks,
         currentBook = currentBook,
     ) { chosenBook ->
+        updatePendingBook(latestItem.id, chosenBook)
         onResult?.invoke(chosenBook)
-        updatePendingBook(item.id, chosenBook)
         scope.launch {
             withContext(Dispatchers.IO) {
                 CaptureApp.from(self).repository
-                    .updateBookName(item.id, chosenBook)
+                    .updateBookName(latestItem.id, chosenBook)
             }
         }
     }
@@ -139,31 +140,33 @@ internal fun PendingListActivity.showAssetPicker(
     onPicked: ((String) -> Unit)? = null,
 ) {
     val self = this
-    val rawChannel = item.paymentMethodRaw?.trim().orEmpty()
+    val latestItem = resolveLatestPendingItem(item)
+    val rawChannel = latestItem.paymentMethodRaw?.trim().orEmpty()
     OverlayDialogs.showGridAssetPicker(
         ctx = this,
-        currentSelectionText = item.assetName.orEmpty(),
+        currentSelectionText = latestItem.assetName.orEmpty(),
         title = "选择对应账户资产",
         allowClear = true,
     ) { chosenAsset ->
         scope.launch {
+            val freshItem = resolveLatestPendingItem(latestItem)
             withContext(Dispatchers.IO) {
                 CaptureApp.from(self).repository.updateDraft(
                     context = self,
-                    id = item.id,
-                    note = item.note,
+                    id = freshItem.id,
+                    note = freshItem.note,
                     assetName = chosenAsset,
-                    categoryName = item.categoryName,
+                    categoryName = freshItem.categoryName,
                     rememberAssetMapping = rawChannel.isNotEmpty() && chosenAsset.isNotBlank(),
                 )
             }
             updatePendingAsset(
-                itemId = item.id,
+                itemId = freshItem.id,
                 assetName = chosenAsset,
                 rawChannel = rawChannel,
-                isRefund = CaptureTypeRules.isRefundLike(item.subType, item.needsRefundLink),
+                isRefund = CaptureTypeRules.isRefundLike(freshItem.subType, freshItem.needsRefundLink),
             )
-            applyPendingAssetUpdate(item.id, chosenAsset.takeIf { it.isNotBlank() })
+            applyPendingAssetUpdate(freshItem.id, chosenAsset.takeIf { it.isNotBlank() })
             onPicked?.invoke(chosenAsset)
         }
     }
@@ -176,43 +179,48 @@ internal fun PendingListActivity.showCategoryPicker(
     onResult: ((String?) -> Unit)? = null,
 ) {
     val self = this
-    val isIncome = item.billType == LocalBillType.TYPE_INCOME
-    val isRefund = item.subType == LocalBillType.SUBTYPE_REFUND || item.needsRefundLink
+    val latestItem = resolveLatestPendingItem(item)
+    val isIncome = latestItem.billType == LocalBillType.TYPE_INCOME
+    val isRefund = latestItem.subType == LocalBillType.SUBTYPE_REFUND || latestItem.needsRefundLink
     val pickerType = if (isIncome || isRefund) Prefs.TYPE_INCOME else Prefs.TYPE_EXPENSE
-    val allowClear = item.status != CaptureStatus.RECORDED && onResult == null
+    val allowClear = latestItem.status != CaptureStatus.RECORDED && onResult == null
 
     OverlayDialogs.showGridCategoryPicker(
         ctx = this,
-        currentSelectionText = item.categoryName.orEmpty(),
+        currentSelectionText = latestItem.categoryName.orEmpty(),
         type = pickerType,
         allowClear = allowClear,
         title = title,
         onCancel = { onResult?.invoke(null) },
     ) { chosenCat ->
+        val cleanCat = chosenCat.trim().takeIf { it.isNotEmpty() }
+        val cleanSource = if (cleanCat != null) CategorySource.MANUAL else null
         if (onResult == null) {
             scope.launch {
+                val freshItem = resolveLatestPendingItem(latestItem)
                 withContext(Dispatchers.IO) {
                     CaptureApp.from(self).repository.updateDraft(
                         context = self,
-                        id = item.id,
-                        note = item.note,
-                        assetName = item.assetName,
-                        categoryName = chosenCat,
+                        id = freshItem.id,
+                        note = freshItem.note,
+                        assetName = freshItem.assetName,
+                        categoryName = cleanCat,
                         categorySource = CategorySource.MANUAL,
                     )
                 }
-                updatePendingCategory(item.id, chosenCat, CategorySource.MANUAL)
+                updatePendingCategory(freshItem.id, cleanCat, cleanSource)
             }
         } else {
             scope.launch {
+                val freshItem = resolveLatestPendingItem(latestItem)
                 val updated = runCatching {
                     withContext(Dispatchers.IO) {
                         CaptureApp.from(self).repository.updateDraft(
                             context = self,
-                            id = item.id,
-                            note = item.note,
-                            assetName = item.assetName,
-                            categoryName = chosenCat,
+                            id = freshItem.id,
+                            note = freshItem.note,
+                            assetName = freshItem.assetName,
+                            categoryName = cleanCat,
                             categorySource = CategorySource.MANUAL,
                         )
                     }
@@ -220,9 +228,9 @@ internal fun PendingListActivity.showCategoryPicker(
                 if (updated == null) {
                     toast("保存分类失败")
                 } else {
-                    updatePendingCategory(item.id, chosenCat, CategorySource.MANUAL)
+                    updatePendingCategory(freshItem.id, cleanCat, cleanSource)
                 }
-                onResult.invoke(if (updated != null) chosenCat else null)
+                onResult.invoke(if (updated != null) cleanCat else null)
             }
         }
     }
@@ -276,39 +284,46 @@ internal fun PendingListActivity.showToAssetPicker(
     onPicked: ((String) -> Unit)? = null,
 ) {
     val self = this
+    val latestItem = resolveLatestPendingItem(item)
     OverlayDialogs.showGridAssetPicker(
         ctx = this,
-        currentSelectionText = item.toAssetName.orEmpty(),
+        currentSelectionText = latestItem.toAssetName.orEmpty(),
         title = "选择转入账户",
         allowClear = true,
     ) { chosenAsset ->
         scope.launch {
-            val correction = resolveTransferCorrection(item, chosenAsset)
+            val freshItem = resolveLatestPendingItem(latestItem)
+            val correction = resolveTransferCorrection(freshItem, chosenAsset)
+            val cleanToAsset = chosenAsset.takeIf { it.isNotBlank() }
             withContext(Dispatchers.IO) {
                 val repository = CaptureApp.from(self).repository
                 if (chosenAsset.isNotBlank()) {
-                    repository.rememberToAssetMapping(self, item.toAssetName, chosenAsset)
+                    repository.rememberToAssetMapping(self, freshItem.toAssetName, chosenAsset)
                 }
-                repository.updateToAssetName(item.id, chosenAsset)
+                repository.updateToAssetName(freshItem.id, chosenAsset)
                 if (correction != null) {
-                    repository.updateBillTypeAndSubType(item.id, correction.first, correction.second)
+                    repository.updateBillTypeAndSubType(freshItem.id, correction.first, correction.second)
                 }
             }
-            if (correction != null) {
-                latestSnapshot?.let { snapshot ->
-                    val updatedItems = snapshot.pendingItems.map { pending ->
-                        if (pending.id == item.id) {
+            latestSnapshot?.let { snapshot ->
+                val updatedItems = snapshot.pendingItems.map { pending ->
+                    if (pending.id == freshItem.id) {
+                        if (correction != null) {
                             pending.copy(
                                 billType = correction.first,
                                 subType = correction.second,
-                                toAssetName = chosenAsset.takeIf { it.isNotBlank() },
+                                toAssetName = cleanToAsset,
                             )
                         } else {
-                            pending
+                            pending.copy(toAssetName = cleanToAsset)
                         }
+                    } else {
+                        pending
                     }
-                    latestSnapshot = snapshot.copy(pendingItems = updatedItems)
                 }
+                latestSnapshot = snapshot.copy(pendingItems = updatedItems)
+            }
+            if (correction != null) {
                 toast(if (correction.second == LocalBillType.SUBTYPE_REPAYMENT) "已按还款处理" else "已按转账处理")
             } else {
                 toast(if (chosenAsset.isBlank()) "已清除转入账户" else "转入账户：$chosenAsset")

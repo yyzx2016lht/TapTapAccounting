@@ -790,6 +790,21 @@ internal fun BubbleRuntime.updatePeekBadge(s: BubbleSession) {
     }
 }
 
+private fun refreshActionButtonsAfterPeek(s: BubbleSession) {
+    val idle = !s.busy
+    s.inputRecordButton.isEnabled = idle
+    s.inputRecordButton.alpha = if (idle) 1f else 0.6f
+    s.resultAdjustButton.isEnabled = idle
+    s.resultAdjustButton.alpha = if (idle) 1f else 0.6f
+    val blocked = BubbleRecordPolicy.isResultConfirmDisabledForMissingCategory(s.capture)
+    s.resultRecordButton.isEnabled = idle && !blocked
+    s.resultRecordButton.alpha = when {
+        !idle -> 0.6f
+        blocked -> 0.45f
+        else -> 1f
+    }
+}
+
 private fun BubbleRuntime.exitPeek(app: Context) {
     val bubble = windows.peekView ?: return
     val wm = app.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
@@ -814,6 +829,9 @@ private fun BubbleRuntime.exitPeek(app: Context) {
     if (windows.currentView != null) return
 
     cancelPeekEntrance()
+    // 胶囊期间 runBusy 可能已结束，但那时不会重走 applyState：展开前按当前 busy / 缺分类状态
+    // 重刷按钮，避免「记账」键停在 isEnabled=false 点不动。
+    refreshActionButtonsAfterPeek(s)
     // 展开前按当前屏幕重算宽度与贴底距离，避免横竖屏切换后沿用旧值。
     val metrics = app.resources.displayMetrics
     params.width = BubbleWindowGeometry.computeCardWidth(metrics.widthPixels, metrics.density)

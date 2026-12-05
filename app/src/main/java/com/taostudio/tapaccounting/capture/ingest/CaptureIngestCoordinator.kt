@@ -13,6 +13,7 @@ import com.taostudio.tapaccounting.capture.data.CaptureMerchant
 import com.taostudio.tapaccounting.capture.data.CapturePrefs
 import com.taostudio.tapaccounting.capture.data.CaptureRepository
 import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
+import com.taostudio.tapaccounting.capture.data.FilteredCaptureStore
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 import com.taostudio.tapaccounting.capture.notify.CaptureNotifier
 import com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine
@@ -159,29 +160,54 @@ internal object CaptureIngestCoordinator {
                 // 表内只保留最近 2000 条。
                 val rawJson = payload.rawJson
                 val knownAmountCents = resolvedEnriched?.amountCents ?: payload.amountCents
+                val allowlisted = !rawJson.isNullOrBlank() && runCatching {
+                    FilteredCaptureStore.matchesAllowlist(
+                        app,
+                        payload.source,
+                        resolvedEnriched?.merchant ?: payload.merchant,
+                        rawJson,
+                    )
+                }.getOrDefault(false)
                 val worthHistory = analysis.matched ||
                     enriched != null ||
                     (knownAmountCents ?: 0L) > 0L ||
-                    RawAmountDetector.hasAmount(rawJson)
-                if (!rawJson.isNullOrBlank() && worthHistory) {
-                    eventRepository.insert(
-                        source = payload.source,
-                        rawType = payload.rawType,
-                        rawJson = rawJson,
-                        receivedAt = payload.capturedAt,
-                        matched = analysis.matched,
-                        ruleName = analysis.ruleName,
-                        autoType = analysis.autoType,
-                        localType = resolvedEnriched?.billType ?: payload.billType,
-                        localSubType = resolvedEnriched?.subType ?: payload.subType,
-                        amountCents = resolvedEnriched?.amountCents ?: payload.amountCents,
-                        merchant = resolvedEnriched?.merchant ?: payload.merchant,
-                        categoryName = null,
-                        channel = analysis.channel,
-                    )
-                    // 原始报文只做诊断，保留最近 2000 条，避免 JSON 无限占空间。
-                    if (eventInsertCounter.incrementAndGet() % 100 == 0) {
-                        runCatching { eventRepository.trimToLatest(2000) }
+                    RawAmountDetector.hasAmount(rawJson) ||
+                    allowlisted
+                if (!rawJson.isNullOrBlank()) {
+                    if (worthHistory) {
+                        eventRepository.insert(
+                            source = payload.source,
+                            rawType = payload.rawType,
+                            rawJson = rawJson,
+                            receivedAt = payload.capturedAt,
+                            matched = analysis.matched,
+                            ruleName = analysis.ruleName,
+                            autoType = analysis.autoType,
+                            localType = resolvedEnriched?.billType ?: payload.billType,
+                            localSubType = resolvedEnriched?.subType ?: payload.subType,
+                            amountCents = resolvedEnriched?.amountCents ?: payload.amountCents,
+                            merchant = resolvedEnriched?.merchant ?: payload.merchant,
+                            categoryName = null,
+                            channel = analysis.channel,
+                        )
+                        // 原始报文只做诊断，保留最近 2000 条，避免 JSON 无限占空间。
+                        if (eventInsertCounter.incrementAndGet() % 100 == 0) {
+                            runCatching { eventRepository.trimToLatest(2000) }
+                        }
+                    } else {
+                        runCatching {
+                            FilteredCaptureStore.record(
+                                app,
+                                source = payload.source,
+                                rawType = payload.rawType,
+                                rawJson = rawJson,
+                                merchant = payload.merchant,
+                                receivedAt = payload.capturedAt,
+                                reason = "未命中规则且未识别到金额",
+                            )
+                        }.onFailure {
+                            Log.w(TAG, "record filtered event failed: ${it.message}")
+                        }
                     }
                 }
 

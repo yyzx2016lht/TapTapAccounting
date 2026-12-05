@@ -12,6 +12,7 @@ import com.taostudio.tapaccounting.AmountFormatHelper
 import com.taostudio.tapaccounting.BookAccountManager
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.data.local.AppDatabase
+import com.taostudio.tapaccounting.data.local.entity.Book
 import com.taostudio.tapaccounting.logic.BookPeriodTotals
 import com.taostudio.tapaccounting.ui.dialog.OverlayDialogs
 import kotlinx.coroutines.Dispatchers
@@ -524,6 +525,9 @@ internal fun HomeBookDrawerController.performDeleteBook(
                 .firstOrNull { it != BookAccountManager.ALL_BOOK && it != target }
 
         val removed = BookAccountManager.removeBookAccount(ctx, target, fallback)
+        if (removed) {
+            cleanupDeletedBookRows(db, target)
+        }
 
         withContext(Dispatchers.Main) {
             if (!fragment.isAdded) return@withContext
@@ -547,4 +551,38 @@ internal fun HomeBookDrawerController.performDeleteBook(
             Toast.makeText(fragment.requireContext(), tip, Toast.LENGTH_SHORT).show()
         }
     }
+}
+
+internal suspend fun cleanupDeletedBookRows(db: AppDatabase, bookName: String) {
+    cleanupDeletedBookAliases(
+        aliases = BookAccountManager.rawAliases(bookName),
+        countBills = { alias -> db.billDao().countBillsByBookName(alias) },
+        getBookByName = { alias -> db.bookDao().getByName(alias) },
+        hasSharedLedger = { bookId -> db.sharedLedgerDao().getByBookId(bookId) != null },
+        deleteBudgetsByBookId = { bookId -> db.budgetDao().deleteAllByBookId(bookId) },
+        deleteBookByName = { alias -> db.bookDao().deleteByName(alias) },
+    )
+}
+
+internal suspend fun cleanupDeletedBookAliases(
+    aliases: List<String>,
+    countBills: suspend (String) -> Int,
+    getBookByName: suspend (String) -> Book?,
+    hasSharedLedger: suspend (Long) -> Boolean,
+    deleteBudgetsByBookId: suspend (Long) -> Unit,
+    deleteBookByName: suspend (String) -> Int,
+): Int {
+    var deletedCount = 0
+    val candidates = aliases
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+    for (alias in candidates) {
+        if (countBills(alias) > 0) continue
+        val book = getBookByName(alias) ?: continue
+        if (hasSharedLedger(book.id)) continue
+        deleteBudgetsByBookId(book.id)
+        deletedCount += deleteBookByName(alias)
+    }
+    return deletedCount
 }

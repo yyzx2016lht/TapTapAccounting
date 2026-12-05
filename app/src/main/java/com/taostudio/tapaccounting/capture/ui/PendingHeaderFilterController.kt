@@ -102,7 +102,7 @@ internal fun PendingListActivity.buildRoot(): View {
     val topBar = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         setBackgroundColor(CaptureUi.bgSurface(uiCtx))
-        setPadding(dp(16), dp(14), dp(16), dp(12))
+        setPadding(dp(14), dp(12), dp(16), dp(12))
         elevation = dp(1).toFloat()
     }
 
@@ -124,30 +124,22 @@ internal fun PendingListActivity.buildRoot(): View {
         },
     )
 
-    val titleBlock = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-    }
-    titleBlock.addView(TextView(this).apply {
-        text = "待记收件箱"
+    titleRow.addView(TextView(this).apply {
+        text = "待记账单"
         textSize = 20f
-        setTypeface(typeface, Typeface.BOLD)
-        setTextColor(CaptureUi.textPrimary(uiCtx))
-    })
-    titleBlock.addView(TextView(this).apply {
-        text = "付款后自动留底，补一句就能入账"
-        textSize = 11.5f
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
-        setTextColor(CaptureUi.textMuted(uiCtx))
-        setPadding(0, dp(1), 0, 0)
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(CaptureUi.textPrimary(uiCtx))
+        layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginEnd = dp(8)
+        }
     })
-    titleRow.addView(titleBlock)
 
     val statusPill = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(10), dp(5), dp(10), dp(5))
+        setPadding(dp(10), dp(6), dp(10), dp(6))
         background = CaptureUi.rippleBg(CaptureUi.bgSubtle(uiCtx), dp(999), dp(1), CaptureUi.border(uiCtx))
         setOnClickListener { load() }
     }
@@ -156,8 +148,10 @@ internal fun PendingListActivity.buildRoot(): View {
         background = CaptureUi.roundedBg(CaptureUi.textMuted(uiCtx), dp(99))
     }
     bridgeBadge = TextView(this).apply {
-        text = "正在连接…"
+        text = "加载中…"
         textSize = 11.5f
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
         setTypeface(typeface, Typeface.BOLD)
         setTextColor(CaptureUi.textSecondary(uiCtx))
     }
@@ -174,7 +168,7 @@ internal fun PendingListActivity.buildRoot(): View {
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { topMargin = dp(12) }
+        ).apply { topMargin = dp(10) }
     }
     val tabLabels = listOf("待记", "规则", "设置", "历史")
     tabViews = tabLabels.mapIndexed { index, label ->
@@ -195,7 +189,7 @@ internal fun PendingListActivity.buildRoot(): View {
                         pendingTabNeedsReload = false
                         load()
                     } else {
-                        latestSnapshot?.let { renderCurrentTab(it) }
+                        latestSnapshot?.let { renderCurrentTab(it, animate = true) }
                     }
                 }
             }
@@ -240,14 +234,14 @@ internal fun PendingListActivity.updateBridgeStatus(available: Boolean, ctx: Acc
         dp(99),
     )
     bridgeBadge.text = if (available) {
-        "已连敲敲记账 · ${assetCount}资产/${catCount}分类"
+        "${assetCount} 资产 · ${catCount} 分类"
     } else {
-        "未连接，点此重试"
+        "未就绪 · 重试"
     }
     bridgeBadge.setTextColor(if (available) CaptureUi.textSecondary(uiCtx) else CaptureUi.danger(uiCtx))
 }
 
-internal fun PendingListActivity.renderCurrentTab(snapshot: Snapshot) {
+internal fun PendingListActivity.renderCurrentTab(snapshot: Snapshot, animate: Boolean = false) {
     val currentScroll = (bodyFrame.getChildAt(0) as? ScrollView)?.scrollY ?: 0
     val targetScroll = when (currentTab) {
         0 -> if (currentScroll > 0) currentScroll else savedInboxScrollY
@@ -269,6 +263,9 @@ internal fun PendingListActivity.renderCurrentTab(snapshot: Snapshot) {
         else -> buildHistoryTab(snapshot)
     }
     bodyFrame.addView(view)
+    if (animate) {
+        CaptureUi.animateFadeSlideIn(view)
+    }
     if (targetScroll > 0 && (currentTab == 0 || currentTab == 2)) {
         (view as? ScrollView)?.post {
             (view as? ScrollView)?.scrollTo(0, targetScroll)
@@ -322,19 +319,21 @@ internal fun PendingListActivity.buildRulesTab(snapshot: Snapshot): View {
         }
     }
 
-    fun renderSection() {
+    fun renderSection(animate: Boolean = false) {
         content.removeAllViews()
-        content.addView(
-            when (rulesSection) {
-                1 -> ruleViews.buildCategoryRuleTab(snapshot.accountingRules, snapshot.accountingContext)
-                2 -> ruleViews.buildAssetMappingTab(
-                    snapshot.assetRules,
-                    snapshot.accountingContext,
-                    snapshot.archivedAssets,
-                )
-                else -> dataRuleViews.buildDataRuleTab(snapshot.ruleBundle)
-            },
-        )
+        val sectionView = when (rulesSection) {
+            1 -> ruleViews.buildCategoryRuleTab(snapshot.accountingRules, snapshot.accountingContext)
+            2 -> ruleViews.buildAssetMappingTab(
+                snapshot.assetRules,
+                snapshot.accountingContext,
+                snapshot.archivedAssets,
+            )
+            else -> dataRuleViews.buildDataRuleTab(snapshot.ruleBundle)
+        }
+        content.addView(sectionView)
+        if (animate) {
+            CaptureUi.animateFadeSlideIn(sectionView)
+        }
     }
 
     listOf("数据规则", "分类规则", "资产映射").forEachIndexed { index, label ->
@@ -348,7 +347,7 @@ internal fun PendingListActivity.buildRulesTab(snapshot: Snapshot): View {
                 if (rulesSection != index) {
                     rulesSection = index
                     updateSectionSelection()
-                    renderSection()
+                    renderSection(animate = true)
                 }
             }
         }
@@ -358,7 +357,7 @@ internal fun PendingListActivity.buildRulesTab(snapshot: Snapshot): View {
     root.addView(track)
     root.addView(content)
     updateSectionSelection()
-    renderSection()
+    renderSection(animate = false)
     return root
 }
 

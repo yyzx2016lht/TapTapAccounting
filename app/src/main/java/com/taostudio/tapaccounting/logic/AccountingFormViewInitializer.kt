@@ -194,8 +194,7 @@ internal fun AccountingFormController.setupListeners() {
     }
     btnAiConfirmSave?.setOnClickListener {
         hideAiConfirmBar()
-        isSaving = true
-        performSaveWithLock()
+        handleSave()
     }
 
     // 备注槽作为触发器：点击弹出贴键盘专属备注输入栏，主记账卡片保持静止不动

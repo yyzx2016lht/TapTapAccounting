@@ -2,6 +2,7 @@ package com.taostudio.tapaccounting.capture.notify
 
 import com.taostudio.tapaccounting.capture.contract.CaptureStatus
 import com.taostudio.tapaccounting.capture.contract.LocalBillType
+import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
 
 /**
@@ -41,7 +42,7 @@ internal object BubbleRecordPolicy {
         if ((capture.amountCents ?: 0L) <= 0L) return Block.AMOUNT_MISSING
         // 未关联原账单的退款不许在气泡里写；已关联的放行，走直接入账（账户若未单独指定则沿用原支出账单账户）。
         if (isRefund(capture)) {
-            if (capture.refundSourceBillId == null) return Block.UNSAFE_BILL_TYPE
+            if ((capture.refundSourceBillId ?: 0L) <= 0L) return Block.UNSAFE_BILL_TYPE
             if (capture.status == CaptureStatus.POSSIBLE_DUPLICATE) return Block.POSSIBLE_DUPLICATE
             return null
         }
@@ -71,4 +72,16 @@ internal object BubbleRecordPolicy {
         } else {
             null
         }
+
+    /** 气泡 RESULT 态是否展示分类胶囊：仅普通支出/普通收入且未开启拆分时展示。 */
+    fun shouldShowCategoryChip(capture: PaymentCapture, splitEnabled: Boolean): Boolean =
+        !splitEnabled &&
+            !CaptureTypeRules.isTransferLike(capture.billType, capture.subType) &&
+            !CaptureTypeRules.isRefundLike(capture.subType, capture.needsRefundLink)
+
+    /** 气泡 RESULT 态底部「记这笔」是否因普通收支缺分类而置灰拦截。 */
+    fun isResultConfirmDisabledForMissingCategory(capture: PaymentCapture): Boolean =
+        !isTransfer(capture) &&
+            !isRefund(capture) &&
+            capture.categoryName.isNullOrBlank()
 }

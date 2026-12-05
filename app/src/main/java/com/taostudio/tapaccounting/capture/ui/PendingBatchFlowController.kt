@@ -804,7 +804,9 @@ internal fun PendingListActivity.directImport(
                 return
             }
         }
-        if (!skipTransferConfirm) {
+        if (!skipTransferConfirm &&
+            !BatchImportOrchestrator.shouldSkipTransferConfirmBeforeDirectImport(corrected)
+        ) {
             showTransferConfirmSheet(
                 item = corrected,
                 asNormalIncome = asNormalIncome,

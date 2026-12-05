@@ -20,6 +20,7 @@ import android.widget.Toast
 import com.taostudio.tapaccounting.R
 import com.taostudio.tapaccounting.capture.bridge.CaptureBridgeClient
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
+import com.taostudio.tapaccounting.logic.SplitAmounts
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -236,13 +237,27 @@ internal object SplitConfirmSheet {
             )
             root.addView(footer)
 
-            adjustButton.setOnClickListener { addDifferenceAdjustment() }
+            adjustButton.setOnClickListener {
+                if (diffCents > 0L) {
+                    addDifferenceAdjustment()
+                } else if (diffCents < 0L) {
+                    applyProportionalDiscount()
+                }
+            }
             confirmButton.setOnClickListener {
-                if (canConfirm()) onConfirm(items.toList())
+                val blockReason = commitBlockReason()
+                if (blockReason != null) {
+                    Toast.makeText(context, blockReason, Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                onConfirm(activeItems())
             }
             render()
             return root
         }
+
+        private fun activeItems(): List<CaptureBridgeClient.SplitItem> =
+            items.filter { it.amountCents > 0L }
 
         private fun buildSubtitle(): String = buildString {
             capture.merchant?.takeIf { it.isNotBlank() }?.let { append(it) }
@@ -256,20 +271,33 @@ internal object SplitConfirmSheet {
             items.forEach { item ->
                 listContainer.addView(buildItemRow(item))
             }
-            val sum = items.sumOf { it.amountCents }
+            val active = activeItems()
+            val zeroCount = items.size - active.size
+            val sum = active.sumOf { it.amountCents }
             val diff = totalCents - sum
             diffCents = diff
-            val missingCount = items.count { it.categoryName.isNullOrBlank() }
+            val missingCount = active.count { it.categoryName.isNullOrBlank() }
 
             summaryText.text = buildString {
                 append("合计 ").append(formatCents(sum))
                 append(" / 付款 ").append(formatCents(totalCents))
-                append(" · ").append(items.size).append(" 项")
+                append(" · ")
+                if (zeroCount > 0) {
+                    append(active.size).append(" 笔有效（").append(zeroCount).append(" 项 ¥0.00 入账忽略）")
+                } else {
+                    append(items.size).append(" 项")
+                }
             }
             summaryText.setTextColor(CaptureUi.textSecondary(context))
 
             val adjustCategoryLabel = fallbackCategory ?: "其他"
             when {
+                active.isEmpty() -> {
+                    hintText.text = "没有金额大于 ¥0.00 的明细，请点“去 App 细调”补填金额"
+                    hintText.setTextColor(CaptureUi.danger(context))
+                    hintText.visibility = View.VISIBLE
+                }
+
                 diff > 0L && missingCount > 0 -> {
                     hintText.text = "还差 ${formatCents(diff)}，可补一笔“$adjustCategoryLabel”；另有 $missingCount 项未归类"
                     hintText.setTextColor(CaptureUi.warning(context))
@@ -283,7 +311,7 @@ internal object SplitConfirmSheet {
                 }
 
                 diff < 0L -> {
-                    hintText.text = "明细合计超出付款 ${formatCents(-diff)}，请点“去 App 细调”"
+                    hintText.text = "明细合计超出实付 ${formatCents(-diff)}，可按比例分摊优惠，或点“去 App 细调”手动改价"
                     hintText.setTextColor(CaptureUi.danger(context))
                     hintText.visibility = View.VISIBLE
                 }
@@ -294,22 +322,55 @@ internal object SplitConfirmSheet {
                     hintText.visibility = View.VISIBLE
                 }
 
+                zeroCount > 0 -> {
+                    hintText.text = "有 $zeroCount 项为 ¥0.00（未自动分类），直接入账将忽略；如需改价请点“去 App 细调”"
+                    hintText.setTextColor(CaptureUi.textSecondary(context))
+                    hintText.visibility = View.VISIBLE
+                }
+
                 else -> {
                     hintText.visibility = View.GONE
                 }
             }
 
-            adjustButton.visibility = if (diff > 0L) View.VISIBLE else View.GONE
-            adjustButton.text = if (fallbackCategory != null) {
-                "补差额调整（$fallbackCategory）"
-            } else {
-                "补差额调整"
+            when {
+                diff > 0L -> {
+                    adjustButton.visibility = View.VISIBLE
+                    adjustButton.text = if (fallbackCategory != null) {
+                        "补差额调整（$fallbackCategory）"
+                    } else {
+                        "补差额调整"
+                    }
+                    adjustButton.setTextColor(CaptureUi.brand(context))
+                    adjustButton.background = CaptureUi.rippleBg(
+                        CaptureUi.brandSoft(context),
+                        dp(11),
+                        dp(1),
+                        CaptureUi.brandBorder(context),
+                    )
+                }
+
+                diff < 0L && active.isNotEmpty() -> {
+                    adjustButton.visibility = View.VISIBLE
+                    adjustButton.text = "按比例分摊优惠 (-${formatCents(-diff)})"
+                    adjustButton.setTextColor(CaptureUi.warning(context))
+                    adjustButton.background = CaptureUi.rippleBg(
+                        CaptureUi.warningSoft(context),
+                        dp(11),
+                        dp(1),
+                        CaptureUi.warningBorder(context),
+                    )
+                }
+
+                else -> {
+                    adjustButton.visibility = View.GONE
+                }
             }
 
-            confirmButton.text = "确认入账 ${items.size} 笔"
-            val enabled = canConfirm()
-            confirmButton.isEnabled = enabled
-            confirmButton.alpha = if (enabled) 1f else 0.45f
+            confirmButton.text = "确认入账 ${active.size} 笔"
+            val ready = commitBlockReason() == null
+            confirmButton.isEnabled = true
+            confirmButton.alpha = if (ready) 1f else 0.65f
         }
 
         private fun sourceBadge(source: String?): View {
@@ -335,6 +396,7 @@ internal object SplitConfirmSheet {
         }
 
         private fun buildItemRow(item: CaptureBridgeClient.SplitItem): View {
+            val isZero = item.amountCents <= 0L
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -348,7 +410,7 @@ internal object SplitConfirmSheet {
                 text = item.name
                 textSize = 14f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(CaptureUi.textPrimary(context))
+                setTextColor(if (isZero) CaptureUi.textMuted(context) else CaptureUi.textPrimary(context))
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
@@ -358,10 +420,18 @@ internal object SplitConfirmSheet {
                 setPadding(0, dp(1), 0, 0)
             }
             categoryRow.addView(TextView(context).apply {
-                text = item.categoryName?.takeIf { it.isNotBlank() } ?: "待分类"
+                text = when {
+                    isZero -> "0元 · 入账忽略"
+                    !item.categoryName.isNullOrBlank() -> item.categoryName
+                    else -> "待分类"
+                }
                 textSize = 11.5f
                 setTextColor(
-                    if (item.categoryName.isNullOrBlank()) CaptureUi.warning(context) else CaptureUi.textMuted(context)
+                    when {
+                        isZero -> CaptureUi.textMuted(context)
+                        item.categoryName.isNullOrBlank() -> CaptureUi.warning(context)
+                        else -> CaptureUi.textMuted(context)
+                    }
                 )
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -370,7 +440,9 @@ internal object SplitConfirmSheet {
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply { marginEnd = dp(6) }
             })
-            categoryRow.addView(sourceBadge(item.source))
+            if (!isZero) {
+                categoryRow.addView(sourceBadge(item.source))
+            }
             left.addView(categoryRow)
             row.addView(left)
 
@@ -381,7 +453,13 @@ internal object SplitConfirmSheet {
                 }
                 textSize = 14.5f
                 setTypeface(typeface, Typeface.BOLD)
-                setTextColor(if (item.inferred) CaptureUi.warning(context) else CaptureUi.textPrimary(context))
+                setTextColor(
+                    when {
+                        isZero -> CaptureUi.textMuted(context)
+                        item.inferred -> CaptureUi.warning(context)
+                        else -> CaptureUi.textPrimary(context)
+                    }
+                )
                 gravity = Gravity.END
             })
             return row
@@ -407,16 +485,46 @@ internal object SplitConfirmSheet {
             notifyDraftChanged()
         }
 
+        private fun applyProportionalDiscount() {
+            if (diffCents >= 0L) return
+            val adjusted = SplitAmounts.applyDiscountProportionallyIgnoringZero(
+                items = items.map {
+                    SplitAmounts.Item(name = it.name, amountCents = it.amountCents, inferred = it.inferred)
+                },
+                targetTotalCents = totalCents,
+            )
+            if (adjusted == null) {
+                Toast.makeText(context, "当前明细无法按比例分摊，请点“去 App 细调”", Toast.LENGTH_SHORT).show()
+                return
+            }
+            for (i in items.indices) {
+                items[i] = items[i].copy(amountCents = adjusted[i].amountCents)
+            }
+            render()
+            notifyDraftChanged()
+        }
+
         /** 用户在确认页改动明细后，把最新列表交给调用方落盘（气泡→草稿保护）。 */
         private fun notifyDraftChanged() {
             onDraftChanged?.invoke(items.toList())
         }
 
-        private fun canConfirm(): Boolean {
-            val sum = items.sumOf { it.amountCents }
-            return items.isNotEmpty() &&
-                sum == totalCents &&
-                items.all { !it.categoryName.isNullOrBlank() }
+        private fun commitBlockReason(): String? {
+            val active = activeItems()
+            if (active.isEmpty()) return "没有金额大于 ¥0.00 的明细，请点“去 App 细调”补填金额"
+            val sum = active.sumOf { it.amountCents }
+            val diff = totalCents - sum
+            if (diff < 0L) {
+                return "明细合计超出实付 ${formatCents(-diff)}，请按比例分摊优惠或点“去 App 细调”手动改价"
+            }
+            if (diff > 0L) {
+                return "明细合计还差 ${formatCents(diff)}，请补差额调整或点“去 App 细调”"
+            }
+            val missingCount = active.count { it.categoryName.isNullOrBlank() }
+            if (missingCount > 0) {
+                return "有 $missingCount 项未归类，请点“去 App 细调”选择分类"
+            }
+            return null
         }
 
         private fun sheetButton(

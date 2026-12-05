@@ -55,6 +55,55 @@ class CaptureEventRepository(private val dao: CaptureEventDao) {
         return insertedId
     }
 
+    suspend fun insertAndGet(
+        source: String,
+        rawType: String,
+        rawJson: String,
+        receivedAt: Long,
+        matched: Boolean = false,
+        ruleName: String? = null,
+        autoType: String? = null,
+        localType: Int? = null,
+        localSubType: Int? = null,
+        amountCents: Long? = null,
+        merchant: String? = null,
+        categoryName: String? = null,
+        channel: String? = null,
+    ): CaptureEvent {
+        insert(
+            source = source,
+            rawType = rawType,
+            rawJson = rawJson,
+            receivedAt = receivedAt,
+            matched = matched,
+            ruleName = ruleName,
+            autoType = autoType,
+            localType = localType,
+            localSubType = localSubType,
+            amountCents = amountCents,
+            merchant = merchant,
+            categoryName = categoryName,
+            channel = channel,
+        )
+        val hash = md5(rawJson)
+        return dao.findByHash(hash) ?: CaptureEvent(
+            source = source,
+            rawType = rawType,
+            rawJson = rawJson,
+            receivedAt = receivedAt,
+            matched = matched,
+            ruleName = ruleName,
+            autoType = autoType,
+            localType = localType,
+            localSubType = localSubType,
+            amountCents = amountCents,
+            merchant = merchant,
+            categoryName = categoryName,
+            channel = channel,
+            rawHash = hash,
+        )
+    }
+
     suspend fun updateMatchResult(
         id: Long,
         matched: Boolean,

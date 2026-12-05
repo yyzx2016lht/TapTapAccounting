@@ -454,13 +454,14 @@ class CaptureBridgeClient(context: Context) {
 
         val ruleCategories = mutableMapOf<Int, String>()
         rawItems.forEachIndexed { index, item ->
+            if (item.amountCents <= 0L) return@forEachIndexed
             CaptureRuleMatcher.resolveNoteCategory(appContext, item.name)
                 ?.takeIf { it.isNotBlank() }
                 ?.let { ruleCategories[index] = it }
         }
 
         val aiCategories = mutableMapOf<Int, String>()
-        val missing = rawItems.indices.filter { ruleCategories[it] == null }
+        val missing = rawItems.indices.filter { rawItems[it].amountCents > 0L && ruleCategories[it] == null }
         if (missing.isNotEmpty()) {
             val classified = classifyNotes(
                 missing.map { index ->
@@ -484,17 +485,27 @@ class CaptureBridgeClient(context: Context) {
             .trim()
             .takeUnless { it.isEmpty() || it == "null" }
         val items = rawItems.mapIndexed { index, item ->
-            SplitItem(
-                name = item.name,
-                amountCents = item.amountCents,
-                categoryName = ruleCategories[index] ?: aiCategories[index] ?: fallbackCategory,
-                inferred = item.inferred,
-                source = when {
-                    ruleCategories.containsKey(index) -> SplitItemSource.RULE
-                    aiCategories.containsKey(index) -> SplitItemSource.AI
-                    else -> SplitItemSource.MANUAL
-                },
-            )
+            if (item.amountCents <= 0L) {
+                SplitItem(
+                    name = item.name,
+                    amountCents = item.amountCents,
+                    categoryName = null,
+                    inferred = item.inferred,
+                    source = SplitItemSource.MANUAL,
+                )
+            } else {
+                SplitItem(
+                    name = item.name,
+                    amountCents = item.amountCents,
+                    categoryName = ruleCategories[index] ?: aiCategories[index] ?: fallbackCategory,
+                    inferred = item.inferred,
+                    source = when {
+                        ruleCategories.containsKey(index) -> SplitItemSource.RULE
+                        aiCategories.containsKey(index) -> SplitItemSource.AI
+                        else -> SplitItemSource.MANUAL
+                    },
+                )
+            }
         }
         SplitPreviewResult(
             ok = true,
@@ -650,19 +661,29 @@ class CaptureBridgeClient(context: Context) {
             .takeUnless { it.isEmpty() || it == "null" }
 
         val items = rawItems.map { raw ->
-            val localRuleCat = CaptureRuleMatcher.resolveNoteCategory(appContext, raw.name)
-                ?.takeIf { it.isNotBlank() }
-            SplitItem(
-                name = raw.name,
-                amountCents = raw.amountCents,
-                categoryName = localRuleCat ?: raw.aiCategory ?: fallbackCategory,
-                inferred = raw.inferred,
-                source = when {
-                    localRuleCat != null -> SplitItemSource.RULE
-                    raw.aiCategory != null -> SplitItemSource.AI
-                    else -> SplitItemSource.MANUAL
-                },
-            )
+            if (raw.amountCents <= 0L) {
+                SplitItem(
+                    name = raw.name,
+                    amountCents = raw.amountCents,
+                    categoryName = null,
+                    inferred = raw.inferred,
+                    source = SplitItemSource.MANUAL,
+                )
+            } else {
+                val localRuleCat = CaptureRuleMatcher.resolveNoteCategory(appContext, raw.name)
+                    ?.takeIf { it.isNotBlank() }
+                SplitItem(
+                    name = raw.name,
+                    amountCents = raw.amountCents,
+                    categoryName = localRuleCat ?: raw.aiCategory ?: fallbackCategory,
+                    inferred = raw.inferred,
+                    source = when {
+                        localRuleCat != null -> SplitItemSource.RULE
+                        raw.aiCategory != null -> SplitItemSource.AI
+                        else -> SplitItemSource.MANUAL
+                    },
+                )
+            }
         }
         SplitPreviewResult(
             ok = true,

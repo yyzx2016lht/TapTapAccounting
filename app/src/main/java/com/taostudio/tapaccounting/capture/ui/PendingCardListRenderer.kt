@@ -1,7 +1,7 @@
 package com.taostudio.tapaccounting.capture.ui
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -22,7 +22,6 @@ import android.view.inputmethod.EditorInfo
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -51,6 +50,7 @@ import com.taostudio.tapaccounting.capture.data.CaptureRepository
 import com.taostudio.tapaccounting.capture.data.CaptureTypeRules
 import com.taostudio.tapaccounting.capture.data.CategorySource
 import com.taostudio.tapaccounting.capture.data.PaymentCapture
+import com.taostudio.tapaccounting.capture.data.PendingTransferPairer
 import com.taostudio.tapaccounting.capture.data.RuleBundleCodec
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.AccountingRule
@@ -64,6 +64,7 @@ import com.taostudio.tapaccounting.capture.notify.CaptureBubbleManager
 import com.taostudio.tapaccounting.capture.notify.CaptureNotifier
 import com.taostudio.tapaccounting.capture.parse.AutoAccountingRuleEngine
 import com.taostudio.tapaccounting.capture.parse.CaptureRuleMatcher
+import com.taostudio.tapaccounting.logic.SplitAmounts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -91,12 +92,60 @@ import java.util.UUID
  * 注意：备注防抖与 `refreshSinglePendingCard` 的局部刷新时序必须与拆分前完全一致。
  */
 
+/**
+ * 纯 Kotlin 草稿组装辅助：始终以最新快照条目为单一事实源，
+ * 避免卡片闭包变量把手动选分类/AI 归类/改账户/改账本/不计统计覆盖成旧值。
+ */
+internal fun resolveLatestPendingDraft(
+    item: PaymentCapture,
+    draftNote: String,
+    fallbackAsset: String?,
+    fallbackBook: String?,
+    fallbackCategory: String?,
+    fallbackExcludeStats: Boolean,
+    splitRequested: Boolean,
+    latestItem: PaymentCapture? = null,
+): PaymentCapture {
+    val base = latestItem ?: item
+    val trimmedNote = draftNote.trim()
+    val resolvedNote = trimmedNote.takeIf { it.isNotEmpty() } ?: base.note
+    val resolvedAsset = if (latestItem != null) latestItem.assetName else fallbackAsset
+    val resolvedBook = base.bookName?.takeIf { it.isNotBlank() }
+        ?: fallbackBook?.takeIf { it.isNotBlank() }
+    val resolvedCategory = if (latestItem != null) latestItem.categoryName else fallbackCategory
+    val resolvedExcludeStats = if (latestItem != null) latestItem.excludeFromStats else fallbackExcludeStats
+    return base.copy(
+        note = resolvedNote,
+        assetName = resolvedAsset,
+        bookName = resolvedBook,
+        categoryName = resolvedCategory,
+        excludeFromStats = resolvedExcludeStats,
+        splitRequested = splitRequested,
+    )
+}
+
+internal fun PendingListActivity.resolveLatestPendingItem(item: PaymentCapture): PaymentCapture =
+    latestSnapshot?.pendingItems?.firstOrNull { it.id == item.id } ?: item
+
+internal fun PendingListActivity.applyPendingSnapshotUpdate(
+    itemId: String,
+    transform: (PaymentCapture) -> PaymentCapture,
+) {
+    val snapshot = latestSnapshot ?: return
+    latestSnapshot = snapshot.copy(
+        pendingItems = snapshot.pendingItems.map { existing ->
+            if (existing.id == itemId) transform(existing) else existing
+        },
+    )
+}
+
 internal fun PendingListActivity.buildInboxTab(snapshot: Snapshot): View {
     pendingCardViews.clear()
     pendingCategoryChips.clear()
     pendingCategorySources.clear()
     pendingAssetChips.clear()
     pendingBookChips.clear()
+    pendingMergeTransferChips.clear()
     ignoredItemRowViews.clear()
     val scroll = ScrollView(this).apply {
         layoutParams = FrameLayout.LayoutParams(
@@ -123,7 +172,7 @@ internal fun PendingListActivity.buildInboxTab(snapshot: Snapshot): View {
         summaryHeroCardView = hero
         container.addView(hero)
         items.forEach { item ->
-            val card = buildCaptureCard(item, snapshot.accountingContext)
+            val card = buildCaptureCard(item, snapshot.accountingContext, items)
             pendingCardViews[item.id] = card
             container.addView(card)
         }
@@ -135,6 +184,10 @@ internal fun PendingListActivity.buildInboxTab(snapshot: Snapshot): View {
     } else {
         ignoredCardView = null
         ignoredTitleView = null
+    }
+    if (!hasAnimatedInboxOnce) {
+        hasAnimatedInboxOnce = true
+        CaptureUi.animateListChildren(container, maxAnimated = 6)
     }
     return scroll
 }
@@ -166,18 +219,13 @@ internal fun PendingListActivity.stylePendingCategoryChip(tv: TextView, cat: Str
 
 /** 只更新单张卡片的分类胶囊，不重建整页。 */
 internal fun PendingListActivity.updatePendingCategory(itemId: String, categoryName: String?, source: String?) {
-    val chip = pendingCategoryChips[itemId] ?: return
-    val snapshot = latestSnapshot ?: return
-    val newPending = snapshot.pendingItems.map { item ->
-        if (item.id == itemId) {
-            item.copy(categoryName = categoryName, categorySource = source)
-        } else {
-            item
-        }
+    applyPendingSnapshotUpdate(itemId) { item ->
+        item.copy(categoryName = categoryName, categorySource = source)
     }
-    latestSnapshot = snapshot.copy(pendingItems = newPending)
     pendingCategorySources[itemId] = source
-    stylePendingCategoryChip(chip, categoryName, source)
+    pendingCategoryChips[itemId]?.let { chip ->
+        stylePendingCategoryChip(chip, categoryName, source)
+    }
     updateSummaryStatsOnly()
 }
 
@@ -239,18 +287,18 @@ internal fun PendingListActivity.updatePendingAsset(
  * 不同步会继续用旧资产名去入账。
  */
 internal fun PendingListActivity.applyPendingAssetUpdate(itemId: String, assetName: String?) {
-    val snapshot = latestSnapshot ?: return
-    latestSnapshot = snapshot.copy(
-        pendingItems = snapshot.pendingItems.map { item ->
-            if (item.id == itemId) item.copy(assetName = assetName) else item
-        }
-    )
+    applyPendingSnapshotUpdate(itemId) { item ->
+        item.copy(assetName = assetName)
+    }
+    refreshMergeTransferChips()
     updateSummaryStatsOnly()
 }
 
 internal fun PendingListActivity.updatePendingBook(itemId: String, book: String) {
-    val chip = pendingBookChips[itemId] ?: return
-    chip.text = "账本 · $book"
+    applyPendingSnapshotUpdate(itemId) { item ->
+        item.copy(bookName = book)
+    }
+    pendingBookChips[itemId]?.text = "账本 · $book"
 }
 
 internal fun PendingListActivity.updateInboxTabCount(pending: List<PaymentCapture> = latestSnapshot?.pendingItems.orEmpty()) {
@@ -304,9 +352,11 @@ internal suspend fun PendingListActivity.removePendingCards(ids: Set<String>) {
         pendingCategorySources.remove(id)
         pendingAssetChips.remove(id)
         pendingBookChips.remove(id)
+        pendingMergeTransferChips.remove(id)
     }
     val newPending = snapshot.pendingItems.filterNot { it.id in ids }
     latestSnapshot = snapshot.copy(pendingItems = newPending)
+    refreshMergeTransferChips()
     updateInboxTabCount(newPending)
     refreshSummaryHeroCard()
     if (removedAbove > 0) {
@@ -418,10 +468,10 @@ internal fun PendingListActivity.buildIgnoredSection(items: List<PaymentCapture>
 
 internal fun PendingListActivity.toggleIgnoredSection() {
     ignoredExpanded = !ignoredExpanded
-    rebuildIgnoredSection()
+    rebuildIgnoredSection(animate = ignoredExpanded)
 }
 
-internal fun PendingListActivity.rebuildIgnoredSection() {
+internal fun PendingListActivity.rebuildIgnoredSection(animate: Boolean = false) {
     val snapshot = latestSnapshot ?: return
     val container = inboxContainer ?: return
     val old = ignoredCardView
@@ -435,6 +485,9 @@ internal fun PendingListActivity.rebuildIgnoredSection() {
     val newSection = buildIgnoredSection(snapshot.ignoredItems)
     ignoredCardView = newSection as? ViewGroup
     container.addView(newSection, index.coerceAtMost(container.childCount))
+    if (animate) {
+        CaptureUi.animateFadeSlideIn(newSection, durationMs = 160L)
+    }
 }
 
 internal fun PendingListActivity.restoreIgnored(item: PaymentCapture) {
@@ -483,12 +536,13 @@ internal fun PendingListActivity.restoreIgnored(item: PaymentCapture) {
             val container = inboxContainer
             if (container != null && currentTab == 0) {
                 refreshSummaryHeroCard()
-                val newCard = buildCaptureCard(restoredItem, latestSnapshot?.accountingContext)
+                val newCard = buildCaptureCard(restoredItem, latestSnapshot?.accountingContext, newPending)
                 pendingCardViews[restoredItem.id] = newCard
                 val insertIdx = ignoredCardView?.takeIf { it.parent == container }?.let {
                     container.indexOfChild(it)
                 } ?: container.childCount
                 container.addView(newCard, insertIdx)
+                refreshMergeTransferChips()
 
                 if (currentScrollY > 0 && ignoredBeforeTop != null && ignoredCardView != null) {
                     val anchoredCard = ignoredCardView
@@ -540,13 +594,13 @@ internal fun PendingListActivity.buildEmptyStateCard(): View {
         FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER),
     )
     emptyCard.addView(TextView(this).apply {
-        text = "待记账单已全部清空"
+        text = "暂无待记账单"
         textSize = 16.5f
         setTypeface(typeface, Typeface.BOLD)
         setTextColor(CaptureUi.textPrimary(uiCtx))
     })
     emptyCard.addView(TextView(this).apply {
-        text = "${CaptureSources.all.joinToString("、") { it.displayName }}付款时会自动留底到这里；敲击手机背面即可在记账悬浮窗里顺手分类入账。"
+        text = "捕获到的新收支会显示在这里"
         textSize = 13f
         gravity = Gravity.CENTER
         setTextColor(CaptureUi.textSecondary(uiCtx))
@@ -572,7 +626,11 @@ internal fun PendingListActivity.buildEmptyStateCard(): View {
     return emptyCard
 }
 
-internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: AccountingContext?): View {
+internal fun PendingListActivity.buildCaptureCard(
+    item: PaymentCapture,
+    ctx: AccountingContext?,
+    allPendingItems: List<PaymentCapture> = latestSnapshot?.pendingItems.orEmpty(),
+): View {
     val self = this
     val card = CaptureUi.card(
         activity = this,
@@ -591,17 +649,11 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
     }
-    val isWechat = item.source == CaptureSource.WECHAT
     topRow.addView(TextView(this).apply {
-        text = sourceLabel(item.source)
         textSize = 11f
         setTypeface(typeface, Typeface.BOLD)
-        setTextColor(if (isWechat) CaptureUi.wechat(uiCtx) else CaptureUi.alipay(uiCtx))
         setPadding(dp(7), dp(2), dp(7), dp(2))
-        background = CaptureUi.roundedBg(
-            fillColor = if (isWechat) CaptureUi.wechatSoft(uiCtx) else CaptureUi.alipaySoft(uiCtx),
-            radiusPx = dp(6),
-        )
+        CaptureUi.styleSourceBadge(this, uiCtx, item.source)
     })
 
     val titleCol = LinearLayout(this).apply {
@@ -739,16 +791,19 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
         text = "$amountPrefix${formatAmount(item.amountCents)}"
         textSize = 17.5f
         setTypeface(typeface, Typeface.BOLD)
+        fontFeatureSettings = "tnum"
         setTextColor(if (isIncome || isRefund) CaptureUi.success(uiCtx) else CaptureUi.textPrimary(uiCtx))
     })
     card.addView(topRow)
 
-    // 第二行：【账户 Chip】+【分类 Chip】
-    val chipRow1 = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(0, dp(8), 0, dp(4))
+    // 胶囊区：流式自动换行（账户 / 分类或转入 / 账本 / 不计统计 / 关联账单 / 合为转账或拆开）
+    val chipsFlow = ChipsFlowLayout(this, horizontalSpacing = dp(7), verticalSpacing = dp(7)).apply {
+        setPadding(0, dp(10), 0, if (isRefund) dp(6) else dp(10))
     }
+    fun chipWrapParams() = ViewGroup.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+    )
 
     val mappedAsset = item.assetName
     // 卡片是渲染快照：资产 chip 改选后要立刻反映到「直接入账 / 悬浮窗细改」的草稿里。
@@ -772,19 +827,15 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
         trailingIconRes = R.drawable.ic_chevron_down,
         trailingIconTint = if (okAssetStyle) CaptureUi.textSecondary(uiCtx) else CaptureUi.warning(uiCtx),
     ) {
-        showAssetPicker(item, ctx) { picked ->
+        showAssetPicker(resolveLatestPendingItem(item), ctx) { picked ->
             currentAsset = picked.takeIf { it.isNotBlank() }
         }
     }.apply {
         maxWidth = dp(190)
     }
     pendingAssetChips[item.id] = assetChip
-    chipRow1.addView(
-        assetChip,
-        LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            marginEnd = dp(8)
-        },
-    )
+    chipsFlow.addView(assetChip, chipWrapParams())
+
     var currentCategory = item.categoryName
     var currentCategorySource = item.categorySource
     fun styleCategoryChip(tv: TextView, cat: String?, source: String? = currentCategorySource) {
@@ -795,7 +846,7 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
     val categoryOnClick: (() -> Unit)? = if (isRefund) {
         null
     } else {
-        fun() { showCategoryPicker(item, ctx) }
+        fun() { showCategoryPicker(resolveLatestPendingItem(item), ctx) }
     }
     val categoryChip = CaptureUi.chip(
         activity = this,
@@ -838,13 +889,7 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
         pendingCategoryChips[item.id] = categoryChip
         pendingCategorySources[item.id] = currentCategorySource
     }
-    // 分类 chip 回到账户同行（拆分入口已挪到备注下的复选框）。
-    chipRow1.addView(
-        categoryChip,
-        LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            marginEnd = dp(8)
-        },
-    )
+    chipsFlow.addView(categoryChip, chipWrapParams())
     if (isTransfer) {
         val hasToAsset = !item.toAssetName.isNullOrBlank()
         val toChip = CaptureUi.chip(
@@ -855,17 +900,146 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
             strokeColor = if (hasToAsset) CaptureUi.border(uiCtx) else CaptureUi.warningBorder(uiCtx),
             trailingIconRes = R.drawable.ic_chevron_down,
             trailingIconTint = if (hasToAsset) CaptureUi.textSecondary(uiCtx) else CaptureUi.warning(uiCtx),
-            onClick = { showToAssetPicker(item) },
+            onClick = { showToAssetPicker(resolveLatestPendingItem(item)) },
         ).apply {
             maxWidth = dp(180)
         }
-        chipRow1.addView(
-            toChip,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                .apply { marginEnd = dp(8) },
+        chipsFlow.addView(toChip, chipWrapParams())
+    }
+
+    var currentBook = resolveCaptureBook(item, ctx)
+    fun styleBookChip(tv: TextView, book: String) {
+        tv.text = "账本 · $book"
+        tv.setTextColor(CaptureUi.textSecondary(uiCtx))
+        tv.background = CaptureUi.rippleBg(
+            fillColor = CaptureUi.bgSubtle(uiCtx),
+            radiusPx = dp(8),
+            strokeWidthPx = dp(1),
+            strokeColor = CaptureUi.border(uiCtx),
+        )
+        CaptureUi.applyTrailingIcon(
+            tv,
+            self,
+            R.drawable.ic_chevron_down,
+            CaptureUi.textSecondary(uiCtx),
+            10,
         )
     }
-    card.addView(chipRow1)
+    lateinit var bookChip: TextView
+    bookChip = CaptureUi.chip(
+        activity = this,
+        text = "",
+        textColor = CaptureUi.textSecondary(uiCtx),
+        bgColor = CaptureUi.bgSubtle(uiCtx),
+    ) {
+        showBookPicker(resolveLatestPendingItem(item), ctx) { selectedBook ->
+            currentBook = selectedBook
+            styleBookChip(bookChip, selectedBook)
+        }
+    }
+    styleBookChip(bookChip, currentBook)
+    pendingBookChips[item.id] = bookChip
+    chipsFlow.addView(bookChip, chipWrapParams())
+
+    var currentExcludeStats = item.excludeFromStats
+    fun styleExcludeStatsChip(tv: TextView, excluded: Boolean) {
+        if (excluded) {
+            tv.text = "已排除统计"
+            tv.setTextColor(CaptureUi.warning(uiCtx))
+            tv.background = CaptureUi.rippleBg(
+                fillColor = CaptureUi.warningSoft(uiCtx),
+                radiusPx = dp(8),
+                strokeWidthPx = dp(1),
+                strokeColor = CaptureUi.warningBorder(uiCtx),
+            )
+        } else {
+            tv.text = "不计入统计"
+            tv.setTextColor(CaptureUi.textMuted(uiCtx))
+            tv.background = CaptureUi.rippleBg(
+                fillColor = CaptureUi.bgSubtle(uiCtx),
+                radiusPx = dp(8),
+                strokeWidthPx = dp(1),
+                strokeColor = CaptureUi.border(uiCtx),
+            )
+        }
+    }
+    lateinit var excludeStatsChip: TextView
+    excludeStatsChip = CaptureUi.chip(
+        activity = this,
+        text = "不计入统计",
+        textColor = CaptureUi.textMuted(uiCtx),
+        bgColor = CaptureUi.bgSubtle(uiCtx),
+        strokeColor = CaptureUi.border(uiCtx),
+    ) {
+        val nextExcluded = !resolveLatestPendingItem(item).excludeFromStats
+        currentExcludeStats = nextExcluded
+        applyPendingSnapshotUpdate(item.id) { it.copy(excludeFromStats = nextExcluded) }
+        styleExcludeStatsChip(excludeStatsChip, nextExcluded)
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                CaptureApp.from(self).repository
+                    .updateExcludeFromStats(item.id, nextExcluded)
+            }
+        }
+        if (nextExcluded) {
+            toast("已设为「不计入统计」")
+        } else {
+            toast("已恢复为计入统计")
+        }
+    }
+    styleExcludeStatsChip(excludeStatsChip, currentExcludeStats)
+    chipsFlow.addView(excludeStatsChip, chipWrapParams())
+
+    // 普通收入关联入口（可选）
+    if (isIncome && !isRefund && !isTransfer) {
+        val linkChip = CaptureUi.chip(
+            activity = this,
+            text = if ((item.refundSourceBillId ?: 0L) > 0L) "已关联" else "关联账单",
+            textColor = CaptureUi.warning(uiCtx),
+            bgColor = CaptureUi.warningSoft(uiCtx),
+            strokeColor = CaptureUi.warningBorder(uiCtx),
+            trailingIconRes = R.drawable.ic_chevron_down,
+            trailingIconTint = CaptureUi.warning(uiCtx),
+            onClick = { showRefundSourcePicker(resolveLatestPendingItem(item)) },
+        )
+        chipsFlow.addView(linkChip, chipWrapParams())
+    }
+
+    // 普通支出/收入且存在同金额反向未合并待记记录时，提供「合为转账」入口
+    val isPlainForTransferMerge = !isRefund && !isTransfer &&
+        (PendingTransferPairer.isPlainExpense(item) || PendingTransferPairer.isPlainIncome(item))
+    if (isPlainForTransferMerge) {
+        val hasTransferCandidates = PendingTransferPairer
+            .findTransferCandidates(item, allPendingItems)
+            .isNotEmpty()
+        val mergeTransferChip = CaptureUi.chip(
+            activity = this,
+            text = "合为转账",
+            textColor = CaptureUi.brand(uiCtx),
+            bgColor = CaptureUi.brandSoft(uiCtx),
+            strokeColor = CaptureUi.brandBorder(uiCtx),
+            onClick = { showMergeTransferDialog(resolveLatestPendingItem(item)) },
+        ).apply {
+            visibility = if (hasTransferCandidates) View.VISIBLE else View.GONE
+        }
+        pendingMergeTransferChips[item.id] = mergeTransferChip
+        chipsFlow.addView(mergeTransferChip, chipWrapParams())
+    }
+
+    // 转账/还款卡片提供「拆开」入口（拆开已合并记录，或将单条转账拆成收支/改类型）
+    if (isTransfer) {
+        val splitTransferChip = CaptureUi.chip(
+            activity = this,
+            text = "拆开",
+            textColor = CaptureUi.textMuted(uiCtx),
+            bgColor = CaptureUi.bgSubtle(uiCtx),
+            strokeColor = CaptureUi.border(uiCtx),
+            onClick = { showSplitTransferDialog(resolveLatestPendingItem(item)) },
+        )
+        chipsFlow.addView(splitTransferChip, chipWrapParams())
+    }
+
+    card.addView(chipsFlow)
 
     // 退款关联：单行对齐展示关联入口、取消关联与「转为普通收入」。
     if (isRefund) {
@@ -878,7 +1052,7 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
         val refundRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(2), 0, dp(4))
+            setPadding(0, dp(2), 0, dp(6))
         }
         val linkChip = CaptureUi.chip(
             activity = this,
@@ -888,7 +1062,7 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
             strokeColor = if (linked) CaptureUi.successBorder(uiCtx) else CaptureUi.warningBorder(uiCtx),
             trailingIconRes = R.drawable.ic_chevron_down,
             trailingIconTint = if (linked) CaptureUi.success(uiCtx) else CaptureUi.warning(uiCtx),
-            onClick = { showRefundSourcePicker(item) },
+            onClick = { showRefundSourcePicker(resolveLatestPendingItem(item)) },
         ).apply {
             maxWidth = dp(196)
         }
@@ -927,7 +1101,7 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
             textColor = CaptureUi.textMuted(uiCtx),
             bgColor = CaptureUi.bgSubtle(uiCtx),
             strokeColor = CaptureUi.border(uiCtx),
-            onClick = { convertRefundToNormalIncome(item) },
+            onClick = { convertRefundToNormalIncome(resolveLatestPendingItem(item)) },
         )
         refundRow.addView(
             convertChip,
@@ -954,129 +1128,14 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
         }
     }
 
-    // 第三行：【账本 Chip】+【不计统计 Chip】+（普通收入时）【关联账单 Chip】
-    val chipRow2 = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(0, dp(2), 0, dp(8))
-    }
-
-    var currentBook = resolveCaptureBook(item, ctx)
-    fun styleBookChip(tv: TextView, book: String) {
-        tv.text = "账本 · $book"
-        tv.setTextColor(CaptureUi.textSecondary(uiCtx))
-        tv.background = CaptureUi.rippleBg(
-            fillColor = CaptureUi.bgSubtle(uiCtx),
-            radiusPx = dp(8),
-            strokeWidthPx = dp(1),
-            strokeColor = CaptureUi.border(uiCtx),
-        )
-        CaptureUi.applyTrailingIcon(
-            tv,
-            self,
-            R.drawable.ic_chevron_down,
-            CaptureUi.textSecondary(uiCtx),
-            10,
-        )
-    }
-    lateinit var bookChip: TextView
-    bookChip = CaptureUi.chip(
-        activity = this,
-        text = "",
-        textColor = CaptureUi.textSecondary(uiCtx),
-        bgColor = CaptureUi.bgSubtle(uiCtx),
-    ) {
-        showBookPicker(item, ctx) { selectedBook ->
-            currentBook = selectedBook
-            styleBookChip(bookChip, selectedBook)
-        }
-    }
-    styleBookChip(bookChip, currentBook)
-    pendingBookChips[item.id] = bookChip
-    chipRow2.addView(
-        bookChip,
-        LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            marginEnd = dp(8)
-        },
-    )
-
-    var currentExcludeStats = item.excludeFromStats
-    fun styleExcludeStatsChip(tv: TextView, excluded: Boolean) {
-        if (excluded) {
-            tv.text = "已排除统计"
-            tv.setTextColor(CaptureUi.warning(uiCtx))
-            tv.background = CaptureUi.rippleBg(
-                fillColor = CaptureUi.warningSoft(uiCtx),
-                radiusPx = dp(8),
-                strokeWidthPx = dp(1),
-                strokeColor = CaptureUi.warningBorder(uiCtx),
-            )
-        } else {
-            tv.text = "不计入统计"
-            tv.setTextColor(CaptureUi.textMuted(uiCtx))
-            tv.background = CaptureUi.rippleBg(
-                fillColor = CaptureUi.bgSubtle(uiCtx),
-                radiusPx = dp(8),
-                strokeWidthPx = dp(1),
-                strokeColor = CaptureUi.border(uiCtx),
-            )
-        }
-    }
-    lateinit var excludeStatsChip: TextView
-    excludeStatsChip = CaptureUi.chip(
-        activity = this,
-        text = "不计入统计",
-        textColor = CaptureUi.textMuted(uiCtx),
-        bgColor = CaptureUi.bgSubtle(uiCtx),
-        strokeColor = CaptureUi.border(uiCtx),
-    ) {
-        currentExcludeStats = !currentExcludeStats
-        styleExcludeStatsChip(excludeStatsChip, currentExcludeStats)
-        scope.launch {
-            withContext(Dispatchers.IO) {
-                CaptureApp.from(self).repository
-                    .updateExcludeFromStats(item.id, currentExcludeStats)
-            }
-        }
-        if (currentExcludeStats) {
-            toast("已设为「不计入统计」")
-        } else {
-            toast("已恢复为计入统计")
-        }
-    }
-    styleExcludeStatsChip(excludeStatsChip, currentExcludeStats)
-    chipRow2.addView(
-        excludeStatsChip,
-        LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            marginEnd = dp(8)
-        },
-    )
-
-    // 普通收入关联入口（可选）：放在 chipRow2 避免与长账户名/分类名同排挤压折行。
-    if (isIncome && !isRefund && !isTransfer) {
-        val linkChip = CaptureUi.chip(
-            activity = this,
-            text = if ((item.refundSourceBillId ?: 0L) > 0L) "已关联" else "关联账单",
-            textColor = CaptureUi.warning(uiCtx),
-            bgColor = CaptureUi.warningSoft(uiCtx),
-            strokeColor = CaptureUi.warningBorder(uiCtx),
-            trailingIconRes = R.drawable.ic_chevron_down,
-            trailingIconTint = CaptureUi.warning(uiCtx),
-            onClick = { showRefundSourcePicker(item) },
-        )
-        chipRow2.addView(
-            linkChip,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT),
-        )
-    }
-    card.addView(chipRow2)
-
     if (!item.ruleName.isNullOrBlank()) {
         card.addView(TextView(this).apply {
             text = "命中规则：${item.ruleName}"
             textSize = 10.5f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
             setTextColor(CaptureUi.textMuted(uiCtx))
-            setPadding(0, dp(2), 0, dp(6))
+            setPadding(0, dp(0), 0, dp(5))
         })
     }
 
@@ -1084,7 +1143,7 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
     var aiRequestedFor: String? = null
     val noteInput = EditText(this).apply {
         setText(item.note.orEmpty())
-        hint = "补一句备注，自动归类"
+        hint = "添加备注（自动归类）"
         textSize = 13f
         setTextColor(CaptureUi.textPrimary(uiCtx))
         setHintTextColor(CaptureUi.textMuted(uiCtx))
@@ -1108,55 +1167,78 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
                         .repository
                         .updateNoteAndReclassify(self, item.id, newNote)
                 }
-                if (updated != null &&
-                    (updated.categoryName != currentCategory ||
-                        updated.categorySource != currentCategorySource)
-                ) {
-                    currentCategory = updated.categoryName
-                    currentCategorySource = updated.categorySource
-                    pendingCategorySources[item.id] = currentCategorySource
-                    styleCategoryChip(categoryChip, currentCategory, currentCategorySource)
-                    updateSummaryStatsOnly()
+                if (updated != null) {
+                    val prev = resolveLatestPendingItem(item)
+                    applyPendingSnapshotUpdate(item.id) { current ->
+                        current.copy(
+                            note = updated.note,
+                            categoryName = updated.categoryName,
+                            categorySource = updated.categorySource,
+                            categoryRuleId = updated.categoryRuleId,
+                        )
+                    }
+                    if (updated.categoryName != prev.categoryName ||
+                        updated.categorySource != prev.categorySource
+                    ) {
+                        currentCategory = updated.categoryName
+                        currentCategorySource = updated.categorySource
+                        pendingCategorySources[item.id] = currentCategorySource
+                        styleCategoryChip(categoryChip, currentCategory, currentCategorySource)
+                        updateSummaryStatsOnly()
+                    }
                 }
             }
         }
     })
 
     fun triggerAiClassify() {
+        // 退款 / 转账不按备注归类：否则卡片会卡在「归类中…」或误提示替换「退款」。
+        if (isRefund || isTransfer) return
         val note = noteInput.text?.toString()?.trim().orEmpty()
         if (note.isEmpty()) return
-        if (!currentCategory.isNullOrBlank()) {
+        val latestItem = resolveLatestPendingItem(item)
+        val latestCat = latestItem.categoryName
+        if (!latestCat.isNullOrBlank()) {
             scope.launch {
                 val matched = withContext(Dispatchers.IO) {
                     CaptureRuleMatcher.resolveNoteCategory(self, note)
                 }
-                if (matched != null && matched != currentCategory) {
-                    AlertDialog.Builder(self)
-                        .setTitle("发现匹配分类规则")
-                        .setMessage("备注「$note」命中分类规则「$matched」，是否替换当前分类「$currentCategory」？")
-                        .setPositiveButton("替换为 $matched") { _, _ ->
-                            scope.launch {
-                                val updated = withContext(Dispatchers.IO) {
-                                    CaptureApp.from(self).repository.updateDraft(
-                                        context = self,
-                                        id = item.id,
-                                        note = note,
-                                        assetName = item.assetName,
+                if (matched != null && matched != latestCat) {
+                    CaptureUi.showConfirmDialog(
+                        activity = self,
+                        title = "发现匹配分类规则",
+                        message = "备注「$note」命中分类规则「$matched」，是否替换当前分类「$latestCat」？",
+                        positiveText = "替换为 $matched",
+                        negativeText = "保留原分类",
+                    ) {
+                        scope.launch {
+                            val fresh = resolveLatestPendingItem(item)
+                            val updated = withContext(Dispatchers.IO) {
+                                CaptureApp.from(self).repository.updateDraft(
+                                    context = self,
+                                    id = item.id,
+                                    note = note,
+                                    assetName = fresh.assetName,
+                                    categoryName = matched,
+                                    categorySource = CategorySource.RULE,
+                                )
+                            }
+                            if (updated != null) {
+                                currentCategory = matched
+                                currentCategorySource = CategorySource.RULE
+                                pendingCategorySources[item.id] = currentCategorySource
+                                applyPendingSnapshotUpdate(item.id) { current ->
+                                    current.copy(
+                                        note = updated.note,
                                         categoryName = matched,
                                         categorySource = CategorySource.RULE,
                                     )
                                 }
-                                if (updated != null) {
-                                    currentCategory = matched
-                                    currentCategorySource = CategorySource.RULE
-                                    pendingCategorySources[item.id] = currentCategorySource
-                                    styleCategoryChip(categoryChip, currentCategory, currentCategorySource)
-                                    updateSummaryStatsOnly()
-                                }
+                                styleCategoryChip(categoryChip, currentCategory, currentCategorySource)
+                                updateSummaryStatsOnly()
                             }
                         }
-                        .setNegativeButton("保留原分类", null)
-                        .show()
+                    }
                 }
             }
             return
@@ -1181,17 +1263,26 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
                     captureId = item.id,
                 )
             }
+            val latestAfter = resolveLatestPendingItem(item)
             if (updated != null &&
-                (updated.categoryName != currentCategory ||
-                    updated.categorySource != currentCategorySource)
+                (updated.categoryName != latestAfter.categoryName ||
+                    updated.categorySource != latestAfter.categorySource)
             ) {
                 currentCategory = updated.categoryName
                 currentCategorySource = updated.categorySource
                 pendingCategorySources[item.id] = currentCategorySource
+                applyPendingSnapshotUpdate(item.id) { current ->
+                    current.copy(
+                        categoryName = updated.categoryName,
+                        categorySource = updated.categorySource,
+                    )
+                }
                 updateSummaryStatsOnly()
+                styleCategoryChip(categoryChip, currentCategory, currentCategorySource)
+            } else {
+                // 无论有没有新分类，都立即刷新 chip，别停在「归类中…」。
+                styleCategoryChip(categoryChip, latestAfter.categoryName, latestAfter.categorySource)
             }
-            // 无论有没有新分类，都立即刷新 chip，别停在「归类中…」。
-            styleCategoryChip(categoryChip, currentCategory, currentCategorySource)
         }
     }
 
@@ -1218,7 +1309,7 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
     // 拆分入口回到备注下面：普通支出/收入才显示复选框，勾选后展开下方明细区。
     if (!isRefund && !isTransfer) {
         val cb = CheckBox(this).apply {
-            text = "拆成多条明细，分别入账"
+            text = "拆分为多笔"
             textSize = 12f
             setTextColor(CaptureUi.textSecondary(uiCtx))
             isChecked = splitRequested
@@ -1258,7 +1349,8 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
     val btnPrimary = CaptureUi.button(
         activity = this,
         text = if (splitArea.requested) {
-            if (splitArea.items.isEmpty()) "拆分入账 (0)" else "确认拆分入账 (${splitArea.items.size}笔)"
+            val activeCount = splitArea.items.count { it.amountCents > 0L }
+            if (splitArea.items.isEmpty()) "拆分入账 (0)" else "确认拆分入账 (${activeCount}笔)"
         } else {
             "直接入账"
         },
@@ -1270,14 +1362,16 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
         textSizeSp = 13f,
     ) {
         val draftNote = noteInput.text?.toString()?.trim().orEmpty()
-        val draft = item.copy(
-            note = draftNote.ifBlank { item.note },
-            categoryName = currentCategory ?: item.categoryName,
-            // 账户 chip 是本地选择，落库是异步的；入账必须用当前选择，否则会一直用渲染时的旧资产。
-            assetName = currentAsset,
+        val latest = latestSnapshot?.pendingItems?.firstOrNull { it.id == item.id }
+        val draft = resolveLatestPendingDraft(
+            item = item,
+            draftNote = draftNote,
+            fallbackAsset = currentAsset,
+            fallbackBook = currentBook,
+            fallbackCategory = currentCategory,
+            fallbackExcludeStats = currentExcludeStats,
             splitRequested = splitArea.requested,
-            // 账本 chip 是本地选择，可能还没等到 load() 刷新 Snapshot；入账必须用当前选择。
-            bookName = currentBook,
+            latestItem = latest,
         )
         if (splitArea.requested) {
             if (splitArea.items.isEmpty()) {
@@ -1287,33 +1381,69 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
                 }
                 return@button
             } else {
-                val total = item.amountCents ?: 0L
-                val currentSum = splitArea.items.sumOf { it.amountCents }
+                val activeItems = splitArea.items.filter { it.amountCents > 0L }
+                if (activeItems.isEmpty()) {
+                    toast("没有金额大于 0 的明细，请先补填金额")
+                    return@button
+                }
+                val total = draft.amountCents ?: 0L
+                val currentSum = activeItems.sumOf { it.amountCents }
                 val diff = total - currentSum
                 if (diff < 0L) {
-                    toast("拆分明细合计超出付款金额 ¥${String.format(Locale.CHINA, "%.2f", -diff / 100.0)}，请检查")
+                    val excessYuan = String.format(Locale.CHINA, "%.2f", -diff / 100.0)
+                    CaptureUi.showConfirmDialog(
+                        activity = self,
+                        title = "明细合计超出实付",
+                        message = "明细合计超出实付 ¥$excessYuan（可能使用了优惠券）。可按比例分摊优惠后入账，或返回手动调整每条价格。",
+                        positiveText = "按比例分摊并入账",
+                        negativeText = "继续手动调价",
+                    ) {
+                        val adjusted = SplitAmounts.applyDiscountProportionallyIgnoringZero(
+                            items = splitArea.items.map {
+                                SplitAmounts.Item(
+                                    name = it.name,
+                                    amountCents = it.amountCents,
+                                    inferred = it.inferred,
+                                )
+                            },
+                            targetTotalCents = total,
+                        )
+                        if (adjusted == null) {
+                            toast("当前明细无法按比例分摊，请手动调整每条价格")
+                            return@showConfirmDialog
+                        }
+                        for (i in splitArea.items.indices) {
+                            splitArea.items[i] = splitArea.items[i].copy(amountCents = adjusted[i].amountCents)
+                        }
+                        splitArea.render()
+                        val toImport = splitArea.items.filter { it.amountCents > 0L }
+                        scope.launch { performGroupImport(draft, toImport) }
+                    }
                     return@button
                 }
                 if (diff > 0L) {
-                    softDialog()
-                        .setTitle("拆分金额未配平")
-                        .setMessage("明细合计还差 ¥${String.format(Locale.CHINA, "%.2f", diff / 100.0)}，是否自动补齐一条差额调整项后入账？")
-                        .setPositiveButton("补齐并入账") { _, _ ->
-                            splitArea.items.add(
-                                CaptureBridgeClient.SplitItem(
-                                    name = "差额调整",
-                                    amountCents = diff,
-                                    categoryName = "其他",
-                                    inferred = true,
-                                )
-                            )
-                            scope.launch { performGroupImport(draft, splitArea.items) }
-                        }
-                        .setNegativeButton("继续修改", null)
-                        .show()
+                    CaptureUi.showConfirmDialog(
+                        activity = self,
+                        title = "拆分金额未配平",
+                        message = "明细合计还差 ¥${String.format(Locale.CHINA, "%.2f", diff / 100.0)}，是否自动补齐一条差额调整项后入账？",
+                        positiveText = "补齐并入账",
+                        negativeText = "继续修改",
+                    ) {
+                        splitArea.items.add(
+                            CaptureBridgeClient.SplitItem(
+                                name = "差额调整",
+                                amountCents = diff,
+                                categoryName = "其他",
+                                inferred = true,
+                            ),
+                        )
+                        splitArea.render()
+                        val toImport = splitArea.items.filter { it.amountCents > 0L }
+                        scope.launch { performGroupImport(draft, toImport) }
+                    }
                     return@button
                 }
-                scope.launch { performGroupImport(draft, splitArea.items) }
+                scope.launch { performGroupImport(draft, activeItems) }
             }
         } else {
             directImport(draft)
@@ -1324,7 +1454,7 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
 
     btnQuickRecord = CaptureUi.button(
         activity = this,
-        text = "在悬浮窗里改",
+        text = "详细编辑",
         textColor = CaptureUi.textSecondary(uiCtx),
         bgColor = CaptureUi.bgSubtle(uiCtx),
         strokeColor = CaptureUi.border(uiCtx),
@@ -1333,14 +1463,18 @@ internal fun PendingListActivity.buildCaptureCard(item: PaymentCapture, ctx: Acc
         textSizeSp = 13f,
     ) {
         val draftNote = noteInput.text?.toString()?.trim().orEmpty()
-        openQuickRecord(
-            item.copy(
-                note = draftNote.ifBlank { item.note },
-                categoryName = currentCategory ?: item.categoryName,
-                assetName = currentAsset,
-                bookName = currentBook,
-            )
+        val latest = latestSnapshot?.pendingItems?.firstOrNull { it.id == item.id }
+        val draft = resolveLatestPendingDraft(
+            item = item,
+            draftNote = draftNote,
+            fallbackAsset = currentAsset,
+            fallbackBook = currentBook,
+            fallbackCategory = currentCategory,
+            fallbackExcludeStats = currentExcludeStats,
+            splitRequested = splitArea.requested,
+            latestItem = latest,
         )
+        openQuickRecord(draft)
     }.apply {
         visibility = if (splitArea.requested) View.GONE else View.VISIBLE
     }
@@ -1386,29 +1520,49 @@ internal fun PendingListActivity.showMergedDetailsDialog(item: PaymentCapture) {
         val children = withContext(Dispatchers.IO) {
             app.repository.listMergedChildren(item.id)
         }
+        val root = LinearLayout(self).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        var dialogRef: Dialog? = null
+
+        val headerBox = LinearLayout(self).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(4), dp(18), dp(10))
+        }
+        headerBox.addView(CaptureUi.sheetHandle(self))
+        headerBox.addView(
+            CaptureUi.sheetHeader(
+                activity = self,
+                title = "多渠道合并详情",
+                subtitle = "${item.channel ?: "多渠道"} · ${formatAmount(item.amountCents)}",
+            ) { dialogRef?.dismiss() },
+        )
+        root.addView(headerBox)
+
         val container = LinearLayout(self).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(16))
+            setPadding(dp(18), dp(4), dp(18), dp(12))
         }
 
         val descTv = TextView(self).apply {
-            text = "此账单由多个渠道的记录自动合并而成：\n金额：¥${formatAmount(item.amountCents)}\n合并渠道：${item.channel ?: "多渠道"}"
-            textSize = 13.5f
+            text = "由多条渠道记录合并而成 · ${formatAmount(item.amountCents)}"
+            textSize = 13f
             setTextColor(CaptureUi.textSecondary(uiCtx))
+            setLineSpacing(0f, 1.25f)
         }
         container.addView(descTv)
 
         val divider = View(self).apply {
-            setBackgroundColor(CaptureUi.border(uiCtx))
+            setBackgroundColor(CaptureUi.divider(uiCtx))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
-                topMargin = dp(12)
-                bottomMargin = dp(12)
+                topMargin = dp(10)
+                bottomMargin = dp(10)
             }
         }
         container.addView(divider)
 
         val mainHeader = TextView(self).apply {
-            text = "【主账单记录】"
+            text = "主账单记录"
             textSize = 13f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(CaptureUi.textPrimary(uiCtx))
@@ -1416,23 +1570,24 @@ internal fun PendingListActivity.showMergedDetailsDialog(item: PaymentCapture) {
         container.addView(mainHeader)
 
         val mainDetail = TextView(self).apply {
-            text = "来源: ${sourceLabel(item.source)} · 商户: ${item.merchant ?: "未知"} · 资产: ${item.assetName ?: item.paymentMethodRaw ?: "未分配"}\n时间: ${rowTimeFormat.format(Date(item.paidAt))}"
+            text = "来源: ${CaptureUi.friendlySourceLabel(item.source)} · 商户: ${item.merchant ?: "未知"} · 资产: ${item.assetName ?: item.paymentMethodRaw ?: "未分配"}\n时间: ${rowTimeFormat.format(Date(item.paidAt))}"
             textSize = 12.5f
             setTextColor(CaptureUi.textMuted(uiCtx))
+            setLineSpacing(0f, 1.25f)
             setPadding(0, dp(4), 0, dp(12))
         }
         container.addView(mainDetail)
 
         if (children.isEmpty()) {
             val emptyTv = TextView(self).apply {
-                text = "（未查到子记录明细，可能由同渠道并发重发合并）"
+                text = "未查到子记录明细（可能由同渠道并发重发合并）"
                 textSize = 12.5f
                 setTextColor(CaptureUi.textMuted(uiCtx))
             }
             container.addView(emptyTv)
         } else {
             val subHeader = TextView(self).apply {
-                text = "【已合并的子记录 (${children.size}笔)】"
+                text = "已合并的子记录 (${children.size} 笔)"
                 textSize = 13f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(CaptureUi.textPrimary(uiCtx))
@@ -1443,8 +1598,13 @@ internal fun PendingListActivity.showMergedDetailsDialog(item: PaymentCapture) {
                 val childRow = LinearLayout(self).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    background = CaptureUi.roundedBg(CaptureUi.bgSubtle(uiCtx), dp(8))
-                    setPadding(dp(10), dp(8), dp(10), dp(8))
+                    background = CaptureUi.roundedBg(
+                        CaptureUi.bgSubtle(uiCtx),
+                        dp(10),
+                        dp(1),
+                        CaptureUi.border(uiCtx),
+                    )
+                    setPadding(dp(12), dp(9), dp(10), dp(9))
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -1453,17 +1613,20 @@ internal fun PendingListActivity.showMergedDetailsDialog(item: PaymentCapture) {
 
                 val infoCol = LinearLayout(self).apply {
                     orientation = LinearLayout.VERTICAL
-                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = dp(8)
+                    }
                 }
-                val childChan = child.channel ?: sourceLabel(child.source)
+                val childChan = child.channel?.takeIf { it.isNotBlank() }
+                    ?: CaptureUi.friendlySourceLabel(child.source)
                 infoCol.addView(TextView(self).apply {
-                    text = "渠道: $childChan · ${child.merchant ?: "无商户"}"
+                    text = "$childChan · ${child.merchant ?: "无商户"}"
                     textSize = 13f
                     setTypeface(typeface, Typeface.BOLD)
                     setTextColor(CaptureUi.textPrimary(uiCtx))
                 })
                 infoCol.addView(TextView(self).apply {
-                    text = "时间: ${rowTimeFormat.format(Date(child.paidAt))}"
+                    text = rowTimeFormat.format(Date(child.paidAt))
                     textSize = 11.5f
                     setTextColor(CaptureUi.textMuted(uiCtx))
                 })
@@ -1476,6 +1639,7 @@ internal fun PendingListActivity.showMergedDetailsDialog(item: PaymentCapture) {
                     bgColor = CaptureUi.dangerSoft(uiCtx),
                     strokeColor = CaptureUi.dangerBorder(uiCtx),
                 ) {
+                    dialogRef?.dismiss()
                     scope.launch {
                         val ok = withContext(Dispatchers.IO) {
                             app.repository.unmerge(child.id)
@@ -1493,14 +1657,34 @@ internal fun PendingListActivity.showMergedDetailsDialog(item: PaymentCapture) {
         }
 
         val scroll = ScrollView(self).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f,
+            )
             addView(container)
         }
+        root.addView(scroll)
 
-        AlertDialog.Builder(self)
-            .setTitle("多渠道合并详情")
-            .setView(scroll)
-            .setPositiveButton("知道了", null)
-            .show()
+        val footer = LinearLayout(self).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), dp(14))
+        }
+        footer.addView(
+            CaptureUi.button(
+                activity = self,
+                text = "知道了",
+                textColor = CaptureUi.onBrand(uiCtx),
+                bgColor = CaptureUi.brand(uiCtx),
+                radiusDp = 11,
+                paddingV = 10,
+                textSizeSp = 13.5f,
+            ) { dialogRef?.dismiss() },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT),
+        )
+        root.addView(footer)
+
+        dialogRef = CaptureUi.showBottomSheet(self, root, cancelable = true)
     }
 }
 
@@ -1551,9 +1735,8 @@ internal fun PendingListActivity.refreshSinglePendingCard(updated: PaymentCaptur
         load()
         return
     }
-    latestSnapshot = snapshot.copy(
-        pendingItems = snapshot.pendingItems.map { if (it.id == updated.id) updated else it },
-    )
+    val updatedPending = snapshot.pendingItems.map { if (it.id == updated.id) updated else it }
+    latestSnapshot = snapshot.copy(pendingItems = updatedPending)
     val container = inboxContainer
     val oldCard = pendingCardViews[updated.id]
     if (container == null || oldCard == null || oldCard.parent !== container || currentTab != 0) {
@@ -1561,10 +1744,11 @@ internal fun PendingListActivity.refreshSinglePendingCard(updated: PaymentCaptur
         return
     }
     val index = container.indexOfChild(oldCard)
-    val newCard = buildCaptureCard(updated, snapshot.accountingContext)
+    val newCard = buildCaptureCard(updated, snapshot.accountingContext, updatedPending)
     pendingCardViews[updated.id] = newCard
     container.removeView(oldCard)
     container.addView(newCard, index.coerceAtMost(container.childCount))
+    refreshMergeTransferChips()
     refreshSummaryHeroCard()
 }
 
@@ -1606,17 +1790,25 @@ internal fun PendingListActivity.ignore(item: PaymentCapture) {
             val scrollView = bodyFrame.getChildAt(0) as? ScrollView
             val scroll = scrollView?.scrollY ?: 0
             var removedAbove = 0
-            pendingCardViews.remove(item.id)?.let { card ->
+            val removedCard = pendingCardViews.remove(item.id)?.also { card ->
                 if (card.top < scroll) removedAbove = card.height
-                (card.parent as? ViewGroup)?.removeView(card)
+                CaptureUi.animateCardExit(card) {
+                    (card.parent as? ViewGroup)?.removeView(card)
+                }
             }
             pendingCategoryChips.remove(item.id)
             pendingCategorySources.remove(item.id)
             pendingAssetChips.remove(item.id)
             pendingBookChips.remove(item.id)
+            pendingMergeTransferChips.remove(item.id)
 
+            refreshMergeTransferChips()
             updateInboxTabCount(newPending)
-            refreshSummaryHeroCard()
+            if (newPending.isEmpty() && removedCard != null) {
+                removedCard.postDelayed({ refreshSummaryHeroCard() }, 155L)
+            } else {
+                refreshSummaryHeroCard()
+            }
 
             val container = inboxContainer
             val existingIgnoredCard = ignoredCardView
@@ -1692,9 +1884,9 @@ internal fun PendingListActivity.openQuickRecord(item: PaymentCapture) {
         }
         val accepted = bridge.openQuickRecord(prefill, item.id, requestId)
         if (accepted) {
-            toast("已拉起敲敲记账悬浮窗")
+            toast("已打开记账悬浮窗")
         } else {
-            toast("暂时无法打开记账面板，请检查安装与悬浮窗权限")
+            toast("暂时无法打开记账面板，请检查悬浮窗权限")
         }
     }
 }

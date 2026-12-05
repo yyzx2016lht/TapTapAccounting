@@ -509,6 +509,8 @@ internal fun AccountingFormController.enterRefundMode() {
     layoutCategory.visibility = View.GONE
     layoutRefundSource?.visibility = View.VISIBLE
     rootView.findViewById<View?>(R.id.line_refund_source)?.visibility = View.VISIBLE
+    updateCategoryBadge()
+    updateSaveButtonState()
 }
 
 /** 退款来源选择器（退款行点击 / 保存拦截共用）。 */
@@ -523,10 +525,16 @@ internal fun AccountingFormController.showRefundSourcePicker() {
 /**
  * P0-4：退款模式没选原账单时拦截保存，弹退款选择器让用户选，禁止普通落账。
  * 返回 true 表示已拦截（调用方直接 return）。
- * 只有显式退出退款模式（点「取消退款」/ clearRefundSource）后才按普通收入走。
+ * 只有显式退出退款模式（点「取消退款」/ clearRefundSource）后才按普通收入走；
+ * 编辑已有退款账单（editingBillId != null）时不阻塞保存，避免原账单已删或未加载完时死锁。
  */
 internal fun AccountingFormController.interceptUnlinkedRefundIfNeeded(): Boolean {
-    if (!AccountingFormController.shouldInterceptUnlinkedRefund(isRefundMode, selectedRefundSourceBill != null)) {
+    if (!AccountingFormController.shouldInterceptUnlinkedRefund(
+            isRefundMode = isRefundMode,
+            hasRefundSource = selectedRefundSourceBill != null,
+            editingBillId = editingBillId,
+        )
+    ) {
         return false
     }
     Utils.toast(ctx, "退款需先关联原消费账单")
@@ -595,11 +603,14 @@ internal fun AccountingFormController.applyRefundSourceImpl(
         tvCategory.text = baseCategory
         refreshCategoryIconForSelection(baseCategory)
     }
+    updateCategoryBadge()
+    updateSaveButtonState()
 }
 
 /** 显式退出退款模式（例如用户改回普通收入）。 */
 internal fun AccountingFormController.clearRefundSourceImpl() {
     fillGeneration++
+    selectedRefundSourceBill = null
     if (isRefundMode) exitRefundMode()
 }
 
@@ -615,6 +626,8 @@ internal fun AccountingFormController.exitRefundMode() {
     selectedRefundSourceBill = null
     tvRefundSourceBill?.text = ctx.getString(R.string.select_refund_bill)
     tvRefundSourceBill?.setTextColor(ctx.getColor(R.color.text_secondary))
+    updateCategoryBadge()
+    updateSaveButtonState()
 }
 
 internal fun AccountingFormController.showBookPickerDialog() {

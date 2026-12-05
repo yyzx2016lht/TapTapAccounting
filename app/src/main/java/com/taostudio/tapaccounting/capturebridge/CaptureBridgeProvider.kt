@@ -22,6 +22,8 @@ import com.taostudio.tapaccounting.capture.contract.CaptureContract
 import com.taostudio.tapaccounting.capture.contract.CategoryInfo
 import com.taostudio.tapaccounting.data.local.AppDatabase
 import com.taostudio.tapaccounting.data.local.entity.Bill
+import com.taostudio.tapaccounting.data.local.entity.Book
+import com.taostudio.tapaccounting.data.local.entity.SharedLedger
 import com.taostudio.tapaccounting.logic.AssetNameResolver
 import com.taostudio.tapaccounting.logic.CategoryNameResolver
 import com.taostudio.tapaccounting.logic.CategoryPathResolver
@@ -102,13 +104,20 @@ class CaptureBridgeProvider : ContentProvider() {
     private suspend fun getAccountingContext(ctx: Context): JSONObject {
         val db = AppDatabase.getDatabase(ctx)
         val bookRows = db.bookDao().getAll()
-        val bookNames = BookAccountManager.getBookAccounts(ctx, bookRows.map { it.name })
-        val books = bookNames.mapIndexed { index, name ->
-            BookInfo(
-                id = bookRows.firstOrNull { it.name == name }?.id ?: (index + 1L),
-                name = name
-            )
+        val bookRowsById = bookRows.associateBy { it.id }
+        val sharedLedgers = db.sharedLedgerDao().getAll()
+        val missingSharedNames = sharedLedgers.mapNotNull { ledger ->
+            if (bookRowsById.containsKey(ledger.bookId)) null
+            else db.bookDao().getById(ledger.bookId)?.name
         }
+        val activeDbBooks = CaptureBridgeBookResolver.activeDbBookNames(
+            billBookNames = db.billDao().getAllBookNames(),
+            sharedLedgers = sharedLedgers,
+            bookRowsById = bookRowsById,
+            extraSharedBookNames = missingSharedNames,
+        )
+        val bookNames = BookAccountManager.getBookAccounts(ctx, activeDbBooks)
+        val books = CaptureBridgeBookResolver.buildBookInfos(bookNames, bookRows)
         val assets = db.assetDao().getAllAssetsList()
             .asSequence()
             .filterNot { it.isArchived }
@@ -640,4 +649,33 @@ class CaptureBridgeProvider : ContentProvider() {
         selection: String?,
         selectionArgs: Array<out String>?
     ): Int = throw UnsupportedOperationException("CaptureBridgeProvider 只支持 call()")
+}
+
+internal object CaptureBridgeBookResolver {
+    /**
+     * 仅采集真实活跃账本（有账单的账本 + 活跃共享账本），不从 `books` 历史残余行回填，
+     * 避免已删除的 0 账单幽灵账本在打开待记页时复活。
+     */
+    fun activeDbBookNames(
+        billBookNames: List<String>,
+        sharedLedgers: List<SharedLedger>,
+        bookRowsById: Map<Long, Book>,
+        extraSharedBookNames: List<String> = emptyList(),
+    ): List<String> {
+        val sharedBookNames = sharedLedgers.mapNotNull { bookRowsById[it.bookId]?.name }
+        return (billBookNames + sharedBookNames + extraSharedBookNames).distinct()
+    }
+
+    fun buildBookInfos(
+        bookNames: List<String>,
+        bookRows: List<Book>,
+    ): List<BookInfo> {
+        val bookRowsByName = bookRows.associateBy { it.name }
+        return bookNames.mapIndexed { index, name ->
+            BookInfo(
+                id = bookRowsByName[name]?.id ?: (index + 1L),
+                name = name,
+            )
+        }
+    }
 }

@@ -138,6 +138,21 @@ class BubbleRecordPolicyTest {
     }
 
     @Test
+    fun `refund with non positive source bill id is treated as unlinked`() {
+        val refund = capture(
+            billType = LocalBillType.TYPE_INCOME,
+            subType = LocalBillType.SUBTYPE_REFUND,
+            needsRefundLink = false,
+            refundSourceBillId = 0L,
+        )
+
+        assertEquals(
+            BubbleRecordPolicy.Block.UNSAFE_BILL_TYPE,
+            BubbleRecordPolicy.preClassificationBlock(refund, bridgeAvailable = true),
+        )
+    }
+
+    @Test
     fun `linked refund records directly without its own category`() {
         val refund = capture(
             billType = LocalBillType.TYPE_INCOME,
@@ -163,5 +178,44 @@ class BubbleRecordPolicyTest {
             BubbleRecordPolicy.Block.AMOUNT_MISSING,
             BubbleRecordPolicy.importBlock(noAmount, bridgeAvailable = true),
         )
+    }
+
+    @Test
+    fun `result category chip shows only for non-split normal expense or income`() {
+        val expense = capture(billType = LocalBillType.TYPE_EXPENSE, categoryName = "餐饮")
+        val income = capture(billType = LocalBillType.TYPE_INCOME, categoryName = "工资")
+        val transfer = capture(billType = LocalBillType.TYPE_TRANSFER, toAssetName = "招商银行", categoryName = null)
+        val refund = capture(
+            billType = LocalBillType.TYPE_INCOME,
+            subType = LocalBillType.SUBTYPE_REFUND,
+            needsRefundLink = true,
+            categoryName = null,
+        )
+
+        assertTrue(BubbleRecordPolicy.shouldShowCategoryChip(expense, splitEnabled = false))
+        assertTrue(BubbleRecordPolicy.shouldShowCategoryChip(income, splitEnabled = false))
+        assertFalse(BubbleRecordPolicy.shouldShowCategoryChip(expense, splitEnabled = true))
+        assertFalse(BubbleRecordPolicy.shouldShowCategoryChip(transfer, splitEnabled = false))
+        assertFalse(BubbleRecordPolicy.shouldShowCategoryChip(refund, splitEnabled = false))
+    }
+
+    @Test
+    fun `result confirm button disables only when normal expense or income has no category`() {
+        val missingExpense = capture(billType = LocalBillType.TYPE_EXPENSE, categoryName = null)
+        val blankIncome = capture(billType = LocalBillType.TYPE_INCOME, categoryName = "  ")
+        val categorizedExpense = capture(billType = LocalBillType.TYPE_EXPENSE, categoryName = "餐饮")
+        val transfer = capture(billType = LocalBillType.TYPE_TRANSFER, toAssetName = "招商银行", categoryName = null)
+        val refund = capture(
+            billType = LocalBillType.TYPE_INCOME,
+            subType = LocalBillType.SUBTYPE_REFUND,
+            refundSourceBillId = 10L,
+            categoryName = null,
+        )
+
+        assertTrue(BubbleRecordPolicy.isResultConfirmDisabledForMissingCategory(missingExpense))
+        assertTrue(BubbleRecordPolicy.isResultConfirmDisabledForMissingCategory(blankIncome))
+        assertFalse(BubbleRecordPolicy.isResultConfirmDisabledForMissingCategory(categorizedExpense))
+        assertFalse(BubbleRecordPolicy.isResultConfirmDisabledForMissingCategory(transfer))
+        assertFalse(BubbleRecordPolicy.isResultConfirmDisabledForMissingCategory(refund))
     }
 }

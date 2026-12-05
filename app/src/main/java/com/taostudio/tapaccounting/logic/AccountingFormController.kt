@@ -161,6 +161,9 @@ class AccountingFormController(
     /** 分类行点击前置拦截（同上，拆分模式下改为提示走拆单预览）。 */
     var onCategoryClickIntercept: (() -> Boolean)? = null
 
+    /** 拆分模式保存按钮状态守卫：返回 true 表示调用方已接管 btnSave 与 tvSaveDisabledHint。 */
+    var splitSaveGuardHandler: (() -> Boolean)? = null
+
     /** 备注变化回调；程序化回填（待记预填/草稿恢复）不会触发。 */
     fun setOnRemarkChangedListener(listener: ((String) -> Unit)?) {
         onRemarkChanged = listener
@@ -354,6 +357,11 @@ class AccountingFormController(
     }
 
     fun updateSaveButtonState() {
+        if (directResultInfo == null && splitSaveGuardHandler?.invoke() == true) {
+            updateKeypadConfirmButton()
+            return
+        }
+        tvSaveDisabledHint?.setText(R.string.pending_save_hint_need_category_or_remark)
         val categoryBlocked = isSaveBlockedByPendingRule()
         // DIRECT 结果条可见期间也保持禁用，避免重复入账；结果条收起后统一恢复。
         val blocked = categoryBlocked || directResultInfo != null
@@ -370,7 +378,7 @@ class AccountingFormController(
 
     internal fun updateCategoryBadge() {
         val badge = tvCategorySourceBadge ?: return
-        if (captureId == null || currentCategoryName().isBlank()) {
+        if (isRefundMode || captureId == null || currentCategoryName().isBlank()) {
             badge.visibility = View.GONE
             return
         }
@@ -469,6 +477,7 @@ class AccountingFormController(
         directRecategoryHook = null
         onSaveClickIntercept = null
         onCategoryClickIntercept = null
+        splitSaveGuardHandler = null
         aiAssistantInstance?.shutdown()
         aiAssistantInstance = null
         scope.cancel()
@@ -809,6 +818,17 @@ class AccountingFormController(
             isRefundMode: Boolean,
             hasRefundSource: Boolean,
         ): Boolean = RefundModeController.shouldInterceptUnlinkedRefund(isRefundMode, hasRefundSource)
+
+        /**
+         * 编辑已有账单（[editingBillId] != null）时原账单可能已删除或尚在异步加载中，
+         * 放行保存以免死锁；仅新增/待记模式按未关联退款拦截。
+         */
+        internal fun shouldInterceptUnlinkedRefund(
+            isRefundMode: Boolean,
+            hasRefundSource: Boolean,
+            editingBillId: Long?,
+        ): Boolean = editingBillId == null &&
+            shouldInterceptUnlinkedRefund(isRefundMode, hasRefundSource)
 
         /**
          * 待记单笔保存是否因缺分类拦截（纯函数，便于单测，P1-4 口径）：

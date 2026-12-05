@@ -56,7 +56,7 @@ internal fun RuleMappingViews.buildRuleModeCard(): View {
             setTextColor(CaptureUi.textPrimary(activity))
         })
         addView(TextView(activity).apply {
-            text = "下面两个开关互相独立：上面只管“分类要不要先确认”，下面只管“保存后要不要写规则”。"
+            text = "分别控制入账前的分类确认与规则自动学习"
             textSize = 12.5f
             setTextColor(CaptureUi.textSecondary(activity))
             setLineSpacing(0f, 1.2f)
@@ -188,13 +188,13 @@ internal fun RuleMappingViews.renderSettingsTab(
         ).apply { bottomMargin = dp(12) }
 
         addView(TextView(activity).apply {
-            text = "付款瞬间提醒方式"
+            text = "提醒方式"
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(CaptureUi.textPrimary(activity))
         })
         addView(TextView(activity).apply {
-            text = "付款成功时怎么提醒你？可多选，也可全关。"
+            text = "捕获到新账单后的提醒形式，可多选"
             textSize = 12.5f
             setTextColor(CaptureUi.textSecondary(activity))
             setLineSpacing(0f, 1.2f)
@@ -329,7 +329,7 @@ internal fun RuleMappingViews.renderSettingsTab(
             addView(
                 CaptureUi.button(
                     activity = activity,
-                    text = "授权插件悬浮窗权限（用于底部轻气泡）",
+                    text = "授权悬浮窗权限（用于底部轻气泡）",
                     textColor = CaptureUi.warning(activity),
                     bgColor = CaptureUi.warningSoft(activity),
                     strokeColor = CaptureUi.warningBorder(activity),
@@ -415,7 +415,7 @@ internal fun RuleMappingViews.renderSettingsTab(
         addView(
             buildFeedbackRow(
                 title = "检测到账单时震动",
-                desc = "自动记账识别到一笔新账单时震动",
+                desc = "捕获到新账单时震动",
                 checked = CapturePrefs.isDetectVibrateEnabled(activity),
             ) { CapturePrefs.setDetectVibrateEnabled(activity, it) },
         )
@@ -453,7 +453,7 @@ internal fun RuleMappingViews.renderSettingsTab(
             setTextColor(CaptureUi.textPrimary(activity))
         })
         headerText.addView(TextView(activity).apply {
-            text = "给账户转账/提现后，收款方再推送的“入账/收款”通知默认归入「重复」，不再多记一笔收入。"
+            text = "转账或提现后，收款方的入账通知自动归入「重复」，避免重复记账"
             textSize = 12f
             setTextColor(CaptureUi.textSecondary(activity))
             setLineSpacing(0f, 1.2f)
@@ -588,7 +588,7 @@ internal fun RuleMappingViews.renderSettingsTab(
         btnRow.addView(
             CaptureUi.button(
                 activity = activity,
-                text = "⚡ 模拟支出",
+                text = "模拟支出",
                 textColor = CaptureUi.success(activity),
                 bgColor = CaptureUi.successSoft(activity),
                 strokeColor = CaptureUi.successBorder(activity),
@@ -666,7 +666,7 @@ internal fun RuleMappingViews.renderSettingsTab(
             setPadding(0, 0, 0, dp(6))
         })
         addView(TextView(activity).apply {
-            text = "若曾使用过「自动记账 (52045)」，可在此按需导入历史分类/资产映射与数据规则。"
+            text = "可从本地「自动记账 (52045)」导入历史分类、资产映射与数据规则"
             textSize = 12f
             setTextColor(CaptureUi.textSecondary(activity))
             setLineSpacing(0f, 1.2f)
@@ -741,17 +741,24 @@ internal class ChipsFlowLayout(
 ) : ViewGroup(context) {
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val widthMode = MeasureSpec.getMode(widthMeasureSpec)
         val widthSize = MeasureSpec.getSize(widthMeasureSpec)
-        val maxWidth = widthSize - paddingLeft - paddingRight
+        val maxWidth = if (widthMode == MeasureSpec.UNSPECIFIED) {
+            Int.MAX_VALUE
+        } else {
+            (widthSize - paddingLeft - paddingRight).coerceAtLeast(0)
+        }
 
         var currentLineWidth = 0
         var currentLineHeight = 0
         var totalHeight = 0
         var maxLineWidth = 0
+        var hasVisibleChild = false
 
         for (i in 0 until childCount) {
             val child = getChildAt(i)
             if (child.visibility == GONE) continue
+            hasVisibleChild = true
 
             measureChild(child, widthMeasureSpec, heightMeasureSpec)
             val childW = child.measuredWidth
@@ -766,6 +773,14 @@ internal class ChipsFlowLayout(
                 currentLineWidth += childW + horizontalSpacing
                 currentLineHeight = maxOf(currentLineHeight, childH)
             }
+        }
+
+        if (!hasVisibleChild) {
+            setMeasuredDimension(
+                resolveSize(0, widthMeasureSpec),
+                resolveSize(0, heightMeasureSpec),
+            )
+            return
         }
 
         maxLineWidth = maxOf(maxLineWidth, if (currentLineWidth > 0) currentLineWidth - horizontalSpacing else 0)

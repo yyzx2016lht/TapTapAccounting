@@ -140,6 +140,15 @@ class OverlayPendingCaptureController(
                 false
             }
         }
+        // 拆分模式下保存键可用性由备注决定；updateSaveButtonState() 经此钩子交给拆分守卫接管。
+        formController.splitSaveGuardHandler = {
+            if (isSplitMode) {
+                editSheet.updateSplitSaveGuard()
+                true
+            } else {
+                false
+            }
+        }
 
         etRemark?.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) autoClassifyOnRemarkDone()
@@ -158,8 +167,27 @@ class OverlayPendingCaptureController(
             if (splitRequested && switchSplitBill != null) {
                 val cid = formController.currentCaptureId()
                 if (cid != null) splitItemIds.add(cid)
-                splitToggleRow?.visibility = View.VISIBLE
-                switchSplitBill.isChecked = true
+                if (currentItem()?.id == cid) {
+                    splitToggleRow?.visibility = View.VISIBLE
+                    switchSplitBill.isChecked = true
+                } else if (cid != null && CapturePluginClient.isPluginInstalled(ctx)) {
+                    // 显式 prefill 时 pendingItems 为空：先把该待记项挂上，再勾选拆分，
+                    // 否则 isSplitMode 会在没有 currentItem 的情况下被置 true，保存键失效。
+                    scope.launch {
+                        val items = CapturePluginClient.listPendingCaptures(ctx, limit = 30)
+                        val idx = items.indexOfFirst { it.id == cid }
+                        if (idx >= 0) {
+                            pendingItems = items.toMutableList()
+                            currentIndex = idx
+                            splitToggleRow?.visibility = View.VISIBLE
+                            switchSplitBill.isChecked = true
+                        } else {
+                            splitItemIds.remove(cid)
+                        }
+                    }
+                } else if (cid != null) {
+                    splitItemIds.remove(cid)
+                }
             }
             return
         }
@@ -194,6 +222,7 @@ class OverlayPendingCaptureController(
         formController.setOnCategoryChangedListener(null)
         formController.onSaveClickIntercept = null
         formController.onCategoryClickIntercept = null
+        formController.splitSaveGuardHandler = null
         noteSyncJobs.values.forEach { it.cancel() }
         classifyingCaptureIds.clear()
         newBillClassifyJob?.cancel()
@@ -632,6 +661,8 @@ class OverlayPendingCaptureController(
 
     private fun autoClassifySinglePending() {
         if (isBatchDrawerOpen || isBusy) return
+        // 退款模式不参与备注自动分类（避免被归成收入分类 / 覆盖「退款」）。
+        if (formController.isRefundMode) return
         val isPending = mode == OverlayPendingMode.PENDING
         val item = if (isPending) currentItem() else null
         // ① 悬浮窗打开待记；② 气泡态转悬浮窗修改（表单绑定 captureId）。
@@ -651,7 +682,7 @@ class OverlayPendingCaptureController(
             // 空分类 / “其他” / 之前由规则或 AI 自动填的分类允许按新备注重新分类；
             // 用户手动锁定的分类不覆盖。
             if (!canAutoFillCategory(current.categoryName, current.categorySource)) return
-            if (isTransferItem(current)) return
+            if (isTransferItem(current) || isRefundItem(current)) return
             current.note = note
         } else {
             if (!canAutoFillCategory(formController.currentCategoryName(), formController.currentCategorySource)) return
@@ -702,6 +733,7 @@ class OverlayPendingCaptureController(
      */
     private fun autoClassifyNewBillRemark() {
         if (isBatchDrawerOpen || isBusy) return
+        if (formController.isRefundMode) return
         if (mode != OverlayPendingMode.NEW_BILL) return
         if (!formController.currentCaptureId().isNullOrBlank()) return
         // 转账 / 还款不参与分类（spinner: 0 支出 1 收入 2 转账 3 还款）。

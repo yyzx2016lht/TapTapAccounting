@@ -625,6 +625,150 @@ class DuplicateDetectorTest {
         assertFalse(DuplicateDetector.isDuplicate(second, first))
     }
 
+    // ---------------- E: 微信转账收款主消息 + remittance 到账回调 ----------------
+
+    @Test
+    fun `wechat transfer receipt main and remittance detail within one minute merge`() {
+        // 真机形态：WCDB 主消息渠道「微信[转账收款]」，流水号 transferid/transcationid + paysubtype；
+        // 到账回调渠道「微信[转账收款详情]」，流水号 transcationid。两者同笔但流水号对不上。
+        val main = createCapture(
+            id = "main",
+            amountCents = 2000L,
+            paidAt = 1_000_000L,
+            source = "WECHAT",
+            sourceTxnId = "1000050001202612100000000000001:3",
+            channel = "微信[转账收款]",
+            merchant = "张三",
+            assetName = "微信",
+            paymentMethodRaw = "零钱",
+            billType = LocalBillType.TYPE_INCOME,
+        )
+        val detail = createCapture(
+            id = "detail",
+            amountCents = 2000L,
+            paidAt = 1_030_000L,
+            source = "WECHAT",
+            sourceTxnId = "53010003514244202612104291744091",
+            channel = "微信[转账收款详情]",
+            merchant = "张三",
+            assetName = "微信",
+            paymentMethodRaw = "零钱",
+            billType = LocalBillType.TYPE_INCOME,
+        )
+
+        assertTrue(DuplicateDetector.isDuplicate(detail, main))
+        assertTrue(DuplicateDetector.isDuplicate(main, detail))
+        assertEquals(LocalBillType.TYPE_INCOME, DuplicateDetector.merge(main, detail).billType)
+    }
+
+    @Test
+    fun `wechat transfer receipt main and detail beyond one minute do not merge`() {
+        val main = createCapture(
+            id = "main",
+            amountCents = 2000L,
+            paidAt = 1_000_000L,
+            channel = "微信[转账收款]",
+            billType = LocalBillType.TYPE_INCOME,
+            paymentMethodRaw = "零钱",
+        )
+        val detail = createCapture(
+            id = "detail",
+            amountCents = 2000L,
+            paidAt = 1_061_000L,
+            channel = "微信[转账收款详情]",
+            billType = LocalBillType.TYPE_INCOME,
+            paymentMethodRaw = "零钱",
+        )
+
+        assertFalse(DuplicateDetector.isDuplicate(detail, main))
+    }
+
+    @Test
+    fun `two wechat transfer receipt main messages are not merged by receipt rule`() {
+        val first = createCapture(
+            id = "1",
+            amountCents = 2000L,
+            paidAt = 1_000_000L,
+            source = "WECHAT",
+            sourceTxnId = "txn-1",
+            channel = "微信[转账收款]",
+            billType = LocalBillType.TYPE_INCOME,
+            paymentMethodRaw = "零钱",
+        )
+        val second = createCapture(
+            id = "2",
+            amountCents = 2000L,
+            paidAt = 1_030_000L,
+            source = "WECHAT",
+            sourceTxnId = "txn-2",
+            channel = "微信[转账收款]",
+            billType = LocalBillType.TYPE_INCOME,
+            paymentMethodRaw = "零钱",
+        )
+
+        assertFalse(DuplicateDetector.isDuplicate(second, first))
+    }
+
+    @Test
+    fun `already merged receipt parent does not swallow another main receipt`() {
+        val mergedParent = createCapture(
+            id = "merged",
+            amountCents = 2000L,
+            paidAt = 1_000_000L,
+            source = "WECHAT",
+            channel = "微信[转账收款] + 微信[转账收款详情]",
+            billType = LocalBillType.TYPE_INCOME,
+            paymentMethodRaw = "零钱",
+        )
+        val anotherMain = createCapture(
+            id = "main-2",
+            amountCents = 2000L,
+            paidAt = 1_030_000L,
+            source = "WECHAT",
+            sourceTxnId = "another-txn:3",
+            channel = "微信[转账收款]",
+            billType = LocalBillType.TYPE_INCOME,
+            paymentMethodRaw = "零钱",
+        )
+
+        assertFalse(DuplicateDetector.isDuplicate(anotherMain, mergedParent))
+    }
+
+    @Test
+    fun `insert merges wechat transfer receipt detail into main`() = runBlocking {
+        val dao = InMemoryPaymentCaptureDao()
+        dao.items["main"] = createCapture(
+            id = "main",
+            amountCents = 2000L,
+            paidAt = 1_000_000L,
+            source = "WECHAT",
+            sourceTxnId = "1000050001202612100000000000001:3",
+            channel = "微信[转账收款]",
+            merchant = "张三",
+            assetName = "微信",
+            paymentMethodRaw = "零钱",
+            billType = LocalBillType.TYPE_INCOME,
+        )
+
+        val outcome = CaptureRepository(dao).insert(
+            CapturePayload(
+                captureId = "detail",
+                source = "WECHAT",
+                amountCents = 2000L,
+                merchant = "张三",
+                assetName = "微信",
+                paymentMethodRaw = "零钱",
+                paidAt = 1_030_000L,
+                billType = LocalBillType.TYPE_INCOME,
+                channel = "微信[转账收款详情]",
+            )
+        )
+
+        assertFalse(outcome.inserted)
+        assertEquals("main", dao.items["detail"]?.groupId)
+        assertEquals(CaptureStatus.PENDING, dao.items["main"]?.status)
+    }
+
     // ---------------- B: 币种（U3-01） ----------------
 
     @Test

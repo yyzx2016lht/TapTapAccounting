@@ -153,6 +153,12 @@ object DuplicateDetector {
         // 币种不同不是同一笔交易：避免把外币账单并进人民币账单（空按 CNY，忽略大小写）。
         if (!currenciesMatch(incoming.currency, existing.currency)) return false
 
+        // 微信转账收款的两条上报：WCDB 主消息 + remittance 到账回调。
+        // 两条的流水号来源不同（transferid/transcationid + paysubtype vs transcationid），
+        // 渠道标签也一个带“详情”一个不带；同渠道保护会把它们当成两笔独立收款。
+        // 金额一致且到账时间相差不超过 1 分钟时，按同一笔处理。
+        if (isWechatTransferReceiptPair(incoming, existing)) return true
+
         // 提现/转账会先后产生“发起”“到账”两三条不同报文，它们不是两笔付款。
         // 这些报文常常流水号不同、billType 也会被规则识别成支出/收入/转账中的不同值，
         // 所以必须在下面的类型与流水号校验之前裁决，否则永远合并不了（真机已验证）。
@@ -276,6 +282,50 @@ object DuplicateDetector {
 
         return false
     }
+
+    /**
+     * 微信转账收款的两条上报：
+     * - WCDB 转账消息：渠道「微信[转账收款]」；
+     * - remittance 到账回调：渠道「微信[转账收款详情]」。
+     *
+     * 两者金额一致、到账时间相差不超过 1 分钟，且恰好一条是主消息、一条是详情时，
+     * 视为同一笔。流水号不参与：主消息取 transferid/transcationid + paysubtype，
+     * 回调取 transcationid，天然对不上。
+     *
+     * 两条主消息或两条详情都不在此规则内；已经合并过的父单（同时含两个渠道）
+     * 也不再接新记录，避免把同一分钟内的两次真实收款吞掉。
+     */
+    private fun isWechatTransferReceiptPair(a: PaymentCapture, b: PaymentCapture): Boolean {
+        if (a.source != "WECHAT" || b.source != "WECHAT") return false
+        if (a.billType != LocalBillType.TYPE_INCOME || b.billType != LocalBillType.TYPE_INCOME) return false
+        if (isRefundLike(a) || isRefundLike(b)) return false
+
+        val amount = a.amountCents ?: return false
+        if (amount <= 0L || amount != b.amountCents) return false
+        if (!currenciesMatch(a.currency, b.currency)) return false
+        if (abs(a.paidAt - b.paidAt) > WECHAT_TRANSFER_RECEIPT_WINDOW_MS) return false
+
+        val aMain = hasWechatTransferReceiptMainChannel(a)
+        val aDetail = hasWechatTransferReceiptDetailChannel(a)
+        val bMain = hasWechatTransferReceiptMainChannel(b)
+        val bDetail = hasWechatTransferReceiptDetailChannel(b)
+
+        // 只认“纯主消息 + 纯详情”各一条。
+        // 已经合并过的父单同时含两个渠道，不再接新的主消息/详情，
+        // 避免同一分钟内两个人各转同额时，第二笔被第一笔的父单吞掉。
+        return (aMain && !aDetail && bDetail && !bMain) ||
+            (aDetail && !aMain && bMain && !bDetail)
+    }
+
+    private fun hasWechatTransferReceiptMainChannel(capture: PaymentCapture): Boolean =
+        capture.channel.orEmpty()
+            .split("+")
+            .any { it.contains("转账收款") && !it.contains("详情") }
+
+    private fun hasWechatTransferReceiptDetailChannel(capture: PaymentCapture): Boolean =
+        capture.channel.orEmpty()
+            .split("+")
+            .any { it.contains("转账收款") && it.contains("详情") }
 
     /**
      * 转账/提现的“发起/到账/确认收款”是同一笔资金动作的不同阶段，不是两笔付款。
@@ -870,6 +920,9 @@ object DuplicateDetector {
     private const val NOTIFICATION_CONTENT_WINDOW_MS = 3_000L
     private const val NOTIFICATION_LIKELY_WINDOW_MS = 5_000L
     private const val REFUND_EVENT_WINDOW_MS = DEFAULT_WINDOW_MILLIS
+
+    /** 微信转账收款主消息与到账回调的定向合并窗口。 */
+    private const val WECHAT_TRANSFER_RECEIPT_WINDOW_MS = 60_000L
 
     private fun selectBetterMerchant(m1: String?, m2: String?): String? {
         val t1 = m1?.trim().orEmpty()

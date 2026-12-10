@@ -177,11 +177,10 @@ internal object CaptureForwarder {
                     .put("captureId", captureId)
                     .put("payload", payload)
                 val bytes = envelope.toString().toByteArray(Charsets.UTF_8)
-                DataOutputStream(socket.getOutputStream()).use { out ->
-                    out.writeInt(bytes.size)
-                    out.write(bytes)
-                    out.flush()
-                }
+                val out = DataOutputStream(socket.getOutputStream())
+                out.writeInt(bytes.size)
+                out.write(bytes)
+                out.flush()
                 val input = DataInputStream(socket.getInputStream())
                 val length = input.readInt()
                 if (length <= 0 || length > 64 * 1024) return false

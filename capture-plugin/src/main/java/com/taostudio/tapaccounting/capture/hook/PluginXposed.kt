@@ -23,6 +23,7 @@ class PluginXposed : IXposedHookLoadPackage {
                 if (lpparam.processName != lpparam.packageName) return
                 ProbeHooker.log(
                     "loaded package=${lpparam.packageName} process=${lpparam.processName} " +
+                        "pid=${android.os.Process.myPid()} " +
                         "targetSdk=${lpparam.appInfo?.targetSdkVersion ?: "?"}",
                 )
                 try {

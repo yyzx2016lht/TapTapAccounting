@@ -14,7 +14,9 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
+import java.util.zip.ZipFile
 
 /**
  * P0 原始事件探针。
@@ -42,6 +44,7 @@ internal object ProbeHooker {
     private const val ALIPAY_POLL_INTERVAL_MS = 200L
     private const val ALIPAY_POLL_TIMEOUT_MS = 120_000L
     private const val ALIPAY_INJECT_WINDOW_MS = 60_000L
+    private const val MAX_CONTACT_CACHE = 512
 
     private val WECHAT_TXN_KEYS = setOf(
         "transaction_id",
@@ -72,18 +75,24 @@ internal object ProbeHooker {
         "outTradeNo",
     )
 
+    private val installedPackages = ConcurrentHashMap.newKeySet<String>()
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private val alipayInjectedAt = ConcurrentHashMap<String, Long>()
     private val alipayPolling = ConcurrentHashMap.newKeySet<String>()
     private val wechatContactCache = ConcurrentHashMap<String, String>()
 
     fun install(lpparam: XC_LoadPackage.LoadPackageParam) {
+        val key = "${lpparam.packageName}:${lpparam.processName}"
+        if (!installedPackages.add(key)) {
+            log("install skipped (already installed) key=$key")
+            return
+        }
         when (lpparam.packageName) {
             "com.tencent.mm" -> {
                 hookWechatDatabase(lpparam)
                 hookWechatRichText(lpparam)
                 hookWechatWebView(lpparam)
-                hookWechatRemittance(lpparam)
-                hookWechatLuckyMoney(lpparam)
+                hookWechatNetEndModels(lpparam)
             }
 
             "com.eg.android.AlipayGphone" -> {
@@ -322,6 +331,9 @@ internal object ProbeHooker {
             val nickname = (XposedHelpers.callMethod(cursor, "getString", 1) as? String)?.trim().orEmpty()
             val resolved = remark.ifEmpty { nickname }.takeIf { it.isNotEmpty() }
             if (resolved != null) {
+                if (wechatContactCache.size >= MAX_CONTACT_CACHE) {
+                    wechatContactCache.clear()
+                }
                 wechatContactCache[id] = resolved
             }
             resolved
@@ -367,16 +379,44 @@ internal object ProbeHooker {
         return paths.toList()
     }
 
-    private fun hookWechatRemittance(lpparam: XC_LoadPackage.LoadPackageParam) {
-        var hooked = 0
+    private fun hasDexEntries(path: String): Boolean {
+        if (!path.endsWith(".apk", ignoreCase = true) && !path.endsWith(".zip", ignoreCase = true)) {
+            return true
+        }
+        return try {
+            ZipFile(path).use { zip -> zip.getEntry("classes.dex") != null }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * 单次 Dex 扫描同时安装转账（remittance.model）与红包（luckymoney.model）的 onGYNetEnd hook。
+     *
+     * - 跳过不含 classes.dex 的资源/so split APK；
+     * - 每个 DexFile 用 try/finally 关闭，防止 fd 泄漏；
+     * - 跨 base/split/Tinker patch 按 className 去重，防止重复 hook 同一方法。
+     */
+    private fun hookWechatNetEndModels(lpparam: XC_LoadPackage.LoadPackageParam) {
+        var remittanceHooked = 0
+        var luckyMoneyHooked = 0
+        val seenClasses = HashSet<String>()
+
         for (path in wechatDexPaths(lpparam)) {
+            if (!hasDexEntries(path)) continue
+            var dex: DexFile? = null
             try {
                 @Suppress("DEPRECATION")
-                val dex = DexFile(path)
+                dex = DexFile(path)
                 val entries = dex.entries()
                 while (entries.hasMoreElements()) {
                     val className = entries.nextElement()
-                    if (!className.startsWith("com.tencent.mm.plugin.remittance.model.")) continue
+                    val isRemittance = className.startsWith("com.tencent.mm.plugin.remittance.model.")
+                    val isLuckyMoney = !isRemittance &&
+                        className.startsWith("com.tencent.mm.plugin.luckymoney.model.")
+                    if (!isRemittance && !isLuckyMoney) continue
+                    if (!seenClasses.add(className)) continue
+
                     val clazz = runCatching {
                         XposedHelpers.findClassIfExists(className, lpparam.classLoader)
                     }.getOrNull() ?: continue
@@ -387,68 +427,87 @@ internal object ProbeHooker {
                             it.parameterTypes[1] == String::class.java &&
                             it.parameterTypes[2] == JSONObject::class.java
                     } ?: continue
-                    val ok = runCatching {
-                        XposedBridge.hookMethod(method, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                try {
-                                    val json = param.args.getOrNull(2) as? JSONObject ?: return
-                                    if (!json.has("is_payer")) return
-                                    val isPayer = json.optBoolean("is_payer", false)
-                                    // AutoAccounting 的 TransferHooker 两个方向都上报：
-                                    // is_payer=true 用 payer_name，false 用 receiver_name。
-                                    val nameKey = if (isPayer) "payer_name" else "receiver_name"
-                                    val name = json.optString(nameKey, "").trim()
-                                    // 规则 157 的转账详情分支用 hookUser；WCDB 分支用 hookerUser。
-                                    json.put("hookerUser", name)
-                                    json.put("hookUser", name)
-                                    val cache = WechatRichCache.snapshot(System.currentTimeMillis())
-                                    cache?.payTools?.let { json.put("cachedPayTools", it) }
-                                    cache?.payMoney?.let { json.put("cachedPayMoney", it) }
-                                    cache?.payShop?.let { json.put("cachedPayShop", it) }
-                                    json.put("t", System.currentTimeMillis())
-                                    val raw = json.toString()
-                                    val baseTxn = sequenceOf(
-                                        "transcationid",
-                                        "transferid",
-                                        "transfer_id",
-                                        "transferId",
-                                    )
-                                        .map { json.optString(it, "").trim() }
-                                        .firstOrNull { it.isNotEmpty() && it != "0" }
-                                    val subtype = json.optString("paysubtype", "").trim()
-                                    val txnKey = baseTxn?.let {
-                                        if (subtype.isEmpty()) it else "$it:$subtype"
-                                    }
-                                    // 与 AutoAccounting 一致：即使没有交易号也上报，
-                                    // 由插件侧去重/合并，不能在这里丢数据。
-                                    CaptureForwarder.forward(
-                                        source = CaptureSource.WECHAT,
-                                        rawJson = raw,
-                                        merchant = name.takeIf { it.isNotEmpty() },
-                                        paymentMethodRaw = cache?.payTools,
-                                        sourceTxnId = txnKey,
-                                        dataType = "DATA",
-                                    )
-                                    log(
-                                        "remittance callback isPayer=$isPayer " +
-                                            "name=$name txn=${txnKey ?: "-"}",
-                                    )
-                                } catch (t: Throwable) {
-                                    log("remittance callback failed: ${t.javaClass.name}: ${t.message}")
-                                }
-                            }
-                        })
-                    }.isSuccess
-                    if (ok) {
-                        hooked++
-                        log("hook installed: remittance ${clazz.name}.onGYNetEnd")
+
+                    if (isRemittance) {
+                        if (hookWechatRemittanceMethod(clazz, method)) {
+                            remittanceHooked++
+                        }
+                    } else {
+                        if (hookWechatLuckyMoneyMethod(clazz, method)) {
+                            luckyMoneyHooked++
+                        }
                     }
                 }
             } catch (t: Throwable) {
-                log("remittance scan failed path=$path: ${t.javaClass.name}: ${t.message}")
+                log("wechat dex scan failed path=$path: ${t.javaClass.name}: ${t.message}")
+            } finally {
+                runCatching { dex?.close() }
             }
         }
-        log("remittance hooks total=$hooked")
+        log("remittance hooks total=$remittanceHooked")
+        log("luckymoney hooks total=$luckyMoneyHooked")
+    }
+
+    private fun hookWechatRemittanceMethod(
+        clazz: Class<*>,
+        method: java.lang.reflect.Method,
+    ): Boolean {
+        val ok = runCatching {
+            XposedBridge.hookMethod(method, object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    try {
+                        val json = param.args.getOrNull(2) as? JSONObject ?: return
+                        if (!json.has("is_payer")) return
+                        val isPayer = json.optBoolean("is_payer", false)
+                        // AutoAccounting 的 TransferHooker 两个方向都上报：
+                        // is_payer=true 用 payer_name，false 用 receiver_name。
+                        val nameKey = if (isPayer) "payer_name" else "receiver_name"
+                        val name = json.optString(nameKey, "").trim()
+                        // 规则 157 的转账详情分支用 hookUser；WCDB 分支用 hookerUser。
+                        json.put("hookerUser", name)
+                        json.put("hookUser", name)
+                        val cache = WechatRichCache.snapshot(System.currentTimeMillis())
+                        cache?.payTools?.let { json.put("cachedPayTools", it) }
+                        cache?.payMoney?.let { json.put("cachedPayMoney", it) }
+                        cache?.payShop?.let { json.put("cachedPayShop", it) }
+                        json.put("t", System.currentTimeMillis())
+                        val raw = json.toString()
+                        val baseTxn = sequenceOf(
+                            "transcationid",
+                            "transferid",
+                            "transfer_id",
+                            "transferId",
+                        )
+                            .map { json.optString(it, "").trim() }
+                            .firstOrNull { it.isNotEmpty() && it != "0" }
+                        val subtype = json.optString("paysubtype", "").trim()
+                        val txnKey = baseTxn?.let {
+                            if (subtype.isEmpty()) it else "$it:$subtype"
+                        }
+                        // 与 AutoAccounting 一致：即使没有交易号也上报，
+                        // 由插件侧去重/合并，不能在这里丢数据。
+                        CaptureForwarder.forward(
+                            source = CaptureSource.WECHAT,
+                            rawJson = raw,
+                            merchant = name.takeIf { it.isNotEmpty() },
+                            paymentMethodRaw = cache?.payTools,
+                            sourceTxnId = txnKey,
+                            dataType = "DATA",
+                        )
+                        log(
+                            "remittance callback isPayer=$isPayer " +
+                                "name=$name txn=${txnKey ?: "-"}",
+                        )
+                    } catch (t: Throwable) {
+                        log("remittance callback failed: ${t.javaClass.name}: ${t.message}")
+                    }
+                }
+            })
+        }.isSuccess
+        if (ok) {
+            log("hook installed: remittance ${clazz.name}.onGYNetEnd")
+        }
+        return ok
     }
 
     /**
@@ -459,68 +518,46 @@ internal object ProbeHooker {
      * 规则 154（收红包）直接读 `retcode/amount/record[0].receiveTime`，所以这里
      * 原样上报 JSON，只在外面补 hookerUser 和缓存。
      */
-    private fun hookWechatLuckyMoney(lpparam: XC_LoadPackage.LoadPackageParam) {
-        var hooked = 0
-        for (path in wechatDexPaths(lpparam)) {
-            try {
-                @Suppress("DEPRECATION")
-                val dex = DexFile(path)
-                val entries = dex.entries()
-                while (entries.hasMoreElements()) {
-                    val className = entries.nextElement()
-                    if (!className.startsWith("com.tencent.mm.plugin.luckymoney.model.")) continue
-                    val clazz = runCatching {
-                        XposedHelpers.findClassIfExists(className, lpparam.classLoader)
-                    }.getOrNull() ?: continue
-                    val method = clazz.declaredMethods.firstOrNull {
-                        it.name == "onGYNetEnd" &&
-                            it.parameterTypes.size == 3 &&
-                            it.parameterTypes[0] == Int::class.javaPrimitiveType &&
-                            it.parameterTypes[1] == String::class.java &&
-                            it.parameterTypes[2] == JSONObject::class.java
-                    } ?: continue
-                    val ok = runCatching {
-                        XposedBridge.hookMethod(method, object : XC_MethodHook() {
-                            override fun beforeHookedMethod(param: MethodHookParam) {
-                                try {
-                                    val json = param.args.getOrNull(2) as? JSONObject ?: return
-                                    // 只处理红包详情；同一包下还有其他 onGYNetEnd 回调。
-                                    if (!json.has("sendId") && !json.has("sendUserName")) return
-                                    val name = json.optString("sendUserName", "").trim()
-                                    json.put("hookerUser", name)
-                                    json.put("hookUser", name)
-                                    val cache = WechatRichCache.snapshot(System.currentTimeMillis())
-                                    cache?.payTools?.let { json.put("cachedPayTools", it) }
-                                    cache?.payMoney?.let { json.put("cachedPayMoney", it) }
-                                    cache?.payShop?.let { json.put("cachedPayShop", it) }
-                                    json.put("t", System.currentTimeMillis())
-                                    val sendId = json.optString("sendId", "").trim()
-                                        .takeIf { it.isNotEmpty() }
-                                    CaptureForwarder.forward(
-                                        source = CaptureSource.WECHAT,
-                                        rawJson = json.toString(),
-                                        merchant = name.takeIf { it.isNotEmpty() },
-                                        paymentMethodRaw = cache?.payTools,
-                                        sourceTxnId = sendId,
-                                        dataType = "DATA",
-                                    )
-                                    log("lucky money callback captured sendId=${sendId ?: "-"}")
-                                } catch (t: Throwable) {
-                                    log("lucky money callback failed: ${t.javaClass.name}: ${t.message}")
-                                }
-                            }
-                        })
-                    }.isSuccess
-                    if (ok) {
-                        hooked++
-                        log("hook installed: luckymoney ${clazz.name}.onGYNetEnd")
+    private fun hookWechatLuckyMoneyMethod(
+        clazz: Class<*>,
+        method: java.lang.reflect.Method,
+    ): Boolean {
+        val ok = runCatching {
+            XposedBridge.hookMethod(method, object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    try {
+                        val json = param.args.getOrNull(2) as? JSONObject ?: return
+                        // 只处理红包详情；同一包下还有其他 onGYNetEnd 回调。
+                        if (!json.has("sendId") && !json.has("sendUserName")) return
+                        val name = json.optString("sendUserName", "").trim()
+                        json.put("hookerUser", name)
+                        json.put("hookUser", name)
+                        val cache = WechatRichCache.snapshot(System.currentTimeMillis())
+                        cache?.payTools?.let { json.put("cachedPayTools", it) }
+                        cache?.payMoney?.let { json.put("cachedPayMoney", it) }
+                        cache?.payShop?.let { json.put("cachedPayShop", it) }
+                        json.put("t", System.currentTimeMillis())
+                        val sendId = json.optString("sendId", "").trim()
+                            .takeIf { it.isNotEmpty() }
+                        CaptureForwarder.forward(
+                            source = CaptureSource.WECHAT,
+                            rawJson = json.toString(),
+                            merchant = name.takeIf { it.isNotEmpty() },
+                            paymentMethodRaw = cache?.payTools,
+                            sourceTxnId = sendId,
+                            dataType = "DATA",
+                        )
+                        log("lucky money callback captured sendId=${sendId ?: "-"}")
+                    } catch (t: Throwable) {
+                        log("lucky money callback failed: ${t.javaClass.name}: ${t.message}")
                     }
                 }
-            } catch (t: Throwable) {
-                log("luckymoney scan failed path=$path: ${t.javaClass.name}: ${t.message}")
-            }
+            })
+        }.isSuccess
+        if (ok) {
+            log("hook installed: luckymoney ${clazz.name}.onGYNetEnd")
         }
-        log("luckymoney hooks total=$hooked")
+        return ok
     }
 
 
@@ -828,25 +865,31 @@ internal object ProbeHooker {
             alipayInjectedAt.entries.removeAll { now - it.value > ALIPAY_INJECT_WINDOW_MS }
         }
 
-        val main = Handler(Looper.getMainLooper())
-        main.post {
+        val webViewRef = WeakReference(webView)
+        mainHandler.post {
+            val target = webViewRef.get() ?: return@post
             try {
                 log("alipay webview inject url=${url.take(200)}")
-                XposedHelpers.callMethod(webView, "evaluateJavascript", ALIPAY_INJECT_JS, null)
-                startAlipayPolling(main, webView, url)
+                XposedHelpers.callMethod(target, "evaluateJavascript", ALIPAY_INJECT_JS, null)
+                startAlipayPolling(webViewRef, url)
             } catch (t: Throwable) {
                 log("alipay webview inject failed: ${t.javaClass.name}: ${t.message}")
             }
         }
     }
 
-    private fun startAlipayPolling(main: Handler, webView: Any, url: String) {
+    private fun startAlipayPolling(webViewRef: WeakReference<Any>, url: String) {
         if (!alipayPolling.add(url)) return
         val startedAt = SystemClock.uptimeMillis()
 
         val poll = object : Runnable {
             override fun run() {
                 if (!alipayPolling.contains(url)) return
+                val webView = webViewRef.get()
+                if (webView == null) {
+                    alipayPolling.remove(url)
+                    return
+                }
                 if (SystemClock.uptimeMillis() - startedAt > ALIPAY_POLL_TIMEOUT_MS) {
                     alipayPolling.remove(url)
                     log("alipay webview polling timeout url=${url.take(120)}")
@@ -876,10 +919,10 @@ internal object ProbeHooker {
                     return
                 }
 
-                main.postDelayed(this, ALIPAY_POLL_INTERVAL_MS)
+                mainHandler.postDelayed(this, ALIPAY_POLL_INTERVAL_MS)
             }
         }
-        main.postDelayed(poll, ALIPAY_POLL_INTERVAL_MS)
+        mainHandler.postDelayed(poll, ALIPAY_POLL_INTERVAL_MS)
     }
 
     private fun forwardAlipayWebResult(raw: String) {
